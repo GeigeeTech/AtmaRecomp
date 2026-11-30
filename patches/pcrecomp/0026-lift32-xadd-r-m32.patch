@@ -1,0 +1,30 @@
+From: FF6Recomp
+Subject: [PATCH 26] lift32: xadd r/m32, r32
+
+msvcp120.dll (lifted as FF6.exe's second module) has 25 'lock xadd dword' sites:
+InterlockedExchangeAdd on its locale facets' reference counts. dst = dst + src, src = old dst,
+flags as add; exact under the machine lock.
+---
+diff --git a/tools/lift/lift32.py b/tools/lift/lift32.py
+index 1fc152f..ce44d5b 100644
+--- a/tools/lift/lift32.py
++++ b/tools/lift/lift32.py
+@@ -837,6 +837,18 @@ class Lifter:
+             self._flag_state = ('cmp', "_flag_a, _flag_b")
+             self._flag_seq += 1
+ 
++        elif m == 'xadd' and len(ops) == 2 and op_bits(ops[0]) == 32:
++            # XADD r/m32, r32: dst = dst + src, src = old dst; flags as `add dst, src`. With the
++            # lock prefix (stripped above) it is InterlockedExchangeAdd: the C++ library's
++            # reference counts (msvcp120.dll locale facets); exact under the machine lock.
++            d = self._fmt_read(ops[0])
++            s = self._fmt_read(ops[1])
++            lines.append(f"{{ uint32_t _xo = {d}, _xs = {s}; {comment}")
++            lines.append("  " + self._flag_capture('_xo', '_xs', 32))
++            lines.append("  _cf = (uint32_t)((uint32_t)(_flag_a + _flag_b) < (uint32_t)_flag_a);")
++            lines.append(f"  {self._fmt_write(ops[0], '_xo + _xs')}; {self._fmt_write(ops[1], '_xo')}; }}")
++            self._flag_state = ('add', "_flag_a, _flag_b")
++
+         elif m in ('bsr', 'bsf') and len(ops) == 2 and op_bits(ops[0]) == 32:
+             # BSR/BSF r32, r/m32: index of the highest/lowest set bit. A zero source sets ZF
+             # and leaves the destination unchanged (what Intel CPUs do); ZF is test-like.

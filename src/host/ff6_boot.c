@@ -1,0 +1,167 @@
+/*
+ * ff6_boot.c - boot and run the lifted FF6.exe.
+ * The layout picker is adapted from FF7Recomp src/host/ff7_boot.c (bhuiyah/ff7-recomp-android,
+ * GPL-3.0).
+ *
+ * Maps the PE at its own VAs (flat memory: guest address == host address), reserves the guest
+ * heap arena below 2 GB, binds every import (an unknown one to a self-naming stub, so the first
+ * missing import stops the run with its name), gives the data imports real memory, then calls
+ * the lifted CRT entry on the calling thread.
+ */
+#define _GNU_SOURCE
+#include <errno.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <sys/mman.h>
+#ifdef __ANDROID__
+#include <android/log.h>
+#endif
+#ifndef MAP_FIXED_NOREPLACE
+#define MAP_FIXED_NOREPLACE 0x100000
+#endif
+#include "guest_alloc.h"
+#include "host.h"
+#include "win32hle.h"
+#include "ff6_boot.h"
+#include "ff6_hle.h"
+#include "ff6_mods.h"
+
+/* msvcp120.dll's lift (gen/msvcp120_recomp_dispatch.c). */
+extern const recomp_dispatch_entry_t msvcp120_recomp_dispatch_table[];
+extern const uint32_t msvcp120_recomp_dispatch_count;
+/* ftgl.dll's lift (gen/ftgl_recomp_dispatch.c), made from a copy rebased to 0x10100000. */
+extern const recomp_dispatch_entry_t ftgl_recomp_dispatch_table[];
+extern const uint32_t ftgl_recomp_dispatch_count;
+
+/* FF6.exe: image base 0x00400000, SizeOfImage 0x01A14000 (ends 0x01E14000). */
+#define FF6_IMAGE_LO   0x00400000u
+#define FF6_IMAGE_SIZE 0x01A14000u
+/* The guest heap arena (also the guest thread stacks): its usual place when free (it is on the
+ * AYN Thor, docs/NOTES.md), else the largest free gap in [FF6_LAYOUT_MIN, FF6_LAYOUT_MAX).
+ * FF6.exe is not large-address-aware: on Windows it had 2 GB of address space, and FTGL alone
+ * builds 16 MB glyph atlases for the Japanese fonts. 1.25 GB, reserved MAP_NORESERVE, costs
+ * memory only as the game touches it. */
+#define FF6_ARENA_LO   0x20000000u
+#define FF6_ARENA_HI   0x70000000u   /* 1.25 GB */
+#define FF6_ARENA_NEED 0x06000000u   /* 96 MB at least */
+#define FF6_LAYOUT_MIN 0x02000000u   /* above the exe image */
+#define FF6_LAYOUT_MAX 0x80000000u   /* guest pointers stay positive as 32-bit ints */
+
+void ff6_log(const char *fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    char line[1024];
+    vsnprintf(line, sizeof line, fmt, ap);
+    va_end(ap);
+    fprintf(stderr, "[ff6] %s\n", line);
+    fflush(stderr);
+#ifdef __ANDROID__
+    __android_log_print(ANDROID_LOG_INFO, "FF6Recomp", "%s", line);
+#endif
+}
+
+void ff6_exit(int code) {
+    ff6_log("game process exits with code %d", code);
+    fflush(stdout);
+    fflush(stderr);
+    _exit(code);
+}
+
+static int pick_layout(uint32_t *alo, uint32_t *ahi) {
+    *alo = FF6_ARENA_LO; *ahi = FF6_ARENA_HI;
+    FILE *f = fopen("/proc/self/maps", "r");
+    if (!f) return 0;
+    static uint32_t occ[2048][2];
+    int n = 0;
+    char line[512];
+    while (fgets(line, sizeof line, f) && n < 2048) {
+        unsigned long long a, b;
+        if (sscanf(line, "%llx-%llx", &a, &b) != 2 || a >= FF6_LAYOUT_MAX) continue;
+        occ[n][0] = (uint32_t)a; occ[n][1] = (uint32_t)(b < FF6_LAYOUT_MAX ? b : FF6_LAYOUT_MAX); n++;
+    }
+    fclose(f);
+    int clash = 0;
+    for (int i = 0; i < n; i++)
+        if (occ[i][0] < FF6_ARENA_HI && occ[i][1] > FF6_ARENA_LO) clash = 1;
+    if (!clash) return 0;
+    uint32_t best_lo = 0, best_hi = 0, at = FF6_LAYOUT_MIN;
+    for (int i = 0; i <= n; i++) {
+        uint32_t end = i < n ? occ[i][0] : FF6_LAYOUT_MAX;
+        if (i < n && occ[i][1] <= at) continue;
+        if (end > at && end - at > best_hi - best_lo) { best_lo = at; best_hi = end; }
+        if (i < n && occ[i][1] > at) at = occ[i][1];
+    }
+    best_lo = (best_lo + 0xFFFFFu) & ~0xFFFFFu;
+    best_hi &= ~0xFFFFFu;
+    if (best_hi <= best_lo || best_hi - best_lo < FF6_ARENA_NEED) {
+        ff6_log("no room for the game's memory: [0x%08X,0x%08X) is in use and no 96 MB gap is left below 0x%08X",
+                FF6_ARENA_LO, FF6_ARENA_HI, FF6_LAYOUT_MAX);
+        return -1;
+    }
+    *alo = best_lo;
+    *ahi = best_hi - best_lo > FF6_ARENA_HI - FF6_ARENA_LO ? best_lo + (FF6_ARENA_HI - FF6_ARENA_LO) : best_hi;
+    ff6_log("[0x%08X,0x%08X) is in use: guest heap moved to [0x%08X,0x%08X)", FF6_ARENA_LO, FF6_ARENA_HI, *alo, *ahi);
+    return 0;
+}
+
+int ff6_boot_and_run(const char *game_dir, const char *mods_profile) {
+    if (chdir(game_dir) != 0) {
+        ff6_log("cannot open the game folder %s: %s", game_dir, strerror(errno));
+        return 66;
+    }
+    ff6_mods_init(game_dir, mods_profile);
+    /* pe_loader maps with MAP_FIXED, which would silently replace whatever is there: check the
+     * image range is free first. */
+    void *probe = mmap((void *)(uintptr_t)FF6_IMAGE_LO, FF6_IMAGE_SIZE, PROT_NONE,
+                       MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+    if (probe == MAP_FAILED || (uintptr_t)probe != FF6_IMAGE_LO) {
+        ff6_log("FF6.exe's address range 0x%08X-0x%08X is in use in this process (%s)",
+                FF6_IMAGE_LO, FF6_IMAGE_LO + FF6_IMAGE_SIZE, probe == MAP_FAILED ? strerror(errno) : "moved");
+        if (probe != MAP_FAILED) munmap(probe, FF6_IMAGE_SIZE);
+        return 67;
+    }
+    munmap(probe, FF6_IMAGE_SIZE);
+
+    uint32_t arena_lo, arena_hi;
+    if (pick_layout(&arena_lo, &arena_hi) != 0) return 70;
+    if (guest_alloc_init(arena_lo, arena_hi) != 0) {
+        ff6_log("could not reserve the guest heap [0x%08X,0x%08X)", arena_lo, arena_hi);
+        return 70;
+    }
+    ff6_log("game folder %s; guest heap [0x%08X,0x%08X)", game_dir, arena_lo, arena_hi);
+
+    ff6_hle_register();          /* FF6's shims first: a name here wins over win32hle's */
+    recomp_host_init();
+    if (getenv("FF6_TRACE_IMPORTS")) win32hle_trace = 1;
+    if (recomp_host_boot_permissive("FF6.exe") != 0) {
+        ff6_log("could not map FF6.exe in %s", game_dir);
+        return 71;
+    }
+    int data = ff6_bind_data_imports(FF6_IMAGE_LO, "FF6.exe");
+    ff6_log("data imports given memory: %d", data);
+    ff6_mods_patch_exe(FF6_IMAGE_LO);   /* Atma Weapon's .dif/.ips patches to ff6.exe */
+    ff6_mods_install_hooks();
+    /* The C++ library, lifted from the game folder's msvcp120.dll (image 0x10000000-0x10071000).
+     * Its mutex/condition functions stay FF6 shims (the DLL builds them on ConcRT). */
+    if (ff6_load_module("msvcp120.dll", 0x10000000u, 0x71000u, msvcp120_recomp_dispatch_table,
+                        msvcp120_recomp_dispatch_count, FF6_IMAGE_LO, ff6_msvcp120) != 0) {
+        ff6_log("could not load msvcp120.dll from the game folder");
+        return 72;
+    }
+    /* The text renderer (FTGL with FreeType built in, image 0x10100000-0x1017E000 once rebased:
+     * its own base, 0x10000000, is msvcp120.dll's). Its imports are OpenGL 1.x (src/hle/ff6_opengl32.c), the
+     * CRT and msvcp120's throw helpers: all shims. */
+    if (ff6_load_module("ftgl.dll", 0x10100000u, 0x7E000u, ftgl_recomp_dispatch_table,
+                        ftgl_recomp_dispatch_count, FF6_IMAGE_LO, NULL) != 0) {
+        ff6_log("could not load ftgl.dll from the game folder");
+        return 73;
+    }
+    ff6_debug_install(FF6_IMAGE_LO);
+    ff6_log("calling lifted entry 0x%08X", recomp_host_entry());
+    uint32_t rc = recomp_host_run();
+    ff6_log("entry returned 0x%08X", rc);
+    return (int)rc;
+}

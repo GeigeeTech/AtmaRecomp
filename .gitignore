@@ -1,0 +1,29 @@
+# Toolkits cloned and patched by tools/setup.ps1
+/external/
+# Python environment
+/.venv/
+__pycache__/
+
+# Everything derived from the game binary or its data: never committed.
+# (config/catalog.json.gz holds function addresses only and is the one exception, as in FF7Recomp.)
+/gen/
+/build/
+/analysis/
+*.exe
+*.dll
+*.obb
+*.bin
+*.gz
+!config/catalog.json.gz
+rom.*
+*.sav
+
+# Android build output
+/android/.gradle/
+/android/build/
+/android/app/build/
+# CMake build tree (holds compiled objects of the lifted game code)
+/android/app/.cxx/
+/android/local.properties
+*.apk
+*.aab

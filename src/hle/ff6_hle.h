@@ -1,0 +1,53 @@
+/*
+ * ff6_hle.h - FF6Recomp's own import shims, registered ahead of pcrecomp's win32hle so a name
+ * here wins (FF7Recomp's ff7_hle_register pattern).
+ *
+ * Shim ABI (win32hle.h): a shim is void(void); g_esp points at [ret][arg0][arg1]...; A32(i) reads
+ * argument i; RET(eax, n) returns and pops the return address plus n argument dwords. __stdcall
+ * (KERNEL32, thiscall methods) pops its arguments: n = argc. __cdecl (MSVCR120, SDL2, steam_api
+ * flat functions) does not: n = 0. Guest memory is flat: a guest address is a host pointer.
+ */
+#pragma once
+#include <stdint.h>
+#include <stddef.h>
+#include "recomp_types.h"
+#include "win32hle.h"
+
+#define GPTR(v)  ((void *)(uintptr_t)(uint32_t)(v))
+#define GVA(p)   ((uint32_t)(uintptr_t)(p))
+
+/* Register every FF6 shim table. Call before recomp_host_init(). */
+void ff6_hle_register(void);
+
+/* Load a second lifted module (src/host/ff6_modules.c): map, bind, link FF6.exe's imports of it
+ * to its exports (except the names in `keep`), run its DllMain. 0 on success. */
+int ff6_load_module(const char *file, uint32_t preferred, uint32_t span,
+                    const recomp_dispatch_entry_t *table, uint32_t count,
+                    uint32_t exe_base, const win32hle_shim *keep);
+
+extern const win32hle_shim ff6_kernel32[];
+extern const win32hle_shim ff6_msvcr120[];
+extern const win32hle_shim ff6_msvcr120_ext[];
+extern const win32hle_shim ff6_msvcp120[];
+extern const win32hle_shim ff6_sdl2[];
+extern const win32hle_shim ff6_opengl32[];
+extern const win32hle_shim ff6_ole32[];
+extern const win32hle_shim ff6_debug[];
+
+/* The IAT slot through which the image at exe_base imports `name` from `dll` (ff6_modules.c). */
+uint32_t *ff6_iat_slot(uint32_t exe_base, const char *dll, const char *name);
+/* Developer probes (src/host/ff6_debug.c), each behind its own FF6_* switch. */
+void ff6_debug_install(uint32_t exe_base);
+extern const win32hle_shim ff6_steam[];
+
+/* 64-bit and floating-point arguments (two dwords at A32(i), A32(i+1)). */
+uint64_t ff6_a64(int i);
+double   ff6_adouble(int i);
+
+/* printf-style formatting of a guest format string with its arguments on the guest stack
+ * starting at guest address argp (x86 cdecl varargs: 4 bytes per int/pointer, 8 per double and
+ * long long). Writes at most cap-1 chars + NUL; returns the full length. */
+int ff6_format(char *out, size_t cap, const char *fmt, uint32_t argp);
+
+/* Guest address of the n-th vararg of the current shim with `fixed` named arguments. */
+#define FF6_VARARGS(fixed) (g_esp + 4u + 4u * (uint32_t)(fixed))
