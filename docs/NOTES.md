@@ -1,0 +1,194 @@
+# FF6Recomp engineering notes
+
+A dated log of findings. Newest last.
+
+## 2026-11-30: input analysis and M0 setup
+
+**The game.** `FF6.exe` (Steam app 382900, the 2015 port of the 2014 mobile version): 32-bit x86
+PE, VS2013 (linker 12.0), image 0x400000-0x01E14000, `.text` 7.3 MiB, base relocations kept
+(14,272 code pointers), 493 RTTI classes, SSE2 floating point, no DRM. 332 imports.
+
+**main.obb.** 739 MB "XBB\x01" container: 4,896 entries indexed by name hash, each XOR-obfuscated
+with one keystream from byte 0 (the decoder is in the exe). Contents: 2,532 gzip, 1,603 PNG,
+369 "AKB " audio, 334 PVR textures. The exe has a loose-file path: the string `obb/%s` sits next
+to `.gz` and `main.obb` in its loader; the install already ships `obb/font/*.ttf` and
+`obb/window_st*.png` loose. The embedded GBA ROM is `obb/misc/rom.bin` (stored `.gz`).
+
+**Atma Weapon (2026 2 2).** Read statically, never run (treated as untrusted). An Advanced
+Installer setup (Caphyon components validly signed; the author's bootstrapper and FF6ModManager
+unsigned) with a 44 MB MSI. Its mod logic, from the MSI tables:
+- 595 downloads (`URLs.ini`, all Dropbox, no size or MD5 checks) into `Mods/`, `Patches/`, `Tools/`.
+- `.7z` mods extracted into the FF6 root with 7za.
+- `dif_patcher.py` / `ips.py` (run on a downloaded WinPython) patch `ff6.exe`,
+  `FF6_Launcher.exe` and `obb\misc\rom.bin` (after `rom.bin.gz` is unpacked).
+- `FFVI_Explore.exe -mainobbpath=... -moddingmode -quit`.
+- PowerShell backup/restore of the game folder; FF6ModManager (.NET 8 WPF) picks music tracks
+  (`BGM_Sxxx` properties -> `bgm_selections.ini`).
+
+**Toolchain on the dev machine.** Android SDK with NDK 28.2 (clang 19), platforms 34/36/37,
+CMake 3.31, platform-tools; JDK 17; Python 3.15. No device attached; an Android 35 x86_64
+emulator image exists (arm64 apps run through its ARM translation).
+
+**A0: the APK shell runs.** `android/` (Gradle 8.14.3 wrapper, AGP 8.13.2, NDK 28.2, plain Java
+with no AndroidX, arm64-v8a only) builds in ~20 s. On the AVD "AdBlocker_Test" (Android 15 x86_64
+with `libndk_translation`, so arm64 apps run translated):
+- `FF6.exe` verified by SHA-1; `main.obb` and `obb/` found (pushed with adb to
+  `Android/data/com.ff6recomp/files/game`, the developer path; the launcher also takes a folder
+  picked with the system file picker).
+- Atma Weapon's `URLs.ini`: 22 categories, 584 files (the first section, `[Patches]`, follows a BOM).
+- Guest memory probe (`MAP_FIXED_NOREPLACE`): FF6's image range 0x00400000-0x01E14000 is free in
+  the app process. FF7Recomp's arena address 0x33000000 is taken here (EEXIST), so the guest heap
+  arena must be placed in a free gap read from /proc/self/maps, as FF7Recomp's boot does.
+
+**A0 on the target device: AYN Thor** (the device FF7Recomp and FF9Recomp target):
+- Hardware: QCS8550 (Snapdragon 8 Gen 2), Adreno 740 (GLES 3.2), Android 13 (SDK 33), 15.6 GB RAM,
+  kernel 5.15.
+- Displays: physical 4630946441858561667 is the 1920x1080 top screen (logical display 0), and
+  4630946482288158084 the 1240x1080 bottom one. `screencap -p` without `-d` captures the bottom
+  screen, so pass `-d`.
+- The APK installs and runs natively (no translation). Guest memory probe: FF6's image range
+  0x00400000-0x01E14000 AND the arena at 0x33000000-0x43000000 are both free in the app process.
+- The default launcher is Cocoon shell (rip.moth.cocoonshell).
+
+**M0 catalog and lift.**
+- Catalog (`run_lift.py catalog`, 1,027 s, peak ~10 GB RAM):
+  - 14,966 initial candidates (12,153 call targets, 5,634 prologues, our seeds), then 6 discovery
+    rounds. The data scan alone found 2,904 functions reachable only through pointers.
+  - Result: 19,189 functions. Saved as `config/catalog.json.gz` (5.6 MB, addresses only), so a
+    device never repeats discovery.
+- Lift (482 s): 19,189 functions -> 579 files, 48.2M lines, 2.48 GB of C, 0 lift failures.
+  About 5x FF7's 9.9M lines: fewer functions, but larger ones, and SSE2 code is lifted per lane.
+  10,468 indirect-call and 4,212 indirect-tail sites.
+- Unimplemented instruction sites (148):
+  - Mostly opcodes VS2013 never emits (`salc` 46, `ljmp` 14, `int` 12, `aam`/`aaa`/`daa`/`aas`,
+    `iretd`, `lcall`, `into`, `hlt`, `cli`/`sti`, `bound`, `ins*`), i.e. data decoded as code.
+  - Real ones to patch into lift32: `bsr` 1, `pmulld` 2 (SSE4.1, likely a CPU-dispatched path),
+    `fisttp` 2, `lock` 2, `repz` 1.
+- Compile sample: 6 files of 2.9 MB each compile for aarch64-linux-android29 at -O1 in ~7 s each.
+
+**The first lift was ~75% duplicates.**
+- What: 337 of the 579 files held ONE function each: the same 5.42 MB, 98,670-line body.
+- Why: an interpreter-style function at 0x005DC9C6-0x00612F43 (217 KB, 1,151 blocks; most likely
+  the event/script engine) has hundreds of catalog entries of kind "alias".
+  - Most are switch case labels whose jump tables sit in .text right after the function
+    (0x00612F48...).
+  - About 64 more are addresses loaded by `push offset label` style instructions, i.e. real runtime
+    targets.
+  - lift32 lifts each entry as everything reachable from it, so each entry was a full copy, and
+    each copy took ~6 min to compile at -O1. The full compile check would have taken ~2 h.
+- Fixed in the toolkit:
+  - `tools/ff6_exclusions.py` -> `config/exclude.txt`: 6,417 aliases that are blocks of another
+    function and are not called, not stored in data, not referenced by an instruction, and not
+    jumped to from another function. Each becomes a stub that stops with its VA if ever reached.
+    The containing function's own C switch covers them (370 case labels in the big one).
+  - `run_lift.py` shared regions: entries with identical block sets lift once as
+    `region_<va>(entry)` (a switch on the entry VA to the block label) plus one-line `sub_<va>`
+    wrappers; `gen_extents.py` gives every wrapper its region's ranges. 22 regions, 202 entries,
+    all labelled.
+- Re-lift: 78 s, 103 files, 7.15M lines, 364 MB (from 48.2M lines / 2.48 GB), 0 failures,
+  104 unimplemented sites besides the exclusion stubs.
+- **M0 exit test passed:** all 107 generated files compile for aarch64-linux-android29
+  (NDK 28.2 clang 19, -O1, FF7Recomp's flags, `portable_guest.h` force-included) with 0 errors:
+  553 s wall on 16 jobs, 262 MB of objects. The slowest files (~5.8 min each, e.g.
+  recomp_0029/0032/0039) are the remaining large bodies.
+- Still to do: 34 large bodies are still lifted separately because their entries split a block at
+  their own address (block lists differ by one split). Grouping by covered address range, with a
+  merged block partition, would fold most of them into the existing regions.
+
+**M1: first boot on the AYN Thor.**
+- APK structure: launcher (main process, libff6recomp.so) plus GameActivity in its own `:game`
+  process.
+  - libff6game.so = the lift + pcrecomp win32hle + `src/host` + `src/hle`.
+  - The log goes to `Android/data/com.ff6recomp/files/logs/game.log`.
+  - Fatal signals and runtime stops end only the game process, with an exit code.
+- Game files: the launcher prefers the app's own folder (`Android/data/com.ff6recomp/files/game`,
+  no permission needed). A folder elsewhere (Games/FF6) needs "All files access", which the user
+  grants from the Play button; granting it over adb was refused by the tool policy.
+- pcrecomp patches added:
+  - 0022: mach_release_all/mach_reacquire for blocking shims, and hle_set_last_error.
+  - 0023: win32hle defines and saves the SSE register file (g_xmm, g_mxcsr). Without it the link
+    failed, and xmm state would have leaked between guest threads.
+  - 0024: lift32 cmpxchg r/m32 and bsr/bsf.
+- First run: FF6.exe mapped at 0x00400000; 332 imports bound, 0 unresolved; 10 data imports
+  given memory (vtables, _fmode, _commode, _acmdln, ...).
+  - The CRT entry ran __security_init_cookie (QueryPerformanceCounter, GetCurrentProcessId,
+    GetCurrentThreadId, GetSystemTimeAsFileTime) and __crtGetShowWindowMode.
+  - Then it stopped at `lock cmpxchg [esi], ecx` (0x00B3CCBE, __native_startup_lock): lift32 had
+    no cmpxchg. Fixed by 0024.
+- run_lift.py now removes stale files at the end instead of all files first, so a re-lift
+  recompiles only what changed.
+
+**M1: boot to SDL_Init, with msvcp120.dll lifted as a second module.**
+- Stops met and fixed, in order:
+  - `_Mtx_init` (std::mutex in a static constructor): `src/hle/ff6_msvcp120.c` (mutexes and
+    condition variables as host objects; the throw helpers stop with their message).
+  - A garbled stub name: hle_resolve_or_stub keeps the name pointer, so dynamic names are
+    strdup'ed.
+  - ISteamUser[1] BLoggedOn, [2] GetSteamID, [6] GetUserDataFolder: `src/hle/ff6_steam.c`.
+    Saves and settings now live in `<game>/userdata`. `src/host/ff6_paths.c` translates
+    Windows paths (backslashes, drive letters, case-insensitive lookup).
+  - `basic_istream` constructor: FF6.exe's inline iostream code reads the library objects'
+    fields, so msvcp120.dll from the game folder is lifted rather than reimplemented.
+- msvcp120.dll (base 0x10000000, 0x71000 bytes):
+  - Its read-only data is merged into .text, so vtables and the CRT initializer tables live
+    there and decode as bogus code. `ff6_seeds.py --all-pointers` seeds every relocated pointer;
+    the case labels among them are excluded.
+  - 5,332 functions, 981 excluded, 18 files.
+  - pcrecomp 0025 adds a second dispatch table; 0026 adds `xadd` (25 `lock xadd` reference
+    counts); 0027 treats `rep ret` as `ret`.
+  - `src/host/ff6_modules.c` maps it, binds its 205 imports, links 47 of FF6.exe's imports to its
+    real exports (functions and data), keeps 14 as FF6 shims (mutexes and condition variables:
+    the DLL builds them on ConcRT; the throw helpers), and runs DllMain.
+  - `src/hle/ff6_msvcr120_ext.c` supplies its start-up: CRT heap, FLS, critical sections, the
+    "C" locale, strings, ctype, _fsopen, std::exception, math.
+- Result: DllMain returns 1. FF6.exe runs its CRT start-up, static constructors, SDL's WinMain and
+  its main (single-instance event, Steam init, user data folder, settings through iostreams), and
+  stops at `SDL_Init` (0x005CB8C0): the M2 boundary.
+
+**M2: display. The title screen renders on the AYN Thor.**
+- Window, context, input: SDL2 2.30.9 built from `external/SDL2`. `GameActivity` is an
+  `SDLActivity`, and SDL's thread calls `SDL_main` in `libff6game.so` (argv: game folder, log).
+  The game's 40 SDL 2.0.4 imports are shims on it (`src/hle/ff6_sdl2.c`):
+  - handles map to small guest values;
+  - SDL_Event is copied as is (same 56-byte layout); the pointer-carrying events are dropped;
+  - the window is forced fullscreen, since otherwise Android's system bar takes 55 px (1920x1025).
+- OpenGL: gl4es (MIT) built static with `NO_LOADER`, hidden symbols, `--exclude-libs`. Its
+  `gl*` names stay inside the library and it reaches GLES2 only through our lookup (libGLESv2,
+  then eglGetProcAddress): `src/gfx/ff6_gl4es.c`. The OPENGL32 shims (FF6.exe 53, ftgl.dll 34,
+  glew's 2 function-pointer variables) call it (`src/hle/ff6_opengl32.c`). It reports
+  "2.1 gl4es wrapper 1.1.7".
+- ftgl.dll (FTGL + FreeType, the text renderer) lifted as a third module: 2,608 functions,
+  5 files, 862 case labels excluded, 0 failures.
+  - It also wants base 0x10000000 (msvcp120.dll's). It is lifted from a copy rebased to
+    0x10100000 (`tools/ff6_rebase.py`, 4,485 relocations), and `ff6_modules.c` maps the user's
+    file there with the same relocations.
+  - Its extra CRT needs: `_setjmp3` (FreeType's validator), `_CIatan2`, `_libm_sse2_*`,
+    `operator new[]`, `__RTDynamicCast`.
+- Stops met and fixed, in order:
+  - `CoInitializeEx`: ole32 (`src/hle/ff6_ole32.c`). CoCreateInstance(XAudio2) answers "class
+    not registered" until M3, and the game's own no-sound path runs.
+  - `ISteamRemoteStorage[10]` (FileExists, interface 012): Steam Cloud is a folder,
+    `userdata/cloud`. The game keeps `userdata/data` (its 147,280-byte save file, header
+    "FINAL FANTASY VI mobile") and `cloud/data` identical. Which call writes the cloud copy is
+    not in the log yet; to look at with saves in M3.
+  - `__RTtypeid`, then `__RTDynamicCast`: walk MSVC's RTTI records in guest memory.
+  - `_libm_sse2_tan_precise` and the rest of the family (sin, cos, acos, pow).
+  - SIGSEGV in ftgl's `memset` thunk: `new[]` returned NULL for a glyph atlas (10,943 glyphs,
+    32 px cells). The guest heap was 256 MB; FF6.exe is not large-address-aware, so on Windows
+    it had 2 GB. The heap is now 1.25 GB at 0x20000000 (MAP_NORESERVE). A failed `new` now
+    stops with "out of guest memory", since MSVC's throws.
+  - After ~35 s of the title sequence: an ICALL to unlifted 0x0041D780. The function sits right
+    after a switch jump table, and a bogus decode of the table bytes ran a 5-byte instruction
+    over its entry, so discovery dropped it although it was seeded. 5 seeds were lost that way
+    (0x41D780, 0x47BC20, 0x4AE110, 0x5A55C0, 0x5B06A0).
+    - `run_lift.py catalog-seeds` adds them to an existing catalog in seconds;
+      `catalog --recover-seeds` does it during discovery.
+    - This is not safe for `--all-pointers` seeds: msvcp120.dll's 616 "dropped" seeds are
+      vtables and data.
+    - Catalog: 19,194 functions.
+- The crash report now includes the top 24 dwords of the guest stack.
+- The Thor's built-in gamepad opens as "Xbox Wireless Controller".
+
+**M0 setup.** pcrecomp @ 35548b8 + FF7Recomp's 21 patches apply cleanly. Seeds: 2,785 code
+addresses referenced from data sections, plus the entry point (pointers stored in `.text`, 7,169,
+are jump tables and `push offset` and are not seeded).

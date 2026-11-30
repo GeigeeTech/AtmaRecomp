@@ -1,0 +1,337 @@
+/*
+ * ff6_sdl2.c - SDL2.dll (2.0.4, 32-bit) for FF6.exe, on the real SDL2 (2.30, external/SDL2) that
+ * owns the Android window, the GLES context and input.
+ *
+ * SDL's C API is __cdecl: RET(x, 0). What changes between the game's 32-bit SDL and ours:
+ *   - Handles (SDL_Window*, SDL_GLContext, SDL_GameController*, SDL_Joystick*) are 64-bit host
+ *     pointers here: the game gets small guest handles (0x6A1xxxxx...) mapped back in hmap.
+ *   - Structures: SDL_Event (56 bytes) has the same layout on both sides for every event the game
+ *     can get, except those carrying pointers (drop, user, syswm, extended text editing), which
+ *     are filtered; SDL_DisplayMode ends with a pointer (20 bytes for the game); SDL_Surface is
+ *     only the window icon here, so the game gets a 32-bit copy of the header and nothing more.
+ *   - Strings SDL returns (SDL_GetError, controller names) are copied into guest memory.
+ *   - The GL context is GLES2 whatever the game asks (its desktop GL 1.x goes through gl4es,
+ *     src/gfx/ff6_gl4es.c); gl4es starts once that context exists.
+ * Calls that can block (event pump: SDL waits there while the app is paused; buffer swap: vsync)
+ * release the machine lock, so other guest threads run meanwhile.
+ *
+ * SDL_malloc'd memory is guest memory (the game frees it with SDL_free, or passes it around as
+ * a guest pointer). Text input (SDL_Start/StopTextInput) would raise Android's on-screen keyboard;
+ * name entry comes with M3, so they do nothing for now.
+ */
+#include <ctype.h>
+#include <string.h>
+#include <SDL.h>
+#include "guest_alloc.h"
+#include "ff6_hle.h"
+#include "ff6_boot.h"
+#include "ff6_gfx.h"
+
+/* ---- handles -------------------------------------------------------------------------------- */
+enum { H_WINDOW, H_CONTEXT, H_PAD, H_JOY, H_KINDS };
+#define H_SLOTS 64
+static void *g_hmap[H_KINDS][H_SLOTS];
+
+static uint32_t h_put(int kind, void *p) {
+    if (!p) return 0;
+    int free_slot = -1;
+    for (int i = 0; i < H_SLOTS; i++) {
+        if (g_hmap[kind][i] == p) return 0x6A000000u | ((uint32_t)(kind + 1) << 20) | ((uint32_t)(i + 1) << 4);
+        if (!g_hmap[kind][i] && free_slot < 0) free_slot = i;
+    }
+    if (free_slot < 0) { ff6_log("STOP: SDL handle table %d is full", kind); ff6_exit(98); }
+    g_hmap[kind][free_slot] = p;
+    return 0x6A000000u | ((uint32_t)(kind + 1) << 20) | ((uint32_t)(free_slot + 1) << 4);
+}
+static void *h_get(int kind, uint32_t h) {
+    if (!h) return NULL;
+    uint32_t k = ((h >> 20) & 0xF) - 1, i = ((h >> 4) & 0xFFFF) - 1;
+    if ((h & 0xFF000000u) != 0x6A000000u || k != (uint32_t)kind || i >= H_SLOTS) {
+        ff6_log("STOP: bad SDL handle 0x%08X (expected kind %d)", h, kind);
+        ff6_exit(98);
+    }
+    return g_hmap[kind][i];
+}
+static void h_del(int kind, uint32_t h) {
+    uint32_t i = ((h >> 4) & 0xFFFF) - 1;
+    if (h && i < H_SLOTS) g_hmap[kind][i] = NULL;
+}
+
+/* A guest copy of a host string, in a small ring (names are read right away). */
+static uint32_t guest_str(const char *s) {
+    static char *ring[8];
+    static int next;
+    if (!s) return 0;
+    if (!ring[0]) for (int i = 0; i < 8; i++) ring[i] = guest_malloc(256);
+    char *g = ring[next++ & 7];
+    snprintf(g, 256, "%s", s);
+    return GVA(g);
+}
+
+static SDL_Window *g_window;            /* the game's one window: gl4es's default framebuffer */
+
+static void fb_size(int *w, int *h) { if (g_window) SDL_GL_GetDrawableSize(g_window, w, h); }
+
+/* ---- start-up (M1) -------------------------------------------------------------------------- */
+static void s_SetMainReady(void) { SDL_SetMainReady(); RET(0, 0); }
+static void s_malloc(void)       { RETP(guest_malloc(A32(0) ? A32(0) : 1), 0); }
+static void s_free(void)         { if (A32(0)) guest_free(GPTR(A32(0))); RET(0, 0); }
+static void s_isspace(void)      { RET(isspace((int)(A32(0) & 0xFF)) != 0, 0); }
+static void s_wcslen(void) {                                  /* Windows wchar_t: 16-bit */
+    const uint16_t *w = GPTR(A32(0));
+    uint32_t n = 0;
+    while (w[n]) n++;
+    RET(n, 0);
+}
+
+/* SDL_iconv_string(tocode, fromcode, inbuf, inbytesleft): UTF-16LE (or UCS-2) -> UTF-8 is the
+ * one conversion SDL's WinMain needs; anything else stops with the pair named. */
+static void s_iconv_string(void) {
+    const char *to = (const char *)GPTR(A32(0)), *from = (const char *)GPTR(A32(1));
+    if (strcasecmp(to, "UTF-8") || (strcasecmp(from, "UTF-16LE") && strcasecmp(from, "UCS-2") && strcasecmp(from, "UTF-16"))) {
+        ff6_log("STOP: SDL_iconv_string from %s to %s is not implemented", from, to);
+        ff6_exit(98);
+    }
+    const uint16_t *w = GPTR(A32(2));
+    uint32_t n = A32(3) / 2;
+    char *out = guest_malloc(n * 3 + 1), *o = out;
+    for (uint32_t i = 0; i < n && w[i]; i++) {
+        uint32_t c = w[i];
+        if (c >= 0xD800 && c < 0xDC00 && i + 1 < n && w[i + 1] >= 0xDC00 && w[i + 1] < 0xE000)
+            c = 0x10000u + ((c - 0xD800u) << 10) + (w[++i] - 0xDC00u);
+        if (c < 0x80) *o++ = (char)c;
+        else if (c < 0x800) { *o++ = (char)(0xC0 | (c >> 6)); *o++ = (char)(0x80 | (c & 0x3F)); }
+        else if (c < 0x10000) { *o++ = (char)(0xE0 | (c >> 12)); *o++ = (char)(0x80 | ((c >> 6) & 0x3F)); *o++ = (char)(0x80 | (c & 0x3F)); }
+        else { *o++ = (char)(0xF0 | (c >> 18)); *o++ = (char)(0x80 | ((c >> 12) & 0x3F)); *o++ = (char)(0x80 | ((c >> 6) & 0x3F)); *o++ = (char)(0x80 | (c & 0x3F)); }
+    }
+    *o = 0;
+    RETP(out, 0);
+}
+
+static void s_ShowSimpleMessageBox(void) {                    /* (flags, title, message, window) */
+    ff6_log("MESSAGE BOX: %s: %s", A32(1) ? (const char *)GPTR(A32(1)) : "",
+            A32(2) ? (const char *)GPTR(A32(2)) : "");
+    RET(0, 0);
+}
+
+/* ---- init ----------------------------------------------------------------------------------- */
+static void s_Init(void) {
+    uint32_t flags = A32(0);
+    int rc = SDL_Init(flags);
+    ff6_log("SDL_Init(0x%X) = %d%s%s", flags, rc, rc ? ": " : "", rc ? SDL_GetError() : "");
+    RET((uint32_t)rc, 0);
+}
+static void s_InitSubSystem(void) { RET((uint32_t)SDL_InitSubSystem(A32(0)), 0); }
+static void s_WasInit(void)       { RET(SDL_WasInit(A32(0)), 0); }
+static void s_Quit(void)          { SDL_Quit(); RET(0, 0); }
+static void s_GetError(void) {
+    static char *buf;
+    if (!buf) buf = guest_malloc(512);
+    snprintf(buf, 512, "%s", SDL_GetError());
+    RETP(buf, 0);
+}
+
+/* ---- displays and the window ---------------------------------------------------------------- */
+static void s_GetNumVideoDisplays(void) { RET((uint32_t)SDL_GetNumVideoDisplays(), 0); }
+static void s_GetCurrentDisplayMode(void) {                   /* (index, SDL_DisplayMode *) */
+    SDL_DisplayMode m;
+    int rc = SDL_GetCurrentDisplayMode((int)A32(0), &m);
+    uint32_t *g = GPTR(A32(1));
+    if (rc == 0) {
+        g[0] = m.format; g[1] = (uint32_t)m.w; g[2] = (uint32_t)m.h; g[3] = (uint32_t)m.refresh_rate; g[4] = 0;
+        ff6_log("display %d: %dx%d @ %d Hz", (int)A32(0), m.w, m.h, m.refresh_rate);
+    }
+    RET((uint32_t)rc, 0);
+}
+
+static void s_CreateWindow(void) {                            /* (title, x, y, w, h, flags) */
+    const char *title = A32(0) ? (const char *)GPTR(A32(0)) : "";
+    uint32_t flags = A32(5);
+    /* gl4es draws with GLES2 */
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+    /* fullscreen: Android's immersive mode, so the system bars do not take part of the screen */
+    SDL_Window *w = SDL_CreateWindow(title, (int)A32(1), (int)A32(2), (int)A32(3), (int)A32(4),
+                                     flags | SDL_WINDOW_OPENGL | SDL_WINDOW_FULLSCREEN);
+    if (!w) {
+        ff6_log("SDL_CreateWindow(%s, %dx%d, 0x%X) failed: %s", title, (int)A32(3), (int)A32(4), flags, SDL_GetError());
+        RET(0, 0);
+        return;
+    }
+    int ww, wh;
+    SDL_GetWindowSize(w, &ww, &wh);
+    ff6_log("SDL_CreateWindow(\"%s\", %dx%d asked, flags 0x%X): %dx%d", title, (int)A32(3), (int)A32(4), flags, ww, wh);
+    if (!g_window) g_window = w;
+    RET(h_put(H_WINDOW, w), 0);
+}
+static void s_DestroyWindow(void) {
+    SDL_Window *w = h_get(H_WINDOW, A32(0));
+    if (w == g_window) g_window = NULL;
+    SDL_DestroyWindow(w);
+    h_del(H_WINDOW, A32(0));
+    RET(0, 0);
+}
+static void s_GetWindowFlags(void) { RET(SDL_GetWindowFlags(h_get(H_WINDOW, A32(0))), 0); }
+static void s_GetWindowSize(void) {                           /* (window, int *w, int *h) */
+    int w = 0, h = 0;
+    SDL_GetWindowSize(h_get(H_WINDOW, A32(0)), &w, &h);
+    if (A32(1)) *(int32_t *)GPTR(A32(1)) = w;
+    if (A32(2)) *(int32_t *)GPTR(A32(2)) = h;
+    RET(0, 0);
+}
+/* The Android window is the whole screen: size, fullscreen and raise requests change nothing. */
+static void s_SetWindowSize(void)       { RET(0, 0); }
+static void s_SetWindowFullscreen(void) { RET(0, 0); }
+static void s_RaiseWindow(void)         { RET(0, 0); }
+static void s_SetWindowIcon(void)       { RET(0, 0); }
+
+/* SDL_CreateRGBSurfaceFrom(pixels, w, h, depth, pitch, R, G, B, A masks): only the window icon.
+ * The game gets a 32-bit SDL_Surface header (flags, format, w, h, pitch, pixels, ..., refcount). */
+static void s_CreateRGBSurfaceFrom(void) {
+    uint32_t *s = guest_calloc(1, 64);
+    s[0] = 0x00000001u;                                       /* SDL_PREALLOC */
+    s[2] = A32(1); s[3] = A32(2); s[4] = A32(4); s[5] = A32(0);
+    s[14] = 1;
+    RETP(s, 0);
+}
+static void s_FreeSurface(void) { if (A32(0)) guest_free(GPTR(A32(0))); RET(0, 0); }
+
+/* ---- GL ------------------------------------------------------------------------------------- */
+static void s_GL_SetAttribute(void) {                         /* (attr, value) */
+    int attr = (int)A32(0), value = (int)A32(1);
+    switch (attr) {
+        case SDL_GL_CONTEXT_MAJOR_VERSION: case SDL_GL_CONTEXT_MINOR_VERSION:
+        case SDL_GL_CONTEXT_EGL: case SDL_GL_CONTEXT_FLAGS: case SDL_GL_CONTEXT_PROFILE_MASK:
+            ff6_log("SDL_GL_SetAttribute(%d, %d): kept GLES2 (gl4es)", attr, value);
+            RET(0, 0);
+            return;
+    }
+    RET((uint32_t)SDL_GL_SetAttribute((SDL_GLattr)attr, value), 0);
+}
+static void s_GL_CreateContext(void) {
+    SDL_Window *w = h_get(H_WINDOW, A32(0));
+    SDL_GLContext c = SDL_GL_CreateContext(w);
+    if (!c) { ff6_log("SDL_GL_CreateContext failed: %s", SDL_GetError()); RET(0, 0); return; }
+    SDL_GL_MakeCurrent(w, c);
+    int dw = 0, dh = 0;
+    SDL_GL_GetDrawableSize(w, &dw, &dh);
+    if (ff6_gl_init(fb_size) != 0) {
+        ff6_log("STOP: could not load GLES for gl4es");
+        ff6_exit(98);
+    }
+    ff6_log("GLES context created, drawable %dx%d; gl4es started", dw, dh);
+    RET(h_put(H_CONTEXT, c), 0);
+}
+static void s_GL_DeleteContext(void) {
+    SDL_GL_DeleteContext(h_get(H_CONTEXT, A32(0)));
+    h_del(H_CONTEXT, A32(0));
+    RET(0, 0);
+}
+static void s_GL_SetSwapInterval(void) { RET((uint32_t)SDL_GL_SetSwapInterval((int)A32(0)), 0); }
+static void s_GL_SwapWindow(void) {
+    static uint32_t frames;
+    SDL_Window *w = h_get(H_WINDOW, A32(0));
+    ff6_gl_pre_swap();
+    int d = mach_release_all();
+    SDL_GL_SwapWindow(w);
+    mach_reacquire(d);
+    if (++frames == 1) ff6_log("first frame presented");
+    else if ((frames & 1023) == 0) ff6_log("%u frames presented", frames);
+    RET(0, 0);
+}
+
+/* ---- events --------------------------------------------------------------------------------- */
+/* Events whose structures hold pointers, or that 2.0.4 did not have and that carry them. */
+static int keep_event(SDL_Event *e) {
+    switch (e->type) {
+        case SDL_DROPFILE: case SDL_DROPTEXT:
+            SDL_free(e->drop.file);
+            return 0;
+        case SDL_DROPBEGIN: case SDL_DROPCOMPLETE: case SDL_SYSWMEVENT:
+            return 0;
+        case SDL_TEXTEDITING_EXT:
+            SDL_free(e->editExt.text);
+            return 0;
+    }
+    return e->type < SDL_USEREVENT;
+}
+static void s_PollEvent(void) {                               /* (SDL_Event *) */
+    SDL_Event e;
+    int d = mach_release_all();
+    int got;
+    if (!A32(0)) got = SDL_PollEvent(NULL);
+    else while ((got = SDL_PollEvent(&e)) && !keep_event(&e)) {}
+    mach_reacquire(d);
+    if (got && A32(0)) memcpy(GPTR(A32(0)), &e, 56);
+    RET((uint32_t)got, 0);
+}
+static void s_StartTextInput(void) { RET(0, 0); }
+static void s_StopTextInput(void)  { RET(0, 0); }
+
+/* ---- controllers ---------------------------------------------------------------------------- */
+static void s_IsGameController(void) { RET(SDL_IsGameController((int)A32(0)), 0); }
+static void s_GameControllerOpen(void) {
+    SDL_GameController *c = SDL_GameControllerOpen((int)A32(0));
+    if (c) ff6_log("controller %d opened: %s", (int)A32(0), SDL_GameControllerName(c));
+    RET(h_put(H_PAD, c), 0);
+}
+static void s_GameControllerClose(void) {
+    SDL_GameControllerClose(h_get(H_PAD, A32(0)));
+    h_del(H_PAD, A32(0));
+    RET(0, 0);
+}
+static void s_GameControllerGetAxis(void) {
+    int v = SDL_GameControllerGetAxis(h_get(H_PAD, A32(0)), (SDL_GameControllerAxis)(int)A32(1));
+    RET((uint32_t)(int32_t)v, 0);
+}
+static void s_GameControllerGetJoystick(void) {
+    RET(h_put(H_JOY, SDL_GameControllerGetJoystick(h_get(H_PAD, A32(0)))), 0);
+}
+static void s_GameControllerName(void)        { RET(guest_str(SDL_GameControllerName(h_get(H_PAD, A32(0)))), 0); }
+static void s_GameControllerNameForIndex(void) { RET(guest_str(SDL_GameControllerNameForIndex((int)A32(0))), 0); }
+static void s_JoystickInstanceID(void) { RET((uint32_t)SDL_JoystickInstanceID(h_get(H_JOY, A32(0))), 0); }
+
+const win32hle_shim ff6_sdl2[] = {
+    { "SDL_SetMainReady",         s_SetMainReady },
+    { "SDL_malloc",               s_malloc },
+    { "SDL_free",                 s_free },
+    { "SDL_isspace",              s_isspace },
+    { "SDL_wcslen",               s_wcslen },
+    { "SDL_iconv_string",         s_iconv_string },
+    { "SDL_ShowSimpleMessageBox", s_ShowSimpleMessageBox },
+    { "SDL_Init",                 s_Init },
+    { "SDL_InitSubSystem",        s_InitSubSystem },
+    { "SDL_WasInit",              s_WasInit },
+    { "SDL_Quit",                 s_Quit },
+    { "SDL_GetError",             s_GetError },
+    { "SDL_GetNumVideoDisplays",  s_GetNumVideoDisplays },
+    { "SDL_GetCurrentDisplayMode", s_GetCurrentDisplayMode },
+    { "SDL_CreateWindow",         s_CreateWindow },
+    { "SDL_DestroyWindow",        s_DestroyWindow },
+    { "SDL_GetWindowFlags",       s_GetWindowFlags },
+    { "SDL_GetWindowSize",        s_GetWindowSize },
+    { "SDL_SetWindowSize",        s_SetWindowSize },
+    { "SDL_SetWindowFullscreen",  s_SetWindowFullscreen },
+    { "SDL_RaiseWindow",          s_RaiseWindow },
+    { "SDL_SetWindowIcon",        s_SetWindowIcon },
+    { "SDL_CreateRGBSurfaceFrom", s_CreateRGBSurfaceFrom },
+    { "SDL_FreeSurface",          s_FreeSurface },
+    { "SDL_GL_SetAttribute",      s_GL_SetAttribute },
+    { "SDL_GL_CreateContext",     s_GL_CreateContext },
+    { "SDL_GL_DeleteContext",     s_GL_DeleteContext },
+    { "SDL_GL_SetSwapInterval",   s_GL_SetSwapInterval },
+    { "SDL_GL_SwapWindow",        s_GL_SwapWindow },
+    { "SDL_PollEvent",            s_PollEvent },
+    { "SDL_StartTextInput",       s_StartTextInput },
+    { "SDL_StopTextInput",        s_StopTextInput },
+    { "SDL_IsGameController",     s_IsGameController },
+    { "SDL_GameControllerOpen",   s_GameControllerOpen },
+    { "SDL_GameControllerClose",  s_GameControllerClose },
+    { "SDL_GameControllerGetAxis", s_GameControllerGetAxis },
+    { "SDL_GameControllerGetJoystick", s_GameControllerGetJoystick },
+    { "SDL_GameControllerName",   s_GameControllerName },
+    { "SDL_GameControllerNameForIndex", s_GameControllerNameForIndex },
+    { "SDL_JoystickInstanceID",   s_JoystickInstanceID },
+    { 0, 0 }
+};

@@ -1,0 +1,45 @@
+From: FF6Recomp
+Subject: [PATCH 24] lift32: cmpxchg r/m32, r32 and bsr/bsf r32, r/m32
+
+FF6.exe's CRT start-up stopped at 'lock cmpxchg dword ptr [esi], ecx' (__native_startup_lock):
+lift32 strips the lock prefix but had no cmpxchg. Flags as cmp eax, dst; equal -> dst = src,
+else eax = dst; exact under the machine lock. bsr/bsf: one site in FF6.exe; zero source ->
+ZF set, destination unchanged.
+---
+diff --git a/tools/lift/lift32.py b/tools/lift/lift32.py
+index 009dc6e..1fc152f 100644
+--- a/tools/lift/lift32.py
++++ b/tools/lift/lift32.py
+@@ -823,6 +823,32 @@ class Lifter:
+                 lines.append(f"  {self._fmt_write(ops[0], b)};")
+                 lines.append(f"  {self._fmt_write(ops[1], '_tmp')}; }}")
+ 
++        elif m == 'cmpxchg' and len(ops) == 2 and op_bits(ops[0]) == 32:
++            # CMPXCHG r/m32, r32: flags as `cmp eax, dst`; equal -> dst = src, otherwise
++            # eax = dst. The lock prefix (stripped above) is exact under the machine lock.
++            # MSVC's CRT start-up takes __native_startup_lock with it
++            # (InterlockedCompareExchange inlined); FF6.exe stopped there first.
++            d = self._fmt_read(ops[0])
++            s = self._fmt_read(ops[1])
++            lines.append(f"{{ uint32_t _cx = {d}; {comment}")
++            lines.append("  " + self._flag_capture('eax', '_cx', 32))
++            lines.append("  _cf = (uint32_t)CMP_B(_flag_a, _flag_b);")
++            lines.append(f"  if (eax == _cx) {{ {self._fmt_write(ops[0], s)}; }} else {{ eax = _cx; }} }}")
++            self._flag_state = ('cmp', "_flag_a, _flag_b")
++            self._flag_seq += 1
++
++        elif m in ('bsr', 'bsf') and len(ops) == 2 and op_bits(ops[0]) == 32:
++            # BSR/BSF r32, r/m32: index of the highest/lowest set bit. A zero source sets ZF
++            # and leaves the destination unchanged (what Intel CPUs do); ZF is test-like.
++            sv = self._fmt_read(ops[1])
++            fn = '31 - __builtin_clz' if m == 'bsr' else '__builtin_ctz'
++            lines.append(f"{{ uint32_t _bs = {sv}; {comment}")
++            lines.append("  " + self._flag_capture('_bs', '_bs', 32))
++            lines.append("  _cf = 0;")
++            lines.append(f"  if (_bs) {{ {self._fmt_write(ops[0], f'(uint32_t)({fn}(_bs))')}; }} }}")
++            self._flag_state = ('test', "_flag_a, _flag_b")
++            self._flag_seq += 1
++
+         elif m == 'bswap':
+             if len(ops) == 1:
+                 r = self._fmt_read(ops[0])

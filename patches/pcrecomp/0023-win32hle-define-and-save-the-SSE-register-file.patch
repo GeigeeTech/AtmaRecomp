@@ -1,0 +1,55 @@
+From: FF6Recomp
+Subject: [PATCH 23] win32hle: define g_xmm/g_mxcsr and save them per guest thread
+
+lift32's SSE/SSE2 emitter (patch 0002) uses g_xmm and g_mxcsr; native32 defines and saves them
+(patch 0011), win32hle's host did neither, so an SSE-using title (FF6.exe) failed to link, and
+two guest threads would have shared xmm state across a machine-lock switch.
+---
+diff --git a/runtime/win32hle/host_lite.c b/runtime/win32hle/host_lite.c
+index 64629b5..1db41d0 100644
+--- a/runtime/win32hle/host_lite.c
++++ b/runtime/win32hle/host_lite.c
+@@ -21,6 +21,7 @@
+ #include <pthread.h>
+ #include "guest_alloc.h"
+ #include "win32hle.h"
++#include "recomp_simd.h"
+ 
+ /* ------------------------------------------------------------ register file
+  * recomp_types.h declares these extern; exactly one translation unit defines
+@@ -55,12 +56,19 @@ void hle_fatal(const char *fmt, ...) {
+  * into the guest nests the claim. */
+ static pthread_mutex_t g_mach = PTHREAD_RECURSIVE_MUTEX_INITIALIZER_NP;
+ 
++/* The SSE register file (lift32's simd32 emitter, patch 0002): defined here as native32 does
++ * (patch 0011), and saved per guest thread with the rest of the machine state. */
++V128      g_xmm[8];
++uint32_t  g_mxcsr = 0x1F80;
++
+ typedef struct {
+     uint32_t eax, ecx, edx, esp, ebx, esi, edi, ebp, fs, cur;
+     double   st[8];
+     int      fp_top;
+     uint16_t fpu_cw;
+     uint64_t mm[8];
++    V128     xmm[8];
++    uint32_t mxcsr;
+ } regs_t;
+ 
+ static void regs_save(regs_t *r) {
+@@ -69,6 +77,7 @@ static void regs_save(regs_t *r) {
+     r->fs=g_fs_base; r->cur=g_cur_func;
+     memcpy(r->st, g_st, sizeof g_st); r->fp_top=g_fp_top; r->fpu_cw=g_fpu_cw;
+     memcpy(r->mm, g_mm, sizeof g_mm);
++    memcpy(r->xmm, g_xmm, sizeof g_xmm); r->mxcsr = g_mxcsr;
+ }
+ static void regs_load(const regs_t *r) {
+     g_eax=r->eax; g_ecx=r->ecx; g_edx=r->edx; g_esp=r->esp;
+@@ -76,6 +85,7 @@ static void regs_load(const regs_t *r) {
+     g_fs_base=r->fs; g_cur_func=r->cur;
+     memcpy(g_st, r->st, sizeof g_st); g_fp_top=r->fp_top; g_fpu_cw=r->fpu_cw;
+     memcpy(g_mm, r->mm, sizeof g_mm);
++    memcpy(g_xmm, r->xmm, sizeof g_xmm); g_mxcsr = r->mxcsr;
+ }
+ 
+ /* A guest thread's stack and simulated TIB. Lifted code reads fs:[n] as

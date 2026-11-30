@@ -1,0 +1,594 @@
+#!/usr/bin/env python3
+"""FF6Recomp lift driver (pcrecomp lift32, global-register model).
+
+Copied from FF7Recomp tools/run_lift.py (bhuiyah/ff7-recomp-android, GPL-3.0), which adapted
+nfsu2-recompiled scripts/run_lift.py (MIT). FF6 changes: table names (ff6_*); manifests here are
+patch manifests for Atma Weapon's .dif/.ips code patches to ff6.exe (same format as FFNx's).
+
+Adapted from codepdbh/nfsu2-recompiled scripts/run_lift.py (MIT License).
+
+  run_lift.py catalog  <analysis.exe> <seeds.json> <catalog.json> [--recover-seeds]
+      Recursive descent (pcrecomp disasm32) to a catalog that keeps every
+      function's BASIC BLOCK ranges, so lifting can re-decode without paying
+      for the whole discovery again (it takes ~12 minutes on SPEED2.EXE).
+
+  run_lift.py catalog-seeds  <analysis.exe> <seeds.json> <catalog.json>
+      Add the seeds an existing catalog dropped (a function right after a jump table, hidden
+      by a bogus decode of the table), in place: seconds instead of a whole rediscovery.
+      --recover-seeds does the same within `catalog`. Data-section seeds only (FF6.exe), not
+      ff6_seeds.py --all-pointers ones (see missing_seed_functions).
+
+  run_lift.py lift  <analysis.exe> <catalog.json> <outdir> [--split N] [--names names.json] [--prefix P]
+                    [--manifests a.json,b.json]   FFNx patch manifests (see manifest_patches)
+      Lift every catalogued function with lift32.Lifter and write:
+        recomp_NNNN.c          the functions, N per file
+        recomp_funcs.h         declarations
+        recomp_dispatch.c      sorted VA -> function table (binary search)
+        recomp_imports.c       IAT slot VA -> "dll!name" (for crash trails)
+        recomp_variants.c      patched-code variants lifted (checked by ff6_patches (src/host))
+        recomp_extents.c       guest ranges each function's body covers (tools/gen_extents.py)
+        lift_stats.json        counts for docs/LIFT_REPORT.md
+      --chunk-bytes B  end a file once its C reaches B bytes (default 3000000; with only
+                       --split given, every N functions instead):
+                       even files, so parallel compiles finish together
+      --shard I/N      lift every Nth function from the I-th (several processes at once, the
+                       on-device build): files recomp_I###.c, written whole (temp + rename) so
+                       a compile can start on each as it appears; shard 0 writes the tables
+                       (recomp_funcs.h first); recomp_extents.c is left to gen_extents.py
+      --resume         with --shard: go on after the last file this shard wrote (its
+                       recomp_I.progress), so an interrupted on-device build (the app paused or
+                       stopped by the system, GitHub #53) does not lift from the start again.
+                       The files are the same as an uninterrupted lift's; only lift_stats.json
+                       then counts just the functions lifted in this run.
+      --prefix P names a second module's output (P + every file and table
+      above, e.g. server_recomp_dispatch_table for server.dll) so it links
+      next to SPEED2.EXE's.
+
+Everything written here is derived from the game binary and is gitignored.
+"""
+import contextlib, gzip, json, os, re, sys, time, collections
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PCRECOMP = os.environ.get("PCRECOMP", os.path.normpath(os.path.join(HERE, "..", "external", "pcrecomp")))
+for sub in ("pe", "disasm", "lift"):
+    sys.path.insert(0, os.path.join(PCRECOMP, "tools", sub))
+sys.path.insert(0, HERE)        # gen_extents (run as `python -I`, the script dir is not on sys.path)
+
+from capstone import Cs, CS_ARCH_X86, CS_MODE_32  # noqa: E402
+from pe_analyze import analyze_pe, build_iat_map   # noqa: E402
+import disasm32                                     # noqa: E402
+from disasm32 import Disassembler, Function, BasicBlock, Instruction  # noqa: E402
+
+
+def cmd_catalog(exe, seeds_path, out, recover_seeds=False):
+    info = analyze_pe(exe)
+    iat = build_iat_map(info)
+    data = open(exe, "rb").read()
+    seeds = {info.image_base + info.entry_point_rva}
+    for e in json.load(open(seeds_path)):
+        a = e.get("address") if isinstance(e, dict) else e
+        seeds.add(int(a, 0) if isinstance(a, str) else a)
+    dis = Disassembler(data, info.image_base, info.sections)
+    t = time.time()
+    funcs = dis.find_functions(info.code_start, info.code_end, iat, seeds=seeds,
+                               release_operands=True)
+    print(f"[*] {len(funcs)} functions in {time.time() - t:.0f}s")
+    if recover_seeds:
+        for f in missing_seed_functions(dis, iat, info, seeds, funcs):
+            funcs[f.address] = f
+    doc = {"exe": os.path.basename(exe), "image_base": info.image_base,
+           "code_start": info.code_start, "code_end": info.code_end,
+           "functions": [catalog_entry(f) for f in sorted(funcs.values(), key=lambda f: f.address)]}
+    json.dump(doc, open(out, "w"))
+    print(f"[*] wrote {out}")
+
+
+def catalog_entry(f):
+    return {
+        "address": f.address, "end": f.end, "size": f.size,
+        "entry_kind": f.entry_kind, "is_thunk": f.is_thunk,
+        "jump_targets": sorted(f.jump_targets),
+        "calls_to": sorted(f.calls_to),
+        "blocks": [[b.start, b.end, sorted(set(b.successors)), int(b.is_exit)]
+                   for b in sorted(f.blocks.values(), key=lambda b: b.start)],
+    }
+
+
+def missing_seed_functions(dis, iat, info, seeds, have):
+    """Seeds (code pointers held in data: vtables, callback tables) that discovery dropped.
+
+    A function placed right after a switch jump table can lose its entry: a bogus decode of the
+    table bytes (an earlier candidate) runs an instruction over the real entry, which is then
+    'inside an instruction' and never decoded on its own (FF6.exe: 0x0041D780, reached through
+    a callback table, stopped the game as an ICALL to an unlifted VA). A seed is strong evidence,
+    so each missing one is decoded as its own function, entry kind 'seed'.
+
+    Only for seeds that are all code pointers held in data sections (FF6.exe). With
+    ff6_seeds.py --all-pointers (msvcp120.dll) many seeds are vtables and other data merged
+    into .text, which discovery rightly rejects: do not recover those."""
+    out = []
+    for a in sorted(seeds):
+        if a in have or not (info.code_start <= a < info.code_end):
+            continue
+        f = dis.disassemble_function(a, iat)
+        if f and f.blocks:
+            f.entry_kind = "seed"
+            out.append(f)
+    print(f"[*] {len(out)} seeds dropped by discovery added as functions: "
+          + " ".join(f"0x{f.address:08X}" for f in out[:16]) + (" ..." if len(out) > 16 else ""))
+    return out
+
+
+def cmd_catalog_seeds(exe, seeds_path, catalog):
+    """Add the seeds an existing catalog is missing (see missing_seed_functions), in place,
+    without repeating the whole discovery."""
+    info = analyze_pe(exe)
+    iat = build_iat_map(info)
+    data = open(exe, "rb").read()
+    doc = json.load(open(catalog))
+    seeds = {info.image_base + info.entry_point_rva}
+    for e in json.load(open(seeds_path)):
+        a = e.get("address") if isinstance(e, dict) else e
+        seeds.add(int(a, 0) if isinstance(a, str) else a)
+    have = {fd["address"] for fd in doc["functions"]}
+    dis = Disassembler(data, info.image_base, info.sections)
+    add = missing_seed_functions(dis, iat, info, seeds, have)
+    doc["functions"] = sorted(doc["functions"] + [catalog_entry(f) for f in add],
+                              key=lambda fd: fd["address"])
+    json.dump(doc, open(catalog, "w"))
+    print(f"[*] {catalog}: {len(doc['functions'])} functions")
+
+
+def rebuild(md, img, base, fd):
+    """A disasm32.Function with full capstone operands, from a catalog entry."""
+    f = Function(address=fd["address"], end=fd["end"], size=fd["size"],
+                 name=f"sub_{fd['address']:08X}", is_thunk=fd["is_thunk"],
+                 entry_kind=fd["entry_kind"])
+    f.jump_targets = set(fd["jump_targets"])
+    f.calls_to = set(fd["calls_to"])
+    for s, e, succ, ex in fd["blocks"]:
+        b = BasicBlock(start=s, end=e, successors=list(succ), is_exit=bool(ex))
+        for ins in md.disasm(img[s - base:e - base], s):
+            b.instructions.append(Instruction(ins.address, ins.size, ins.mnemonic,
+                                              ins.op_str, bytes(ins.bytes),
+                                              list(ins.operands)))
+        f.blocks[s] = b
+    return f
+
+
+def read_va_list(path):
+    out = {}
+    if path and os.path.exists(path):
+        for line in open(path):
+            line = line.split("#", 1)[0].strip()
+            if line:
+                parts = line.split(None, 1)
+                out[int(parts[0], 16)] = parts[1] if len(parts) > 1 else ""
+    return out
+
+
+DWORD_VALUE_KINDS = {"patch_code_uint", "patch_code_dword", "patch_code_int"}
+
+
+def manifest_patches(manifest_paths, img, base, md, fds):
+    """FFNx's code patches (src/ffnx_port/patch_recomp.cpp manifests, one per FFNx config)
+    -> (patch_sites, code_variants) for lift32.Lifter.
+
+    dword value writes become patch_sites: the instruction reads that operand from memory,
+    so whatever FFNx writes at run time takes effect. Every other write (opcodes, NOPs,
+    copied instruction sequences, a call written over a non-call) becomes a variant: the
+    patched instructions, lifted next to the original ones and chosen at run time by
+    comparing the bytes in memory (dword values masked out)."""
+    patch_sites, variants = set(), {}
+    if not manifest_paths:
+        return patch_sites, variants
+    # Original instruction boundaries of every catalogued function.
+    starts, ends = set(), set()
+    for fd in fds:
+        for s, e, _succ, _ex in fd["blocks"]:
+            for ins in md.disasm(img[s - base:e - base], s):
+                starts.add(ins.address)
+                ends.add(ins.address + ins.size)
+    sorted_starts = sorted(starts)
+    import bisect
+
+    def insn_start_containing(a):
+        i = bisect.bisect_right(sorted_starts, a) - 1
+        return sorted_starts[i] if i >= 0 else None
+
+    def decode_one(buf_get, a):
+        chunk = bytes(buf_get(a + k) for k in range(16))
+        for ins in md.disasm(chunk, a):
+            return ins
+        return None
+
+    def add_regions(overlay, struct, dyn):
+        orig = lambda a: img[a - base]
+        patched = lambda a: overlay.get(a, img[a - base])
+        todo = sorted(struct)
+        done = set()
+        for a in todo:
+            if a in done:
+                continue
+            s = insn_start_containing(a)
+            if s is None:
+                print(f"[!] patch at 0x{a:08X}: not inside lifted code, skipped")
+                continue
+            hi = a                                   # last patched byte the region must cover
+            po = pp = s
+            ok = True
+            while not (po == pp and po > hi):
+                if po <= pp:
+                    i = decode_one(orig, po)
+                    if not i: ok = False; break
+                    po += i.size
+                else:
+                    i = decode_one(patched, pp)
+                    if not i: ok = False; break
+                    pp += i.size
+                # patched bytes further on within the region extend it
+                hi = max([hi] + [b for b in struct if s <= b < max(po, pp)])
+                if max(po, pp) - s > 256:
+                    ok = False; break
+            if not ok:
+                print(f"[!] patch at 0x{a:08X}: original and patched code do not resynchronise, skipped")
+                continue
+            e = po
+            done.update(b for b in struct if s <= b < e)
+            if e not in starts and e not in ends:
+                print(f"[!] patch region 0x{s:08X}-0x{e:08X} does not end on an instruction, skipped")
+                continue
+            pbytes = bytes(patched(x) for x in range(s, e))
+            mask = bytes(0 if x in dyn else 0xFF for x in range(s, e))
+            insns = [Instruction(i.address, i.size, i.mnemonic, i.op_str, bytes(i.bytes), list(i.operands))
+                     for i in md.disasm(pbytes, s)]
+            v = {"end": e, "insns": insns, "bytes": pbytes, "mask": mask}
+            lst = variants.setdefault(s, [])
+            if not any(x["bytes"] == pbytes and x["mask"] == mask and x["end"] == e for x in lst):
+                lst.append(v)
+
+    for path in manifest_paths:
+        m = json.load(open(path))
+        overlay, dyn, struct = {}, set(), set()
+        for w in m.get("code_writes", []):
+            off = int(w["offset"], 16)
+            data = bytes.fromhex(w["bytes"])
+            for k, b in enumerate(data):
+                overlay[off + k] = b
+            if w["kind"] in DWORD_VALUE_KINDS and len(data) == 4:
+                patch_sites.add(off)
+                dyn.update(range(off, off + 4))
+            elif w["kind"] == "replace_call_function" and len(data) == 5:
+                struct.add(off)                      # the E8; its rel32 is the hook's business
+                dyn.update(range(off + 1, off + 5))
+            else:
+                struct.update(range(off, off + len(data)))
+        add_regions(overlay, struct, dyn)
+        # Per-frame stepped values (patch_recomp.cpp step_fraction / step_alternate): each
+        # value a site can hold, lifted as the manifest's patched code plus that one write.
+        for cv in m.get("code_variants", []):
+            off = int(cv["offset"], 16)
+            data = bytes.fromhex(cv["bytes"])
+            ov = dict(overlay)
+            for k, b in enumerate(data):
+                ov[off + k] = b
+            add_regions(ov, set(range(off, off + len(data))), dyn)
+
+    nv = sum(len(v) for v in variants.values())
+    print(f"[*] FFNx manifests: {len(patch_sites)} live dword operands, {nv} patched-code variants at {len(variants)} sites")
+    return patch_sites, variants
+
+
+# ---- shared regions (FF6Recomp; docs/NOTES.md 2026-11-30) ---------------------------------------
+# lift32 lifts an entry as every block reachable from it. When many entries reach the same blocks
+# (FF6.exe: an interpreter-style function of 1,151 blocks with ~100 entries that are real runtime
+# targets), each entry became a full copy. Entries whose catalog block sets are identical lift to
+# identical bodies, so the body is lifted once as region_<first entry>(entry) -- the lifter labels
+# every block, so a switch on the entry VA picks the start -- and every entry keeps its sub_<va>
+# as a one-line wrapper (callers and the dispatch table are unchanged).
+REGION_MIN_BLOCKS = 64
+REGION_NO_LABEL = "region: entry has no label"
+
+
+def find_regions(fds, overrides, excluded):
+    groups = collections.defaultdict(list)
+    for fd in fds:
+        a = fd["address"]
+        if a in overrides or a in excluded or len(fd["blocks"]) < REGION_MIN_BLOCKS:
+            continue
+        groups[tuple(sorted(b[0] for b in fd["blocks"]))].append(a)
+    region_of, region_entries = {}, {}
+    for ents in groups.values():
+        if len(ents) > 1:
+            rep = min(ents)
+            region_entries[rep] = sorted(ents)
+            for e in ents:
+                region_of[e] = rep
+    return region_of, region_entries
+
+
+def region_wrapper(entry, rep):
+    return f"void sub_{entry:08X}(void) {{ region_{rep:08X}(0x{entry:08X}u); }}  /* entry of region_{rep:08X} */"
+
+
+def make_region(code, rep, ents):
+    """Turn the lift of `rep` into region_<rep>(entry) + rep's wrapper. Returns (code, unlabeled)."""
+    head = f"void sub_{rep:08X}(void) {{"
+    enter = f"RECOMP_ENTER(0x{rep:08X}u);"
+    if code.count(head) != 1 or code.count(enter) != 1:
+        raise RuntimeError(f"region 0x{rep:08X}: unexpected function shape")
+    present = [e for e in ents if f"\nL_{e:08X}:" in code]
+    cases = " ".join(f"case 0x{e:08X}u: goto L_{e:08X};" for e in present)
+    switch = (f"switch (_entry) {{ {cases} default: RECOMP_UNIMPL(_entry, \"{REGION_NO_LABEL}\"); "
+              f"RECOMP_RETURN(); }}")
+    code = code.replace(head, f"void region_{rep:08X}(uint32_t _entry) {{", 1)
+    pre, post = code.split(enter, 1)
+    jump = f"goto L_{rep:08X};"
+    stripped = post.lstrip()
+    if stripped.startswith(jump):                 # the prologue's jump to the entry block
+        post = post[:len(post) - len(stripped)] + stripped[len(jump):]
+    code = pre + "RECOMP_ENTER(_entry);\n    " + switch + post
+    return code + "\n\n" + region_wrapper(rep, rep), len(ents) - len(present)
+
+
+@contextlib.contextmanager
+def whole(path):
+    """A file that appears whole: the on-device build compiles each as soon as it sees it, and clang
+    crashed on one still being written."""
+    with open(path + ".tmp", "w", newline="\n") as fh:
+        yield fh
+    os.replace(path + ".tmp", path)
+
+
+def cmd_lift(exe, catalog, outdir, split=400, names_path=None, prefix="", manifests=None,
+             chunk_bytes=0, shard=None, resume=False):
+    import pefile
+    from lift32 import Lifter
+    info = analyze_pe(exe)
+    iat = build_iat_map(info)
+    module = os.path.basename(exe)
+    pe = pefile.PE(exe, fast_load=True)
+    base = pe.OPTIONAL_HEADER.ImageBase
+    img = pe.get_memory_mapped_image()
+    cat = json.load(gzip.open(catalog, "rt") if catalog.endswith(".gz") else open(catalog))
+    fds = cat["functions"]
+    lifted = {fd["address"] for fd in fds}
+    si, sn = shard if shard else (0, 1)
+    os.makedirs(outdir, exist_ok=True)
+
+    written = set()
+
+    def write(name, text):
+        # An unchanged file keeps its timestamp, so a re-lift recompiles only what changed.
+        written.add(name)
+        dest = os.path.join(outdir, name)
+        try:
+            with open(dest, newline="\n") as fh:
+                if fh.read() == text:
+                    return
+        except OSError:
+            pass
+        tmp = os.path.join(outdir, name + ".tmp")
+        with open(tmp, "w", newline="\n") as fh:
+            fh.write(text)
+        os.replace(tmp, os.path.join(outdir, name))
+
+    names = {}
+    if names_path and os.path.exists(names_path):
+        names = {int(k, 16): v for k, v in json.load(open(names_path)).items()}
+    cfg = os.path.join(HERE, "..", "config")
+    # A second module (--prefix msvcp120_) has its own lists: config/msvcp120_exclude.txt etc.
+    overrides = read_va_list(os.path.join(cfg, f"{prefix}overrides.txt"))
+    excluded = read_va_list(os.path.join(cfg, f"{prefix}exclude.txt"))
+    hooks = read_va_list(os.path.join(cfg, f"{prefix}hooks.txt"))
+    region_of, region_entries = find_regions(fds, overrides, excluded)
+
+    # first: every file of the lift includes it
+    if si == 0:
+        write(f"{prefix}recomp_funcs.h", "/* AUTO-GENERATED. DO NOT EDIT. */\n#pragma once\n#include <stdint.h>\n"
+              + "".join(f"void sub_{fd['address']:08X}(void);\n" for fd in fds)
+              + "".join(f"void region_{r:08X}(uint32_t entry);\n" for r in sorted(region_entries)))
+    md = Cs(CS_ARCH_X86, CS_MODE_32)
+    md.detail = True
+    patch_sites, code_variants = manifest_patches(manifests, img, base, md, fds)
+    lifter = Lifter(iat_map=iat, func_names={}, lifted=lifted, precise_carry=True,
+                    hook_sites=set(hooks), patch_sites=patch_sites, code_variants=code_variants)
+    # FF6Recomp: stale files are removed at the END (files this lift did not write), not all
+    # up front: write() leaves an unchanged file alone, so a re-lift that changes a few functions
+    # recompiles only their files (the whole lift is ~9 min to compile). `written` is set up
+    # before write() is defined, above.
+
+    # Files end where the program's own code says (about chunk_bytes of C: C_PER_CODE bytes for one
+    # of code), not where the C's length does: a function that lifts differently in an update then
+    # changes its own file only, and the rest need not be compiled again.
+    C_PER_CODE = 34
+    # With --shard those files are the unit: process I of N lifts every Nth file, so the files are
+    # the same however many processes there are.
+    file_of, k, w = [], 0, 0
+    if shard and chunk_bytes:
+        for fd in fds:
+            file_of.append(k)
+            w += C_PER_CODE * sum(b[1] - b[0] for b in fd["blocks"])
+            if w >= chunk_bytes:
+                k, w = k + 1, 0
+
+    # --resume (#53): after each file a shard writes "files last_function chunk_bytes shards"
+    # to its progress file; a resumed lift skips the functions those files hold. Only when the
+    # same chunk size and shard count wrote it (the files would end elsewhere otherwise).
+    progress = os.path.join(outdir, f"{prefix}recomp_{si}.progress") if shard else None
+    skip_to, start_idx = -1, 0
+    if progress and resume and os.path.isfile(progress):
+        try:
+            f_idx, f_last, f_cb, f_sn = (int(x) for x in open(progress).read().split())
+            last_file = os.path.join(outdir, f"{prefix}recomp_0{file_of[min(f_last, len(fds) - 1)]:03d}.c" if file_of else f"{prefix}recomp_{si}{f_idx - 1:03d}.c")
+            if f_cb == chunk_bytes and f_sn == sn and f_idx > 0 and os.path.isfile(last_file):
+                skip_to, start_idx = f_last, f_idx
+        except (OSError, ValueError):
+            pass
+    if progress and skip_to < 0 and os.path.isfile(progress):
+        os.remove(progress)
+
+    stats = collections.Counter()
+    unimpl = collections.Counter()
+    unimpl_sites = collections.defaultdict(list)
+    failed = []
+    entries = []
+    t0 = time.time()
+    chunk, idx, lines_total, chunk_len = [], start_idx, 0, 0
+
+    def flush(last=None):
+        nonlocal chunk, idx, lines_total, chunk_len
+        if not chunk:
+            return
+        name = f"{prefix}recomp_0{file_of[last]:03d}.c" if file_of else f"{prefix}recomp_{si}{idx:03d}.c" if shard else f"{prefix}recomp_{idx:04d}.c"
+        body = "\n\n".join(chunk)
+        write(name, f"/* AUTO-GENERATED from {module} by run_lift.py (pcrecomp lift32). DO NOT EDIT, DO NOT COMMIT. */\n"
+              + f'#define RECOMP_GENERATED_CODE\n#include "recomp_types.h"\n#include "{prefix}recomp_funcs.h"\n#include <math.h>\n#include <string.h>\n\n'
+              + body)
+        lines_total += body.count("\n")
+        idx += 1
+        chunk, chunk_len = [], 0
+        if progress and last is not None:
+            write(os.path.basename(progress), f"{idx} {last} {chunk_bytes} {sn}\n")
+
+    for n, fd in enumerate(fds):
+        a = fd["address"]
+        entries.append(a)
+        if (file_of[n] if file_of else n) % sn != si:
+            continue
+        if n <= skip_to:
+            if n + (1 if file_of else sn) > skip_to:
+                print(f"[*] {n + 1}/{len(fds)} lifted (resumed after {idx} files)", flush=True)
+            continue
+        try:
+            if a in overrides:
+                code = (f"/* OVERRIDE: {overrides[a]} */\n"
+                        f"void sub_{a:08X}(void) {{ recomp_func_t _f = recomp_lookup_manual(0x{a:08X}u);"
+                        f" if (_f) {{ _f(); return; }} RECOMP_UNIMPL(0x{a:08X}u, \"override missing\"); }}")
+                stats["overridden"] += 1
+            elif a in excluded:
+                code = (f"/* EXCLUDED: {excluded[a]} */\n"
+                        f"void sub_{a:08X}(void) {{ RECOMP_UNIMPL(0x{a:08X}u, \"excluded: not code\"); }}")
+                stats["excluded"] += 1
+            elif a in region_of and region_of[a] != a:
+                code = region_wrapper(a, region_of[a])
+                stats["region_entries"] += 1
+            else:
+                f = rebuild(md, img, base, fd)
+                code = lifter.lift_function(f)
+                if a in region_entries:
+                    code, unlabeled = make_region(code, a, region_entries[a])
+                    stats["regions"] += 1
+                    stats["region_entries"] += 1
+                    stats["region_entries_without_label"] += unlabeled
+        except Exception as ex:  # noqa: BLE001
+            failed.append((a, repr(ex)))
+            code = (f"/* LIFT FAILED: {ex!r} */\n"
+                    f"void sub_{a:08X}(void) {{ RECOMP_UNIMPL(0x{a:08X}u, \"lift failed\"); }}")
+        for line in code.splitlines():
+            if "RECOMP_UNIMPL(" in line and REGION_NO_LABEL not in line:
+                key = line.split('RECOMP_UNIMPL(', 1)[1].split('"')[1].split()[0] if '"' in line else "?"
+                unimpl[key] += 1
+                if len(unimpl_sites[key]) < 10:
+                    unimpl_sites[key].append(f"{a:08X}")
+            if "RECOMP_ICALL(" in line: stats["icall_sites"] += 1
+            if "RECOMP_ITAIL(" in line: stats["itail_sites"] += 1
+        if names.get(a):
+            code = f"/* {names[a]} */\n" + code
+        chunk.append(code)
+        chunk_len += len(code)
+        if (n + 1 == len(fds) or file_of[n + 1] != file_of[n]) if file_of else (chunk_len >= chunk_bytes) if chunk_bytes else (len(chunk) >= split):
+            flush(n)
+            el = time.time() - t0
+            print(f"[*] {n + 1}/{len(fds)} lifted ({el:.0f}s)", flush=True)
+    flush(len(fds))
+    if not shard:
+        for fn in os.listdir(outdir):
+            if fn.startswith(prefix + "recomp_") and fn.endswith(".c") and re.match(r".*recomp_\d{4}\.c$", fn) \
+                    and fn not in written:
+                os.remove(os.path.join(outdir, fn))
+    if si != 0:
+        print(f"[*] shard {si}/{sn}: {idx} files", flush=True)
+        return
+
+    with whole(os.path.join(outdir, f"{prefix}recomp_dispatch.c")) as fh:
+        fh.write(f'/* AUTO-GENERATED. DO NOT EDIT. */\n#include "recomp_types.h"\n#include "{prefix}recomp_funcs.h"\n\n')
+        fh.write(f"const recomp_dispatch_entry_t {prefix}recomp_dispatch_table[] = {{\n")
+        for a in sorted(entries):
+            fh.write(f"    {{ 0x{a:08X}u, sub_{a:08X} }},\n")
+        fh.write("};\n")
+        fh.write(f"const uint32_t {prefix}recomp_dispatch_count = {len(entries)};\n")
+    with whole(os.path.join(outdir, f"{prefix}recomp_imports.c")) as fh:
+        fh.write("/* AUTO-GENERATED: IAT slot -> import name, for diagnostics. */\n#include <stdint.h>\n")
+        fh.write("typedef struct { uint32_t slot; const char* name; } ff6_import_name_t;\n")
+        fh.write(f"const ff6_import_name_t {prefix}ff6_import_names[] = {{\n")
+        for slot, (dll, nm) in sorted(iat.items()):
+            fh.write(f'    {{ 0x{slot:08X}u, "{dll}!{nm}" }},\n')
+        fh.write("    { 0, 0 } };\n")
+    # Patched-code variants the lift has (src/host/ff6_patches (src/host) checks mod hext code writes
+    # against these: a write with no matching variant cannot take effect).
+    def cstr(b):
+        return '"' + "".join(f"\\x{x:02X}" for x in b) + '"'
+    with whole(os.path.join(outdir, f"{prefix}recomp_variants.c")) as fh:
+        fh.write("/* AUTO-GENERATED: lifted patched-code variants (start, end, bytes, mask). */\n#include <stdint.h>\n")
+        fh.write("typedef struct { uint32_t start, end; const char *bytes, *mask; } ff6_code_variant_t;\n")
+        rows = [(s, v) for s, vs in sorted(code_variants.items()) for v in vs]
+        fh.write(f"const ff6_code_variant_t {prefix}ff6_code_variants[] = {{\n")
+        for s, v in rows:
+            fh.write(f"    {{ 0x{s:08X}u, 0x{v['end']:08X}u, {cstr(v['bytes'])}, {cstr(v['mask'])} }},\n")
+        if not rows:
+            fh.write("    { 0, 0, 0, 0 },\n")
+        fh.write("};\n")
+        fh.write(f"const uint32_t {prefix}ff6_code_variant_count = {len(rows)};\n")
+        # Dword operands the lift reads live (the manifests' patch_code_dword/int/uint sites):
+        # FFNx's write to any other dword is not seen by the lifted code, so
+        # src/ffnx_port/patch_recomp.cpp runs the function holding it interpreted (GitHub #23).
+        sites = sorted(patch_sites)
+        fh.write(f"const uint32_t {prefix}ff6_live_dword_sites[] = {{\n")
+        for a in sites:
+            fh.write(f"    0x{a:08X}u,\n")
+        if not sites:
+            fh.write("    0,\n")
+        fh.write("};\n")
+        fh.write(f"const uint32_t {prefix}ff6_live_dword_site_count = {len(sites)};\n")
+    # Which functions hold each guest address (inline copies included): ff6_patches (src/host) switches
+    # every one of them to the interpreter for a patch the lift has no variant for.
+    if shard:
+        print(f"[*] shard {si}/{sn}: {idx} files, tables written", flush=True)
+        return
+    import gen_extents
+    gen_extents.main(outdir, prefix)
+
+    out = {"functions": len(entries), "files": idx, "c_lines": lines_total,
+           "regions": stats["regions"], "region_entries": stats["region_entries"],
+           "region_entries_without_label": stats["region_entries_without_label"],
+           "lift_failures": len(failed), "failures": failed[:200],
+           "unimplemented_total": sum(unimpl.values()),
+           "unimplemented": dict(unimpl.most_common()),
+           "unimplemented_sites": dict(unimpl_sites),
+           "overridden": stats["overridden"], "excluded": stats["excluded"],
+           "icall_sites": stats["icall_sites"], "itail_sites": stats["itail_sites"],
+           "seconds": round(time.time() - t0)}
+    json.dump(out, open(os.path.join(outdir, f"{prefix}lift_stats.json"), "w"), indent=1)
+    print(json.dumps({k: v for k, v in out.items() if k not in ("failures", "unimplemented_sites")}, indent=1))
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    if a and a[0] == "catalog":
+        cmd_catalog(a[1], a[2], a[3], "--recover-seeds" in a)
+    elif a and a[0] == "catalog-seeds":
+        cmd_catalog_seeds(a[1], a[2], a[3])
+    elif a and a[0] == "lift":
+        split = int(a[a.index("--split") + 1]) if "--split" in a else 400
+        names = a[a.index("--names") + 1] if "--names" in a else None
+        prefix = a[a.index("--prefix") + 1] if "--prefix" in a else ""
+        manifests = a[a.index("--manifests") + 1].split(",") if "--manifests" in a else None
+        # 3 MB of C per file unless told otherwise (FF6Recomp): with --split alone, FF6.exe's large
+        # bodies land in 60 MB files that take far longer to compile than a balanced set.
+        chunk_bytes = (int(a[a.index("--chunk-bytes") + 1]) if "--chunk-bytes" in a
+                       else 0 if "--split" in a else 3000000)
+        shard = tuple(int(x) for x in a[a.index("--shard") + 1].split("/")) if "--shard" in a else None
+        cmd_lift(a[1], a[2], a[3], split, names, prefix, manifests, chunk_bytes, shard, "--resume" in a)
+    else:
+        sys.exit(__doc__)

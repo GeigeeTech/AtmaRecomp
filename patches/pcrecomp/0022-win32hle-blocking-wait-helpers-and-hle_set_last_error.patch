@@ -1,0 +1,64 @@
+From: FF6Recomp
+Subject: [PATCH 22] win32hle: mach_release_all/mach_reacquire for blocking shims; hle_set_last_error
+
+A shim that blocks on another guest thread (critical section, event, join) must release the
+recursive machine lock completely, or the other thread can never run lifted code. Game HLE
+layers outside kernel32.c need to set GetLastError (CreateEventW's ERROR_ALREADY_EXISTS).
+---
+diff --git a/runtime/win32hle/host_lite.c b/runtime/win32hle/host_lite.c
+index 56dfc4f..64629b5 100644
+--- a/runtime/win32hle/host_lite.c
++++ b/runtime/win32hle/host_lite.c
+@@ -110,6 +110,23 @@ void mach_leave(void) {
+     if (--g_ms.depth == 0) regs_save(&g_ms.r);
+     pthread_mutex_unlock(&g_mach);
+ }
++/* A shim about to block on another guest thread (a critical section, an event, a join) must let
++ * that thread run lifted code: give the machine up completely (however deeply it is nested),
++ * block, then take it back. The registers are this thread's again afterwards. */
++int mach_release_all(void) {
++    int d = g_ms.depth;
++    if (d == 0) return 0;
++    regs_save(&g_ms.r);
++    g_ms.depth = 0;
++    for (int i = 0; i < d; i++) pthread_mutex_unlock(&g_mach);
++    return d;
++}
++void mach_reacquire(int d) {
++    if (d == 0) return;
++    for (int i = 0; i < d; i++) pthread_mutex_lock(&g_mach);
++    g_ms.depth = d;
++    regs_load(&g_ms.r);
++}
+ 
+ /* ------------------------------------------------------------- dispatch
+  * recomp_lookup searches the generated dispatch table (declared extern in
+diff --git a/runtime/win32hle/kernel32.c b/runtime/win32hle/kernel32.c
+index 732bad2..bbdf0aa 100644
+--- a/runtime/win32hle/kernel32.c
++++ b/runtime/win32hle/kernel32.c
+@@ -67,6 +67,7 @@ static void k_Sleep(void)        { uint32_t ms = A32(0); if (ms) usleep(ms * 100
+ static __thread uint32_t g_last_error;
+ static void k_GetLastError(void)      { RET(g_last_error, 0); }
+ static void k_SetLastError(void)      { g_last_error = A32(0); RETV(1); }
++void hle_set_last_error(uint32_t err) { g_last_error = err; }
+ static void k_OutputDebugStringA(void){ fprintf(stderr, "[guest] %s", ASTR(0)); RETV(1); }
+ 
+ /* --- strings (KERNEL32's lstr*; CRT handles the rest) --- */
+diff --git a/runtime/win32hle/win32hle.h b/runtime/win32hle/win32hle.h
+index fc72bdb..3752e24 100644
+--- a/runtime/win32hle/win32hle.h
++++ b/runtime/win32hle/win32hle.h
+@@ -96,6 +96,12 @@ uint32_t hle_call_guest(uint32_t va, int nargs, const uint32_t *args);
+  * code from its own thread must bracket that with these. Nests. */
+ void  mach_enter(void);
+ void  mach_leave(void);
++/* Around a blocking wait inside a shim: release the machine completely, then take it back
++ * (returns / takes the nesting depth). */
++int   mach_release_all(void);
++void  mach_reacquire(int depth);
++/* The calling thread's GetLastError value, for shims outside kernel32.c. */
++void  hle_set_last_error(uint32_t err);
+ 
+ /* ---- user32 message queue, host-callable ----
+  * So the optional SDL present/input layer can inject translated events, and a

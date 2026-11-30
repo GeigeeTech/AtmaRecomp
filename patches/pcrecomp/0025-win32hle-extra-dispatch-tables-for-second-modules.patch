@@ -1,0 +1,61 @@
+From: FF6Recomp
+Subject: [PATCH 25] win32hle: extra dispatch tables for second lifted modules
+
+FF6.exe's C++ library (msvcp120.dll from the game folder) is lifted as a second module
+(run_lift.py --prefix msvcp120_); recomp_lookup searches its table after the main one.
+---
+diff --git a/runtime/win32hle/host_lite.c b/runtime/win32hle/host_lite.c
+index 1db41d0..3ed5ad6 100644
+--- a/runtime/win32hle/host_lite.c
++++ b/runtime/win32hle/host_lite.c
+@@ -141,15 +141,33 @@ void mach_reacquire(int d) {
+ /* ------------------------------------------------------------- dispatch
+  * recomp_lookup searches the generated dispatch table (declared extern in
+  * recomp_types.h; defined by the lifted program, or the selftest). */
+-recomp_func_t recomp_lookup(uint32_t va) {
+-    uint32_t lo = 0, hi = recomp_dispatch_count;
++/* Extra dispatch tables: second modules lifted with run_lift.py --prefix (a DLL the game ships,
++ * e.g. msvcp120.dll), searched after the main one. */
++#define MAX_EXTRA_TABLES 8
++static const recomp_dispatch_entry_t *g_extra_tab[MAX_EXTRA_TABLES];
++static uint32_t g_extra_n[MAX_EXTRA_TABLES], g_extra_count;
++
++void hle_add_dispatch_table(const recomp_dispatch_entry_t *t, uint32_t n) {
++    if (g_extra_count >= MAX_EXTRA_TABLES) hle_fatal("too many dispatch tables");
++    g_extra_tab[g_extra_count] = t;
++    g_extra_n[g_extra_count++] = n;
++}
++
++static recomp_func_t dispatch_search(const recomp_dispatch_entry_t *t, uint32_t n, uint32_t va) {
++    uint32_t lo = 0, hi = n;
+     while (lo < hi) {
+-        uint32_t mid = lo + (hi - lo) / 2, m = recomp_dispatch_table[mid].address;
+-        if (m == va) return recomp_dispatch_table[mid].func;
++        uint32_t mid = lo + (hi - lo) / 2, m = t[mid].address;
++        if (m == va) return t[mid].func;
+         if (m < va) lo = mid + 1; else hi = mid;
+     }
+     return NULL;
+ }
++
++recomp_func_t recomp_lookup(uint32_t va) {
++    recomp_func_t f = dispatch_search(recomp_dispatch_table, recomp_dispatch_count, va);
++    for (uint32_t i = 0; !f && i < g_extra_count; i++) f = dispatch_search(g_extra_tab[i], g_extra_n[i], va);
++    return f;
++}
+ recomp_func_t recomp_lookup_manual(uint32_t va) { (void)va; return NULL; }
+ 
+ /* --------------------------------------------------------- shim registry
+diff --git a/runtime/win32hle/win32hle.h b/runtime/win32hle/win32hle.h
+index 3752e24..e53e9fc 100644
+--- a/runtime/win32hle/win32hle.h
++++ b/runtime/win32hle/win32hle.h
+@@ -102,6 +102,8 @@ int   mach_release_all(void);
+ void  mach_reacquire(int depth);
+ /* The calling thread's GetLastError value, for shims outside kernel32.c. */
+ void  hle_set_last_error(uint32_t err);
++/* A second lifted module's dispatch table (run_lift.py --prefix), searched after the main one. */
++void  hle_add_dispatch_table(const recomp_dispatch_entry_t *t, uint32_t n);
+ 
+ /* ---- user32 message queue, host-callable ----
+  * So the optional SDL present/input layer can inject translated events, and a

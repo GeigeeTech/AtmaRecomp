@@ -1,0 +1,21 @@
+From: FF6Recomp
+Subject: [PATCH 27] lift32: rep ret / repz ret is ret
+
+The AMD branch-predictor idiom (F3 C3). msvcp120.dll's DLL start-up stopped on it
+(0x1003B332), and FF6.exe has one site.
+---
+diff --git a/tools/lift/lift32.py b/tools/lift/lift32.py
+index ce44d5b..276df29 100644
+--- a/tools/lift/lift32.py
++++ b/tools/lift/lift32.py
+@@ -779,6 +779,10 @@ class Lifter:
+         # under one machine lock.
+         if m.startswith('lock'):
+             m = m[4:].strip() or (insn.op_str.split() or [''])[0]
++        # `rep ret` / `repz ret`: AMD's branch-predictor idiom (a 2-byte return); MSVC's CRT and
++        # msvcp120.dll use it. The prefix means nothing on ret.
++        if m in ('repz ret', 'rep ret', 'repz retn', 'rep retn'):
++            m = 'ret'
+         ops = insn.operands if insn.operands else []
+         lines = []
+ 
