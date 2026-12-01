@@ -116,13 +116,22 @@ static void k_GetFileAttributesExA(void) {                /* (path, level, WIN32
     d[7] = (uint32_t)((uint64_t)st.st_size >> 32); d[8] = (uint32_t)st.st_size;
     RET(1, 3);
 }
-/* GetFileTime(h, create, access, write): win32hle's file handles keep no path here yet; the
- * current time keeps the game's "is it newer" checks consistent. Logged so it is not forgotten. */
+/* GetFileTime(h, create, access, write): save and settings checks use the open file. */
 static void k_GetFileTime(void) {
-    static int warned;
-    if (!warned++) ff6_log("note: GetFileTime answers the current time (handle paths not tracked yet)");
-    uint64_t now = filetime_now();
-    for (int i = 1; i <= 3; i++) if (A32(i)) put64(A32(i), now);
+    const char *setting = getenv("FF6_FILE_TIMESTAMPS");
+    if (setting && !strcmp(setting, "0")) {
+        uint64_t now = filetime_now();
+        for (int i = 1; i <= 3; i++) if (A32(i)) put64(A32(i), now);
+        RET(1, 4);
+    }
+    struct stat st;
+    if (!hle_file_stat(A32(0), &st)) {
+        hle_set_last_error(6u);  /* ERROR_INVALID_HANDLE */
+        RET(0, 4);
+    }
+    if (A32(1)) put64(A32(1), ft_from(st.st_ctime) + (uint64_t)st.st_ctim.tv_nsec / 100u);
+    if (A32(2)) put64(A32(2), ft_from(st.st_atime) + (uint64_t)st.st_atim.tv_nsec / 100u);
+    if (A32(3)) put64(A32(3), ft_from(st.st_mtime) + (uint64_t)st.st_mtim.tv_nsec / 100u);
     RET(1, 4);
 }
 

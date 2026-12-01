@@ -192,3 +192,21 @@ with `libndk_translation`, so arm64 apps run translated):
 **M0 setup.** pcrecomp @ 35548b8 + FF7Recomp's 21 patches apply cleanly. Seeds: 2,785 code
 addresses referenced from data sections, plus the entry point (pointers stored in `.text`, 7,169,
 are jump tables and `push offset` and are not seeded).
+
+## 2026-11-30 M3 on the AYN Thor
+
+- The title and dialogue rendered empty squares because the lift paired an OR with an unsigned
+  comparison of the result against itself. Patch 0028 uses x86 logical flags for OR and XOR.
+  FreeType then registered all three character maps in the shipped font and selected Unicode.
+- FF6's software mixer submits PCM16 buffers through XAudio2 2.7. The Android shim queues them
+  to AAudio and calls back into the guest to request refills. The Thor produced stereo at
+  32 kHz and restored audio after Android suspend and resume. `FF6_XAUDIO2=0` disables the shim.
+- The Controls button toggles a touch controller backed by SDL. Android starts with the deck
+  visible when it detects no gamepad. `FF6_TOUCH_CONTROLS=0` or `1` overrides that default.
+  FF6 indexes opened controllers densely, so the name lookup skips unmapped SDL joysticks.
+- FF6 checks whether Steam's achievement interface is available. The runtime reports it
+  unavailable offline, which avoids an achievement call stopping the game during the intro.
+  Save and settings comparisons use the open file's timestamps. The local cloud stand-in
+  writes a temporary file and replaces the prior save after the full write succeeds.
+- An isolated Thor install cleared the first Narshe battle. Quicksave wrote matching local
+  and cloud containers. Continue after an APK update restored the same field and party stats.

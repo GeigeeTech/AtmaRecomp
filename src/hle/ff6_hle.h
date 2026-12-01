@@ -30,8 +30,10 @@ extern const win32hle_shim ff6_msvcr120[];
 extern const win32hle_shim ff6_msvcr120_ext[];
 extern const win32hle_shim ff6_msvcp120[];
 extern const win32hle_shim ff6_sdl2[];
+void ff6_set_touch_buttons(int buttons);
 extern const win32hle_shim ff6_opengl32[];
 extern const win32hle_shim ff6_ole32[];
+uint32_t ff6_xaudio2_create(uint32_t *out);
 extern const win32hle_shim ff6_debug[];
 
 /* The IAT slot through which the image at exe_base imports `name` from `dll` (ff6_modules.c). */

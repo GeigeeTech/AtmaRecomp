@@ -1,0 +1,59 @@
+From: FF6Recomp
+Subject: [PATCH 30] win32hle: release a callback thread's guest state
+
+FF6 can recreate its AAudio writer after Android disconnects the stream.
+Release the guest stack and TIB that belonged to the retiring writer.
+---
+diff --git a/runtime/win32hle/host_lite.c b/runtime/win32hle/host_lite.c
+--- a/runtime/win32hle/host_lite.c
++++ b/runtime/win32hle/host_lite.c
+@@ -102,22 +102,33 @@
+     return (uint32_t)(uintptr_t)t;
+ }
+ 
+-typedef struct { regs_t r; int depth, inited; } mstate;
++typedef struct { regs_t r; int depth; uint32_t stack, tib; } mstate;
+ static __thread mstate g_ms;
+ 
+ void mach_enter(void) {
+     pthread_mutex_lock(&g_mach);
+-    if (!g_ms.inited) {
++    if (!g_ms.stack) {
+         uint32_t lo = (uint32_t)(uintptr_t)guest_calloc(1, GUEST_STACK);
++        g_ms.stack = lo;
++        g_ms.tib = make_tib(lo, lo + GUEST_STACK);
+         g_ms.r.esp    = lo + GUEST_STACK - 64;
+-        g_ms.r.fs     = make_tib(lo, lo + GUEST_STACK);
++        g_ms.r.fs     = g_ms.tib;
+         g_ms.r.fpu_cw = 0x027F;
+-        g_ms.inited   = 1;
+     }
+     if (g_ms.depth++ == 0) regs_load(&g_ms.r);
+ }
+ void mach_leave(void) {
+     if (--g_ms.depth == 0) regs_save(&g_ms.r);
++    pthread_mutex_unlock(&g_mach);
++}
++
++void mach_thread_cleanup(void) {
++    if (!g_ms.stack) return;
++    if (g_ms.depth) hle_fatal("mach_thread_cleanup while executing guest code");
++    pthread_mutex_lock(&g_mach);
++    guest_free((void *)(uintptr_t)g_ms.tib);
++    guest_free((void *)(uintptr_t)g_ms.stack);
++    memset(&g_ms, 0, sizeof g_ms);
+     pthread_mutex_unlock(&g_mach);
+ }
+ /* A shim about to block on another guest thread (a critical section, an event, a join) must let
+diff --git a/runtime/win32hle/win32hle.h b/runtime/win32hle/win32hle.h
+--- a/runtime/win32hle/win32hle.h
++++ b/runtime/win32hle/win32hle.h
+@@ -98,6 +98,8 @@
+  * code from its own thread must bracket that with these. Nests. */
+ void  mach_enter(void);
+ void  mach_leave(void);
++/* Release this native thread's guest stack and TIB before it exits. */
++void  mach_thread_cleanup(void);
+ /* Around a blocking wait inside a shim: release the machine completely, then take it back
+  * (returns / takes the nesting depth). */
+ int   mach_release_all(void);

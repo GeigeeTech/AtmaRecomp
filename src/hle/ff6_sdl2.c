@@ -20,6 +20,7 @@
  * name entry comes with M3, so they do nothing for now.
  */
 #include <ctype.h>
+#include <stdatomic.h>
 #include <string.h>
 #include <SDL.h>
 #include "guest_alloc.h"
@@ -69,6 +70,69 @@ static uint32_t guest_str(const char *s) {
 }
 
 static SDL_Window *g_window;            /* the game's one window: gl4es's default framebuffer */
+static atomic_int touch_buttons = -1;
+static SDL_Joystick *touch_pad;
+static int touch_last;
+static int touch_open_failed;
+
+/* -1 hides the deck and disconnects its virtual pad. The UI thread publishes
+ * the button state and the game thread changes SDL's device list. */
+void ff6_set_touch_buttons(int buttons) {
+    atomic_store(&touch_buttons, buttons);
+}
+
+static void touch_update(void) {
+    static const SDL_GameControllerButton mapping[] = {
+        SDL_CONTROLLER_BUTTON_DPAD_UP, SDL_CONTROLLER_BUTTON_DPAD_DOWN,
+        SDL_CONTROLLER_BUTTON_DPAD_LEFT, SDL_CONTROLLER_BUTTON_DPAD_RIGHT,
+        SDL_CONTROLLER_BUTTON_A, SDL_CONTROLLER_BUTTON_B,
+        SDL_CONTROLLER_BUTTON_X, SDL_CONTROLLER_BUTTON_Y,
+        SDL_CONTROLLER_BUTTON_LEFTSHOULDER, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER,
+        SDL_CONTROLLER_BUTTON_START, SDL_CONTROLLER_BUTTON_BACK,
+    };
+    int buttons = atomic_load(&touch_buttons);
+    if (buttons < 0) {
+        touch_open_failed = 0;
+        if (!touch_pad) return;
+        SDL_JoystickID id = SDL_JoystickInstanceID(touch_pad);
+        for (int i = 0; i < SDL_NumJoysticks(); i++) {
+            if (SDL_JoystickGetDeviceInstanceID(i) == id) {
+                SDL_JoystickDetachVirtual(i);
+                break;
+            }
+        }
+        SDL_JoystickClose(touch_pad);
+        touch_pad = NULL;
+        touch_last = 0;
+        return;
+    }
+    if (!SDL_WasInit(SDL_INIT_GAMECONTROLLER) || touch_open_failed) return;
+    if (!touch_pad) {
+        SDL_VirtualJoystickDesc desc = {
+            .version = SDL_VIRTUAL_JOYSTICK_DESC_VERSION,
+            .type = SDL_JOYSTICK_TYPE_GAMECONTROLLER,
+            .naxes = SDL_CONTROLLER_AXIS_MAX,
+            .nbuttons = SDL_CONTROLLER_BUTTON_MAX,
+            .name = "FF6Recomp Touch Controller",
+        };
+        int device = SDL_JoystickAttachVirtualEx(&desc);
+        if (device >= 0) touch_pad = SDL_JoystickOpen(device);
+        if (!touch_pad) {
+            ff6_log("could not open touch controller: %s", SDL_GetError());
+            if (device >= 0) SDL_JoystickDetachVirtual(device);
+            touch_open_failed = 1;
+            return;
+        }
+    }
+    int changed = buttons ^ touch_last;
+    if (!changed) return;
+    for (unsigned i = 0; i < SDL_arraysize(mapping); i++) {
+        if (changed & (1 << i))
+            SDL_JoystickSetVirtualButton(touch_pad, mapping[i], (buttons >> i) & 1);
+    }
+    SDL_JoystickUpdate();
+    touch_last = buttons;
+}
 
 static void fb_size(int *w, int *h) { if (g_window) SDL_GL_GetDrawableSize(g_window, w, h); }
 
@@ -121,7 +185,11 @@ static void s_Init(void) {
     ff6_log("SDL_Init(0x%X) = %d%s%s", flags, rc, rc ? ": " : "", rc ? SDL_GetError() : "");
     RET((uint32_t)rc, 0);
 }
-static void s_InitSubSystem(void) { RET((uint32_t)SDL_InitSubSystem(A32(0)), 0); }
+static void s_InitSubSystem(void) {
+    int rc = SDL_InitSubSystem(A32(0));
+    if (rc == 0) touch_update();
+    RET((uint32_t)rc, 0);
+}
 static void s_WasInit(void)       { RET(SDL_WasInit(A32(0)), 0); }
 static void s_Quit(void)          { SDL_Quit(); RET(0, 0); }
 static void s_GetError(void) {
@@ -258,6 +326,7 @@ static int keep_event(SDL_Event *e) {
 }
 static void s_PollEvent(void) {                               /* (SDL_Event *) */
     SDL_Event e;
+    touch_update();
     int d = mach_release_all();
     int got;
     if (!A32(0)) got = SDL_PollEvent(NULL);
@@ -289,7 +358,20 @@ static void s_GameControllerGetJoystick(void) {
     RET(h_put(H_JOY, SDL_GameControllerGetJoystick(h_get(H_PAD, A32(0)))), 0);
 }
 static void s_GameControllerName(void)        { RET(guest_str(SDL_GameControllerName(h_get(H_PAD, A32(0)))), 0); }
-static void s_GameControllerNameForIndex(void) { RET(guest_str(SDL_GameControllerNameForIndex((int)A32(0))), 0); }
+/* FF6 enumerates the game controllers it opened, skipping non-controller SDL
+ * devices. It passes that dense index back here and compares the name directly. */
+static void s_GameControllerNameForIndex(void) {
+    int index = (int)A32(0);
+    for (int i = 0; index >= 0 && i < SDL_NumJoysticks(); i++) {
+        if (!SDL_IsGameController(i)) continue;
+        if (index-- == 0) {
+            const char *name = SDL_GameControllerNameForIndex(i);
+            if (name) RET(guest_str(name), 0);
+            break;
+        }
+    }
+    RET(guest_str(""), 0);
+}
 static void s_JoystickInstanceID(void) { RET((uint32_t)SDL_JoystickInstanceID(h_get(H_JOY, A32(0))), 0); }
 
 const win32hle_shim ff6_sdl2[] = {

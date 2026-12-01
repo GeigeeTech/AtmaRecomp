@@ -1,0 +1,40 @@
+From: FF6Recomp
+Subject: [PATCH 29] win32hle: expose stat for open file handles
+
+FF6's GetFileTime shim needs the metadata of the open file when it compares
+save data timestamps. Read it using the descriptor already owned by win32hle.
+---
+diff --git a/runtime/win32hle/kernel32_ext.c b/runtime/win32hle/kernel32_ext.c
+--- a/runtime/win32hle/kernel32_ext.c
++++ b/runtime/win32hle/kernel32_ext.c
+@@ -13,6 +13,7 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include <sys/stat.h>
+ #include "guest_alloc.h"
+ #include "win32hle.h"
+ 
+@@ -63,6 +64,10 @@
+ static FILE *file_of(uint32_t h) {
+     uint32_t i = h - FH_BASE;
+     return (h >= FH_BASE && i < MAXF) ? g_files[i] : NULL;
++}
++int hle_file_stat(uint32_t handle, struct stat *st) {
++    FILE *f = file_of(handle);
++    return f && fstat(fileno(f), st) == 0;
+ }
+ static int file_close(uint32_t h) {
+     uint32_t i = h - FH_BASE;
+diff --git a/runtime/win32hle/win32hle.h b/runtime/win32hle/win32hle.h
+--- a/runtime/win32hle/win32hle.h
++++ b/runtime/win32hle/win32hle.h
+@@ -82,6 +82,8 @@
+ int hle_file_slots(void);
+ int hle_file_info(int i, char *path, unsigned n, char mode[8], long *pos);
+ int hle_file_reopen(int i, const char *path, const char *mode, long pos);
++struct stat;
++int hle_file_stat(uint32_t handle, struct stat *st);
+ 
+ /* ---- native -> guest ----
+  * Run a lifted function (window proc, dialog proc, thread start, timer) from

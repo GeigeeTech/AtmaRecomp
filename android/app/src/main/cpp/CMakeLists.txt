@@ -77,6 +77,7 @@ if(EXISTS "${GEN}/recomp_dispatch.c")
     "${FF6_ROOT}/src/hle/ff6_sdl2.c"
     "${FF6_ROOT}/src/hle/ff6_opengl32.c"
     "${FF6_ROOT}/src/hle/ff6_ole32.c"
+    "${FF6_ROOT}/src/hle/ff6_xaudio2.c"
     "${FF6_ROOT}/src/hle/ff6_steam.c"
     "${FF6_ROOT}/src/gfx/ff6_gl4es.c"
     $<TARGET_OBJECTS:ff6_guest>)
@@ -88,7 +89,7 @@ if(EXISTS "${GEN}/recomp_dispatch.c")
   set_source_files_properties("${FF6_ROOT}/src/gfx/ff6_gl4es.c" PROPERTIES
     COMPILE_DEFINITIONS "${GL4ES_DEFS}"
     INCLUDE_DIRECTORIES "${FF6_ROOT}/external/gl4es/src;${FF6_ROOT}/external/gl4es/src/util;${FF6_ROOT}/external/gl4es/src/glx")
-  target_link_libraries(ff6game SDL2::SDL2 GL log m dl android)
+  target_link_libraries(ff6game SDL2::SDL2 GL log m dl android aaudio)
   # gl4es's symbols stay inside this library
   target_link_options(ff6game PRIVATE "-Wl,--exclude-libs,ALL")
 else()
