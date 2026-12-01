@@ -10,7 +10,6 @@ import android.provider.OpenableColumns;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
-import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -46,7 +45,7 @@ public final class ModsActivity extends Activity {
     private AtmaCatalog catalog = new AtmaCatalog();
     private LinearLayout contents, navigation;
     private ScrollView scroll;
-    private ProgressBar progress;
+    private InstallProgressView progress;
     private Button catalogButton, importButton, installButton, cancelButton, playButton;
     private TextView status, details;
     private String page;
@@ -94,11 +93,9 @@ public final class ModsActivity extends Activity {
         status = text("", 13, MainActivity.TEXT);
         details = text("", 13, MainActivity.DIM);
         details.setMaxLines(3);
-        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        progress.setIndeterminate(true);
-        progress.setVisibility(View.GONE);
+        progress = new InstallProgressView(this);
         root.addView(details);
-        root.addView(progress, new LinearLayout.LayoutParams(-1, dp(4)));
+        root.addView(progress, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout footer = new LinearLayout(this);
         footer.setGravity(android.view.Gravity.CENTER_VERTICAL);
         footer.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
@@ -327,10 +324,11 @@ public final class ModsActivity extends Activity {
 
     private void install(boolean play) {
         Set<String> files = new LinkedHashSet<>(selection);
+        String game = getIntent().getStringExtra(EXTRA_GAME);
         run("Checking selected mods…", p -> {
-            AtmaDownloads.install(this, catalog, files, p);
-            String game = getIntent().getStringExtra(EXTRA_GAME);
-            if (game != null) ModsPrep.prepare(this, new File(game), p);
+            ModInstall.run(this, game == null ? null : new File(game), files, p, update -> runOnUiThread(() -> {
+                if (busy && !canceled) progress.show(update);
+            }));
             return files.isEmpty() ? "Original game ready." : game == null
                     ? "Files ready. Import your Steam folder to apply them." : "Mod setup ready.";
         }, () -> {
@@ -352,11 +350,12 @@ public final class ModsActivity extends Activity {
         if (busy) return;
         canceled = false;
         setBusy(true);
-        details.setText(initial);
+        details.setText("");
+        progress.busy(initial);
         ModsPrep.Progress updates = new ModsPrep.Progress() {
             @Override public void step(String message) {
                 runOnUiThread(() -> {
-                    if (busy && !canceled) details.setText(message);
+                    if (busy && !canceled) progress.detail(message);
                 });
             }
 
@@ -390,7 +389,7 @@ public final class ModsActivity extends Activity {
     private void setBusy(boolean working) {
         busy = working;
         contents.setKeepScreenOn(working);
-        progress.setVisibility(working ? View.VISIBLE : View.GONE);
+        if (!working) progress.hide();
         cancelButton.setVisibility(working ? View.VISIBLE : View.GONE);
         cancelButton.setEnabled(working);
         catalogButton.setEnabled(!working);

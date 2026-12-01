@@ -19,6 +19,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Enumeration;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -26,6 +27,7 @@ import java.util.Set;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 import java.util.zip.ZipInputStream;
 
 /**
@@ -58,8 +60,19 @@ final class ModsPrep {
     interface Progress {
         void step(String message);
 
+        /** Bytes moved so far for one file (downloaded, imported or extracted). total is -1 when unknown. */
+        default void transfer(String name, long done, long total) {
+            step(transferLabel(name, done, total));
+        }
+
         default void check() throws IOException {
             if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("Install canceled.");
+        }
+
+        static String transferLabel(String name, long done, long total) {
+            String moved = String.format(Locale.ROOT, "%.1f MiB", done / 1048576.0);
+            if (total > 0) moved += String.format(Locale.ROOT, " of %.1f MiB", total / 1048576.0);
+            return name + " · " + moved;
         }
     }
 
@@ -162,51 +175,58 @@ final class ModsPrep {
         }
     }
 
-    /** Build the overlays and the profile for the current selection. Returns the profile, or null
-     *  when nothing is selected. Runs off the UI thread. */
-    static File prepare(Context c, File gameDir, Progress p) throws IOException {
-        Set<String> sel = loadSelection(c);
-        File profile = new File(root(c), "profile.txt");
-        if (sel.isEmpty()) return null;
+    /** A selection in the order the installer applies it. Names are as selected; their downloads may still be pending. */
+    static final class Plan {
+        /** Archives in Windows order (a later one overwrites an earlier one), ROM and exe patches in installer order. */
+        final List<String> archives = new ArrayList<>(), rom = new ArrayList<>(), exe = new ArrayList<>();
+    }
+
+    static Plan plan(Context c, Set<String> sel) throws IOException {
         AtmaOrder order = AtmaOrder.get(c);
-        File cache = new File(root(c), "cache");
-        cache.mkdirs();
-
-        List<File> archives = new ArrayList<>();
-        List<String> rom = new ArrayList<>(), exe = new ArrayList<>();
+        Plan plan = new Plan();
         for (String f : sel) {
-            p.check();
-            File local = local(c, f);
-            if (local == null) throw new IOException(f + " is missing. Install your selection in Mods.");
-            try {
-                AtmaDownloads.validate(local, f);
-            } catch (IOException e) {
-                throw new IOException(f + " · " + e.getMessage(), e);
-            }
             String lf = f.toLowerCase(Locale.ROOT);
-            if (isArchive(lf)) archives.add(local);
-            else if (lf.endsWith(".ips") && (rank(ROM_PATCHES, f) < ROM_PATCHES.size() || lf.contains("rom"))) rom.add(f);
-            else if (lf.endsWith(".ips") || lf.endsWith(".dif")) exe.add(f);
+            if (isArchive(lf)) plan.archives.add(f);
+            else if (lf.endsWith(".ips") && (rank(ROM_PATCHES, f) < ROM_PATCHES.size() || lf.contains("rom"))) plan.rom.add(f);
+            else if (lf.endsWith(".ips") || lf.endsWith(".dif")) plan.exe.add(f);
         }
-        Collections.sort(rom, (a, b) -> rank(ROM_PATCHES, a) - rank(ROM_PATCHES, b));
-        Collections.sort(exe, (a, b) -> rank(EXE_PATCHES, a) - rank(EXE_PATCHES, b));
+        plan.rom.sort((a, b) -> rank(ROM_PATCHES, a) - rank(ROM_PATCHES, b));
+        plan.exe.sort((a, b) -> rank(EXE_PATCHES, a) - rank(EXE_PATCHES, b));
         // Windows order: Mods/*.7z by their staged names; a later name overwrites an earlier one
-        Collections.sort(archives, (a, b) -> order.staged(a.getName()).compareToIgnoreCase(order.staged(b.getName())));
-        if (archives.size() + (rom.isEmpty() ? 0 : 1) > 256 || exe.size() > 32)
+        plan.archives.sort((a, b) -> order.staged(a).compareToIgnoreCase(order.staged(b)));
+        if (plan.archives.size() + (plan.rom.isEmpty() ? 0 : 1) > 256 || plan.exe.size() > 32)
             throw new IOException("Too many mods selected for one launch.");
+        return plan;
+    }
 
+    /** The local copy of a selected file, which must be on the device by now. */
+    static File required(Context c, String file) throws IOException {
+        File local = local(c, file);
+        if (local == null) throw new IOException(file + " is missing. Install your selection in Mods.");
+        return local;
+    }
+
+    /**
+     * The last step of getting a selection ready (ModInstall runs the downloads and the
+     * extraction before it): patch the ROM if the selection has ROM patches, then write the
+     * profile, overlays highest priority first and then the exe patches. Every file must have
+     * been checked (AtmaDownloads.pending) and is on the device. An archive that is not extracted
+     * yet is extracted here.
+     */
+    static File finish(Context c, File gameDir, Plan plan, Progress p) throws IOException {
         List<File> overlays = new ArrayList<>();                 // lowest priority first
-        if (!rom.isEmpty()) overlays.add(patchedRom(c, gameDir, cache, rom, p));
-        for (File a : archives) overlays.add(extract(a, cache, p));
+        if (!plan.rom.isEmpty()) overlays.add(patchedRom(c, gameDir, cacheDir(c), plan.rom, p));
+        for (String a : plan.archives) overlays.add(extract(c, required(c, a), p));
 
         List<String> lines = new ArrayList<>();
         lines.add("# FF6Recomp mod profile: overlays highest priority first");
         for (int i = overlays.size() - 1; i >= 0; i--) lines.add("overlay " + overlays.get(i).getAbsolutePath());
-        for (String f : exe) lines.add("exe_patch " + local(c, f).getAbsolutePath());
+        for (String f : plan.exe) lines.add("exe_patch " + required(c, f).getAbsolutePath());
         p.check();
+        File profile = new File(root(c), "profile.txt");
         write(profile, lines);
         p.step(String.format(Locale.ROOT, "%d mods, %d ROM patches, %d exe patches ready",
-                archives.size(), rom.size(), exe.size()));
+                plan.archives.size(), plan.rom.size(), plan.exe.size()));
         return profile;
     }
 
@@ -215,47 +235,95 @@ final class ModsPrep {
         return known.size();
     }
 
-    /** Extract an archive once into cache/<name>/ (atomically: a temp folder renamed). */
-    private static File extract(File archive, File cache, Progress p) throws IOException {
-        String base = "archive-" + archive.getName();
-        File dir = new File(cache, base), mark = new File(dir, ".ff6recomp-source");
-        String stamp = archive.length() + " " + archive.lastModified();
-        if (mark.isFile() && new String(Files.readAllBytes(mark.toPath()), StandardCharsets.UTF_8).equals(stamp)) return dir;
-        p.step("Extracting " + archive.getName() + "…");
+    private static File cacheDir(Context c) {
+        File d = new File(root(c), "cache");
+        d.mkdirs();
+        return d;
+    }
+
+    private static File extractedDir(Context c, File archive) {
+        return new File(cacheDir(c), "archive-" + archive.getName());
+    }
+
+    private static String stamp(File archive) {
+        return archive.length() + " " + archive.lastModified();
+    }
+
+    /** True when the archive's extracted folder came from this exact file. */
+    static boolean extracted(Context c, File archive) {
+        if (archive == null) return false;
+        File mark = new File(extractedDir(c, archive), ".ff6recomp-source");
+        try {
+            return mark.isFile() && new String(Files.readAllBytes(mark.toPath()), StandardCharsets.UTF_8).equals(stamp(archive));
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    /** Writes extracted files and reports the bytes written through Progress.transfer, at most every 100 ms. */
+    private static final class Writer {
+        interface Source {
+            int read(byte[] buffer) throws IOException;
+        }
+
+        private final String name;
+        private final Progress progress;
+        private final byte[] buf = new byte[1 << 16];
+        private long total, done, shown;
+
+        Writer(String name, Progress progress) {
+            this.name = name;
+            this.progress = progress;
+        }
+
+        void copy(Source in, File to) throws IOException {
+            try (OutputStream o = new FileOutputStream(to)) {
+                for (int n; (n = in.read(buf)) != -1; ) {
+                    progress.check();
+                    o.write(buf, 0, n);
+                    done += n;
+                    long now = System.nanoTime();
+                    if (now - shown >= 100_000_000L) {
+                        shown = now;
+                        progress.transfer(name, done, total);
+                    }
+                }
+            }
+        }
+    }
+
+    /** Extract an archive once into cache/archive-<name>/ (atomically: a temp folder renamed). */
+    static File extract(Context c, File archive, Progress p) throws IOException {
+        File cache = cacheDir(c), dir = extractedDir(c, archive);
+        if (extracted(c, archive)) return dir;
+        String stamp = stamp(archive);
         File tmp = Files.createTempDirectory(cache.toPath(), ".atma-").toFile().getCanonicalFile();
-        byte[] buf = new byte[1 << 16];
+        Writer writer = new Writer(archive.getName(), p);
         try {
             if (AtmaOrder.key(archive.getName()).endsWith(".zip")) {
+                try (ZipFile index = new ZipFile(archive)) {
+                    for (Enumeration<? extends ZipEntry> e = index.entries(); e.hasMoreElements(); )
+                        writer.total += Math.max(0, e.nextElement().getSize());
+                }
                 try (ZipInputStream z = new ZipInputStream(Files.newInputStream(archive.toPath()))) {
                     for (ZipEntry e; (e = z.getNextEntry()) != null; ) {
                         File out = entryFile(tmp, e.getName(), e.isDirectory(), p);
-                        if (out != null) {
-                            try (OutputStream o = new FileOutputStream(out)) {
-                                for (int n; (n = z.read(buf)) != -1; ) {
-                                    p.check();
-                                    o.write(buf, 0, n);
-                                }
-                            }
-                        }
+                        if (out != null) writer.copy(z::read, out);
                     }
                 }
             } else {
                 try (SevenZFile z = SevenZFile.builder().setFile(archive).setMaxMemoryLimitKb(AtmaDownloads.SEVEN_Z_MEMORY_KB).get()) {
+                    for (SevenZArchiveEntry e : z.getEntries())
+                        if (e.hasStream() && !e.isDirectory() && !e.isAntiItem()) writer.total += Math.max(0, e.getSize());
                     for (SevenZArchiveEntry e; (e = z.getNextEntry()) != null; ) {
                         if (e.isAntiItem()) continue;
                         File out = entryFile(tmp, e.getName(), e.isDirectory(), p);
-                        if (out != null) {
-                            try (OutputStream o = new FileOutputStream(out)) {
-                                for (int n; (n = z.read(buf)) != -1; ) {
-                                    p.check();
-                                    o.write(buf, 0, n);
-                                }
-                            }
-                        }
+                        if (out != null) writer.copy(z::read, out);
                     }
                 }
             }
             p.check();
+            p.transfer(archive.getName(), writer.done, writer.total);
             Files.write(new File(tmp, ".ff6recomp-source").toPath(), stamp.getBytes(StandardCharsets.UTF_8));
             deleteTree(dir);
             if (!tmp.renameTo(dir)) throw new IOException("Could not finish extracting the archive.");
@@ -288,7 +356,7 @@ final class ModsPrep {
         File obb = new File(gameDir, "main.obb");
         StringBuilder key = new StringBuilder(obb.getCanonicalPath()).append(' ').append(obb.length()).append(' ').append(obb.lastModified());
         for (String f : patches) {
-            File patch = local(c, f);
+            File patch = required(c, f);
             key.append(' ').append(f).append(':').append(patch.length()).append(':').append(patch.lastModified());
         }
         if (out.isFile() && mark.isFile() && new String(Files.readAllBytes(mark.toPath()), StandardCharsets.UTF_8).contentEquals(key)) return dir;
@@ -299,7 +367,7 @@ final class ModsPrep {
         }
         if (gz == null) throw new IOException("main.obb has no misc/rom.bin.gz");
         byte[] romBytes = gunzip(gz);
-        for (String f : patches) romBytes = Ips.apply(romBytes, Files.readAllBytes(local(c, f).toPath()));
+        for (String f : patches) romBytes = Ips.apply(romBytes, Files.readAllBytes(required(c, f).toPath()));
         out.getParentFile().mkdirs();
         File tmp = File.createTempFile(".rom-", ".tmp", out.getParentFile());
         try {

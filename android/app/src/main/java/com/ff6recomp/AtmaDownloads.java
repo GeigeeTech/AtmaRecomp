@@ -30,7 +30,11 @@ final class AtmaDownloads {
         void transferred(long count) throws IOException;
     }
 
-    static List<String> pending(Context c, Set<String> selection, ModsPrep.Progress progress)
+    /**
+     * The selected files to download: missing ones, and copies that fail their check. Fails before
+     * anything is downloaded when one of them has no download link.
+     */
+    static List<String> pending(Context c, AtmaCatalog catalog, Set<String> selection, ModsPrep.Progress progress)
             throws IOException {
         List<String> pending = new ArrayList<>();
         for (String file : selection) {
@@ -41,9 +45,12 @@ final class AtmaDownloads {
                     validate(local, file);
                     continue;
                 } catch (IOException invalid) {
-                    // Download a fresh copy when an existing mod fails validation.
+                    // A damaged copy is downloaded again when the catalog links it.
+                    if (catalog.entry(file) == null) throw new IOException(file + " · " + invalid.getMessage(), invalid);
                 }
             }
+            if (catalog.entry(file) == null)
+                throw new IOException("No download link for " + file + ". Import the Atma catalog or add the mod file.");
             pending.add(file);
         }
         return pending;

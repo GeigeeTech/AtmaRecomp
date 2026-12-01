@@ -268,3 +268,74 @@ both, and the pad stays attached while the second screen is up.
 **A selection file the app could not write.** `atma/selection.txt` had been pushed with adb in an
 earlier test, so it was owned by `shell` with mode 644. The Mods screen's changes were dropped
 silently. `saveSelection` now replaces a file it cannot write and reports a failure.
+
+## 2026-11-30 (evening) M4, Codex: the Atma launcher, previews, companion tabs, setup flow
+
+Commit `7d581f4`. This entry was written afterwards from Codex's session log and the code.
+
+**Atma Weapon on Android.**
+- Downloads (`AtmaDownloads`):
+  - URLs are taken from the imported `URLs.ini`. Dropbox links are rewritten to `dl=1`, because
+    the shared-link page is HTML.
+  - Each file is saved to a temporary file, checked (`validate`: archive or patch format, `.dif`
+    lines) and then moved into place.
+  - Finished files are reused. A cancel or failure keeps the files that completed.
+- Catalog import (`AtmaCatalog.install`): a standalone `URLs.ini` or `URL.ini`, or the Atma
+  release ZIP, which carries both the catalog and the installer.
+- Filename fixes: some installer names differ from the catalog's. `UI_Blitz_Sabin's_Chi-Alternate.7z`
+  was added; `Font_Text_Bamethyst38_BookAntiqua.7z` was dropped in favour of `FONT_BOOKANT.7z`.
+  The presets gained `colicons`, `atmatransparency` and `wallp`.
+- Options (`assets/atma_options.tsv`): the installer's option groups, from its MSI control tables,
+  as section, option, title, value and label. `AtmaOrder` groups `mobs_altkefka_*` as
+  `kefka_battle` and `difficultymod`/`nightmare_edition` as `difficulty`. Files may now carry
+  several values (`-or` conditions).
+- Android-supported files (`ModsPrep.supported`): `.7z`, `.zip`, `.ips` and `.dif`. ReShade,
+  ips_py, the RetroArch shaders, FFVI_Explore, the tile tool and the Windows utilities are left out.
+- Previews (`AtmaPreviews`, `assets/atma_previews.tsv`): an index of the 2026.2.2 installer's image
+  streams, with names, sizes and byte ranges in the MSI. Two sources are recognised by SHA-256:
+  `Atma Weapon.exe`, where the ranges count from a base of 9,683,252, and its bare MSI, base 0.
+  Importing the release ZIP, which holds the installer and the catalog, sets up both. The
+  pictures are read from the player's own file. `ModChoiceDialog` shows the original beside the highlighted
+  choice, and **Use selection** applies it. `PresetPicker` does the same for presets.
+- First run (`MainActivity`): game folder, then the catalog (or **Continue without a catalog**),
+  then the preset with its preview, then customize or **Skip customization**, then Play. The
+  first page has no Back button; the last has Play instead of Next. **Run setup again** reopens
+  it.
+- Tested on the Thor in the separate package `com.ff6recomp.atmatest`
+  (`analysis/atma-testing.gradle`):
+  - Remastered (124 files) and Classic (SNES) (100 files) were installed and the game launched
+    with them;
+  - a custom set (title screen, one song, Defilter, Celes restoration) was confirmed in the game
+    log;
+  - the ZIP import and cancel-then-resume were checked;
+  - the first-run flow was checked through Android's folder picker.
+
+**Companion, rebuilt to your layout.** One view above four bottom tabs: Map, Party, Item and
+Journal. There is no title and no pad buttons; the touch controller's toggle is back on the game
+screen. The reference was the FFR companion in `E:\Coding Projects\eden-duo-companions`
+(`dist/0100606026F12000.dsmod.zip`: Map, Party, Items and Quests, plus a battle view).
+Codex's memory findings (`src/host/ff6_companion.c`, snapshot v2):
+- the map number is `$82`, used by the field loader at 0x00821030 (`$1F64` is the saved copy);
+- `$0803` selects the player in the field object table at `$0867`, objects being 0x29 bytes
+  apart; the tile x/y are at +0x13/+0x14 and the facing at +0x18;
+- the inventory is 288 slots (`ITEM_SLOTS` 0x120): IDs at 0x014927CC and quantities at
+  0x014928EC, read through the accessor at 0x004E4180. A quantity's high bit adds 256 to the
+  item ID;
+- names come from the player's `FF6.exe` (`CompanionData`): items and Espers at file offset
+  0xC9D3C1 (Espers from text index 336), locations at 0xD8F8B2. Each entry holds 13 languages
+  separated by `00 C8 B5`, English first. Locations are indexed by the `$82` map number; 0 and 1
+  are the two world maps;
+- the map draws the route walked this session (pan, pinch, Recenter), and the Journal lists the
+  places visited this session.
+
+**Left unfinished.** The progress-bar request (one bar for downloading, extracting and finishing;
+process n of m, the percentage, mod n of m) stopped when Codex hit its usage limit, just after
+its first patch:
+- that patch added `ModInstall.java` (the phases and weights, and a `Tracker` implementing
+  `ModsPrep.Progress`);
+- it changed `AtmaDownloads` to `pending` + `download` + `transfer` progress.
+
+The commit therefore does not compile (6 errors):
+- `ModsPrep.Progress` has no `transfer(String, long, long)` or `transferLabel(...)`;
+- `MainActivity:453` and `ModsActivity:331` still call the removed `AtmaDownloads.install(...)`;
+- nothing calls `ModInstall.run` yet.
