@@ -28,8 +28,11 @@ import java.util.Set;
  */
 public final class ModsActivity extends Activity {
     private final Map<String, CheckBox> boxes = new HashMap<>();
+    private final Map<String, TextView> songRows = new HashMap<>();
     private Set<String> selection;
     private AtmaOrder order;
+    private AtmaPresets presets;
+    private TextView presetStatus;
     private boolean updating;
 
     @Override
@@ -37,6 +40,7 @@ public final class ModsActivity extends Activity {
         super.onCreate(state);
         selection = ModsPrep.loadSelection(this);
         order = AtmaOrder.get(this);
+        presets = AtmaPresets.get(this);
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(dp(24), dp(20), dp(24), dp(24));
@@ -48,6 +52,9 @@ public final class ModsActivity extends Activity {
                 + " and patches (.dif, .ips) in " + ModsPrep.patchesDir(this).getAbsolutePath()
                 + ". Files there can be switched on below; they are applied when the game starts, "
                 + "without changing your game folder. Downloading from the catalog comes with M5.", 13, MainActivity.DIM));
+
+        addPresets(col);
+        addMusic(col);
 
         File f = new File(new File(getFilesDir(), "atma"), "URLs.ini");
         if (!f.isFile()) f = new File(getExternalFilesDir(null), "atma/URLs.ini");
@@ -141,7 +148,154 @@ public final class ModsActivity extends Activity {
             }
         }
         updating = false;
-        ModsPrep.saveSelection(this, selection);
+        save();
+        refreshMusic();
+    }
+
+    private void save() {
+        if (!ModsPrep.saveSelection(this, selection))
+            android.widget.Toast.makeText(this, "Could not save your selection in "
+                    + ModsPrep.root(this).getAbsolutePath() + ": it lasts only while this screen is open.",
+                    android.widget.Toast.LENGTH_LONG).show();
+    }
+
+    // ---- presets ----------------------------------------------------------------------------
+
+    /** The installer's preset buttons: each replaces the selection with the preset's files. */
+    private void addPresets(LinearLayout col) {
+        TextView head = text("Presets", 17, MainActivity.TEXT);
+        head.setTypeface(Typeface.DEFAULT_BOLD);
+        head.setPadding(0, dp(14), 0, dp(4));
+        col.addView(head);
+        col.addView(text("Atma Weapon's curated bundles. A preset switches on its files that are on this "
+                + "device (and switches everything else off); you can change single files below.", 13, MainActivity.DIM));
+        LinearLayout row = new LinearLayout(this);
+        for (String name : presets.presets.keySet()) row.addView(presetButton(name, name));
+        row.addView(presetButton("Create your own", null));
+        col.addView(row);
+        presetStatus = text("", 13, MainActivity.TEXT);
+        col.addView(presetStatus);
+    }
+
+    private android.widget.Button presetButton(String label, String preset) {
+        android.widget.Button b = new android.widget.Button(this);
+        b.setText(label);
+        b.setAllCaps(false);
+        b.setOnClickListener(v -> applyPreset(preset));
+        return b;
+    }
+
+    private void applyPreset(String name) {
+        Map<String, String> opts = name == null ? null : presets.presets.get(name);
+        Set<String> next = new java.util.HashSet<>();
+        int want = 0;
+        if (opts != null) {
+            for (AtmaOrder.Item it : order.items()) {
+                if (it.var == null) continue;
+                String v = opts.get(it.var);
+                if (v == null || !v.equalsIgnoreCase(it.value)) continue;
+                want++;
+                if (ModsPrep.local(this, it.file) != null) next.add(it.file);
+            }
+        }
+        selection.clear();
+        selection.addAll(next);
+        save();
+        refreshBoxes();
+        refreshMusic();
+        if (name == null) presetStatus.setText("Everything is switched off: pick files below.");
+        else presetStatus.setText(name + ": " + next.size() + " of its " + want + " files are on this device and "
+                + "switched on" + (want > next.size() ? "; the others arrive with downloads (M5)." : "."));
+    }
+
+    /** Checkboxes follow the selection (presets and the music picker change it from outside). */
+    private void refreshBoxes() {
+        updating = true;
+        for (Map.Entry<String, CheckBox> e : boxes.entrySet())
+            e.getValue().setChecked(e.getValue().isEnabled() && selection.contains(e.getKey()));
+        updating = false;
+    }
+
+    // ---- music ------------------------------------------------------------------------------
+
+    /** One row per song: the arrangement in use, picked from the catalog's archives for it. */
+    private void addMusic(LinearLayout col) {
+        if (presets.songs.isEmpty()) return;
+        String label = "Music  (" + presets.songs.size() + " songs)";
+        TextView head = text("▸ " + label, 17, MainActivity.TEXT);
+        head.setTypeface(Typeface.DEFAULT_BOLD);
+        head.setPadding(0, dp(14), 0, dp(6));
+        LinearLayout items = new LinearLayout(this);
+        items.setOrientation(LinearLayout.VERTICAL);
+        items.setVisibility(View.GONE);
+        for (String song : presets.songs.keySet()) {
+            TextView row = text("", 14, MainActivity.TEXT);
+            row.setPadding(dp(8), dp(8), dp(8), dp(8));
+            row.setOnClickListener(v -> pickSong(song));
+            songRows.put(song, row);
+            items.addView(row);
+        }
+        head.setOnClickListener(v -> {
+            boolean open = items.getVisibility() == View.VISIBLE;
+            items.setVisibility(open ? View.GONE : View.VISIBLE);
+            head.setText((open ? "▸ " : "▾ ") + label);
+        });
+        col.addView(head);
+        col.addView(items);
+        refreshMusic();
+    }
+
+    private List<AtmaOrder.Item> arrangements(String song) {
+        List<AtmaOrder.Item> out = new ArrayList<>();
+        for (AtmaOrder.Item it : order.items()) if (("bgm_" + song).equals(it.var)) out.add(it);
+        out.sort((a, b) -> a.file.compareToIgnoreCase(b.file));
+        return out;
+    }
+
+    private String current(String song) {
+        for (AtmaOrder.Item it : arrangements(song)) if (selection.contains(it.file)) return it.file;
+        return null;
+    }
+
+    private void refreshMusic() {
+        for (Map.Entry<String, TextView> e : songRows.entrySet()) {
+            String cur = current(e.getKey());
+            e.getValue().setText(e.getKey() + "  " + presets.title(e.getKey()) + "\n      "
+                    + (cur == null ? "The game's own track" : presets.arrangement(cur)));
+            e.getValue().setTextColor(cur == null ? MainActivity.DIM : MainActivity.TEXT);
+        }
+    }
+
+    private void pickSong(String song) {
+        List<AtmaOrder.Item> options = arrangements(song);
+        String cur = current(song);
+        String[] labels = new String[options.size() + 1];
+        labels[0] = "The game's own track";
+        int checked = 0;
+        for (int i = 0; i < options.size(); i++) {
+            AtmaOrder.Item it = options.get(i);
+            labels[i + 1] = presets.arrangement(it.file)
+                    + (ModsPrep.local(this, it.file) == null ? "  · not on this device" : "");
+            if (it.file.equals(cur)) checked = i + 1;
+        }
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(song + "  " + presets.title(song))
+                .setSingleChoiceItems(labels, checked, (d, which) -> {
+                    if (which > 0 && ModsPrep.local(this, options.get(which - 1).file) == null) {
+                        android.widget.Toast.makeText(this, "Put " + options.get(which - 1).file + " in "
+                                + ModsPrep.modsDir(this).getAbsolutePath() + " first (downloads: M5).",
+                                android.widget.Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    for (AtmaOrder.Item it : options) selection.remove(it.file);
+                    if (which > 0) selection.add(options.get(which - 1).file);
+                    save();
+                    refreshBoxes();
+                    refreshMusic();
+                    d.dismiss();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     private TextView text(String s, int sp, int color) {

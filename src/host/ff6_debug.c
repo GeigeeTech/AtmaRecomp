@@ -11,8 +11,10 @@
  * family_name +20, num_charmaps +36, charmaps +40, charmap +92; FT_CharMapRec: encoding +4,
  * platform_id +8 (u16), encoding_id +10 (u16).
  */
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include "recomp_types.h"
 #include "ff6_hle.h"
 #include "ff6_boot.h"
@@ -93,6 +95,106 @@ static void spy_FTTextureFont(void) {                         /* __thiscall(cons
     }
     g_ecx = self;
     RET(self, 1);
+}
+
+/* FF6_MEMFIND=<file>: every 60 frames, if <file> exists, each line in it is a byte pattern in hex
+ * ("04 27 00 4D 00", "??" matches any byte; '#' starts a comment), or "dump <addr> <len>" (hex)
+ * to write that memory to <file>.<addr>.bin. Guest memory is searched
+ * for each one: FF6.exe's image, the lifted DLLs, and the resident pages of the guest heap
+ * (mincore, so unmapped holes and never-touched pages are skipped). Hits are logged with the
+ * 32 bytes that follow, then <file> is renamed <file>.done. Runs on the game thread between
+ * frames, under the machine lock, so the game's memory is not changing while it is read. */
+static int parse_pattern(const char *s, int *pat, int max) {
+    int n = 0;
+    while (*s && *s != '#' && n < max) {
+        if (*s == ' ' || *s == '\t' || *s == ',' || *s == '\r' || *s == '\n') { s++; continue; }
+        if (s[0] == '?' && s[1] == '?') { pat[n++] = -1; s += 2; continue; }
+        char h[3] = { s[0], s[1], 0 }, *end;
+        long v = strtol(h, &end, 16);
+        if (end != h + 2) return 0;
+        pat[n++] = (int)v;
+        s += 2;
+    }
+    return n;
+}
+
+static void scan_range(uint32_t lo, uint32_t hi, const int *pat, int n, int *hits) {
+    const uint32_t page = 4096;
+    unsigned char vec[256];
+    for (uint32_t base = lo; base < hi && *hits < 32; base += 256 * page) {
+        uint32_t len = hi - base < 256 * page ? hi - base : 256 * page;
+        uint32_t pages = (len + page - 1) / page;
+        if (mincore((void *)(uintptr_t)base, len, vec) != 0) {
+            for (uint32_t i = 0; i < pages; i++)          /* a hole in this chunk: page by page */
+                vec[i] = mincore((void *)(uintptr_t)(base + i * page), page, vec + i) == 0 && (vec[i] & 1);
+        }
+        for (uint32_t i = 0; i < pages && *hits < 32; i++) {
+            if (!(vec[i] & 1)) continue;
+            /* readable bytes from this page on: this page, plus the next one when it is resident
+             * (a match or the logged context may run into it, never into an unmapped page) */
+            uint32_t pa = base + i * page;
+            uint32_t avail = page + ((i + 1 < pages && (vec[i + 1] & 1)) ? page : 0);
+            if (pa + avail > hi) avail = hi - pa;
+            const uint8_t *p = (const uint8_t *)(uintptr_t)pa;
+            for (uint32_t k = 0; k < page && k + (uint32_t)n <= avail && *hits < 32; k++) {
+                int j = 0;
+                while (j < n && (pat[j] < 0 || p[k + j] == pat[j])) j++;
+                if (j < n) continue;
+                char line[160]; int o = 0;
+                for (uint32_t b = 0; b < 32 && k + b < avail; b++) o += snprintf(line + o, sizeof line - o, " %02X", p[k + b]);
+                ff6_log("memfind:   0x%08X:%s", pa + k, line);
+                (*hits)++;
+            }
+        }
+    }
+}
+
+void ff6_debug_frame(void) {
+    static const char *req;
+    static int init;
+    static unsigned frame;
+    if (!init) {
+        init = 1;
+        req = getenv("FF6_MEMFIND");
+        if (req && !*req) req = NULL;
+        if (req) ff6_log("debug: memory search requests are read from %s", req);
+    }
+    if (!req || ++frame % 60) return;
+    FILE *f = fopen(req, "r");
+    if (!f) return;
+    uint32_t alo, ahi;
+    guest_alloc_arena(&alo, &ahi);
+    char line[1024];
+    while (fgets(line, sizeof line, f)) {
+        unsigned addr, len;
+        if (sscanf(line, "dump %x %x", &addr, &len) == 2) {
+            /* "dump <hex addr> <hex length>": raw bytes to <file>.<addr>.bin, if all resident */
+            unsigned char vec[1024];
+            uint32_t lo = addr & ~4095u, pages = (addr + len - lo + 4095) / 4096;
+            int ok = len > 0 && len <= (4u << 20) && pages <= sizeof vec &&
+                     mincore((void *)(uintptr_t)lo, pages * 4096, vec) == 0;
+            for (uint32_t i = 0; ok && i < pages; i++) ok = vec[i] & 1;
+            char out[1100];
+            snprintf(out, sizeof out, "%s.%08X.bin", req, addr);
+            FILE *d = ok ? fopen(out, "wb") : NULL;
+            if (d) { fwrite((const void *)(uintptr_t)addr, 1, len, d); fclose(d); }
+            ff6_log("memfind: dump 0x%08X+0x%X -> %s", addr, len, d ? out : "not resident (skipped)");
+            continue;
+        }
+        int pat[256], n = parse_pattern(line, pat, 256);
+        if (n <= 0) continue;
+        int hits = 0;
+        line[strcspn(line, "\r\n")] = 0;
+        ff6_log("memfind: [%s]", line);
+        scan_range(0x00400000u, 0x01E14000u, pat, n, &hits);
+        scan_range(0x10000000u, 0x10200000u, pat, n, &hits);
+        scan_range(alo, ahi, pat, n, &hits);
+        ff6_log("memfind: %d hit%s%s", hits, hits == 1 ? "" : "s", hits >= 32 ? " (stopped at 32)" : "");
+    }
+    fclose(f);
+    char done[1100];
+    snprintf(done, sizeof done, "%s.done", req);
+    rename(req, done);
 }
 
 void ff6_debug_install(uint32_t exe_base) {

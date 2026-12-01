@@ -1,0 +1,175 @@
+package com.ff6recomp;
+
+import android.app.Activity;
+import android.app.Presentation;
+import android.content.Context;
+import android.hardware.display.DisplayManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Display;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
+
+/**
+ * The second screen: a {@link Presentation} on a presentation display other than the game's (the
+ * AYN Thor's bottom screen, logical display 4), showing a {@link CompanionView}.
+ *
+ * A Presentation rather than an activity on that display: on the Thor an app with an activity on
+ * the bottom screen gets the "secondary screen" volume (0 out of the box), and starting an activity
+ * there moves key focus off the game. The window is not focusable, so the pad stays with the game;
+ * key events that reach it anyway are handed to the game's activity. It follows displays being
+ * added or removed, and is taken down while the game is in the background.
+ */
+final class Companion implements DisplayManager.DisplayListener {
+    interface Listener {
+        void companionShown(boolean shown);
+    }
+
+    private final Activity activity;
+    private final CompanionView.Host host;
+    private final Listener listener;
+    private final DisplayManager displays;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private Panel panel;
+    private boolean started;
+
+    Companion(Activity activity, CompanionView.Host host, Listener listener) {
+        this.activity = activity;
+        this.host = host;
+        this.listener = listener;
+        this.displays = (DisplayManager) activity.getSystemService(Context.DISPLAY_SERVICE);
+    }
+
+    void start() {
+        if (started) return;
+        started = true;
+        displays.registerDisplayListener(this, ui);
+        update();
+    }
+
+    void stop() {
+        if (!started) return;
+        started = false;
+        displays.unregisterDisplayListener(this);
+        dismiss();
+    }
+
+    boolean isShown() {
+        return panel != null;
+    }
+
+    private Display gameDisplay() {
+        if (Build.VERSION.SDK_INT >= 30) return activity.getDisplay();
+        return activity.getWindowManager().getDefaultDisplay();
+    }
+
+    /** The first presentation display that is on and is not the game's own. */
+    private Display pick() {
+        Display game = gameDisplay();
+        for (Display d : displays.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)) {
+            if (game != null && d.getDisplayId() == game.getDisplayId()) continue;
+            if (d.getState() == Display.STATE_OFF) continue;
+            return d;
+        }
+        return null;
+    }
+
+    private void update() {
+        if (!started || activity.isFinishing()) return;
+        Display d = pick();
+        if (panel != null && (d == null || panel.getDisplay().getDisplayId() != d.getDisplayId())) dismiss();
+        if (d != null && panel == null) {
+            try {
+                Panel p = new Panel(activity, d);
+                p.show();
+                panel = p;
+                listener.companionShown(true);
+            } catch (WindowManager.InvalidDisplayException e) {
+                panel = null;                       // the display went away meanwhile
+            }
+        }
+    }
+
+    private void dismiss() {
+        if (panel == null) return;
+        panel.view.stop();
+        panel.dismiss();
+        panel = null;
+        listener.companionShown(false);
+    }
+
+    @Override public void onDisplayAdded(int id) { update(); }
+    @Override public void onDisplayRemoved(int id) { update(); }
+    @Override public void onDisplayChanged(int id) { update(); }
+
+    private final class Panel extends Presentation {
+        final CompanionView view;
+
+        Panel(Context outer, Display display) {
+            super(outer, display);
+            view = new CompanionView(getContext(), host);
+        }
+
+        @Override
+        protected void onCreate(Bundle state) {
+            super.onCreate(state);
+            Window w = getWindow();
+            w.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                    | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            setContentView(view);
+            hideBars(w);
+            preferFastestMode(w);
+            view.start();
+        }
+
+        @SuppressWarnings("deprecation")
+        private void hideBars(Window w) {
+            if (Build.VERSION.SDK_INT >= 30) {
+                w.setDecorFitsSystemWindows(false);
+                WindowInsetsController c = w.getInsetsController();
+                if (c != null) {
+                    c.hide(WindowInsets.Type.systemBars());
+                    c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                }
+            } else {
+                w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+            }
+        }
+
+        /** The panel animates little, but scrolling and presses look better at the display's top rate. */
+        private void preferFastestMode(Window w) {
+            Display.Mode best = null;
+            Display.Mode cur = getDisplay().getMode();
+            for (Display.Mode m : getDisplay().getSupportedModes()) {
+                if (m.getPhysicalWidth() != cur.getPhysicalWidth() || m.getPhysicalHeight() != cur.getPhysicalHeight()) continue;
+                if (best == null || m.getRefreshRate() > best.getRefreshRate()) best = m;
+            }
+            if (best != null) {
+                WindowManager.LayoutParams lp = w.getAttributes();
+                lp.preferredDisplayModeId = best.getModeId();
+                w.setAttributes(lp);
+            }
+        }
+
+        // The window is not focusable; anything that still arrives belongs to the game.
+        @Override
+        public boolean dispatchKeyEvent(KeyEvent e) {
+            return activity.dispatchKeyEvent(e);
+        }
+
+        @Override
+        public boolean dispatchGenericMotionEvent(MotionEvent e) {
+            if (e.isFromSource(android.view.InputDevice.SOURCE_CLASS_JOYSTICK)) return activity.dispatchGenericMotionEvent(e);
+            return super.dispatchGenericMotionEvent(e);
+        }
+    }
+}

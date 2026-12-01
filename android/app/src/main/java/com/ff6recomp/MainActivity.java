@@ -27,8 +27,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * The launcher (A0). Game: import and verify the Steam folder. Mods: Atma Weapon's catalog.
- * Play: enabled once the game core is linked into libff6recomp.so (M1-M3).
+ * The launcher. Game: import and verify the Steam folder. Mods: Atma Weapon's catalog. Play:
+ * prepares the selected mods and starts GameActivity (the lifted game, its own process), with the
+ * second-screen companion unless switched off here.
  */
 public final class MainActivity extends Activity {
     private static final int REQ_GAME_TREE = 1, REQ_URLS_INI = 2;
@@ -92,6 +93,12 @@ public final class MainActivity extends Activity {
         playButton.setEnabled(false);
         playButton.setOnClickListener(v -> play());
         play.addView(playButton);
+        android.widget.CheckBox second = new android.widget.CheckBox(this);
+        second.setText("Second screen: the party companion (AYN Thor and other dual-screen devices)");
+        second.setTextColor(TEXT);
+        second.setChecked(prefs.getBoolean("companion", true));
+        second.setOnCheckedChangeListener((b, on) -> prefs.edit().putBoolean("companion", on).apply());
+        play.addView(second);
         lastRun = text("", 12, TEXT);
         lastRun.setTypeface(Typeface.MONOSPACE);
         play.addView(lastRun);
@@ -175,7 +182,8 @@ public final class MainActivity extends Activity {
                 lastRun.setText(n);
                 startActivity(new Intent(this, GameActivity.class)
                         .putExtra(GameActivity.EXTRA_GAME_DIR, game)
-                        .putExtra(GameActivity.EXTRA_MODS_PROFILE, p));
+                        .putExtra(GameActivity.EXTRA_MODS_PROFILE, p)
+                        .putExtra(GameActivity.EXTRA_COMPANION, prefs.getBoolean("companion", true)));
             });
         });
     }

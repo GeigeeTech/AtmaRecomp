@@ -210,3 +210,61 @@ are jump tables and `push offset` and are not seeded).
   writes a temporary file and replaces the prior save after the full write succeeds.
 - An isolated Thor install cleared the first Narshe battle. Quicksave wrote matching local
   and cloud containers. Continue after an APK update restored the same field and party stats.
+
+**M3 run in the regular app (TITLESCREEN_ADVANCE + Defilter on).**
+- Driven through the Thor's own controller: it is evdev `/dev/input/event9`, which the `shell`
+  user may write (group `input`), so `sendevent` presses and holds buttons and the hat D-pad.
+  Codes: A 304, B 305, X 307, Y 308, L 310, R 311, Select 314, Start 315; D-pad `ABS_HAT0X/Y`.
+- FF6's pad layout: A confirms, B cancels, Y opens the main menu, X toggles the hint banner
+  ("Head into the depths of Narshe, kupo.").
+- New game -> opening -> credits march (not skippable) -> Narshe -> guard battles -> mines.
+  The gate in the mines opens when Terra stands in front of it (Biggs and Wedge blast it).
+  The sparkle west of the mine entrance is the save-point tutorial, and Save works there.
+- Saved to File 1, force-stopped the app, Play: the title gains "Load Game" once a numbered
+  file exists ("Continue" is the quicksave), and File 1 restored the mines, party and time.
+- Android reported the game's AAudio stream as started (USAGE_GAME) the whole run, and the log
+  has one "non-silent PCM" line and no audio errors.
+- The game writes the cloud container at each save and when returning to the title.
+- The cloud copy came out mode 0600 (mkstemp's), unlike every other file; the stand-in now gives
+  the temporary file the save's own permissions (or fopen's: 0666 less the umask) first.
+
+## 2026-11-30 M4: game state in memory, the second screen, presets and music
+
+**The port keeps FF6's SNES save RAM, live.** A save slot in `userdata/data` (147,280 bytes,
+"FINAL FANTASY VI mobile") is unencrypted, and from offset 0x80 it is SNES RAM from `$1600` on:
+- `$1600 + 37*i`: character i in the SNES layout (actor, graphic, an unused 6-byte name, level,
+  HP, max HP, MP, max MP, experience, status bytes, commands, stats, esper, equipment).
+  Records 14 and 15 were Wedge and Biggs (actors 0x20, 0x21).
+- `$1850 + i`: party bits (0-2 party, 3-4 battle slot, 5 row); `$1860` gil; `$1863` play time
+  (h, m, s; written at a save, not live); `$1866` steps; `$1F64` map number (0x29 in the mines).
+- Not SNES-shaped: `$1869` (inventory in the SNES game) and `$1A6D`.
+- Names are UTF-8, 27 bytes each, in a separate table (save offset 0x1284). An unnamed Terra
+  is "??????", as in the game.
+In memory (pinned FF6.exe), found with the new `FF6_MEMFIND` probe (`src/host/ff6_debug.c`:
+byte patterns with wildcards, and `dump <addr> <len>`):
+- the live block is in FF6.exe's data section at a fixed address: `$1600` = 0x0145ADBC. A second
+  copy at 0x01432518 is the loaded slot and does not change; heap copies are save buffers.
+- the live name table is at 0x01438550.
+- the exe holds location names as multi-language entries ("Narshe Mines\0", 0xC8 0xB5, then the
+  other languages) around 0x011927CE, one per map, with no pointer table: the map -> name lookup
+  is still to be found.
+
+**Second screen.** `Companion` puts a `Presentation` on the first presentation display that is not
+the game's. It is not focusable, and any key event it gets goes to the game's activity: after
+touches on the bottom screen, focus stayed on GameActivity. It is up from onStart to onStop.
+`ff6_companion.c` builds the JSON snapshot every 6th presented frame on the game thread; JNI hands
+it to Java as bytes, because names are game memory and `NewStringUTF` aborts on invalid UTF-8 in
+debuggable builds. The deck's buttons share the touch controller's SDL virtual pad: one mask from
+both, and the pad stays attached while the second screen is up.
+
+**Presets and music** come from the MSI:
+- the Presets dialog's ControlEvent rows: each button sets option properties, plus
+  `BGM_SELECTION`;
+- the music files: `BGM_SELECTION` names an `AI_TempFile` stream holding a bgm_selections.ini.
+  Remastered mixes SKLC, Grassus PR and KVG; Classic is all Grassus TSSF-SO; "Create Your Own"
+  is all default;
+- song titles are FF6ModManager's strings (s099 has none).
+
+**A selection file the app could not write.** `atma/selection.txt` had been pushed with adb in an
+earlier test, so it was owned by `shell` with mode 644. The Mods screen's changes were dropped
+silently. `saveSelection` now replaces a file it cannot write and reports a failure.

@@ -306,6 +306,8 @@ static void s_GL_SwapWindow(void) {
     mach_reacquire(d);
     if (++frames == 1) ff6_log("first frame presented");
     else if ((frames & 1023) == 0) ff6_log("%u frames presented", frames);
+    ff6_debug_frame();
+    ff6_companion_frame();
     RET(0, 0);
 }
 

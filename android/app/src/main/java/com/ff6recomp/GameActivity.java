@@ -27,13 +27,24 @@ import java.io.RandomAccessFile;
 public final class GameActivity extends SDLActivity {
     static final String EXTRA_GAME_DIR = "game_dir";
     static final String EXTRA_MODS_PROFILE = "mods_profile";
+    static final String EXTRA_COMPANION = "companion";
     private static final String FIRST_FRAME = "first frame presented";
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private TextView logView;
     private File logFile;
     private TouchControls controls;
+    private Companion companion;
+    // the virtual pad's buttons come from the touch deck (-1 while it is hidden) and the companion
+    private int deckButtons = -1, panelButtons;
+    private boolean companionShown;
     private static native void nativeTouchButtons(int buttons);
+    static native byte[] nativeCompanionState();
+
+    /** One button mask for the SDL virtual pad; -1 detaches it when nothing on screen drives it. */
+    private void publishButtons() {
+        nativeTouchButtons(deckButtons < 0 && !companionShown ? -1 : Math.max(deckButtons, 0) | panelButtons);
+    }
 
     static File logFile(android.app.Activity a) {
         File dir = new File(a.getExternalFilesDir(null), "logs");
@@ -81,9 +92,30 @@ public final class GameActivity extends SDLActivity {
         // a game: the screen stays on while it runs (otherwise Android's timeout pauses it)
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
-        controls = new TouchControls(this, GameActivity::nativeTouchButtons,
-                android.system.Os.getenv("FF6_TOUCH_CONTROLS"));
+        controls = new TouchControls(this, buttons -> {
+            deckButtons = buttons;
+            publishButtons();
+        }, android.system.Os.getenv("FF6_TOUCH_CONTROLS"));
         mLayout.addView(controls, new ViewGroup.LayoutParams(-1, -1));
+
+        // the second screen (AYN Thor): on unless the launcher's setting or FF6_COMPANION=0 says not
+        String c = android.system.Os.getenv("FF6_COMPANION");
+        if (c != null ? !"0".equals(c) : getIntent().getBooleanExtra(EXTRA_COMPANION, true)) {
+            companion = new Companion(this, new CompanionView.Host() {
+                @Override public byte[] state() { return nativeCompanionState(); }
+                @Override public void press(int bit, boolean down) {
+                    panelButtons = down ? panelButtons | 1 << bit : panelButtons & ~(1 << bit);
+                    publishButtons();
+                }
+                @Override public boolean touchPadShown() { return controls.isDeckShown(); }
+                @Override public void toggleTouchPad() { controls.toggleDeck(); }
+            }, shown -> {
+                companionShown = shown;
+                controls.setToggleVisible(!shown);
+                if (!shown) panelButtons = 0;
+                publishButtons();
+            });
+        }
 
         logView = new TextView(this);
         logView.setTextColor(MainActivity.TEXT);
@@ -107,9 +139,22 @@ public final class GameActivity extends SDLActivity {
     }
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        if (companion != null) companion.start();
+    }
+
+    @Override
     protected void onPause() {
         if (controls != null) controls.releaseAll();
         super.onPause();
+    }
+
+    /** The companion leaves the second screen while the game is in the background. */
+    @Override
+    protected void onStop() {
+        if (companion != null) companion.stop();
+        super.onStop();
     }
 
     /** Leaving the game ends its process: the game loop never returns to SDL's onDestroy, which

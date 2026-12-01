@@ -1,0 +1,84 @@
+# FF6's songs by file (obb/sound/sNNN.akb) as Atma Weapon's FF6ModManager names them, and its
+# labels for the arrangement in a music archive's name (sNNN_<arrangement>.7z). Read from
+# FF6ModManager's strings, never run. song<TAB>title, then label<TAB>arrangement<TAB>description
+s001	The Prelude
+s002	Opening Theme Part 1
+s003	Opening Theme Part 2
+s004	Opening Theme Part 3
+s005	Awakening
+s006	Terra
+s007	Shadow
+s008	Strago
+s009	Gau
+s010	Edgar & Sabin
+s011	Coin Song
+s012	Cyan
+s013	Locke
+s014	Forever Rachel
+s015	Relm
+s016	Setzer
+s017	Epitaph
+s018	Celes
+s019	Techno de Chocobo
+s020	The Decisive Battle
+s021	Johnny C. Bad
+s022	Kefka
+s023	Narshe
+s024	The Phantom Forest
+s025	Wild West
+s026	Save Them!
+s027	The Empire Gestahl
+s028	Troops March On
+s029	Under Martial Law
+s031	Metamorphosis
+s032	Phantom Train
+s033	Another World of Beasts
+s034	Grand Finale?
+s035	Mt. Koltz
+s036	Battle Theme
+s038	The Wedding Waltz
+s039	Aria de Mezzo Carattere
+s040	The Serpent Trench
+s041	Slam Shuffle
+s042	Kids Run Through the City Corner
+s043	What??
+s045	Gogo
+s046	The Returners
+s047	Fanfare
+s048	Umaro
+s049	Mog
+s050	The Unforgiven
+s051	The Fierce Battle
+s052	The Day After
+s053	Blackjack
+s054	Catastrophe
+s055	The Magic House
+s056	[Go to Sleep]
+s061	Spinach Rag
+s062	Rest in Peace
+s065	Overture Part 1
+s066	Overture Part 2
+s067	Overture Part 3
+s068	Duel Part 1
+s069	Duel Part 2
+s070	Duel Part 3
+s071	Devil's Lab
+s075	New Continent
+s076	Searching for Friends
+s077	Fanatics
+s078	Last Dungeon
+s079	Dark World
+s083	Ending Theme Part 1
+s084	Ending Theme Part 2
+s088	Dancing Mad Part 1
+s089	Dancing Mad Part 2
+s090	Dancing Mad Part 3
+s091	Dancing Mad Interlude
+s096	Dancing Mad Part 4
+s099	
+label	Bathory&KVG	Bathory & KVG's A World Reborn mod
+label	KVG	KVG's NOS mod
+label	Kafziel	Kafziel's GBA OST
+label	SKLC	SKLC's Overture mod
+label	Grassus_PR	Grassus - Pixel Remaster OST
+label	Grassus_TSSF-SO	Grassus - TSSF - Synthetic Origins OST

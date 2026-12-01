@@ -1,0 +1,223 @@
+# Atma Weapon 2026.2.2: its installer's presets (the Presets dialog's buttons and their music
+# selection files), read from its MSI, never run. preset<TAB>option<TAB>value; option names
+# as atma_mods.tsv's conditions spell them. Music: bgm_sNNN = the archive chosen for song
+# sNNN ("Default": the game's own track). Windows-only options are left out.
+Remastered	mobs	BRAVESTEEL
+Remastered	dropshadow	SHARP
+Remastered	font	BOOKANT
+Remastered	spriteset	BRAVESTEEL
+Remastered	narshewalk	AMANO
+Remastered	skytexture	GRAN
+Remastered	mobs_altkefka_gran	YES
+Remastered	sprsinsabin	BSAMANO
+Remastered	sprsinfalcon	FUTURE
+Remastered	reshade	NO
+Remastered	sprsinmog	BSRECOLOR
+Remastered	sprsinsoldier	FAOSPARK
+Remastered	sprsinkefka	BSGREENCLOAK
+Remastered	titlescreen	REMASTER
+Remastered	dissidiaweapons	YES
+Remastered	sprsinumaro	BSAPO
+Remastered	defilter	SANEUI
+Remastered	battleback	GRANBG
+Remastered	fontbt	SANEUI
+Remastered	operafix	YES
+Remastered	portraitsbat	BRAVESTEEL
+Remastered	portraitsdia	BRAVESTEEL
+Remastered	uibl	CHI
+Remastered	uitext	SANEUI
+Remastered	ultui	SANEUI
+Remastered	sprsincyan	BSALTCAPE
+Remastered	worldmaptex	GRAN
+Remastered	celesresto	YES
+Remastered	snowtex	BRAVESTEEL
+Remastered	sprsinshadow	BSALTOLD
+Remastered	espersui	BRAVESTEEL
+Remastered	fps60chocoboairship	YES
+Remastered	sprsinterraesper	PSPSTYLE
+Remastered	mobs_altgolem_shinra	YES
+Remastered	autorunsprintshoes	YES
+Remastered	sprsinscholar	BSSWITCH
+Remastered	sprsintriad	BSSANEALT
+Remastered	grasstex	BALANCED
+Remastered	enemyoffset	YES
+Remastered	sprsinlocke	BSALTAMANO
+Remastered	sprsinterra	BSALTGRAN
+Remastered	mobs_altdgu_fao	YES
+Remastered	sprsinedgar	BSREGALIA
+Remastered	sprsininterceptor	BSBLUEEYES
+Remastered	sprsinmagitekarmor	GOLDBEASTMODE
+Remastered	sprsinrelm	BSAMANO
+Remastered	bgm_s001	s001_SKLC.7z
+Remastered	bgm_s002	s002_SKLC.7z
+Remastered	bgm_s003	s003_Grassus_PR.7z
+Remastered	bgm_s004	s004_SKLC.7z
+Remastered	bgm_s005	s005_KVG.7z
+Remastered	bgm_s006	s006_HawkX_Remix_KVG&Sh1nRa Ft. Rod Herold.7z
+Remastered	bgm_s007	s007_Bathory&KVG.7z
+Remastered	bgm_s008	s008_Grassus_PR.7z
+Remastered	bgm_s009	s009_Grassus_PR.7z
+Remastered	bgm_s010	s010_Grassus_PR.7z
+Remastered	bgm_s011	s011_Grassus_PR.7z
+Remastered	bgm_s012	s012_SKLC.7z
+Remastered	bgm_s013	s013_KVG.7z
+Remastered	bgm_s014	s014_Bathory&KVG.7z
+Remastered	bgm_s015	s015_KVG.7z
+Remastered	bgm_s016	s016_SKLC.7z
+Remastered	bgm_s017	s017_Bathory&KVG.7z
+Remastered	bgm_s018	s018_Grassus_PR.7z
+Remastered	bgm_s019	s019_Bathory&KVG.7z
+Remastered	bgm_s020	s020_KVG.7z
+Remastered	bgm_s021	s021_Grassus_PR.7z
+Remastered	bgm_s022	s022_Grassus_PR.7z
+Remastered	bgm_s023	s023_SKLC.7z
+Remastered	bgm_s024	s024_KVG.7z
+Remastered	bgm_s025	s025_Grassus_PR.7z
+Remastered	bgm_s026	s026_SKLC.7z
+Remastered	bgm_s027	s027_SKLC.7z
+Remastered	bgm_s028	s028_Bathory&KVG.7z
+Remastered	bgm_s029	s029_Grassus_PR.7z
+Remastered	bgm_s031	s031_Sh1nRa358_Dracula9AntiChapel.7z
+Remastered	bgm_s032	s032_KVG.7z
+Remastered	bgm_s033	s033_Sh1nRa358_Malcolm Robinson.7z
+Remastered	bgm_s034	s034_Bathory&KVG.7z
+Remastered	bgm_s035	s035_Bathory&KVG.7z
+Remastered	bgm_s036	s036_SKLC.7z
+Remastered	bgm_s038	s038_SKLC.7z
+Remastered	bgm_s039	s039_SKLC.7z
+Remastered	bgm_s040	s040_Grassus_PR.7z
+Remastered	bgm_s041	s041_SKLC.7z
+Remastered	bgm_s042	s042_Bathory&KVG.7z
+Remastered	bgm_s043	s043_SKLC.7z
+Remastered	bgm_s045	s045_Bathory&KVG.7z
+Remastered	bgm_s046	s046_Bathory&KVG.7z
+Remastered	bgm_s047	s047_Grassus_PR.7z
+Remastered	bgm_s048	s048_Grassus_PR.7z
+Remastered	bgm_s049	s049_SKLC.7z
+Remastered	bgm_s050	s050_SKLC.7z
+Remastered	bgm_s051	s051_Bathory&KVG.7z
+Remastered	bgm_s052	s052_Grassus_PR.7z
+Remastered	bgm_s053	s053_Bathory&KVG.7z
+Remastered	bgm_s054	s054_Grassus_PR.7z
+Remastered	bgm_s055	s055_SKLC.7z
+Remastered	bgm_s056	s056_SKLC.7z
+Remastered	bgm_s061	s061_KVG.7z
+Remastered	bgm_s062	s062_Grassus_PR.7z
+Remastered	bgm_s065	s065_SKLC.7z
+Remastered	bgm_s066	s066_SKLC.7z
+Remastered	bgm_s067	s067_Grassus_PR.7z
+Remastered	bgm_s068	s068_Grassus_PR.7z
+Remastered	bgm_s069	s069_SKLC.7z
+Remastered	bgm_s070	s070_SKLC.7z
+Remastered	bgm_s071	s071_Grassus_PR.7z
+Remastered	bgm_s075	s075_Grassus_PR.7z
+Remastered	bgm_s076	s076_SKLC.7z
+Remastered	bgm_s077	s077_SKLC.7z
+Remastered	bgm_s078	s078_SKLC.7z
+Remastered	bgm_s079	s079_Sh1nRa358_Ace Waters.7z
+Remastered	bgm_s083	s083_SKLC.7z
+Remastered	bgm_s084	s084_Grassus_PR.7z
+Remastered	bgm_s088	s088_Bathory&KVG.7z
+Remastered	bgm_s089	s089_Bathory&KVG.7z
+Remastered	bgm_s090	s090_Bathory&KVG.7z
+Remastered	bgm_s091	s091_Sh1nRa358_Majestickun Sangnoksu.7z
+Remastered	bgm_s096	s096_Bathory&KVG.7z
+Remastered	bgm_s099	s099_SKLC.7z
+Classic (SNES)	dropshadow	SHARP
+Classic (SNES)	font	CHICAGO
+Classic (SNES)	spriteset	CLASSIC
+Classic (SNES)	narshewalk	YES
+Classic (SNES)	skytexture	KVG
+Classic (SNES)	reshade	CLASSIC
+Classic (SNES)	titlescreen	REMCITY
+Classic (SNES)	defilter	SANEUI
+Classic (SNES)	battleback	CLASSIC
+Classic (SNES)	operafix	YES
+Classic (SNES)	portraitsbat	NOS
+Classic (SNES)	portraitsdia	REMASTER
+Classic (SNES)	uibl	MIN
+Classic (SNES)	uitext	KVG
+Classic (SNES)	ultui	YES
+Classic (SNES)	desrevert	YES
+Classic (SNES)	worldmaptex	ARK
+Classic (SNES)	celesresto	YES
+Classic (SNES)	snowtex	PRSTYLE
+Classic (SNES)	espersui	CROPPED
+Classic (SNES)	fps60chocoboairship	YES
+Classic (SNES)	grasstex	SNES
+Classic (SNES)	enemyoffset	YES
+Classic (SNES)	bgm_s001	s001_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s002	s002_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s003	s003_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s004	s004_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s005	s005_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s006	s006_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s007	s007_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s008	s008_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s009	s009_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s010	s010_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s011	s011_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s012	s012_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s013	s013_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s014	s014_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s015	s015_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s016	s016_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s017	s017_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s018	s018_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s019	s019_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s020	s020_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s021	s021_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s022	s022_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s023	s023_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s024	s024_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s025	s025_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s026	s026_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s027	s027_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s028	s028_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s029	s029_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s031	s031_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s032	s032_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s033	s033_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s034	s034_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s035	s035_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s036	s036_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s038	s038_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s039	s039_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s040	s040_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s041	s041_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s042	s042_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s043	s043_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s045	s045_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s046	s046_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s047	s047_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s048	s048_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s049	s049_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s050	s050_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s051	s051_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s052	s052_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s053	s053_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s054	s054_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s055	s055_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s056	s056_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s061	s061_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s062	s062_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s065	s065_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s066	s066_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s067	s067_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s068	s068_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s069	s069_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s070	s070_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s071	s071_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s075	s075_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s076	s076_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s077	s077_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s078	s078_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s079	s079_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s083	s083_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s084	s084_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s088	s088_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s089	s089_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s090	s090_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s091	s091_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s096	s096_Grassus_TSSF-SO.7z
+Classic (SNES)	bgm_s099	s099_Grassus_TSSF-SO.7z
