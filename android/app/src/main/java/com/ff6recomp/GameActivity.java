@@ -1,16 +1,22 @@
 package com.ff6recomp;
 
+import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.TypedValue;
+import android.view.Surface;
+import android.view.SurfaceHolder;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.RelativeLayout;
 import android.widget.TextView;
 
 import org.libsdl.app.SDLActivity;
+import org.libsdl.app.SDLSurface;
 
 import java.io.File;
 import java.io.RandomAccessFile;
@@ -28,7 +34,30 @@ public final class GameActivity extends SDLActivity {
     static final String EXTRA_GAME_DIR = "game_dir";
     static final String EXTRA_MODS_PROFILE = "mods_profile";
     static final String EXTRA_COMPANION = "companion";
+    static final String ASPECT_RATIO = "aspect_ratio";
     private static final String FIRST_FRAME = "first frame presented";
+
+    enum AspectRatio {
+        ORIGINAL("Original (3:2)", 3, 2),
+        WIDESCREEN("Widescreen (16:9 stretch)", 16, 9),
+        FILL("Fill screen (stretch)", 0, 0);
+
+        final String label;
+        final int width, height;
+
+        AspectRatio(String label, int width, int height) {
+            this.label = label;
+            this.width = width;
+            this.height = height;
+        }
+
+        static AspectRatio read(String name) {
+            for (AspectRatio ratio : values()) {
+                if (ratio.name().equals(name)) return ratio;
+            }
+            return ORIGINAL;
+        }
+    }
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private TextView logView;
@@ -47,6 +76,11 @@ public final class GameActivity extends SDLActivity {
     @Override
     protected String[] getLibraries() {
         return new String[] { "SDL2", "ff6game" };      // the last one holds SDL_main
+    }
+
+    @Override
+    protected SDLSurface createSDLSurface(Context context) {
+        return new GameSurface(context, AspectRatio.read(getIntent().getStringExtra(ASPECT_RATIO)));
     }
 
     @Override
@@ -81,6 +115,11 @@ public final class GameActivity extends SDLActivity {
         logFile.delete();                               // the poll must not show the last run's log
         super.onCreate(state);
         if (mBrokenLibraries || mLayout == null) return;
+        mLayout.setBackgroundColor(Color.BLACK);
+        RelativeLayout.LayoutParams surfacePosition = new RelativeLayout.LayoutParams(-1, -1);
+        surfacePosition.addRule(RelativeLayout.CENTER_IN_PARENT);
+        mSurface.setLayoutParams(surfacePosition);
+        setWindowStyle(true);
         // a game: the screen stays on while it runs (otherwise Android's timeout pauses it)
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
@@ -140,6 +179,45 @@ public final class GameActivity extends SDLActivity {
     protected void onDestroy() {
         android.os.Process.killProcess(android.os.Process.myPid());
         super.onDestroy();
+    }
+
+    private static final class GameSurface extends SDLSurface {
+        private final AspectRatio aspect;
+
+        GameSurface(Context context, AspectRatio aspect) {
+            super(context);
+            this.aspect = aspect;
+        }
+
+        @Override
+        protected void onMeasure(int widthSpec, int heightSpec) {
+            int width = MeasureSpec.getSize(widthSpec);
+            int height = MeasureSpec.getSize(heightSpec);
+            if (aspect != AspectRatio.FILL) {
+                int scale = Math.min(width / aspect.width, height / aspect.height);
+                width = scale * aspect.width;
+                height = scale * aspect.height;
+            }
+            // FF6 lays out its UI, camera and hit boxes in 3:2. Scale the surface as a View
+            // so Android applies the same transform (in reverse) to pointer coordinates.
+            int scale = Math.min(width / 3, height / 2);
+            if (scale == 0) {
+                super.onMeasure(widthSpec, heightSpec);
+                return;
+            }
+            setMeasuredDimension(3 * scale, 2 * scale);
+            setScaleX(width / (3f * scale));
+            setScaleY(height / (2f * scale));
+        }
+
+        @Override
+        public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+            super.surfaceChanged(holder, format, width, height);
+            // Match the display refresh to the game's existing 60 Hz loop when Android can.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && holder.getSurface().isValid()) {
+                holder.getSurface().setFrameRate(60, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT);
+            }
+        }
     }
 
     static String tail(File f, int bytes) {

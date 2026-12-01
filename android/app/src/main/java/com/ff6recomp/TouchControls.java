@@ -1,6 +1,9 @@
 package com.ff6recomp;
 
 import android.content.Context;
+import android.hardware.input.InputManager;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.InputDevice;
@@ -13,17 +16,19 @@ import android.widget.GridLayout;
 import java.util.function.IntConsumer;
 
 /** On-screen controls backed by an SDL game controller. */
-final class TouchControls extends FrameLayout {
+final class TouchControls extends FrameLayout implements InputManager.InputDeviceListener {
     private static final int MIN_PRESS_MS = 70;
     private final IntConsumer publish;
+    private final InputManager input;
     private final GridLayout directions;
     private final GridLayout actions;
     private int buttons;
-    private boolean enabled;
+    private boolean deckRequested, enabled;
 
     TouchControls(Context context, IntConsumer publish, String setting) {
         super(context);
         this.publish = publish;
+        input = context.getSystemService(InputManager.class);
         setMotionEventSplittingEnabled(true);
 
         directions = deck(Gravity.BOTTOM | Gravity.LEFT);
@@ -51,8 +56,42 @@ final class TouchControls extends FrameLayout {
                 LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.RIGHT);
         position.setMargins(dp(12), dp(10), dp(12), dp(10));
         addView(toggle, position);
-        toggle.setOnClickListener(view -> showDeck(!enabled));
-        showDeck("1".equals(setting) || (!"0".equals(setting) && !hasGamepad()));
+        toggle.setOnClickListener(view -> {
+            deckRequested = !deckRequested;
+            updateControllerState();
+        });
+        deckRequested = !"0".equals(setting);
+        updateControllerState();
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        input.registerInputDeviceListener(this, new Handler(Looper.getMainLooper()));
+        updateControllerState();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        input.unregisterInputDeviceListener(this);
+        releaseAll();
+        super.onDetachedFromWindow();
+    }
+
+    @Override public void onInputDeviceAdded(int id) { updateControllerState(); }
+    @Override public void onInputDeviceChanged(int id) { updateControllerState(); }
+    @Override public void onInputDeviceRemoved(int id) { updateControllerState(); }
+
+    private void updateControllerState() {
+        boolean gamepad = hasGamepad();
+        setVisibility(gamepad ? GONE : VISIBLE);
+        boolean visible = !gamepad && deckRequested;
+        directions.setVisibility(visible ? VISIBLE : GONE);
+        actions.setVisibility(visible ? VISIBLE : GONE);
+        if (visible != enabled) {
+            enabled = visible;
+            releaseAll();
+        }
     }
 
     void releaseAll() {
@@ -60,13 +99,6 @@ final class TouchControls extends FrameLayout {
         publish.accept(enabled ? 0 : -1);
         releaseViews(directions);
         releaseViews(actions);
-    }
-
-    private void showDeck(boolean visible) {
-        enabled = visible;
-        directions.setVisibility(visible ? VISIBLE : GONE);
-        actions.setVisibility(visible ? VISIBLE : GONE);
-        releaseAll();
     }
 
     private void releaseViews(GridLayout deck) {
@@ -155,7 +187,9 @@ final class TouchControls extends FrameLayout {
     private static boolean hasGamepad() {
         for (int id : InputDevice.getDeviceIds()) {
             InputDevice device = InputDevice.getDevice(id);
-            if (device != null && !device.isVirtual() && device.supportsSource(InputDevice.SOURCE_GAMEPAD))
+            if (device != null && !device.isVirtual()
+                    && (device.supportsSource(InputDevice.SOURCE_GAMEPAD)
+                    || device.supportsSource(InputDevice.SOURCE_JOYSTICK)))
                 return true;
         }
         return false;

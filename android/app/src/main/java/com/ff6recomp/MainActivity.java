@@ -1,6 +1,7 @@
 package com.ff6recomp;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -118,6 +119,7 @@ public final class MainActivity extends Activity {
         playButton.setOnClickListener(v -> play());
         play.addView(playButton);
         addInstallProgress(play);
+        addAspectRatioSetting(play);
         addCompanionSetting(play);
         lastRun = text("", 12, TEXT);
         lastRun.setTypeface(Typeface.MONOSPACE);
@@ -225,6 +227,7 @@ public final class MainActivity extends Activity {
                 Button customize = button("Customize mods");
                 customize.setOnClickListener(v -> openSetupMods());
                 contents.addView(customize);
+                addAspectRatioSetting(contents);
                 addCompanionSetting(contents);
                 break;
         }
@@ -237,6 +240,30 @@ public final class MainActivity extends Activity {
         if (!preparing) return;
         if (progressState != null) installProgress.show(progressState);
         else installProgress.busy("Checking selected mods…");
+    }
+
+    private GameActivity.AspectRatio aspectRatio() {
+        return GameActivity.AspectRatio.read(prefs.getString(GameActivity.ASPECT_RATIO, null));
+    }
+
+    private void addAspectRatioSetting(LinearLayout parent) {
+        Button setting = button("Aspect ratio · " + aspectRatio().label);
+        setting.setOnClickListener(v -> {
+            GameActivity.AspectRatio[] ratios = GameActivity.AspectRatio.values();
+            String[] labels = new String[ratios.length];
+            for (int i = 0; i < ratios.length; i++) labels[i] = ratios[i].label;
+            new AlertDialog.Builder(this)
+                    .setTitle("Aspect ratio")
+                    .setSingleChoiceItems(labels, aspectRatio().ordinal(), (dialog, which) -> {
+                        GameActivity.AspectRatio ratio = ratios[which];
+                        prefs.edit().putString(GameActivity.ASPECT_RATIO, ratio.name()).apply();
+                        setting.setText("Aspect ratio · " + ratio.label);
+                        dialog.dismiss();
+                    })
+                    .setNegativeButton("Cancel", null)
+                    .show();
+        });
+        parent.addView(setting);
     }
 
     private void addCompanionSetting(LinearLayout parent) {
@@ -496,6 +523,7 @@ public final class MainActivity extends Activity {
                 startActivity(new Intent(this, GameActivity.class)
                         .putExtra(GameActivity.EXTRA_GAME_DIR, game)
                         .putExtra(GameActivity.EXTRA_MODS_PROFILE, profile == null ? "" : profile.getAbsolutePath())
+                        .putExtra(GameActivity.ASPECT_RATIO, aspectRatio().name())
                         .putExtra(GameActivity.EXTRA_COMPANION, prefs.getBoolean("companion", true)));
             });
         });
