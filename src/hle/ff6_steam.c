@@ -1,9 +1,8 @@
 /*
  * ff6_steam.c - steam_api.dll stand-ins. There is no Steam client on Android: the game is told
  * Steam started (SteamAPI_Init) and never needs a restart through Steam. The interface objects
- * (SteamUser(), SteamUtils(), SteamUserStats(), SteamRemoteStorage()) are guest objects whose
- * vtable slots are self-naming stubs: the first method FF6 really calls stops the run with
- * "ISteamUser[<slot>]", and gets implemented then (achievements: M6).
+ * are guest objects whose unimplemented vtable slots identify themselves if called.
+ * The optional achievement interface reports unavailable by default (achievements: M6).
  *
  * Steam Cloud (ISteamRemoteStorage) is a folder, <game folder>/userdata/cloud: what the game
  * writes there persists like any other save, and nothing is uploaded anywhere.
@@ -35,8 +34,24 @@ static uint32_t make_iface(const char *name) {
 #define IFACE(fn, name) static void fn(void) { static uint32_t o; if (!o) o = make_iface(name); RET(o, 0); }
 IFACE(st_SteamUser, "ISteamUser")
 IFACE(st_SteamUtils, "ISteamUtils")
-IFACE(st_SteamUserStats, "ISteamUserStats")
 IFACE(st_SteamRemoteStorage, "ISteamRemoteStorage")
+
+/* FF6 checks the optional interface before reporting achievements. With no local stats
+ * provider yet, report it unavailable and let the game continue through its offline path. */
+static void st_SteamUserStats(void) {
+    const char *setting = getenv("FF6_STEAM_STATS");
+    if (setting && !strcmp(setting, "1")) {
+        static uint32_t obj;
+        if (!obj) obj = make_iface("ISteamUserStats");
+        RET(obj, 0);
+    }
+    static int reported;
+    if (!reported) {
+        ff6_log("Steam stand-in: achievement stats unavailable offline");
+        reported = 1;
+    }
+    RET(0, 0);
+}
 
 /* ISteamUser methods (__thiscall, this = ecx). Slot numbers follow the Steamworks SDK's
  * ISteamUser vtable: 0 GetHSteamUser, 1 BLoggedOn, 2 GetSteamID, ... */
@@ -90,11 +105,28 @@ static const char *cloud_path(uint32_t gname) {
     return path;
 }
 static void rs_FileWrite(void) {                              /* (name, data, size) -> bool */
+    const char *name = GPTR(A32(0));
     const char *p = cloud_path(A32(0));
-    FILE *f = p ? fopen(p, "wb") : NULL;
-    int ok = f && fwrite(GPTR(A32(1)), 1, A32(2), f) == A32(2);
-    if (f) fclose(f);
-    ff6_log("Steam Cloud stand-in: write %s (%u bytes)%s", (const char *)GPTR(A32(0)), A32(2), ok ? "" : " FAILED");
+    unsigned size = A32(2);
+    /* Write beside the current save, then replace it once the full write has
+     * succeeded. A failed or interrupted write leaves the prior save intact. */
+    char temp[1280];
+    int ok = 0;
+    if (p && (!size || A32(1)) && size <= INT32_MAX) {
+        snprintf(temp, sizeof temp, "%s/.ff6-save-XXXXXX", cloud_dir());
+        int fd = mkstemp(temp);
+        if (fd >= 0) {
+            FILE *f = fdopen(fd, "wb");
+            if (f) {
+                ok = (!size || fwrite(GPTR(A32(1)), 1, size, f) == size) &&
+                     fflush(f) == 0 && fsync(fd) == 0;
+                if (fclose(f) != 0) ok = 0;
+                if (ok) ok = rename(temp, p) == 0;
+            } else close(fd);
+            if (!ok) unlink(temp);
+        }
+    }
+    ff6_log("Steam Cloud stand-in: write %s (%u bytes)%s", name ? name : "", size, ok ? "" : " FAILED");
     RET(ok, 3);
 }
 static void rs_FileRead(void) {                               /* (name, buf, size) -> bytes read */

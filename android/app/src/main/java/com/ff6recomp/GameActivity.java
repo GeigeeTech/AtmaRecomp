@@ -32,6 +32,8 @@ public final class GameActivity extends SDLActivity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private TextView logView;
     private File logFile;
+    private TouchControls controls;
+    private static native void nativeTouchButtons(int buttons);
 
     static File logFile(android.app.Activity a) {
         File dir = new File(a.getExternalFilesDir(null), "logs");
@@ -79,6 +81,10 @@ public final class GameActivity extends SDLActivity {
         // a game: the screen stays on while it runs (otherwise Android's timeout pauses it)
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
+        controls = new TouchControls(this, GameActivity::nativeTouchButtons,
+                android.system.Os.getenv("FF6_TOUCH_CONTROLS"));
+        mLayout.addView(controls, new ViewGroup.LayoutParams(-1, -1));
+
         logView = new TextView(this);
         logView.setTextColor(MainActivity.TEXT);
         logView.setBackgroundColor(Color.argb(200, 0, 0, 0));
@@ -98,6 +104,12 @@ public final class GameActivity extends SDLActivity {
         }
         logView.setText(text);
         ui.postDelayed(this::poll, 300);
+    }
+
+    @Override
+    protected void onPause() {
+        if (controls != null) controls.releaseAll();
+        super.onPause();
     }
 
     /** Leaving the game ends its process: the game loop never returns to SDL's onDestroy, which

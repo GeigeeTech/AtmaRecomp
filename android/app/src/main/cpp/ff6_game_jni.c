@@ -21,6 +21,15 @@
 #include <android/log.h>
 #include "recomp_types.h"
 #include "ff6_boot.h"
+#include "ff6_hle.h"
+#include <jni.h>
+
+JNIEXPORT void JNICALL Java_com_ff6recomp_GameActivity_nativeTouchButtons(
+        JNIEnv *env, jclass clazz, jint buttons) {
+    (void)env;
+    (void)clazz;
+    ff6_set_touch_buttons(buttons);
+}
 
 static char g_game_dir[1024], g_mods_profile[1024];
 

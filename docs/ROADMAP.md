@@ -61,7 +61,20 @@ A0, and each piece of the game core links into `libff6recomp.so` as it lands.
       OPENGL32 (FF6.exe 53 + ftgl.dll 34) and glew (`src/hle/ff6_opengl32.c`).
 - [x] `ftgl.dll` (FTGL + FreeType) lifted as a third module: 2,608 functions, 5 files, 0 failures,
       from a copy rebased to 0x10100000 (`tools/ff6_rebase.py`; its own base is msvcp120.dll's).
-- [ ] The title screen renders on the AYN Thor.
+- [x] The title screen renders on the AYN Thor.
+
+## M3: playable (in progress)
+
+- [x] Readable title and dialogue text. pcrecomp patch 0028 fixes conditional branches
+      after OR and XOR, including the FreeType branch that skipped all three character maps.
+- [x] XAudio2 2.7 bridges the game's PCM mixer to AAudio. The Thor test submitted non-silent
+      PCM and the game survived an Android suspend and resume.
+- [x] The Controls button toggles a touch controller. The Thor test used its D-pad and
+      A button to navigate the title menu and start a new game.
+- [x] Android gamepad button events advanced Narshe dialogue and selected Continue.
+- [x] Clear the first Narshe battle, quicksave, and restore the location and party after restarting.
+      The Thor wrote matching local and Steam Cloud stand-in save containers.
+- [ ] Finish the Narshe mission with sound and verify a numbered save slot at a save point.
 
 ## M4: Atma Weapon compatibility (in progress)
 How Atma Weapon applies mods, from its MSI (NOTES.md), and what does it here. The player's game

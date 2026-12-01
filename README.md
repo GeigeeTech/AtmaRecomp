@@ -3,9 +3,9 @@
 FINAL FANTASY VI (the 2015 Steam release) statically recompiled from its 32-bit x86 `FF6.exe` to
 native ARM64 Android, with an Atma Weapon-style mod launcher.
 
-**Status: A0 (APK shell) runs; M0 (lift) in progress.** The APK installs and runs its launcher
-(game import and verification, Atma Weapon's mod catalog); the game itself does not run yet. See [docs/ROADMAP.md](docs/ROADMAP.md) for the
-milestones and [docs/NOTES.md](docs/NOTES.md) for the engineering log.
+**M3 is in progress.** The developer APK runs the game on the AYN Thor with readable text,
+touch controls and AAudio output. See [docs/ROADMAP.md](docs/ROADMAP.md) for the milestone
+checks and [docs/NOTES.md](docs/NOTES.md) for the engineering log.
 
 ## How it works
 Built the way [FF7Recomp](https://github.com/bhuiyah/ff7-recomp-android) is:

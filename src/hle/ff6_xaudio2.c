@@ -1,0 +1,426 @@
+/*
+ * XAudio2 2.7 for FF6's software mixer. The game submits one PCM source voice
+ * and refills it from OnBufferEnd. A worker writes those buffers to AAudio and
+ * dispatches the x86 callback under the guest machine lock.
+ */
+#include <aaudio/AAudio.h>
+#include <pthread.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "ff6_boot.h"
+#include "ff6_hle.h"
+#include "guest_alloc.h"
+
+#define XA_INVALID_CALL 0x88960001u
+#define XA_DEVICE_INVALIDATED 0x88960004u
+#define OUT_OF_MEMORY 0x8007000Eu
+#define QUEUE_SIZE 64
+#define WRITE_TIMEOUT_NS 40000000L
+
+typedef struct {
+    unsigned char *pcm;
+    int frames;
+    uint32_t context;
+} audio_buffer;
+
+typedef struct {
+    pthread_mutex_t lock;
+    pthread_cond_t changed;
+    pthread_t worker;
+    AAudioStream *stream;
+    uint32_t object;
+    uint32_t callback;
+    int frame_bytes;
+    bool running;
+    bool engine_running;
+    bool closing;
+    bool failed;
+    bool writing;
+    bool draining;
+    bool flush_device;
+    int written;
+    unsigned head;
+    unsigned count;
+    audio_buffer queue[QUEUE_SIZE];
+} source_voice;
+
+static source_voice *source;
+static uint32_t engine, master, engine_callback;
+static bool engine_running;
+
+static void finish_buffer(source_voice *voice, uint32_t context) {
+    mach_enter();
+    if (source == voice && voice->callback) {
+        uint32_t vtable = MEM32(voice->callback);
+        uint32_t args[] = {voice->callback, context};
+        hle_call_guest(MEM32(vtable + 4 * 4), 2, args);  /* OnBufferEnd */
+    }
+    mach_leave();
+}
+
+static void *write_audio(void *arg) {
+    source_voice *voice = arg;
+    bool started = false, reported_pcm = false;
+    aaudio_result_t result = AAUDIO_OK;
+    pthread_mutex_lock(&voice->lock);
+    while (!voice->closing) {
+        if (voice->draining) {
+            pthread_cond_wait(&voice->changed, &voice->lock);
+            continue;
+        }
+        bool active = voice->running && voice->engine_running;
+        if (started && (!active || voice->flush_device)) {
+            result = AAudioStream_requestPause(voice->stream);
+            if (result != AAUDIO_OK) break;
+            started = false;
+        }
+        if (voice->flush_device) {
+            voice->flush_device = false;
+            aaudio_stream_state_t state = AAudioStream_getState(voice->stream);
+            if (state == AAUDIO_STREAM_STATE_PAUSING)
+                AAudioStream_waitForStateChange(voice->stream, state, &state, WRITE_TIMEOUT_NS);
+            if (state == AAUDIO_STREAM_STATE_PAUSED) {
+                result = AAudioStream_requestFlush(voice->stream);
+                if (result != AAUDIO_OK) break;
+            }
+        }
+        if (active && !started) {
+            result = AAudioStream_requestStart(voice->stream);
+            if (result != AAUDIO_OK) break;
+            started = true;
+        }
+        if (!active || !voice->count) {
+            pthread_cond_wait(&voice->changed, &voice->lock);
+            continue;
+        }
+        audio_buffer *buffer = &voice->queue[voice->head];
+        const unsigned char *pcm = buffer->pcm + voice->written * voice->frame_bytes;
+        int remaining = buffer->frames - voice->written;
+        voice->writing = true;
+        pthread_mutex_unlock(&voice->lock);
+        result = AAudioStream_write(voice->stream, pcm, remaining, WRITE_TIMEOUT_NS);
+        if (result > 0 && !reported_pcm) {
+            for (int i = 0; i < result * voice->frame_bytes; i++) {
+                if (pcm[i]) {
+                    ff6_log("XAudio2: wrote non-silent PCM to AAudio");
+                    reported_pcm = true;
+                    break;
+                }
+            }
+        }
+        pthread_mutex_lock(&voice->lock);
+        voice->writing = false;
+        if (voice->draining) pthread_cond_broadcast(&voice->changed);
+        if (result < 0) break;
+        voice->written += result;
+        if (voice->written != buffer->frames) continue;
+        uint32_t context = buffer->context;
+        free(buffer->pcm);
+        *buffer = (audio_buffer){0};
+        voice->head = (voice->head + 1) % QUEUE_SIZE;
+        voice->count--;
+        voice->written = 0;
+        pthread_mutex_unlock(&voice->lock);
+        finish_buffer(voice, context);
+        pthread_mutex_lock(&voice->lock);
+    }
+    if (result < 0) {
+        voice->failed = true;
+        ff6_log("XAudio2: AAudio output failed: %s", AAudio_convertResultToText(result));
+    }
+    pthread_mutex_unlock(&voice->lock);
+    if (result < 0) {
+        mach_enter();
+        if (source == voice && engine_callback) {
+            uint32_t vtable = MEM32(engine_callback);
+            uint32_t args[] = {engine_callback, XA_DEVICE_INVALIDATED};
+            hle_call_guest(MEM32(vtable + 2 * 4), 2, args);  /* OnCriticalError */
+        }
+        mach_leave();
+    }
+    mach_thread_cleanup();
+    return NULL;
+}
+
+static uint32_t open_audio(source_voice *voice, int sample_rate, int channels) {
+    AAudioStreamBuilder *builder;
+    aaudio_result_t result = AAudio_createStreamBuilder(&builder);
+    if (result != AAUDIO_OK) {
+        ff6_log("XAudio2: allocating AAudio stream builder failed: %s", AAudio_convertResultToText(result));
+        return XA_DEVICE_INVALIDATED;
+    }
+    AAudioStreamBuilder_setDirection(builder, AAUDIO_DIRECTION_OUTPUT);
+    AAudioStreamBuilder_setSharingMode(builder, AAUDIO_SHARING_MODE_SHARED);
+    AAudioStreamBuilder_setUsage(builder, AAUDIO_USAGE_GAME);
+    AAudioStreamBuilder_setFormat(builder, AAUDIO_FORMAT_PCM_I16);
+    AAudioStreamBuilder_setChannelCount(builder, channels);
+    AAudioStreamBuilder_setSampleRate(builder, sample_rate);
+    result = AAudioStreamBuilder_openStream(builder, &voice->stream);
+    AAudioStreamBuilder_delete(builder);
+    if (result != AAUDIO_OK) {
+        ff6_log("XAudio2: opening AAudio output failed: %s", AAudio_convertResultToText(result));
+        return XA_DEVICE_INVALIDATED;
+    }
+    if (AAudioStream_getSampleRate(voice->stream) != sample_rate ||
+        AAudioStream_getChannelCount(voice->stream) != channels ||
+        AAudioStream_getFormat(voice->stream) != AAUDIO_FORMAT_PCM_I16) {
+        ff6_log("XAudio2: AAudio did not accept %d Hz, %d-channel PCM16", sample_rate, channels);
+        return XA_DEVICE_INVALIDATED;
+    }
+    ff6_log("XAudio2: AAudio output opened at %d Hz, %d-channel PCM16", sample_rate, channels);
+    return 0;
+}
+
+static void free_voice(source_voice *voice) {
+    if (voice->stream) AAudioStream_close(voice->stream);
+    for (unsigned i = 0; i < QUEUE_SIZE; i++) free(voice->queue[i].pcm);
+    pthread_cond_destroy(&voice->changed);
+    pthread_mutex_destroy(&voice->lock);
+    guest_free(GPTR(voice->object));
+    free(voice);
+}
+
+static uint32_t make_object(const char *interface, const win32hle_shim *methods, unsigned count,
+                            uint32_t *vtable) {
+    uint32_t *obj = guest_malloc(sizeof *obj);
+    if (!obj) return 0;
+    if (!*vtable) {
+        uint32_t *slots = guest_malloc(count * sizeof *slots);
+        if (!slots) {
+            guest_free(obj);
+            return 0;
+        }
+        for (unsigned i = 0; i < count; i++) {
+            if (methods[i].name) {
+                const win32hle_shim shim[] = {methods[i], {0, 0}};
+                win32hle_register(shim);
+                slots[i] = hle_resolve(methods[i].name);
+            } else {
+                char name[64];
+                snprintf(name, sizeof name, "%s[%u]", interface, i);
+                slots[i] = hle_resolve_or_stub(strdup(name));
+            }
+        }
+        *vtable = GVA(slots);
+    }
+    *obj = *vtable;
+    return GVA(obj);
+}
+
+static void source_destroy(void) {
+    source_voice *voice = source;
+    if (voice && A32(0) == voice->object) {
+        source = NULL;
+        pthread_mutex_lock(&voice->lock);
+        voice->closing = true;
+        pthread_cond_signal(&voice->changed);
+        pthread_mutex_unlock(&voice->lock);
+        int depth = mach_release_all();
+        pthread_join(voice->worker, NULL);
+        mach_reacquire(depth);
+        free_voice(voice);
+    }
+    RETV(1);
+}
+
+static uint32_t set_voice_running(bool running) {
+    source_voice *voice = source;
+    if (!voice || A32(0) != voice->object || A32(1) || A32(2)) return XA_INVALID_CALL;
+    pthread_mutex_lock(&voice->lock);
+    voice->running = running;
+    bool failed = voice->failed;
+    pthread_cond_signal(&voice->changed);
+    pthread_mutex_unlock(&voice->lock);
+    return failed ? XA_DEVICE_INVALIDATED : 0;
+}
+
+static void source_start(void) { RET(set_voice_running(true), 3); }
+static void source_stop(void)  { RET(set_voice_running(false), 3); }
+
+static void source_submit(void) {
+    source_voice *voice = source;
+    const uint32_t *b = GPTR(A32(1));
+    if (!voice || A32(0) != voice->object || !b || A32(2)) RET(XA_INVALID_CALL, 3);
+    /* FF6 submits whole, unlooped PCM buffers. The software mixer handles loops. */
+    if (!b[1] || b[1] > (16u << 20) || b[1] % voice->frame_bytes || !b[2] ||
+        b[0] || b[3] || b[4] || b[5] || b[6] || b[7]) {
+        ff6_log("XAudio2: unsupported source buffer (flags 0x%X, %u bytes)", b[0], b[1]);
+        RET(XA_INVALID_CALL, 3);
+    }
+    unsigned char *pcm = malloc(b[1]);
+    if (!pcm) RET(OUT_OF_MEMORY, 3);
+    memcpy(pcm, GPTR(b[2]), b[1]);
+    pthread_mutex_lock(&voice->lock);
+    uint32_t status = voice->failed ? XA_DEVICE_INVALIDATED : voice->count == QUEUE_SIZE ? XA_INVALID_CALL : 0;
+    if (!status) {
+        unsigned tail = (voice->head + voice->count) % QUEUE_SIZE;
+        voice->queue[tail] = (audio_buffer){pcm, (int)(b[1] / voice->frame_bytes), b[8]};
+        voice->count++;
+        pthread_cond_signal(&voice->changed);
+    }
+    pthread_mutex_unlock(&voice->lock);
+    if (status) free(pcm);
+    RET(status, 3);
+}
+
+static void source_flush(void) {
+    source_voice *voice = source;
+    if (!voice || A32(0) != voice->object) RET(XA_INVALID_CALL, 1);
+    uint32_t contexts[QUEUE_SIZE];
+    unsigned removed = 0;
+    pthread_mutex_lock(&voice->lock);
+    voice->draining = true;
+    /* The writer owns the PCM until the bounded AAudio write returns. It signals
+     * here before trying to acquire the machine lock for any guest callback. */
+    while (voice->writing) pthread_cond_wait(&voice->changed, &voice->lock);
+    unsigned keep = voice->running && voice->written ? 1u : 0u;
+    for (unsigned i = keep; i < voice->count; i++) {
+        audio_buffer *buffer = &voice->queue[(voice->head + i) % QUEUE_SIZE];
+        contexts[removed++] = buffer->context;
+        free(buffer->pcm);
+        *buffer = (audio_buffer){0};
+    }
+    voice->count = keep;
+    if (!keep) voice->written = 0;
+    if (!voice->running) voice->flush_device = true;
+    voice->draining = false;
+    pthread_cond_broadcast(&voice->changed);
+    pthread_mutex_unlock(&voice->lock);
+    for (unsigned i = 0; i < removed; i++) finish_buffer(voice, contexts[i]);
+    RET(0, 1);
+}
+
+static const win32hle_shim source_methods[29] = {
+    [18] = {"IXAudio2SourceVoice!DestroyVoice", source_destroy},
+    [19] = {"IXAudio2SourceVoice!Start", source_start},
+    [20] = {"IXAudio2SourceVoice!Stop", source_stop},
+    [21] = {"IXAudio2SourceVoice!SubmitSourceBuffer", source_submit},
+    [22] = {"IXAudio2SourceVoice!FlushSourceBuffers", source_flush},
+};
+
+static void create_source(void) {
+    uint32_t *out = GPTR(A32(1));
+    uint32_t format = A32(2);
+    if (!out) RET(XA_INVALID_CALL, 8);
+    *out = 0;
+    if (source || !master || !format || A32(6) || A32(7)) RET(XA_INVALID_CALL, 8);
+    const uint8_t pcm_guid[] = {1, 0, 0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xaa, 0, 0x38, 0x9b, 0x71};
+    unsigned tag = MEM16(format);
+    unsigned channels = MEM16(format + 2);
+    unsigned rate = MEM32(format + 4);
+    bool pcm16 = tag == 1 || (tag == 0xfffe && MEM16(format + 16) >= 22 &&
+                              !memcmp(GPTR(format + 24), pcm_guid, sizeof pcm_guid));
+    if (!pcm16 || channels < 1 || channels > 2 || rate < 8000 || rate > 192000 ||
+        MEM16(format + 14) != 16 || MEM16(format + 12) != channels * 2) {
+        ff6_log("XAudio2: unsupported source format 0x%X (%u Hz, %u channels)", tag, rate, channels);
+        RET(XA_INVALID_CALL, 8);
+    }
+    static uint32_t vtable;
+    source_voice *voice = calloc(1, sizeof *voice);
+    if (!voice) RET(OUT_OF_MEMORY, 8);
+    voice->object = make_object("IXAudio2SourceVoice", source_methods, 29, &vtable);
+    if (!voice->object) {
+        free(voice);
+        RET(OUT_OF_MEMORY, 8);
+    }
+    pthread_mutex_init(&voice->lock, NULL);
+    pthread_cond_init(&voice->changed, NULL);
+    voice->frame_bytes = channels * 2;
+    voice->callback = A32(5);
+    voice->engine_running = engine_running;
+    uint32_t status = open_audio(voice, (int)rate, (int)channels);
+    if (!status && pthread_create(&voice->worker, NULL, write_audio, voice)) {
+        ff6_log("XAudio2: could not start the AAudio writer");
+        status = OUT_OF_MEMORY;
+    }
+    if (status) {
+        free_voice(voice);
+        RET(status, 8);
+    }
+    source = voice;
+    *out = voice->object;
+    RET(0, 8);
+}
+
+static void master_destroy(void) {
+    if (master && A32(0) == master) {
+        guest_free(GPTR(master));
+        master = 0;
+    }
+    RETV(1);
+}
+
+static void create_master(void) {
+    static const win32hle_shim methods[19] = {
+        [18] = {"IXAudio2MasteringVoice!DestroyVoice", master_destroy},
+    };
+    static uint32_t vtable;
+    uint32_t *out = GPTR(A32(1));
+    if (!out) RET(XA_INVALID_CALL, 7);
+    *out = 0;
+    if (master || A32(5) || A32(6)) RET(XA_INVALID_CALL, 7);
+    master = make_object("IXAudio2MasteringVoice", methods, 19, &vtable);
+    *out = master;
+    RET(master ? 0 : OUT_OF_MEMORY, 7);
+}
+
+static void engine_release(void) {
+    if (engine && A32(0) == engine && !source && !master) {
+        guest_free(GPTR(engine));
+        engine = 0;
+        engine_callback = 0;
+        RET(0, 1);
+    }
+    RET(1, 1);
+}
+
+static void device_count(void) {
+    if (!A32(1)) RET(XA_INVALID_CALL, 2);
+    MEM32(A32(1)) = 1;  /* Android's current default output */
+    RET(0, 2);
+}
+
+static void set_engine_running(bool running) {
+    engine_running = running;
+    if (source) {
+        pthread_mutex_lock(&source->lock);
+        source->engine_running = running;
+        pthread_cond_signal(&source->changed);
+        pthread_mutex_unlock(&source->lock);
+    }
+}
+
+static void engine_init(void)  { set_engine_running(true); RET(0, 3); }
+static void engine_start(void) { set_engine_running(true); RET(0, 1); }
+static void engine_stop(void)  { set_engine_running(false); RETV(1); }
+/* FF6's processing-pass callbacks are empty. Its PCM refill is a voice callback. */
+static void engine_register(void) {
+    if (!A32(1) || (engine_callback && engine_callback != A32(1))) RET(XA_INVALID_CALL, 2);
+    engine_callback = A32(1);
+    RET(0, 2);
+}
+static void engine_unregister(void) {
+    if (engine_callback == A32(1)) engine_callback = 0;
+    RETV(2);
+}
+
+uint32_t ff6_xaudio2_create(uint32_t *out) {
+    static const win32hle_shim methods[16] = {
+        [2] = {"IXAudio2!Release", engine_release},
+        [3] = {"IXAudio2!GetDeviceCount", device_count},
+        [5] = {"IXAudio2!Initialize", engine_init},
+        [6] = {"IXAudio2!RegisterForCallbacks", engine_register},
+        [7] = {"IXAudio2!UnregisterForCallbacks", engine_unregister},
+        [8] = {"IXAudio2!CreateSourceVoice", create_source},
+        [10] = {"IXAudio2!CreateMasteringVoice", create_master},
+        [11] = {"IXAudio2!StartEngine", engine_start},
+        [12] = {"IXAudio2!StopEngine", engine_stop},
+    };
+    static uint32_t vtable;
+    if (engine) return XA_INVALID_CALL;
+    engine = make_object("IXAudio2", methods, 16, &vtable);
+    *out = engine;
+    return engine ? 0 : OUT_OF_MEMORY;
+}
