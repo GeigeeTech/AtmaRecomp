@@ -28,22 +28,17 @@ import android.view.WindowManager;
  * added or removed, and is taken down while the game is in the background.
  */
 final class Companion implements DisplayManager.DisplayListener {
-    interface Listener {
-        void companionShown(boolean shown);
-    }
-
     private final Activity activity;
-    private final CompanionView.Host host;
-    private final Listener listener;
+    private final CompanionView.SnapshotSource snapshots;
     private final DisplayManager displays;
     private final Handler ui = new Handler(Looper.getMainLooper());
+    private final CompanionView.Session session = new CompanionView.Session();
     private Panel panel;
     private boolean started;
 
-    Companion(Activity activity, CompanionView.Host host, Listener listener) {
+    Companion(Activity activity, CompanionView.SnapshotSource snapshots) {
         this.activity = activity;
-        this.host = host;
-        this.listener = listener;
+        this.snapshots = snapshots;
         this.displays = (DisplayManager) activity.getSystemService(Context.DISPLAY_SERVICE);
     }
 
@@ -59,10 +54,6 @@ final class Companion implements DisplayManager.DisplayListener {
         started = false;
         displays.unregisterDisplayListener(this);
         dismiss();
-    }
-
-    boolean isShown() {
-        return panel != null;
     }
 
     private Display gameDisplay() {
@@ -87,10 +78,10 @@ final class Companion implements DisplayManager.DisplayListener {
         if (panel != null && (d == null || panel.getDisplay().getDisplayId() != d.getDisplayId())) dismiss();
         if (d != null && panel == null) {
             try {
+                session.load(activity.getIntent().getStringExtra(GameActivity.EXTRA_GAME_DIR));
                 Panel p = new Panel(activity, d);
                 p.show();
                 panel = p;
-                listener.companionShown(true);
             } catch (WindowManager.InvalidDisplayException e) {
                 panel = null;                       // the display went away meanwhile
             }
@@ -102,7 +93,6 @@ final class Companion implements DisplayManager.DisplayListener {
         panel.view.stop();
         panel.dismiss();
         panel = null;
-        listener.companionShown(false);
     }
 
     @Override public void onDisplayAdded(int id) { update(); }
@@ -114,7 +104,7 @@ final class Companion implements DisplayManager.DisplayListener {
 
         Panel(Context outer, Display display) {
             super(outer, display);
-            view = new CompanionView(getContext(), host);
+            view = new CompanionView(getContext(), snapshots, session);
         }
 
         @Override

@@ -28,8 +28,8 @@ A0, and each piece of the game core links into `libff6recomp.so` as it lands.
 | M1 | Headless boot | The lifted exe, mapped at 0x400000, runs on the host from the CRT entry through `WinMain`, opens `main.obb` with its own reader and reaches the main loop; no unimplemented import |
 | M2 | Display | GL 1.x on GLES 3, the SDL2 shim (32-bit structures), `ftgl.dll`; the title screen renders on an Android device or emulator |
 | M3 ✅ | Playable | Input (controller + touch), XAudio2 on AAudio, saves; new game through the Narshe mission with sound |
-| M4 | Mods | Atma Weapon compatibility: the `obb/` overlay, `.7z` mods, `.ips`/`.dif` patches to `ff6.exe` and `rom.bin`; mods applied and visible in game; presets and the music picker; the second-screen companion |
-| M5 | Launcher APK | Import the Steam folder, on-device lift + build, the mod platform (catalog from `URLs.ini`, presets, music picker), downloads |
+| M4 | Mods | Atma Weapon presets, option groups, music, catalog downloads, and mod loading before Play. The second-screen companion is in progress. |
+| M5 | Launcher APK | Import the Steam folder and lift and build the game on the device |
 | M6 | Polish | Save states, frame rate, controller mapping, achievements stand-in |
 
 ## M0: lift
@@ -103,19 +103,25 @@ folder is never changed:
         (`tools/ff6_atma_manifest.py` -> `run_lift.py --manifests`: 79 variants), chosen at run
         time by the bytes in memory, so switching one needs no rebuild.
       - A code change without a variant is reported.
-- [x] Mods screen: a switch per local file, following the installer's options (one choice per
-      option variable; files of one option value go together).
+- [x] Mods screen: installer option groups by category, with mutually exclusive variants and
+      grouped files such as Celes Scene Restoration. Local archives and patches can be imported
+      from Android's file picker.
 - [x] On the Thor: a title-screen mod and Defilter visible in game. The title shows TITLESCREEN_ADVANCE's
       "Advance Remastered" logo; with Defilter, field sprites have hard pixel edges where the
       unmodded game's are smoothed (2026-11-30).
-- [x] Presets: the installer's "Remastered" and "Classic (SNES)" buttons (its Presets dialog: 46 and
-      23 option values plus a choice for each of 75 songs) and "Create your own" (start empty).
-      A preset switches on its files that are on the device and reports the rest
-      (`assets/atma_presets.tsv`, `AtmaPresets.java`). Remastered: 121 files.
+- [x] Presets: the installer's "Remastered" and "Classic (SNES)" choices plus "Create your own".
+      Selecting a preset queues its Android-compatible files and leaves the choices editable.
 - [x] Music picker in place of FF6ModManager: 75 songs by title (its own names,
       `assets/atma_music.tsv`), each set to the game's track or one of the catalog's 378
       arrangements, kept in step with the file switches.
-- [ ] Downloads, so presets and the music picker have their files (M5).
+- [x] Downloads from the original `URLs.ini`, imported on Android as a standalone file or from the
+      Atma Weapon release ZIP. Install uses cached files, downloads missing files, and prepares the
+      selected archives and patches before Play. Network or storage failures keep the selection and the
+      files that completed.
+- [x] Original and highlighted visual previews before applying a choice. The APK ships an index of
+      the 2026.2.2 installer's image streams and reads the artwork from the player's release ZIP or
+      installer. The Thor installed and launched Remastered (124 files), Classic (SNES) (100 files),
+      and a custom setup with a title screen, a song arrangement, Defilter and Celes restoration.
 
 ### Second screen (AYN Thor)
 The design follows FF7/8/9Recomp (bhuiyah): a `Presentation` on the presentation display that is
@@ -124,12 +130,9 @@ volume stay with the game (`Companion.java`, `CompanionView.java`).
 - [x] The party from game memory, ten times a second: name, level, HP and MP bars, status (KO,
       Magitek, Poison, ...), all parties when the party is split; gil and steps
       (`src/host/ff6_companion.c`: the port keeps the SNES save RAM layout live; NOTES.md).
-- [x] A deck of pad buttons (Menu, Hint, Start, L, R, Cancel, Confirm) through the touch
-      controller's virtual pad, and the touch controller's switch (which leaves the game
-      screen while the second screen shows). Verified on the Thor: a battle won with the deck's
-      Confirm, Menu opens the menu, the pad keeps focus.
+- [x] Four tabs below a single view. Game controls stay on the game screen and physical controller.
+- [x] Map name, live tile and heading, and a pannable and zoomable explored route. The Journal
+      lists locations visited during the current run.
+- [x] Party member details with stats, equipment, and Esper. Item lists inventory quantities.
 - [x] Launcher setting "Second screen"; `FF6_COMPANION=0` turns it off.
-- [ ] Location name: the exe's per-map name table (multi-language entries) needs the lookup
-      from the map number (`$1F64`).
-- [ ] Play time (not in the live block: `$1863` is only written at a save), inventory, espers,
-      the battle view (enemies), and dimming during cutscenes.
+- [ ] Full map floor plans, play time, battle details, and dimming during cutscenes.

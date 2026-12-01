@@ -10,8 +10,12 @@
  *                 MP, max MP (the max values keep boost flags in their top 2 bits), experience
  *                 (3 bytes), status bytes 1 and 4, commands, stats, esper, equipment
  *   $1850 + i     character i's party bits: 0-2 party (0 = not in one), 3-4 battle slot, 5 row
- *   $1860 gil (3 bytes), $1866 steps (3 bytes), $1F64 map number (bits 0-8)
+ *   $1860 gil (3 bytes), $1866 steps (3 bytes)
  * Names are a separate table of 27-byte UTF-8 strings at 0x01438550 (empty: not joined yet).
+ * The field loader at 0x00821030 uses $82 for its map number. $0803 selects the
+ * player object in the field object table starting at $0867 (position at +19/+20).
+ * The PC item accessor at 0x004e4180 uses a 288-slot inventory with parallel item
+ * IDs and quantities. The high bit of the quantity adds 256 to the item ID.
  * FF6_COMPANION=0 stops the snapshots.
  */
 #include <pthread.h>
@@ -24,6 +28,9 @@
 #define SNES(a)  (0x0145ADBCu + ((uint32_t)(a) - 0x1600u))
 #define NAMES    0x01438550u
 #define NAME_LEN 27
+#define ITEM_IDS 0x014927CCu
+#define ITEM_COUNTS 0x014928ECu
+#define ITEM_SLOTS 0x120
 
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static char g_snap[8192] = "{}";
@@ -46,8 +53,16 @@ static void build(unsigned frame) {
     int n = 0, cap = sizeof s, members = 0;
     uint32_t gil = MEM8(SNES(0x1860)) | MEM8(SNES(0x1861)) << 8 | MEM8(SNES(0x1862)) << 16;
     uint32_t steps = MEM8(SNES(0x1866)) | MEM8(SNES(0x1867)) << 8 | MEM8(SNES(0x1868)) << 16;
-    n += snprintf(s + n, cap - n, "{\"v\":1,\"frame\":%u,\"map\":%u,\"gil\":%u,\"steps\":%u,\"chars\":[",
-                  frame, MEM16(SNES(0x1F64)) & 0x1FF, gil, steps);
+    uint16_t object = MEM16(SNES(0x0803));
+    int x = -1, y = -1, direction = -1;
+    if (object < 0x7B0 && object % 0x29 == 0) {
+        x = MEM8(SNES(0x087A) + object);
+        y = MEM8(SNES(0x087B) + object);
+        direction = MEM8(SNES(0x087F) + object) & 3;
+    }
+    n += snprintf(s + n, cap - n, "{\"v\":2,\"frame\":%u,\"map\":%u,\"x\":%d,\"y\":%d,\"dir\":%d,"
+                  "\"gil\":%u,\"steps\":%u,\"chars\":[",
+                  frame, MEM16(SNES(0x82)) & 0x3FF, x, y, direction, gil, steps);
     for (int i = 0; i < 16 && n < cap - 512; i++) {
         uint32_t r = SNES(0x1600 + 37 * i);
         uint8_t bits = MEM8(SNES(0x1850 + i)), level = MEM8(r + 8);
@@ -56,12 +71,26 @@ static void build(unsigned frame) {
         n += json_str(s + n, cap - n, GPTR(NAMES + NAME_LEN * i), NAME_LEN);
         n += snprintf(s + n, cap - n,
                       ",\"lv\":%u,\"hp\":%u,\"mhp\":%u,\"mp\":%u,\"mmp\":%u,\"st1\":%u,\"st4\":%u,"
-                      "\"party\":%u,\"slot\":%u,\"row\":%u}",
+                      "\"party\":%u,\"slot\":%u,\"row\":%u,\"exp\":%u,"
+                      "\"stats\":[%u,%u,%u,%u],\"esper\":%u,\"gear\":[%u,%u,%u,%u,%u,%u]}",
                       level, MEM16(r + 9), MEM16(r + 11) & 0x3FFF, MEM16(r + 13), MEM16(r + 15) & 0x3FFF,
-                      MEM8(r + 20), MEM8(r + 21), bits & 7, (bits >> 3) & 3, (bits >> 5) & 1);
+                      MEM8(r + 20), MEM8(r + 21), bits & 7, (bits >> 3) & 3, (bits >> 5) & 1,
+                      MEM8(r + 17) | (MEM8(r + 18) << 8) | (MEM8(r + 19) << 16),
+                      MEM8(r + 26), MEM8(r + 27), MEM8(r + 28), MEM8(r + 29), MEM8(r + 30),
+                      MEM8(r + 31), MEM8(r + 32), MEM8(r + 33), MEM8(r + 34), MEM8(r + 35), MEM8(r + 36));
+    }
+    n += snprintf(s + n, cap - n, "],\"items\":[");
+    int items = 0;
+    if (members) {
+        for (int slot = 0; slot < ITEM_SLOTS && n < cap - 32; slot++) {
+            unsigned count = MEM8(ITEM_COUNTS + slot);
+            unsigned id = MEM8(ITEM_IDS + slot) | ((count & 0x80) << 1);
+            if (!(count & 0x7F) || id == 0xFF || id == 0x1FF) continue;
+            n += snprintf(s + n, cap - n, "%s[%u,%u]", items++ ? "," : "", id, count & 0x7F);
+        }
     }
     n += snprintf(s + n, cap - n, "]}");
-    if (n >= cap) return;                               /* cannot happen with 16 records */
+    if (n >= cap) return;
     pthread_mutex_lock(&g_lock);
     memcpy(g_snap, s, (size_t)n + 1);
     pthread_mutex_unlock(&g_lock);

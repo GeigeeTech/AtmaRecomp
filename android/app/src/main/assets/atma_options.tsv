@@ -1,0 +1,255 @@
+# Atma Weapon 2026.2.2 choice labels and ordering from its MSI control tables.
+# Section, option, title, value, label. Windows-specific controls are omitted.
+Party sprites	sprsinterra	Terra	NONE	No Override
+Party sprites	sprsinterra	Terra	KVG	Remaster Terra with Cape by KVG
+Party sprites	sprsinterra	Terra	MONTEROSSA	Alternate Blonde Terra by Monterossa
+Party sprites	sprsinterra	Terra	PSPSTYLE	PSP Style by Drag2812
+Party sprites	sprsinterra	Terra	AWRRORS	AWR NoPauldron or Cape by rors
+Party sprites	sprsinterra	Terra	RECOLORRORS	Recolor by rors
+Party sprites	sprsinterra	Terra	BSSANEALT	BraveSteel SaneAlt by Faospark
+Party sprites	sprsinterra	Terra	BSALTGRAN	BraveSteel Alt w/ Cape by Granvillimus
+Party sprites	sprsinterra	Terra	BSALT	BraveSteel Alt Amano Haired Caped
+Party sprites	spriteset	Sprite set	NO	Default
+Party sprites	spriteset	Sprite set	AWR	AWR
+Party sprites	spriteset	Sprite set	REMASTER	NOS
+Party sprites	spriteset	Sprite set	CLASSIC	Classic SNES
+Party sprites	spriteset	Sprite set	BRAVESTEEL	Brave Steel
+Party sprites	sprsinceles	Celes	NONE	No Override
+Party sprites	sprsinceles	Celes	FRLOCKE	Alternate Celes by FrostLocke
+Party sprites	sprsinceles	Celes	JFISH	Alternate Celes by jObEfiSH
+Party sprites	sprsinceles	Celes	RECOLORRORS	Recolor by rors
+Party sprites	sprsinceles	Celes	AWRRECOLORTASER	AWR Recolor by Taser9001
+Party sprites	sprsinceles	Celes	PSPSTYLE	PSP Style by Drag2812
+Party sprites	sprsinceles	Celes	PSPSTYLECAPE	PSP Style with Cape by Drag2812  Granvillimus
+Party sprites	sprsinceles	Celes	BSAMANOTIRA	BraveSteel Amano Recolor by TiraRemy
+Party sprites	sprsinceles	Celes	BSAMANOFAO	BraveSteel Amano Recolor by Faospark
+Party sprites	sprsinlocke	Locke	NONE	No Override
+Party sprites	sprsinlocke	Locke	FRLOCKE	Alternate Locke by FrostLocke FX Fixed by Taser9001
+Party sprites	sprsinlocke	Locke	JFISH	Alternate Locke by jObEfiSH
+Party sprites	sprsinlocke	Locke	RECOLORRORS	Recolor by rors
+Party sprites	sprsinlocke	Locke	PSPSTYLE	PSP Style by Drag2812
+Party sprites	sprsinlocke	Locke	BSALTAMANO	BraveSteel Alt Amano Style
+Party sprites	sprsinlocke	Locke	BSMERCHANT	Bravesteel Alt Merchant
+Party sprites	sprsincyan	Cyan	NONE	No Override
+Party sprites	sprsincyan	Cyan	JFISH	Alternate Cyan by jObEfiSH
+Party sprites	sprsincyan	Cyan	LAX	Gilgamesh Outfit by Laxoon
+Party sprites	sprsincyan	Cyan	RECOLORRORS	Recolor by rors
+Party sprites	sprsincyan	Cyan	BSALTCAPE	BraveSteel Alt with Cape
+Party sprites	sprsincyan	Cyan	BSALTOLD	BraveSteel Alt Old version
+Party sprites	sprsincyan	Cyan	BSALTLEO	BraveSteel Alt Cyan as General Leo
+Party sprites	sprsinshadow	Shadow	NONE	No Override
+Party sprites	sprsinshadow	Shadow	MIKI	Edgy Shadow by MikiZato
+Party sprites	sprsinshadow	Shadow	JFISH	Darker Shadow by jObEfiSH
+Party sprites	sprsinshadow	Shadow	RECOLORRORS	Recolor by rors
+Party sprites	sprsinshadow	Shadow	PSPSTYLE	PSP Style by Drag2812
+Party sprites	sprsinshadow	Shadow	BSALTOLD	BraveSteel Alt Old Ver
+Party sprites	sprsinshadow	Shadow	BSALTSIEG	BraveSteel Alt Shadow as Siegfried
+Party sprites	sprsinshadow	Shadow	BSCLYDE	Bravesteel Alt as Clyde
+Party sprites	sprsingau	Gau	NONE	No Override
+Party sprites	sprsingau	Gau	JFISH	Ghost Gau by jObEfiSH
+Party sprites	sprsingau	Gau	RECOLORRORS	Recolor by rors
+Party sprites	sprsingau	Gau	BSALTBLOND	BraveSteel Alt Blond by Faospark
+Party sprites	sprsingau	Gau	BSALTOGBLOND	BraveSteel Alt Original Blond
+Party sprites	sprsinedgar	Edgar	NONE	No Override
+Party sprites	sprsinedgar	Edgar	RECOLORRORS	Recolor by rors
+Party sprites	sprsinedgar	Edgar	RECOLORTASER	Recolor by Taser9001
+Party sprites	sprsinedgar	Edgar	OMNIATASER	Opera Omnia by Taser9001
+Party sprites	sprsinedgar	Edgar	PSPSTYLE	PSP Style by Drag2812
+Party sprites	sprsinedgar	Edgar	BSREGALIA	BraveSteel Alt Regalia by Faospark
+Party sprites	sprsinedgar	Edgar	BSGREEN	BraveSteel Alt Green
+Party sprites	sprsinedgar	Edgar	BSAMANO	BraveSteel Alt Amano Brown by Faospark
+Party sprites	sprsinedgar	Edgar	BSAPO	BraveSteel Alt Apocalypse by Faospark
+Party sprites	sprsinsabin	Sabin	NONE	No Override
+Party sprites	sprsinsabin	Sabin	RECOLORRORS	Recolor by rors
+Party sprites	sprsinsabin	Sabin	RECOLORTASER	Recolor by Taser9001
+Party sprites	sprsinsabin	Sabin	AWRRECOLORTASER	AWR Recolor by Taser9001
+Party sprites	sprsinsabin	Sabin	PSPSTYLE	PSP Style by Drag2812
+Party sprites	sprsinsabin	Sabin	BSAMANO	BraveSteel Alt Amano Shirtless
+Party sprites	sprsinsabin	Sabin	BSGOKU	BraveSteel Alt Goku
+Party sprites	sprsinsetzer	Setzer	NONE	No Override
+Party sprites	sprsinsetzer	Setzer	RECOLORRORS	Recolor by rors
+Party sprites	sprsinsetzer	Setzer	BSAMANO	BraveSteel Alt Amano Coat by Faospark
+Party sprites	sprsinsetzer	Setzer	BSDARRIL	BraveSteel Alt Darril
+Party sprites	sprsinmog	Mog	NONE	No Override
+Party sprites	sprsinmog	Mog	BSAMANO	BraveSteel Alt Amano Ver
+Party sprites	sprsinmog	Mog	BSNAAD	BraveSteel Alt N/A Ad by Faospark
+Party sprites	sprsinmog	Mog	BSRECOLOR	BraveSteel Alt Recolor by Faospark
+Party sprites	sprsinrelm	Relm	NONE	No Override
+Party sprites	sprsinrelm	Relm	RECOLORRORS	Recolor by rors
+Party sprites	sprsinrelm	Relm	PSPSTYLE	PSP Style by Drag2812
+Party sprites	sprsinrelm	Relm	BSAMANO	BraveSteel Alt Amano by Faospark
+Party sprites	sprsinstrago	Strago	NONE	No Override
+Party sprites	sprsinstrago	Strago	RECOLORRORS	Recolor by rors
+Party sprites	sprsinstrago	Strago	BSAMANO	BraveSteel Alt Amano by Faospark
+Party sprites	sprsinterraesper	Esper Terra	NONE	No Override
+Party sprites	sprsinterraesper	Esper Terra	MONTEROSSA	Super Terra by Monterossa
+Party sprites	sprsinterraesper	Esper Terra	PSPSTYLE	PSP Style by Drag2812
+Party sprites	sprsinterraesper	Esper Terra	BSAPO	BraveSteel Alt Apocalypse
+Party sprites	sprsinumaro	Umaro	NONE	No Override
+Party sprites	sprsinumaro	Umaro	SCORPIO	Neko Umaro by Scorpiovaeden
+Party sprites	sprsinumaro	Umaro	BSINTBLUE	Umaro as Interceptor (BlueEyes)
+Party sprites	sprsinumaro	Umaro	BSINTRED	Umaro as Interceptor (RedEyes)
+Party sprites	sprsinumaro	Umaro	BSAPO	BraveSteel Alt Apocalypse
+Party sprites	sprsingogo	Gogo	NONE	No Override
+Party sprites	sprsingogo	Gogo	SCORPIO	Gogo is Darill by Scorpiovaeden
+Party sprites	sprsingogo	Gogo	BSGHOST	Gogo as a Ghost
+Party sprites	sprsingogo	Gogo	BSDARRIL	Gogo is Darril (Bravesteel)
+Party sprites	sprsingogo	Gogo	BSAPO	BraveSteel Alt Apocalypse
+NPC and other sprites	sprsincid	Cid	NONE	No Override
+NPC and other sprites	sprsincid	Cid	RECOLORRORS	Alt Recolor by rors
+NPC and other sprites	sprsinbanon	Banon	NONE	No Override
+NPC and other sprites	sprsinbanon	Banon	RECOLORRORS	Alt Recolor by rors
+NPC and other sprites	sprsinsoldier	Soldier	NONE	No Override
+NPC and other sprites	sprsinsoldier	Soldier	FAOSPARK	BraveSteel Alt
+NPC and other sprites	sprsinscholar	Scholar	NONE	No Override
+NPC and other sprites	sprsinscholar	Scholar	BSSWITCH	BraveSteel Alt
+NPC and other sprites	sprsinkefka	Kefka	NONE	No Override
+NPC and other sprites	sprsinkefka	Kefka	BSGREENCLOAK	BraveSteel Alt with Green Cloak
+NPC and other sprites	sprsininterceptor	Interceptor	NONE	No Override
+NPC and other sprites	sprsininterceptor	Interceptor	BSBLUEEYES	BraveSteel Blue Eyed Alt by Faospark
+NPC and other sprites	sprsinimp	Imp	NONE	No Override
+NPC and other sprites	sprsinimp	Imp	FAOSPARK	BraveSteel Alt
+NPC and other sprites	sprsinchocobo	Chocobo	NONE	No Override
+NPC and other sprites	sprsinchocobo	Chocobo	MTFUJIN	Alt by mtfujin
+NPC and other sprites	sprsinchocobo	Chocobo	BSBROWNEYE	BraveSteel Alt Brown Eye
+NPC and other sprites	sprsinfalcon	Falcon	NONE	No Override
+NPC and other sprites	sprsinfalcon	Falcon	DESAT	Desaturated by Faospark
+NPC and other sprites	sprsinfalcon	Falcon	FUTURE	Future by Faospark
+NPC and other sprites	sprsinmagitekarmor	Magitek Armor	NONE	No Override
+NPC and other sprites	sprsinmagitekarmor	Magitek Armor	BSGLOW	BraveSteel Alt Glow
+NPC and other sprites	sprsinmagitekarmor	Magitek Armor	GOLDBEASTMODE	BraveSteel Alt Gold Beast Mode
+NPC and other sprites	sprsintriad	Warring Triad	NONE	No Override
+NPC and other sprites	sprsintriad	Warring Triad	BSALT	BraveSteel Alt Classic
+NPC and other sprites	sprsintriad	Warring Triad	BSSANEALT	BraveSteel SANE Alt by Faospark
+Portraits	portraitsdia	Dialogue portraits	AWR	AWR
+Portraits	portraitsdia	Dialogue portraits	REMASTER	NOS
+Portraits	portraitsdia	Dialogue portraits	NO	Default
+Portraits	portraitsdia	Dialogue portraits	ZEPHYR	Alternate
+Portraits	portraitsdia	Dialogue portraits	CLAUDIO	New
+Portraits	portraitsdia	Dialogue portraits	ESNAWR	AWR Alt
+Portraits	portraitsdia	Dialogue portraits	BRAVESTEEL	BraveSteel
+Portraits	portraitsdia	Dialogue portraits	BRAVESTEELALT	BraveSteel Alts
+Portraits	portraitsdia	Dialogue portraits	HERCULESALT	Remake Style
+Portraits	portraitsdia	Dialogue portraits	OMNIAAWR	Omnia AWR
+Portraits	portraitsdia	Dialogue portraits	OMNIANOS	Omnia NOS
+Portraits	portraitsbat	Battle portraits	AWR	AWR Amano Artwork
+Portraits	portraitsbat	Battle portraits	AWRFRONT	AWR Front Facing Sprites
+Portraits	portraitsbat	Battle portraits	NO	Default
+Portraits	portraitsbat	Battle portraits	SNESFRONT	Classic SNES F.Facing Sprites
+Portraits	portraitsbat	Battle portraits	FRLOCKE	Amano Artwork
+Portraits	portraitsbat	Battle portraits	NOS	NOS SNES Artwork
+Portraits	portraitsbat	Battle portraits	NOSFRONT	NOS F.Facing Sprites
+Portraits	portraitsbat	Battle portraits	MIKICLAUDIO	Amano Art from Dialogue
+Portraits	portraitsbat	Battle portraits	BRAVESTEEL	BraveSteel Battle Sprites
+Portraits	portraitsbat	Battle portraits	HERCULESALT	Remake Style Battle Sprites
+Portraits	portraitsbat	Battle portraits	AWRFAO	AWR Front Facing NOBG
+Portraits	portraitsbat	Battle portraits	NOSFAO	NOS Front Facing NOBG
+Portraits	portraitsbat	Battle portraits	ENL	Edgar New Look Portraits
+Monsters and espers	mobs	Monster and esper sprite set	NEW	Reworked Set
+Monsters and espers	mobs	Monster and esper sprite set	NO	Default
+Monsters and espers	mobs	Monster and esper sprite set	BRAVESTEEL	BraveSteel Set
+Monsters and espers	mobs	Monster and esper sprite set	DEDITHERED	De-Dithered
+Monsters and espers	desrevert	Siren and Goddess Uncensored with SNES Colors	NO	Off
+Monsters and espers	desrevert	Siren and Goddess Uncensored with SNES Colors	YES	On
+Monsters and espers	mobs_altgolem_shinra	Alternate Golem Summon	NO	Off
+Monsters and espers	mobs_altgolem_shinra	Alternate Golem Summon	YES	On
+Monsters and espers	mobs_altdgu_fao	Alternate Umbaba and DeathGaze	NO	Off
+Monsters and espers	mobs_altdgu_fao	Alternate Umbaba and DeathGaze	YES	On
+Monsters and espers	mobs_altespers_gffao	Guardian Forces Espers Replacement	NO	Off
+Monsters and espers	mobs_altespers_gffao	Guardian Forces Espers Replacement	YES	On
+Monsters and espers	kefka_battle	Kefka battle sprites	NO	Default
+Monsters and espers	kefka_battle	Kefka battle sprites	GRAN	Granvillimus
+Monsters and espers	kefka_battle	Kefka battle sprites	PR	Pixel Remaster
+Monsters and espers	kefka_battle	Kefka battle sprites	BX	Brave Exvius
+Battle backgrounds	battleback	Battle backgrounds	REWORKED	Reworked
+Battle backgrounds	battleback	Battle backgrounds	CLASSIC	Classic SNES
+Battle backgrounds	battleback	Battle backgrounds	NO	Default
+Battle backgrounds	battleback	Battle backgrounds	GRANBG	New Battlebackgrounds
+Battle backgrounds	battleback	Battle backgrounds	ACIDWASH	Acidwashed (FF P.R. BGs)
+Battle backgrounds	battleback	Battle backgrounds	SANEBGFAO	Sane BG
+Fonts and interface	fontbt	Battle numbers	FF13	FF13 Style
+Fonts and interface	fontbt	Battle numbers	NO	Default
+Fonts and interface	fontbt	Battle numbers	SANEUI	SaneUI
+Fonts and interface	fontbt	Battle numbers	FM2C	FM2 Colored
+Fonts and interface	font	Text font	NO	Default
+Fonts and interface	font	Text font	GBA	GBA
+Fonts and interface	font	Text font	ADVFAN	Candara
+Fonts and interface	font	Text font	BOOKANT	BookAntiqua
+Fonts and interface	font	Text font	CHICAGO	Chicago SNES
+Fonts and interface	font	Text font	KAKUGO	Kakugo
+Fonts and interface	font	Text font	NEWRODIN	New Rodin
+Fonts and interface	ultui	Menu interface	YES	Classic-esque
+Fonts and interface	ultui	Menu interface	NO	Default
+Fonts and interface	ultui	Menu interface	SANEUI	SaneUI
+Fonts and interface	uitext	Dialogue boxes	KVG	SNES Classic
+Fonts and interface	uitext	Dialogue boxes	NO	Default
+Fonts and interface	uitext	Dialogue boxes	FRLOCKE	SNES Modern
+Fonts and interface	uitext	Dialogue boxes	SANEUI	SaneUI
+Fonts and interface	uibl	Blitz interface	MIN	Minimalist
+Fonts and interface	uibl	Blitz interface	NO	Default
+Fonts and interface	uibl	Blitz interface	NONE	NO Blitz UI
+Fonts and interface	uibl	Blitz interface	CHI	Sabin's Chi
+Fonts and interface	colicons	Coloured Icons With New Magicite Sprite	NO	Off
+Fonts and interface	colicons	Coloured Icons With New Magicite Sprite	YES	On
+Fonts and interface	espersui	Esper menu	BRAVESTEEL	BraveSteel
+Fonts and interface	espersui	Esper menu	NO	Default
+Fonts and interface	espersui	Esper menu	CROPPED	Cropped
+Textures and title screen	skytexture	Sky textures	KVG	Desaturated Sky
+Textures and title screen	skytexture	Sky textures	NO	Default
+Textures and title screen	skytexture	Sky textures	SANEUI	SaneUI
+Textures and title screen	skytexture	Sky textures	GRAN	GranSky
+Textures and title screen	worldmaptex	World map textures	ARK	Retexture
+Textures and title screen	worldmaptex	World map textures	NO	Default
+Textures and title screen	worldmaptex	World map textures	SANEUI	Sane World
+Textures and title screen	worldmaptex	World map textures	GRAN	Gran World
+Textures and title screen	worldmapnames	Display Location Names on World Map (Spoilers)	NO	Off
+Textures and title screen	worldmapnames	Display Location Names on World Map (Spoilers)	YES	On
+Textures and title screen	snowtex	Snow textures	BRAVESTEEL	Bravesteel
+Textures and title screen	snowtex	Snow textures	NO	Default
+Textures and title screen	snowtex	Snow textures	HIGHRES	High Res.
+Textures and title screen	snowtex	Snow textures	PRSTYLE	PR Style
+Textures and title screen	grasstex	Grass textures	BALANCED	Balanced BraveSteel
+Textures and title screen	grasstex	Grass textures	NO	Default
+Textures and title screen	grasstex	Grass textures	LIGHTER	Lighter
+Textures and title screen	grasstex	Grass textures	SNES	SNES
+Textures and title screen	titlescreen	Title screen	AWR	A World Reborn
+Textures and title screen	titlescreen	Title screen	NO	Default (Steam)
+Textures and title screen	titlescreen	Title screen	ADVANCE	Advance
+Textures and title screen	titlescreen	Title screen	REMASTER	Remaster - White BG
+Textures and title screen	titlescreen	Title screen	REMCITY	Remaster - The City
+Textures and title screen	titlescreen	Title screen	REMSPST	Remaster - Spirit and Steel
+Textures and title screen	titlescreen	Title screen	REMMAGIC	Remaster - City of Magic
+Textures and title screen	wallp	Menu wallpaper	NO	Default
+Textures and title screen	wallp	Menu wallpaper	TERRA1	Terra with Magitek Armor A
+Textures and title screen	wallp	Menu wallpaper	TERRA2	Terra with Magitek Armor B
+Textures and title screen	wallp	Menu wallpaper	TERRAMOG	Terra and Moogle
+Textures and title screen	wallp	Menu wallpaper	LOCKE	Locke
+Textures and title screen	wallp	Menu wallpaper	CHOCOBO	Chocobo
+Textures and title screen	wallp	Menu wallpaper	CACTUAR	Cactuar
+Gameplay and effects	narshewalk	Narshe opening	YES	Restoration
+Gameplay and effects	narshewalk	Narshe opening	NO	Default
+Gameplay and effects	narshewalk	Narshe opening	AMANO	Amano Style
+Gameplay and effects	narshewalk	Narshe opening	REGULAR	High Resolution
+Gameplay and effects	atmatransparency	Atma Weapon Transparency Fix	NO	Off
+Gameplay and effects	atmatransparency	Atma Weapon Transparency Fix	YES	On
+Gameplay and effects	defilter	Texture filtering	NO	Default
+Gameplay and effects	defilter	Texture filtering	YES	All Removed
+Gameplay and effects	defilter	Texture filtering	SANEUI	All but UI
+Gameplay and effects	dropshadow	Sprite shadows	YES	Removal
+Gameplay and effects	dropshadow	Sprite shadows	NO	Default
+Gameplay and effects	dropshadow	Sprite shadows	SHARP	Sharp
+Gameplay and effects	autorunsprintshoes	Autorun / Auto SprintShoe	NO	Off
+Gameplay and effects	autorunsprintshoes	Autorun / Auto SprintShoe	YES	On
+Gameplay and effects	dissidiaweapons	Dissidia Weapons FX	NO	Off
+Gameplay and effects	dissidiaweapons	Dissidia Weapons FX	YES	On
+Gameplay and effects	difficulty	Difficulty	NO	Default
+Gameplay and effects	difficulty	Difficulty	DIFFICULTY	Difficulty Mod
+Gameplay and effects	difficulty	Difficulty	NIGHTMARE	Nightmare Edition
+Gameplay and effects	enemyoffset	Enemy Offset Fix	NO	Off
+Gameplay and effects	enemyoffset	Enemy Offset Fix	YES	On
+Gameplay and effects	celesresto	Celes Scene Restoration	NO	Off
+Gameplay and effects	celesresto	Celes Scene Restoration	YES	On
+Gameplay and effects	fps60chocoboairship	60 FPS Chocobo/Airship	NO	Off
+Gameplay and effects	fps60chocoboairship	60 FPS Chocobo/Airship	YES	On
+Gameplay and effects	operafix	Opera Timing Fix	NO	Off
+Gameplay and effects	operafix	Opera Timing Fix	YES	On

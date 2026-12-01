@@ -1,9 +1,9 @@
 package com.ff6recomp;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
@@ -19,10 +19,10 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.io.File;
-import java.io.FileOutputStream;
-import java.io.FileReader;
+import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
+import java.io.InterruptedIOException;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -32,13 +32,22 @@ import java.util.concurrent.Executors;
  * second-screen companion unless switched off here.
  */
 public final class MainActivity extends Activity {
-    private static final int REQ_GAME_TREE = 1, REQ_URLS_INI = 2;
+    private static final int REQ_GAME_TREE = 1, REQ_MODS_AND_PLAY = 2, REQ_CATALOG = 3, REQ_SETUP_MODS = 4;
+    private static final int HOME = -1, GAME = 0, CATALOG = 1, PRESET = 2, READY = 3;
+    private static final String SETUP_COMPLETE = "setup_complete", SETUP_STEP = "setup_step";
     static final int BG = 0xFF101418, CARD = 0xFF1B2128, ACCENT = 0xFFE0B050, TEXT = 0xFFE8E8E8, DIM = 0xFF9AA4AE;
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private SharedPreferences prefs;
-    private TextView gameStatus, modsStatus, coreStatus, lastRun;
-    private Button playButton, browseMods;
+    private TextView gameStatus, modsStatus, coreStatus, lastRun, setupStatus;
+    private Button playButton, nextButton, pickGame, pickCatalog, backButton, skipButton, cancelButton;
+    private boolean preparing, checkingGame, importingCatalog;
+    private volatile boolean cancelPreparation;
+    private int setupStep;
+    private int catalogSize;
+    private String gameMessage = "Checking the game folder…", setupMessage = "";
+    private String highlightedPreset;
+    private boolean invalidGame;
     /** The verified game folder as a file path the native game can open, or null. */
     private String gamePath;
 
@@ -46,6 +55,23 @@ public final class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = getSharedPreferences("ff6recomp", MODE_PRIVATE);
+        boolean returning = prefs.getBoolean(SETUP_COMPLETE, GameActivity.logFile(this).isFile());
+        setupStep = prefs.getInt(SETUP_STEP, returning ? HOME : GAME);
+        highlightedPreset = state == null ? null : state.getString("highlighted_preset");
+        refreshCatalogSize();
+        render();
+        refreshGame();
+    }
+
+    private void render() {
+        gameStatus = modsStatus = coreStatus = lastRun = setupStatus = null;
+        playButton = nextButton = pickGame = pickCatalog = backButton = skipButton = cancelButton = null;
+        if (setupStep == HOME) renderHome();
+        else renderSetup();
+        updateButtons();
+    }
+
+    private void renderHome() {
 
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -60,32 +86,26 @@ public final class MainActivity extends Activity {
         LinearLayout game = card(col, "Game");
         gameStatus = text("No game imported.", 15, TEXT);
         game.addView(gameStatus);
-        Button importGame = button("Import Steam folder…");
-        importGame.setOnClickListener(v -> startActivityForResult(
-                new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQ_GAME_TREE));
-        game.addView(importGame);
+        pickGame = button("Import Steam folder…");
+        pickGame.setOnClickListener(v -> pickGameFolder());
+        game.addView(pickGame);
         game.addView(text("Copy your Steam \"Final Fantasy 6\" folder to this device, then pick it here. "
                 + "Developer shortcut: adb push it to Android/data/com.ff6recomp/files/game.", 12, DIM));
 
         // Mods
-        LinearLayout mods = card(col, "Mods · Atma Weapon catalog");
-        modsStatus = text("No catalog imported.", 15, TEXT);
+        LinearLayout mods = card(col, "Mods · Atma Weapon");
+        modsStatus = text("", 15, TEXT);
         mods.addView(modsStatus);
-        LinearLayout row = new LinearLayout(this);
-        Button importIni = button("Import URLs.ini…");
-        importIni.setOnClickListener(v -> {
-            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-            i.addCategory(Intent.CATEGORY_OPENABLE);
-            i.setType("*/*");
-            startActivityForResult(i, REQ_URLS_INI);
+        Button browseMods = button("Manage mods");
+        browseMods.setOnClickListener(v -> {
+            if (!preparing) openMods(false);
         });
-        browseMods = button("Browse mods");
-        browseMods.setOnClickListener(v -> startActivity(new Intent(this, ModsActivity.class)));
-        row.addView(importIni);
-        row.addView(browseMods);
-        mods.addView(row);
-        mods.addView(text("Pick the URLs.ini from your Atma Weapon download. Atma Weapon itself is never run: "
-                + "installing and applying mods arrives with M4 (mods) and M5 (downloads).", 12, DIM));
+        mods.addView(browseMods);
+        Button setup = button("Run setup again");
+        setup.setOnClickListener(v -> {
+            if (!preparing) goTo(GAME);
+        });
+        mods.addView(setup);
 
         // Play
         LinearLayout play = card(col, "Play");
@@ -93,12 +113,7 @@ public final class MainActivity extends Activity {
         playButton.setEnabled(false);
         playButton.setOnClickListener(v -> play());
         play.addView(playButton);
-        android.widget.CheckBox second = new android.widget.CheckBox(this);
-        second.setText("Second screen: the party companion (AYN Thor and other dual-screen devices)");
-        second.setTextColor(TEXT);
-        second.setChecked(prefs.getBoolean("companion", true));
-        second.setOnCheckedChangeListener((b, on) -> prefs.edit().putBoolean("companion", on).apply());
-        play.addView(second);
+        addCompanionSetting(play);
         lastRun = text("", 12, TEXT);
         lastRun.setTypeface(Typeface.MONOSPACE);
         play.addView(lastRun);
@@ -112,38 +127,284 @@ public final class MainActivity extends Activity {
         setContentView(scroll);
 
         refreshCore();
-        refreshGame();
+        showGameStatus();
         refreshMods();
+        refreshLastRun();
+    }
+
+    private void renderSetup() {
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(BG);
+        root.setPadding(dp(24), dp(12), dp(24), dp(8));
+        String[] headings = {"Choose your game folder", "Import the Atma Weapon catalog", "Choose a preset", "Ready to play"};
+        TextView heading = text(headings[setupStep], 25, ACCENT);
+        heading.setTypeface(Typeface.DEFAULT_BOLD);
+        root.addView(heading);
+
+        LinearLayout contents = new LinearLayout(this);
+        contents.setOrientation(LinearLayout.VERTICAL);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.addView(contents);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        setupStatus = text(setupMessage, 13, TEXT);
+        setupStatus.setMaxLines(4);
+        setupStatus.setVisibility(setupMessage.isEmpty() ? View.GONE : View.VISIBLE);
+        root.addView(setupStatus);
+
+        LinearLayout footer = new LinearLayout(this);
+        footer.setGravity(Gravity.CENTER_VERTICAL);
+        if (setupStep > GAME) {
+            backButton = button("Back");
+            backButton.setOnClickListener(v -> goTo(setupStep - 1));
+            footer.addView(backButton);
+        }
+        TextView step = text("Step " + (setupStep + 1) + " of 4", 13, DIM);
+        step.setGravity(Gravity.CENTER);
+        footer.addView(step, new LinearLayout.LayoutParams(0, -2, 1));
+        if (setupStep < READY) {
+            nextButton = button("Next");
+            nextButton.setOnClickListener(v -> nextStep());
+            footer.addView(nextButton);
+        } else {
+            playButton = button("Play");
+            playButton.setOnClickListener(v -> play());
+            footer.addView(playButton);
+            cancelButton = button("Cancel");
+            cancelButton.setOnClickListener(v -> cancelPreparation());
+            footer.addView(cancelButton);
+        }
+        root.addView(footer);
+
+        switch (setupStep) {
+            case GAME:
+                contents.addView(text("Copy the 2015 Steam Final Fantasy 6 folder to the device, then select it here.", 16, TEXT));
+                gameStatus = text(gameMessage, 15, invalidGame ? 0xFFFF8A80 : DIM);
+                contents.addView(gameStatus);
+                pickGame = button("Choose game folder");
+                pickGame.setOnClickListener(v -> pickGameFolder());
+                contents.addView(pickGame);
+                break;
+            case CATALOG:
+                contents.addView(text("Select URL.ini or URLs.ini from Atma Weapon to enable mod downloads. "
+                        + "The Atma Weapon 2026.2.2 release ZIP can also import the preview pictures.", 16, TEXT));
+                if (catalogSize > 0) contents.addView(text(catalogSize + " playable mod links imported.", 15, DIM));
+                pickCatalog = button("Import Atma Weapon file");
+                pickCatalog.setOnClickListener(v -> pickCatalog());
+                contents.addView(pickCatalog);
+                Button release = button("Open Atma Weapon release page");
+                release.setOnClickListener(v -> openReleasePage());
+                contents.addView(release);
+                if (catalogSize == 0) {
+                    skipButton = button("Continue without a catalog");
+                    skipButton.setOnClickListener(v -> goTo(PRESET));
+                    footer.addView(skipButton, footer.getChildCount() - 1);
+                }
+                break;
+            case PRESET:
+                if (highlightedPreset == null) highlightedPreset = currentPreset();
+                new PresetPicker(this, io, contents, highlightedPreset, !ModsPrep.loadSelection(this).isEmpty(),
+                        name -> highlightedPreset = name, this::pickCatalog);
+                skipButton = button("Skip customization");
+                skipButton.setOnClickListener(v -> {
+                    if (applyPreset()) goTo(READY);
+                });
+                footer.addView(skipButton, footer.getChildCount() - 1);
+                break;
+            case READY:
+                modsStatus = text("", 16, TEXT);
+                contents.addView(modsStatus);
+                refreshMods();
+                Button customize = button("Customize mods");
+                customize.setOnClickListener(v -> openSetupMods());
+                contents.addView(customize);
+                addCompanionSetting(contents);
+                break;
+        }
+        setContentView(root);
+    }
+
+    private void addCompanionSetting(LinearLayout parent) {
+        android.widget.CheckBox second = new android.widget.CheckBox(this);
+        second.setText("Second-screen companion");
+        second.setTextColor(TEXT);
+        second.setChecked(prefs.getBoolean("companion", true));
+        second.setOnCheckedChangeListener((b, on) -> prefs.edit().putBoolean("companion", on).apply());
+        parent.addView(second);
+    }
+
+    private void goTo(int step) {
+        if (preparing || importingCatalog) return;
+        setupStep = step;
+        setupMessage = "";
+        prefs.edit().putInt(SETUP_STEP, step).apply();
+        render();
+    }
+
+    private void nextStep() {
+        if (setupStep == GAME && gamePath != null) goTo(CATALOG);
+        else if (setupStep == CATALOG && catalogSize > 0) goTo(PRESET);
+        else if (setupStep == PRESET && applyPreset()) openSetupMods();
+    }
+
+    private String currentPreset() {
+        Set<String> saved = ModsPrep.loadSelection(this);
+        if (saved.isEmpty()) return PresetPicker.OWN;
+        AtmaOrder order = AtmaOrder.get(this);
+        for (var entry : AtmaPresets.get(this).presets.entrySet()) {
+            if (saved.equals(order.preset(entry.getValue()))) return entry.getKey();
+        }
+        return PresetPicker.KEEP;
+    }
+
+    private boolean applyPreset() {
+        if (PresetPicker.KEEP.equals(highlightedPreset)) return true;
+        var values = AtmaPresets.get(this).presets.get(highlightedPreset);
+        Set<String> selection = values == null ? java.util.Collections.emptySet() : AtmaOrder.get(this).preset(values);
+        if (!selection.equals(ModsPrep.loadSelection(this)) && !ModsPrep.saveSelection(this, selection)) {
+            report("Could not save your mod choices. Check available storage.");
+            return false;
+        }
+        return true;
+    }
+
+    private void pickGameFolder() {
+        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQ_GAME_TREE);
+    }
+
+    private void pickCatalog() {
+        if (importingCatalog) return;
+        Intent open = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+        startActivityForResult(open, REQ_CATALOG);
+    }
+
+    private void openReleasePage() {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.nexusmods.com/finalfantasy6/mods/2?tab=files")));
+        } catch (ActivityNotFoundException e) {
+            report("Open Atma Weapon Multimod on Nexus Mods in a browser.");
+        }
+    }
+
+    private void openSetupMods() {
+        if (preparing) return;
+        Intent open = new Intent(this, ModsActivity.class).putExtra(ModsActivity.EXTRA_SETUP, true);
+        startActivityForResult(open, REQ_SETUP_MODS);
+    }
+
+    private void updateButtons() {
+        boolean idle = !preparing && !importingCatalog;
+        if (nextButton != null) nextButton.setEnabled(idle && (setupStep != GAME || gamePath != null && !checkingGame)
+                && (setupStep != CATALOG || catalogSize > 0));
+        if (playButton != null) playButton.setEnabled(idle && gamePath != null && !checkingGame);
+        if (pickGame != null) pickGame.setEnabled(idle && !checkingGame);
+        if (pickCatalog != null) pickCatalog.setEnabled(idle);
+        if (backButton != null) backButton.setEnabled(idle);
+        if (skipButton != null) skipButton.setEnabled(idle);
+        if (cancelButton != null) {
+            playButton.setVisibility(preparing ? View.GONE : View.VISIBLE);
+            cancelButton.setVisibility(preparing ? View.VISIBLE : View.GONE);
+            cancelButton.setEnabled(!cancelPreparation);
+        }
+    }
+
+    private void report(String message) {
+        if (setupStep == HOME) {
+            if (lastRun != null) lastRun.setText(message);
+        } else {
+            setupMessage = message;
+            if (setupStatus != null) {
+                setupStatus.setText(message);
+                setupStatus.setVisibility(message.isEmpty() ? View.GONE : View.VISIBLE);
+            }
+        }
+    }
+
+    @Override public void onBackPressed() {
+        if (preparing && setupStep == READY) cancelPreparation();
+        if (preparing || importingCatalog) return;
+        if (setupStep > GAME) goTo(setupStep - 1);
+        else super.onBackPressed();
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        state.putString("highlighted_preset", highlightedPreset);
+        super.onSaveInstanceState(state);
     }
 
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        if (res != RESULT_OK || data == null || data.getData() == null) return;
-        Uri uri = data.getData();
-        if (req == REQ_GAME_TREE) {
-            getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            prefs.edit().putString("game_tree", uri.toString()).apply();
-            refreshGame();
-        } else if (req == REQ_URLS_INI) {
-            io.execute(() -> {
-                try (InputStream in = getContentResolver().openInputStream(uri);
-                     OutputStream out = new FileOutputStream(catalogFile())) {
-                    byte[] buf = new byte[1 << 15];
-                    for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
-                } catch (Exception e) {
-                    runOnUiThread(() -> modsStatus.setText("Could not read that file: " + e.getMessage()));
-                    return;
-                }
-                runOnUiThread(this::refreshMods);
+        if (req == REQ_SETUP_MODS) {
+            highlightedPreset = currentPreset();
+            refreshCatalogSize();
+            if (res == RESULT_OK) {
+                goTo(READY);
+                if (gamePath != null) play();
+                else getIntent().putExtra("autoplay", true);
+            } else {
+                render();
+            }
+            return;
+        }
+        if (res != RESULT_OK) return;
+        if (req == REQ_MODS_AND_PLAY) {
+            if (gamePath != null) play();
+            else getIntent().putExtra("autoplay", true);
+        } else if (req == REQ_GAME_TREE && data != null && data.getData() != null) {
+            Uri uri = data.getData();
+            try {
+                getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                prefs.edit().putString("game_tree", uri.toString()).apply();
+                report("");
+                refreshGame();
+            } catch (SecurityException error) {
+                report("Could not keep access to that folder. Choose a folder in internal storage.");
+            }
+        } else if (req == REQ_CATALOG && data != null && data.getData() != null) {
+            importCatalog(data.getData());
+        }
+    }
+
+    private void importCatalog(Uri uri) {
+        importingCatalog = true;
+        updateButtons();
+        report("Importing the Atma Weapon file…");
+        io.execute(() -> {
+            String message;
+            try (InputStream input = getContentResolver().openInputStream(uri)) {
+                message = AtmaCatalog.install(this, input, new AtmaPreviews(this),
+                        line -> runOnUiThread(() -> {
+                            if (!isDestroyed() && importingCatalog) report(line);
+                        }));
+            } catch (Exception error) {
+                message = "Could not import the file. " + error.getMessage();
+            }
+            String result = message;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                importingCatalog = false;
+                refreshCatalogSize();
+                setupMessage = result;
+                render();
             });
+        });
+    }
+
+    private void refreshCatalogSize() {
+        try {
+            catalogSize = AtmaCatalog.load(this).entries().size();
+        } catch (IOException error) {
+            catalogSize = 0;
         }
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        refreshLastRun();
+        if (!preparing) refreshLastRun();
+        refreshMods();
     }
 
     /** "primary:Games/FF6" (a folder picked in internal storage) -> /storage/emulated/0/Games/FF6. */
@@ -155,40 +416,99 @@ public final class MainActivity extends Activity {
     }
 
     private void play() {
-        if (gamePath == null) return;
-        boolean ownFolder = gamePath.startsWith(getExternalFilesDir(null).getAbsolutePath());
-        if (!ownFolder && !Environment.isExternalStorageManager()) {
-            lastRun.setText("The game reads its files straight from " + gamePath
+        if (gamePath == null || preparing) return;
+        if (!canAccessGame()) {
+            report("The game reads its files straight from " + gamePath
                     + ". Allow \"All files access\" for FF6Recomp on the next screen, then press Play again.");
             startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
                     Uri.parse("package:" + getPackageName())));
             return;
         }
-        // Mods: extract the selected archives, patch the ROM, list the exe patches (ModsPrep), then
-        // start the game with the resulting profile.
+        Set<String> selected = ModsPrep.loadSelection(this);
+        boolean needsDownload = missingMods(selected) > 0;
+        if (setupStep == HOME && needsDownload) {
+            openMods(true);
+            return;
+        }
         String game = gamePath;
-        lastRun.setText("Preparing mods…");
-        io.execute(() -> {
-            String profile = "", note;
-            try {
-                File pf = ModsPrep.prepare(this, new File(game), msg -> runOnUiThread(() -> lastRun.setText(msg)));
-                if (pf != null) profile = pf.getAbsolutePath();
-                note = pf == null ? "No mods selected." : "Mods ready.";
-            } catch (Exception e) {
-                note = "Mods could not be prepared (" + e.getMessage() + "): starting without them.";
+        preparing = true;
+        cancelPreparation = false;
+        updateButtons();
+        report("Preparing mods…");
+        ModsPrep.Progress progress = new ModsPrep.Progress() {
+            @Override public void step(String message) {
+                runOnUiThread(() -> {
+                    if (!isDestroyed() && preparing && !cancelPreparation) report(message);
+                });
             }
-            String p = profile, n = note;
+
+            @Override public void check() throws IOException {
+                ModsPrep.Progress.super.check();
+                if (cancelPreparation) throw new InterruptedIOException("Canceled.");
+            }
+        };
+        io.execute(() -> {
+            File profile;
+            try {
+                if (needsDownload) AtmaDownloads.install(this, AtmaCatalog.load(this), selected, progress);
+                profile = ModsPrep.prepare(this, new File(game), progress);
+                progress.check();
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    finishPreparing();
+                    report(cancelPreparation ? "Canceled. Completed downloads are still on this device."
+                            : "Could not prepare the selected mods.\n" + e.getMessage());
+                });
+                return;
+            }
             runOnUiThread(() -> {
-                lastRun.setText(n);
+                if (isFinishing() || isDestroyed()) return;
+                finishPreparing();
+                if (cancelPreparation) {
+                    report("Canceled. Completed downloads are still on this device.");
+                    return;
+                }
+                if (setupStep != HOME) {
+                    prefs.edit().putBoolean(SETUP_COMPLETE, true).remove(SETUP_STEP).apply();
+                    setupStep = HOME;
+                    highlightedPreset = null;
+                    render();
+                }
+                report(profile == null ? "Starting original game…" : "Starting with your mod setup…");
                 startActivity(new Intent(this, GameActivity.class)
                         .putExtra(GameActivity.EXTRA_GAME_DIR, game)
-                        .putExtra(GameActivity.EXTRA_MODS_PROFILE, p)
+                        .putExtra(GameActivity.EXTRA_MODS_PROFILE, profile == null ? "" : profile.getAbsolutePath())
                         .putExtra(GameActivity.EXTRA_COMPANION, prefs.getBoolean("companion", true)));
             });
         });
     }
 
+    private void finishPreparing() {
+        preparing = false;
+        updateButtons();
+    }
+
+    private void cancelPreparation() {
+        cancelPreparation = true;
+        updateButtons();
+        report("Canceling…");
+    }
+
+    private boolean canAccessGame() {
+        return gamePath != null && (Environment.isExternalStorageManager()
+                || gamePath.startsWith(getExternalFilesDir(null).getAbsolutePath() + File.separator));
+    }
+
+    private void openMods(boolean play) {
+        Intent intent = new Intent(this, ModsActivity.class).putExtra(ModsActivity.EXTRA_PLAY, play);
+        if (canAccessGame()) intent.putExtra(ModsActivity.EXTRA_GAME, gamePath);
+        if (play) startActivityForResult(intent, REQ_MODS_AND_PLAY);
+        else startActivity(intent);
+    }
+
     private void refreshLastRun() {
+        if (lastRun == null) return;
         File log = GameActivity.logFile(this);
         if (!log.isFile()) {
             lastRun.setText("");
@@ -212,62 +532,88 @@ public final class MainActivity extends Activity {
     }
 
     private void refreshGame() {
-        gameStatus.setText("Checking…");
+        checkingGame = true;
+        gamePath = null;
+        gameMessage = "Checking the game folder…";
+        invalidGame = false;
+        showGameStatus();
+        updateButtons();
         io.execute(() -> {
-            GameFiles.Result r = null;
-            String where = null;
             File dev = new File(getExternalFilesDir(null), "game");
             String tree = prefs.getString("game_tree", null);
-            if (new File(dev, "FF6.exe").isFile()) {
-                r = GameFiles.checkDir(dev);
-                where = "Android/data/com.ff6recomp/files/game";
-            } else if (tree != null) {
-                r = GameFiles.checkTree(getContentResolver(), Uri.parse(tree));
-                where = Uri.parse(tree).getLastPathSegment();
+            String path = null, message = "No game folder selected.";
+            boolean badFolder = false;
+            try {
+                GameFiles.Result verified = null;
+                if (tree != null) {
+                    verified = GameFiles.checkTree(getContentResolver(), Uri.parse(tree));
+                    path = treeToPath(tree);
+                } else if (new File(dev, "FF6.exe").isFile()) {
+                    verified = GameFiles.checkDir(dev);
+                    path = dev.getAbsolutePath();
+                }
+                if (verified != null) {
+                    if (!verified.ok()) {
+                        message = verified.describe();
+                        path = null;
+                    } else if (path == null) {
+                        message = "Choose the game folder in internal storage.";
+                    } else {
+                        message = "Game folder verified\n" + verified.describe();
+                    }
+                    badFolder = path == null;
+                }
+            } catch (RuntimeException error) {
+                message = "Could not read that folder. Choose the Steam game folder again.";
+                path = null;
+                badFolder = true;
             }
-            GameFiles.Result fr = r;
-            String fw = where;
-            String path = r == null || !r.ok() ? null
-                    : new File(dev, "FF6.exe").isFile() ? dev.getAbsolutePath() : treeToPath(tree);
+            String checkedPath = path, checkedMessage = message;
+            boolean invalid = badFolder;
             runOnUiThread(() -> {
-                gamePath = path;
-                playButton.setEnabled(path != null);
+                if (isFinishing() || isDestroyed()) return;
+                checkingGame = false;
+                gamePath = checkedPath;
+                gameMessage = checkedMessage;
+                invalidGame = invalid;
+                showGameStatus();
+                updateButtons();
                 // Developer shortcut: `am start -n com.ff6recomp/.MainActivity --ez autoplay true`
-                if (path != null && getIntent().getBooleanExtra("autoplay", false)) {
+                if (gamePath != null && getIntent().getBooleanExtra("autoplay", false)) {
                     getIntent().removeExtra("autoplay");
                     play();
                 }
-                if (fr == null) {
-                    gameStatus.setText("No game imported.");
-                    return;
-                }
-                gameStatus.setText((fr.ok() ? "✔ Ready: " : "✘ Not usable: ") + fw + "\n" + fr.describe());
-                gameStatus.setTextColor(fr.ok() ? TEXT : 0xFFFF8A80);
             });
         });
     }
 
-    private void refreshMods() {
-        File f = catalogFile();
-        File dev = new File(getExternalFilesDir(null), "atma/URLs.ini");
-        File use = f.isFile() ? f : dev.isFile() ? dev : null;
-        browseMods.setEnabled(use != null);
-        if (use == null) {
-            modsStatus.setText("No catalog imported.");
-            return;
-        }
-        try (FileReader r = new FileReader(use)) {
-            AtmaCatalog cat = AtmaCatalog.parse(r);
-            modsStatus.setText(String.format("URLs.ini: %d categories, %d files", cat.sections.size(), cat.fileCount()));
-        } catch (Exception e) {
-            modsStatus.setText("Catalog unreadable: " + e.getMessage());
+    private void showGameStatus() {
+        if (gameStatus != null) {
+            gameStatus.setText(gameMessage);
+            gameStatus.setTextColor(invalidGame ? 0xFFFF8A80 : TEXT);
         }
     }
 
-    File catalogFile() {
-        File dir = new File(getFilesDir(), "atma");
-        dir.mkdirs();
-        return new File(dir, "URLs.ini");
+    private void refreshMods() {
+        if (modsStatus == null) return;
+        Set<String> selected = ModsPrep.loadSelection(this);
+        if (!selected.isEmpty()) {
+            int missing = missingMods(selected);
+            modsStatus.setText(selected.size() + " files selected · " + (missing == 0 ? "ready to apply" : missing + " to install"));
+        } else {
+            try {
+                int count = AtmaCatalog.load(this).entries().size();
+                modsStatus.setText(count == 0 ? "Import an Atma catalog or add local mods." : count + " catalog mods · original game selected");
+            } catch (IOException e) {
+                modsStatus.setText("Could not read the catalog. Import it again in Manage mods.");
+            }
+        }
+    }
+
+    private int missingMods(Set<String> selection) {
+        int missing = 0;
+        for (String file : selection) if (ModsPrep.local(this, file) == null) missing++;
+        return missing;
     }
 
     // ---- small view helpers ------------------------------------------------------------------
@@ -294,7 +640,7 @@ public final class MainActivity extends Activity {
         return t;
     }
 
-    private Button button(String s) {
+    Button button(String s) {
         Button b = new Button(this);
         b.setText(s);
         b.setAllCaps(false);
@@ -308,7 +654,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        io.shutdown();
+        io.shutdownNow();
         super.onDestroy();
     }
 }

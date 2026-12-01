@@ -48,7 +48,7 @@ final class AtmaPresets {
         return p;
     }
 
-    private static List<String[]> read(Context c, String asset) {
+    static List<String[]> read(Context c, String asset) {
         List<String[]> out = new ArrayList<>();
         try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getAssets().open(asset), StandardCharsets.UTF_8))) {
             for (String line; (line = r.readLine()) != null; ) {
