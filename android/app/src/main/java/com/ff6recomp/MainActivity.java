@@ -41,6 +41,9 @@ public final class MainActivity extends Activity {
     private SharedPreferences prefs;
     private TextView gameStatus, modsStatus, coreStatus, lastRun, setupStatus;
     private Button playButton, nextButton, pickGame, pickCatalog, backButton, skipButton, cancelButton;
+    private InstallProgressView installProgress;
+    /** The bar's latest state while mods are being prepared, kept for a re-render. */
+    private ModInstall.Update progressState;
     private boolean preparing, checkingGame, importingCatalog;
     private volatile boolean cancelPreparation;
     private int setupStep;
@@ -66,6 +69,7 @@ public final class MainActivity extends Activity {
     private void render() {
         gameStatus = modsStatus = coreStatus = lastRun = setupStatus = null;
         playButton = nextButton = pickGame = pickCatalog = backButton = skipButton = cancelButton = null;
+        installProgress = null;
         if (setupStep == HOME) renderHome();
         else renderSetup();
         updateButtons();
@@ -113,6 +117,7 @@ public final class MainActivity extends Activity {
         playButton.setEnabled(false);
         playButton.setOnClickListener(v -> play());
         play.addView(playButton);
+        addInstallProgress(play);
         addCompanionSetting(play);
         lastRun = text("", 12, TEXT);
         lastRun.setTypeface(Typeface.MONOSPACE);
@@ -175,6 +180,7 @@ public final class MainActivity extends Activity {
             cancelButton.setOnClickListener(v -> cancelPreparation());
             footer.addView(cancelButton);
         }
+        addInstallProgress(root);
         root.addView(footer);
 
         switch (setupStep) {
@@ -223,6 +229,14 @@ public final class MainActivity extends Activity {
                 break;
         }
         setContentView(root);
+    }
+
+    private void addInstallProgress(LinearLayout parent) {
+        installProgress = new InstallProgressView(this);
+        parent.addView(installProgress, new LinearLayout.LayoutParams(-1, -2));
+        if (!preparing) return;
+        if (progressState != null) installProgress.show(progressState);
+        else installProgress.busy("Checking selected mods…");
     }
 
     private void addCompanionSetting(LinearLayout parent) {
@@ -433,13 +447,13 @@ public final class MainActivity extends Activity {
         String game = gamePath;
         preparing = true;
         cancelPreparation = false;
+        progressState = null;
         updateButtons();
-        report("Preparing mods…");
-        ModsPrep.Progress progress = new ModsPrep.Progress() {
+        report("");
+        if (installProgress != null) installProgress.busy("Checking selected mods…");
+        ModsPrep.Progress cancellation = new ModsPrep.Progress() {
             @Override public void step(String message) {
-                runOnUiThread(() -> {
-                    if (!isDestroyed() && preparing && !cancelPreparation) report(message);
-                });
+                // ModInstall reports through the progress bar.
             }
 
             @Override public void check() throws IOException {
@@ -450,9 +464,12 @@ public final class MainActivity extends Activity {
         io.execute(() -> {
             File profile;
             try {
-                if (needsDownload) AtmaDownloads.install(this, AtmaCatalog.load(this), selected, progress);
-                profile = ModsPrep.prepare(this, new File(game), progress);
-                progress.check();
+                profile = ModInstall.run(this, new File(game), selected, cancellation, update -> runOnUiThread(() -> {
+                    if (isDestroyed() || !preparing || cancelPreparation) return;
+                    progressState = update;
+                    if (installProgress != null) installProgress.show(update);
+                }));
+                cancellation.check();
             } catch (Exception e) {
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
@@ -486,6 +503,8 @@ public final class MainActivity extends Activity {
 
     private void finishPreparing() {
         preparing = false;
+        progressState = null;
+        if (installProgress != null) installProgress.hide();
         updateButtons();
     }
 
