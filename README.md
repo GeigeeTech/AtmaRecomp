@@ -41,11 +41,10 @@ and I would rather you know before you install it.
   X shows the hint), and on-screen touch controls for devices without one.
 - Saves: the five numbered files, Quicksave and Continue, kept in `userdata/` next to your game
   files (Steam Cloud is a local folder).
-- A launcher: import your Steam folder and Atma Weapon's `URLs.ini`, switch mods on and off by
-  category, pick one of Atma Weapon's presets (Remastered, Classic (SNES), Create your own), and
-  choose an arrangement for each of the game's 75 songs.
-- Atma Weapon's mods applied without changing your game folder: `.7z` archives layered in the
-  installer's order, its code patches to `FF6.exe` (Defilter, Sane UI, sprint shoes and more),
+- A pre-game mod launcher with Atma Weapon's presets, gameplay and graphics options, and
+  arrangements for the game's 75 songs. Import the catalog once and install your selection on Android.
+- Atma Weapon's mods applied without changing your game folder, including `.7z` and `.zip` archives
+  layered in the installer's order, code patches to `FF6.exe` (Defilter, Sane UI, sprint shoes and more),
   and its ROM patches (Nightmare, difficulty, Celes restoration).
 - On a dual-screen device, a second screen with the party live: levels, HP and MP, status, gil
   and steps, and a deck of buttons (Menu, Hint, Start, L, R, Cancel, Confirm, touch pad).
@@ -58,8 +57,8 @@ and I would rather you know before you install it.
 | M1 Boot | ✅ the lifted exe runs on Android to its main loop |
 | M2 Display | ✅ the title screen renders (gl4es on GLES) |
 | M3 Playable | ✅ new game into the Narshe mines with sound, saves and the Thor's controller |
-| M4 Mods | in progress: mods, patches, presets and music work; second screen in progress |
-| M5 Launcher | to do: on-device build from your `FF6.exe`, downloads from the catalog |
+| M4 Mods | Atma Weapon launcher, downloads and mod loading implemented. Companion features in progress. |
+| M5 Launcher | to do: on-device build from your `FF6.exe` |
 | M6 Polish | to do: save states, frame rate, controller mapping, achievements |
 
 [docs/ROADMAP.md](docs/ROADMAP.md) has each milestone's checks; [docs/NOTES.md](docs/NOTES.md)
@@ -72,31 +71,44 @@ contains code generated from your copy: **do not share your APK.** Building on t
 FF7Recomp does, is M5.
 
 1. Install the APK on an arm64 Android device (Android 10 or later).
-2. Copy your Steam `Final Fantasy 6` folder to the device and pick it with **Import Steam
-   folder**. The launcher checks `FF6.exe`'s SHA-1 (`235bc6bf...`, the current Steam build).
+2. On the first launch, copy your Steam `Final Fantasy 6` folder to the device and use **Choose
+   game folder**. The launcher checks `FF6.exe`'s SHA-1 (`235bc6bf...`, the current Steam build).
    Developer shortcut: `adb push` the folder to `/sdcard/Android/data/com.ff6recomp/files/game`.
-3. Press **Play**.
+3. Import Atma Weapon's `URL.ini` or `URLs.ini` to enable downloads. Import its 2026.2.2 release
+   ZIP to also see the preview pictures. **Continue without a catalog** keeps local mods and the
+   original game available.
+4. Choose a preset and compare its sprites with the original. Press **Next** to customize or
+   **Skip customization** to go straight to the Play page. **Play** prepares the selected mods
+   and starts the game. To revisit these pages, use **Run setup again** in the launcher.
 
 ## Mods
 
-Atma Weapon (the PC mod installer for this release) is never run: its behaviour was rebuilt
-from its installer's tables.
+1. Open **Manage mods → Catalog → Import file** and choose the [Atma Weapon 2026 ZIP](https://www.nexusmods.com/finalfantasy6/mods/2?tab=files)
+   for download links and preview images. You can also import `URLs.ini` for just the links or
+   the Atma Weapon 2026.2.2 installer for just the images.
+2. Choose **Remastered**, **Classic (SNES)**, or **Create your own**. You can change sprites, portraits,
+   textures, interface, gameplay options, and each song's arrangement. Choices such as Celes Scene
+   Restoration include every required patch. Highlight a visual option to compare it with the
+   original Steam version. **Use selection** saves the highlighted choice.
+3. Choose **Install selection**. The launcher downloads missing files from the catalog and reuses
+   files already on the device. **Add mod file** imports a local archive or patch. If you press **Play**
+   with missing files, **Install and play** completes setup before the game starts.
 
-1. **Import URLs.ini** from your Atma Weapon download: the launcher lists its 22 categories and
-   584 files.
-2. Put the mod archives (`.7z`) in `Android/data/com.ff6recomp/files/atma/Mods` and the patches
-   (`.dif`, `.ips`) in `.../atma/Patches`. Downloading them from the launcher arrives with M5.
-3. **Browse mods**: switch files on by category, apply a preset, or pick music song by song.
-   Files of one option are alternatives (one title screen, one version of each song), as in the
-   installer.
-4. **Play** prepares the selection: archives are unpacked once, ROM patches are applied to a copy
-   of the ROM from your `main.obb`, and code patches are applied in memory when the game starts.
+Archives are unpacked once and loaded in Atma Weapon's order. The launcher patches a copy of the
+ROM from `main.obb`, and the game applies executable patches to its mapped image. Windows-specific
+utilities, launcher tweaks, and ReShade require the PC installer.
 
 ## Second screen
 
 On the AYN Thor (and other devices with a second display) the bottom screen shows the companion
-panel while the game runs. It is a window that never takes focus, so the controller stays with
-the game while you touch the panel. Turn it off with **Second screen** under **Play**.
+while the game runs. The four tabs sit below the selected view. The controller stays with the
+game while you touch the companion. Turn it off with **Second screen** under **Play**.
+
+- **Map** follows your position and heading on the route you have explored this session.
+  Drag to pan, pinch to zoom, and tap **Recenter** to follow the party again.
+- **Party** shows HP, MP, and status. Tap a member to see their stats, equipment, and Esper.
+- **Item** shows your inventory quantities and gil.
+- **Journal** lists places visited this session. Tap a place to revisit its route on the map.
 
 ## Building
 
@@ -123,7 +135,7 @@ The app icon and the banner above come from `tools/ff6_icon.py`.
 - Only the current Steam `FF6.exe` (SHA-1 above) is supported.
 - Tested on the AYN Thor only.
 - Mods must be copied to the device by hand until downloads arrive (M5).
-- The second screen does not show the location, play time, items or the battle yet.
+- The companion map shows your explored route. Floor plans and a dedicated battle view are pending.
 - Achievements are not available.
 
 ## Credits and licenses

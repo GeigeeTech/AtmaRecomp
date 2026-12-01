@@ -5,6 +5,8 @@
 Remastered	mobs	BRAVESTEEL
 Remastered	dropshadow	SHARP
 Remastered	font	BOOKANT
+Remastered	colicons	YES
+Remastered	atmatransparency	YES
 Remastered	spriteset	BRAVESTEEL
 Remastered	narshewalk	AMANO
 Remastered	skytexture	GRAN
@@ -16,6 +18,7 @@ Remastered	sprsinmog	BSRECOLOR
 Remastered	sprsinsoldier	FAOSPARK
 Remastered	sprsinkefka	BSGREENCLOAK
 Remastered	titlescreen	REMASTER
+Remastered	wallp	TERRA1
 Remastered	dissidiaweapons	YES
 Remastered	sprsinumaro	BSAPO
 Remastered	defilter	SANEUI
@@ -125,6 +128,8 @@ Remastered	bgm_s096	s096_Bathory&KVG.7z
 Remastered	bgm_s099	s099_SKLC.7z
 Classic (SNES)	dropshadow	SHARP
 Classic (SNES)	font	CHICAGO
+Classic (SNES)	colicons	YES
+Classic (SNES)	atmatransparency	YES
 Classic (SNES)	spriteset	CLASSIC
 Classic (SNES)	narshewalk	YES
 Classic (SNES)	skytexture	KVG

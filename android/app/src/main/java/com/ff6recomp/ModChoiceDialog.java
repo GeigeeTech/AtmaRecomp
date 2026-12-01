@@ -1,0 +1,268 @@
+package com.ff6recomp;
+
+import android.app.AlertDialog;
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.BitmapDrawable;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.AbsListView;
+import android.widget.ArrayAdapter;
+import android.widget.Button;
+import android.widget.CheckedTextView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.TextView;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
+import java.util.function.IntConsumer;
+
+/** Highlight a choice and compare it with the original before applying it. */
+final class ModChoiceDialog {
+    private final ModsActivity activity;
+    private final AtmaPreviews previews;
+    private final ExecutorService io;
+    private final String option;
+    private final List<String> values, names;
+    private final String[] labels;
+    private final int original;
+    private final IntConsumer apply;
+    private final Runnable importPreviews;
+    private int highlighted, frame;
+    private AlertDialog dialog;
+    private ListView choices;
+    private final PreviewColumn before, after;
+    private final TextView page;
+    private final Button previous, next, importButton;
+    private Future<?> render;
+    private int imageRequest;
+
+    ModChoiceDialog(ModsActivity activity, AtmaPreviews previews, ExecutorService io, String option,
+                    List<String> values, List<String> names, String[] labels, int original, int selected,
+                    IntConsumer apply, Runnable importPreviews) {
+        this.activity = activity;
+        this.previews = previews;
+        this.io = io;
+        this.option = option;
+        this.values = values;
+        this.names = names;
+        this.labels = labels;
+        this.original = original;
+        highlighted = selected;
+        this.apply = apply;
+        this.importPreviews = importPreviews;
+        before = new PreviewColumn(activity);
+        after = new PreviewColumn(activity);
+        page = text(" ", 13, MainActivity.DIM);
+        page.setGravity(Gravity.CENTER);
+        previous = button("Previous", () -> { frame--; refresh(); });
+        next = button("Next", () -> { frame++; refresh(); });
+        importButton = button("Import previews", () -> {
+            dialog.dismiss();
+            importPreviews.run();
+        });
+    }
+
+    void show(String title) {
+        LinearLayout body = new LinearLayout(activity);
+        body.setPadding(dp(16), dp(4), dp(16), dp(4));
+        choices = new ListView(activity);
+        choices.setChoiceMode(ListView.CHOICE_MODE_SINGLE);
+        choices.setAdapter(new ArrayAdapter<String>(activity, android.R.layout.simple_list_item_single_choice, labels) {
+            @Override public View getView(int position, View recycled, ViewGroup parent) {
+                CheckedTextView row = (CheckedTextView) super.getView(position, recycled, parent);
+                row.setLayoutParams(new AbsListView.LayoutParams(-1, -2));
+                row.setPadding(dp(12), dp(8), dp(30), dp(8));
+                row.setMinimumHeight(dp(48));
+                row.setTextSize(14);
+                return row;
+            }
+        });
+        choices.setContentDescription("Mod variants");
+        choices.setOnItemClickListener((p, view, index, id) -> highlight(index));
+        choices.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(android.widget.AdapterView<?> list, View row, int index, long id) {
+                highlight(index);
+            }
+            @Override public void onNothingSelected(android.widget.AdapterView<?> list) {}
+        });
+        body.addView(choices, new LinearLayout.LayoutParams(0, -1, 0.33f));
+
+        LinearLayout comparison = vertical();
+        comparison.setPadding(dp(12), 0, 0, 0);
+        LinearLayout panels = new LinearLayout(activity);
+        panels.addView(before.root, new LinearLayout.LayoutParams(0, -1, 1));
+        panels.addView(after.root, new LinearLayout.LayoutParams(0, -1, 1));
+        comparison.addView(panels, new LinearLayout.LayoutParams(-1, 0, 1));
+        LinearLayout nav = new LinearLayout(activity);
+        nav.setGravity(Gravity.CENTER_VERTICAL);
+        nav.addView(previous);
+        nav.addView(page, new LinearLayout.LayoutParams(0, -2, 1));
+        nav.addView(importButton);
+        nav.addView(next);
+        comparison.addView(nav);
+        body.addView(comparison, new LinearLayout.LayoutParams(0, -1, 0.67f));
+
+        dialog = new AlertDialog.Builder(activity).setTitle(title).setView(body)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton("Use selection", (d, which) -> apply.accept(highlighted))
+                .create();
+        dialog.setOnDismissListener(d -> {
+            imageRequest++;
+            if (render != null) render.cancel(false);
+        });
+        dialog.show();
+        int width = activity.getResources().getDisplayMetrics().widthPixels;
+        int height = activity.getResources().getDisplayMetrics().heightPixels;
+        dialog.getWindow().setLayout(width - dp(30), (int) (height * 0.90f));
+        choices.setItemChecked(highlighted, true);
+        choices.setSelection(highlighted);
+        refresh();
+    }
+
+    private void highlight(int index) {
+        if (highlighted == index) return;
+        highlighted = index;
+        choices.setItemChecked(index, true);
+        frame = 0;
+        refresh();
+    }
+
+    private void refresh() {
+        List<String> originals = previews.pictures(option, values.get(original));
+        List<String> mods = previews.pictures(option, values.get(highlighted));
+        boolean supported = !originals.isEmpty() || !mods.isEmpty();
+        boolean ready = previews.ready();
+        String originalName = names.get(original);
+        String modName = names.get(highlighted);
+        before.label.setText("Original (Steam)\n" + originalName);
+        after.label.setText("Highlighted\n" + modName);
+        int total = ready ? Math.max(originals.size(), mods.size()) : 0;
+        frame = Math.max(0, Math.min(frame, total - 1));
+        previous.setVisibility(total > 1 ? View.VISIBLE : View.GONE);
+        next.setVisibility(total > 1 ? View.VISIBLE : View.GONE);
+        previous.setEnabled(frame > 0);
+        next.setEnabled(frame + 1 < total);
+        page.setText(total > 1 ? (frame + 1) + " / " + total : "");
+        importButton.setVisibility(supported && !ready ? View.VISIBLE : View.GONE);
+
+        int request = ++imageRequest;
+        if (render != null) render.cancel(false);
+        String originalPicture = frame < originals.size() ? originals.get(frame) : null;
+        String modPicture = frame < mods.size() ? mods.get(frame) : null;
+        if (!ready || originalPicture == null && modPicture == null) {
+            before.picture(null, summary(option, values.get(original), true));
+            after.picture(null, summary(option, values.get(highlighted), highlighted == original));
+            return;
+        }
+        before.picture(null, originalPicture == null ? "No matching image" : "");
+        after.picture(null, modPicture == null ? "No matching image" : "");
+        render = io.submit(() -> {
+            Bitmap left = decode(originalPicture);
+            Bitmap right = originalPicture != null && originalPicture.equals(modPicture) ? left : decode(modPicture);
+            activity.runOnUiThread(() -> {
+                if (request != imageRequest || !dialog.isShowing()) return;
+                before.picture(left, originalPicture == null ? "No matching image" : "Image unavailable");
+                after.picture(right, modPicture == null ? "No matching image" : "Image unavailable");
+            });
+        });
+    }
+
+    private Bitmap decode(String picture) {
+        if (picture == null) return null;
+        try {
+            return previews.bitmap(picture);
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private static String summary(String key, String value, boolean original) {
+        if (original) return key.startsWith("bgm_") ? "The game's original recording." : "Standard game assets and behavior.";
+        switch (key) {
+            case "autorunsprintshoes": return "Makes running available without equipping Sprint Shoes.";
+            case "dissidiaweapons": return "Replaces weapon effects with Dissidia-style visuals.";
+            case "difficulty": return value.equals("NIGHTMARE")
+                    ? "Applies the Nightmare Edition balance overhaul." : "Applies Atma Weapon's alternate difficulty balance.";
+            case "enemyoffset": return "Applies Atma Weapon's Enemy Offset Fix to the battle data.";
+            case "fps60chocoboairship": return "Raises chocobo and airship animation to 60 FPS.";
+            case "operafix": return "Resynchronizes the opera sequence with its music.";
+            case "celesresto": return "Restores the original Celes scene.";
+            case "defilter": return value.equalsIgnoreCase("SANEUI")
+                    ? "Removes texture smoothing from the field and battle sprites while retaining interface filtering."
+                    : "Removes texture smoothing from sprites and interface textures.";
+            default: return key.startsWith("bgm_") ? "Replaces the recording for this song." : "Replaces assets for this option.";
+        }
+    }
+
+    private final class PreviewColumn {
+        final LinearLayout root;
+        final TextView label, message;
+        final ImageView image;
+
+        PreviewColumn(Context context) {
+            root = vertical();
+            root.setPadding(dp(5), 0, dp(5), 0);
+            label = text("", 15, MainActivity.TEXT);
+            label.setTypeface(Typeface.DEFAULT_BOLD);
+            label.setLines(3);
+            label.setEllipsize(TextUtils.TruncateAt.END);
+            root.addView(label);
+            image = new ImageView(context);
+            image.setBackgroundColor(Color.rgb(25, 28, 33));
+            image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            root.addView(image, new LinearLayout.LayoutParams(-1, 0, 1));
+            message = text("", 14, MainActivity.DIM);
+            message.setGravity(Gravity.CENTER);
+            message.setPadding(dp(10), dp(8), dp(10), dp(8));
+            root.addView(message, new LinearLayout.LayoutParams(-1, 0, 1));
+        }
+
+        void picture(Bitmap bitmap, String fallback) {
+            BitmapDrawable drawable = null;
+            if (bitmap != null) {
+                drawable = new BitmapDrawable(activity.getResources(), bitmap);
+                drawable.setFilterBitmap(bitmap.getWidth() > 240);
+            }
+            image.setImageDrawable(drawable);
+            image.setVisibility(bitmap == null ? View.GONE : View.VISIBLE);
+            image.setContentDescription(label.getText());
+            message.setText(fallback);
+            message.setVisibility(bitmap == null ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private LinearLayout vertical() {
+        LinearLayout layout = new LinearLayout(activity);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        return layout;
+    }
+
+    private TextView text(String value, int size, int color) {
+        TextView t = new TextView(activity);
+        t.setText(value);
+        t.setTextSize(size);
+        t.setTextColor(color);
+        return t;
+    }
+
+    private Button button(String title, Runnable click) {
+        Button b = new Button(activity);
+        b.setAllCaps(false);
+        b.setText(title);
+        b.setOnClickListener(view -> click.run());
+        return b;
+    }
+
+    private int dp(int n) {
+        return Math.round(n * activity.getResources().getDisplayMetrics().density);
+    }
+}

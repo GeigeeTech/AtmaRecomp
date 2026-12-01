@@ -18,7 +18,6 @@ final class TouchControls extends FrameLayout {
     private final IntConsumer publish;
     private final GridLayout directions;
     private final GridLayout actions;
-    private final Button toggle;
     private int buttons;
     private boolean enabled;
 
@@ -43,7 +42,7 @@ final class TouchControls extends FrameLayout {
         addInput(actions, 0, 2, 9, "R", "Right shoulder");
         addInput(actions, 2, 0, 10, "Start", "Start");
 
-        toggle = new Button(context);
+        Button toggle = new Button(context);
         toggle.setText("Controls");
         toggle.setAllCaps(false);
         toggle.setFocusable(false);
@@ -54,19 +53,6 @@ final class TouchControls extends FrameLayout {
         addView(toggle, position);
         toggle.setOnClickListener(view -> showDeck(!enabled));
         showDeck("1".equals(setting) || (!"0".equals(setting) && !hasGamepad()));
-    }
-
-    /** The Controls button on the game screen; hidden while the second screen has the deck's switch. */
-    void setToggleVisible(boolean visible) {
-        toggle.setVisibility(visible ? VISIBLE : GONE);
-    }
-
-    boolean isDeckShown() {
-        return enabled;
-    }
-
-    void toggleDeck() {
-        showDeck(!enabled);
     }
 
     void releaseAll() {

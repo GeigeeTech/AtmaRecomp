@@ -2,12 +2,13 @@ package com.ff6recomp;
 
 import android.content.Context;
 
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
-import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -20,46 +21,110 @@ import java.util.regex.Pattern;
  */
 final class AtmaOrder {
     static final class Item {
-        final String file, staged, var, value;
+        final String file, staged, var;
+        final Set<String> values = new LinkedHashSet<>();
 
-        Item(String file, String staged, String var, String value) {
+        Item(String file, String staged, String var) {
             this.file = file;
             this.staged = staged;
             this.var = var;
-            this.value = value;
         }
     }
 
-    private static final Pattern COND = Pattern.compile("^\\$(\\w+)\\s+-eq\\s+\"([^\"]*)\"$");
+    static final class Option {
+        final String section, key, title;
+        final Map<String, String> choices = new LinkedHashMap<>();
+
+        Option(String section, String key, String title) {
+            this.section = section;
+            this.key = key;
+            this.title = title;
+        }
+    }
+
+    private static final Pattern COND = Pattern.compile("\\$(\\w+)\\s+-eq\\s+\"([^\"]*)\"");
     private static AtmaOrder cached;
-    private final Map<String, Item> byFile = new HashMap<>();
+    private final Map<String, Item> byFile = new LinkedHashMap<>();
+    final Map<String, Option> options = new LinkedHashMap<>();
 
     static synchronized AtmaOrder get(Context c) {
         if (cached != null) return cached;
         AtmaOrder o = new AtmaOrder();
-        try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getAssets().open("atma_mods.tsv"), StandardCharsets.UTF_8))) {
-            for (String line; (line = r.readLine()) != null; ) {
-                if (line.startsWith("#") || line.isEmpty()) continue;
-                String[] f = line.split("\t", -1);
-                if (f.length < 3) continue;
-                Matcher m = COND.matcher(f[2].trim());
-                String var = m.matches() ? m.group(1).toLowerCase(Locale.ROOT) : null, value = m.matches() ? m.group(2) : null;
-                o.byFile.put(f[0].toLowerCase(Locale.ROOT), new Item(f[0], f[1], var, value));
+        for (String[] f : AtmaPresets.read(c, "atma_mods.tsv")) {
+            if (f.length < 3 || !ModsPrep.supported(f[0])) continue;
+            String[] conditions = f[2].trim().split("\\s+-or\\s+");
+            Matcher m = COND.matcher(conditions[0]);
+            if (!m.matches()) continue;
+            String var = group(key(m.group(1)));
+            Item item = new Item(f[0], f[1], var);
+            for (String condition : conditions) {
+                m = COND.matcher(condition);
+                if (m.matches() && group(key(m.group(1))).equals(var)) {
+                    item.values.add(value(key(m.group(1)), m.group(2)));
+                }
             }
-        } catch (Exception ignored) {
-            // without the table, files keep their own names and no option grouping
+            o.byFile.put(key(item.file), item);
+        }
+        for (String[] f : AtmaPresets.read(c, "atma_options.tsv")) {
+            if (f.length < 5) continue;
+            o.options.computeIfAbsent(f[1], k -> new Option(f[0], k, f[2])).choices.put(f[3], f[4]);
         }
         cached = o;
         return o;
     }
 
     Item item(String file) {
-        return byFile.get(file.toLowerCase(Locale.ROOT));
+        return byFile.get(AtmaCatalog.key(file));
     }
 
-    /** Every catalog file the installer can stage, with its option. */
-    java.util.Collection<Item> items() {
-        return byFile.values();
+    List<String> files(String var, String value) {
+        List<String> files = new ArrayList<>();
+        for (Item i : byFile.values()) {
+            if (i.var.equals(var) && (value == null || i.values.stream().anyMatch(value::equalsIgnoreCase)))
+                files.add(i.file);
+        }
+        return files;
+    }
+
+    Set<String> preset(Map<String, String> choices) {
+        Set<String> result = new LinkedHashSet<>();
+        for (Map.Entry<String, String> choice : choices.entrySet()) {
+            String var = choice.getKey(), value = choice.getValue();
+            if (group(var).equals(var) || value.equalsIgnoreCase("YES"))
+                result.addAll(files(group(var), value(var, value)));
+        }
+        return result;
+    }
+
+    void select(Set<String> selection, String var, String value) {
+        selection.removeAll(files(var, null));
+        selection.addAll(files(var, value));
+    }
+
+    private static String group(String var) {
+        switch (var) {
+            case "mobs_altkefka_gran":
+            case "mobs_altkefka_bx":
+            case "mobs_altkefka_pr": return "kefka_battle";
+            case "difficultymod":
+            case "nightmare_edition": return "difficulty";
+            default: return var;
+        }
+    }
+
+    private static String value(String var, String value) {
+        switch (var) {
+            case "mobs_altkefka_gran": return "GRAN";
+            case "mobs_altkefka_bx": return "BX";
+            case "mobs_altkefka_pr": return "PR";
+            case "difficultymod": return "DIFFICULTY";
+            case "nightmare_edition": return "NIGHTMARE";
+            default: return value;
+        }
+    }
+
+    static String key(String file) {
+        return file.toLowerCase(Locale.ROOT);
     }
 
     /** The name a file is extracted under on Windows: its place in the mod order. */
