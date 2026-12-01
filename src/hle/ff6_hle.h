@@ -40,6 +40,9 @@ extern const win32hle_shim ff6_debug[];
 uint32_t *ff6_iat_slot(uint32_t exe_base, const char *dll, const char *name);
 /* Developer probes (src/host/ff6_debug.c), each behind its own FF6_* switch. */
 void ff6_debug_install(uint32_t exe_base);
+void ff6_debug_frame(void);                 /* once per presented frame (FF6_MEMFIND) */
+void ff6_companion_frame(void);             /* once per presented frame: the companion snapshot */
+int ff6_companion_state(char *out, int cap);  /* the latest snapshot (JSON), any thread */
 extern const win32hle_shim ff6_steam[];
 
 /* 64-bit and floating-point arguments (two dwords at A32(i), A32(i+1)). */

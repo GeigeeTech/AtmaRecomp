@@ -104,6 +104,22 @@ static const char *cloud_path(uint32_t gname) {
     for (char *c = path; *c; c++) if (*c == '\\') *c = '/';
     return path;
 }
+/* The permissions a plain fopen would give `path`: its current ones if it exists, else
+ * 0666 less the process umask (read from /proc, since umask() would change it for every
+ * thread). mkstemp creates 0600, which hid the replaced save from the user's file tools. */
+static mode_t save_mode(const char *path) {
+    struct stat st;
+    if (stat(path, &st) == 0) return st.st_mode & 07777;
+    unsigned mask = 022;
+    FILE *s = fopen("/proc/self/status", "r");
+    if (s) {
+        char line[128];
+        while (fgets(line, sizeof line, s))
+            if (sscanf(line, "Umask: %o", &mask) == 1) break;
+        fclose(s);
+    }
+    return 0666 & ~mask;
+}
 static void rs_FileWrite(void) {                              /* (name, data, size) -> bool */
     const char *name = GPTR(A32(0));
     const char *p = cloud_path(A32(0));
@@ -115,6 +131,8 @@ static void rs_FileWrite(void) {                              /* (name, data, si
     if (p && (!size || A32(1)) && size <= INT32_MAX) {
         snprintf(temp, sizeof temp, "%s/.ff6-save-XXXXXX", cloud_dir());
         int fd = mkstemp(temp);
+        if (fd >= 0 && fchmod(fd, save_mode(p)) != 0)
+            ff6_log("Steam Cloud stand-in: could not set the save's permissions (kept 0600)");
         if (fd >= 0) {
             FILE *f = fdopen(fd, "wb");
             if (f) {

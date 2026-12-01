@@ -98,12 +98,18 @@ final class ModsPrep {
         return s;
     }
 
-    static void saveSelection(Context c, Set<String> s) {
+    /** False when the file could not be written (the selection then lasts only while the Mods
+     *  screen is open). A file the app may not write (e.g. one pushed with adb, owned by the
+     *  shell user) is removed and written again. */
+    static boolean saveSelection(Context c, Set<String> s) {
         root(c).mkdirs();
-        try (PrintWriter w = new PrintWriter(selectionFile(c), "UTF-8")) {
-            for (String f : s) w.println(f);
-        } catch (IOException ignored) {
-            // the selection is kept in memory for this run
+        File f = selectionFile(c);
+        if (f.exists() && !f.canWrite()) f.delete();
+        try (PrintWriter w = new PrintWriter(f, "UTF-8")) {
+            for (String x : s) w.println(x);
+            return !w.checkError();
+        } catch (IOException e) {
+            return false;
         }
     }
 

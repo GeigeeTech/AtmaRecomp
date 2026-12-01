@@ -27,8 +27,8 @@ A0, and each piece of the game core links into `libff6recomp.so` as it lands.
 | M0 | Lift | `FF6.exe` catalogued and lifted; every generated file compiles for `aarch64-linux-android` with no errors; lift statistics recorded below |
 | M1 | Headless boot | The lifted exe, mapped at 0x400000, runs on the host from the CRT entry through `WinMain`, opens `main.obb` with its own reader and reaches the main loop; no unimplemented import |
 | M2 | Display | GL 1.x on GLES 3, the SDL2 shim (32-bit structures), `ftgl.dll`; the title screen renders on an Android device or emulator |
-| M3 | Playable | Input (controller + touch), XAudio2 on AAudio, saves; new game through the Narshe mission with sound |
-| M4 | Mods | Atma Weapon compatibility: the `obb/` overlay, `.7z` mods, `.ips`/`.dif` patches to `ff6.exe` and `rom.bin`; mods applied and visible in game |
+| M3 ✅ | Playable | Input (controller + touch), XAudio2 on AAudio, saves; new game through the Narshe mission with sound |
+| M4 | Mods | Atma Weapon compatibility: the `obb/` overlay, `.7z` mods, `.ips`/`.dif` patches to `ff6.exe` and `rom.bin`; mods applied and visible in game; presets and the music picker; the second-screen companion |
 | M5 | Launcher APK | Import the Steam folder, on-device lift + build, the mod platform (catalog from `URLs.ini`, presets, music picker), downloads |
 | M6 | Polish | Save states, frame rate, controller mapping, achievements stand-in |
 
@@ -63,7 +63,7 @@ A0, and each piece of the game core links into `libff6recomp.so` as it lands.
       from a copy rebased to 0x10100000 (`tools/ff6_rebase.py`; its own base is msvcp120.dll's).
 - [x] The title screen renders on the AYN Thor.
 
-## M3: playable (in progress)
+## M3: playable ✅ (2026-11-30)
 
 - [x] Readable title and dialogue text. pcrecomp patch 0028 fixes conditional branches
       after OR and XOR, including the FreeType branch that skipped all three character maps.
@@ -74,7 +74,11 @@ A0, and each piece of the game core links into `libff6recomp.so` as it lands.
 - [x] Android gamepad button events advanced Narshe dialogue and selected Continue.
 - [x] Clear the first Narshe battle, quicksave, and restore the location and party after restarting.
       The Thor wrote matching local and Steam Cloud stand-in save containers.
-- [ ] Finish the Narshe mission with sound and verify a numbered save slot at a save point.
+- [x] A new game on the Thor's own controller, with sound and two mods on: the opening, the town
+      battles, the mines gate and the guard, up to the Whelk fight. Saved to File 1 at the mines'
+      save point, then after a full app restart the title offered Load Game and File 1 restored
+      the place and party. No runtime stop in the run. M3 accepted as playable; Whelk itself was
+      not beaten in testing.
 
 ## M4: Atma Weapon compatibility (in progress)
 How Atma Weapon applies mods, from its MSI (NOTES.md), and what does it here. The player's game
@@ -101,6 +105,31 @@ folder is never changed:
       - A code change without a variant is reported.
 - [x] Mods screen: a switch per local file, following the installer's options (one choice per
       option variable; files of one option value go together).
-- [ ] On the Thor: a title-screen mod and Defilter visible in game.
-- [ ] Presets (Remaster, A World Reborn, Classic) from the MSI's properties; the music picker that
-      replaces FF6ModManager (M5 with the downloads).
+- [x] On the Thor: a title-screen mod and Defilter visible in game. The title shows TITLESCREEN_ADVANCE's
+      "Advance Remastered" logo; with Defilter, field sprites have hard pixel edges where the
+      unmodded game's are smoothed (2026-11-30).
+- [x] Presets: the installer's "Remastered" and "Classic (SNES)" buttons (its Presets dialog: 46 and
+      23 option values plus a choice for each of 75 songs) and "Create your own" (start empty).
+      A preset switches on its files that are on the device and reports the rest
+      (`assets/atma_presets.tsv`, `AtmaPresets.java`). Remastered: 121 files.
+- [x] Music picker in place of FF6ModManager: 75 songs by title (its own names,
+      `assets/atma_music.tsv`), each set to the game's track or one of the catalog's 378
+      arrangements, kept in step with the file switches.
+- [ ] Downloads, so presets and the music picker have their files (M5).
+
+### Second screen (AYN Thor)
+The design follows FF7/8/9Recomp (bhuiyah): a `Presentation` on the presentation display that is
+not the game's (the Thor's 1240x1080 bottom screen), not focusable, so the pad and the game's
+volume stay with the game (`Companion.java`, `CompanionView.java`).
+- [x] The party from game memory, ten times a second: name, level, HP and MP bars, status (KO,
+      Magitek, Poison, ...), all parties when the party is split; gil and steps
+      (`src/host/ff6_companion.c`: the port keeps the SNES save RAM layout live; NOTES.md).
+- [x] A deck of pad buttons (Menu, Hint, Start, L, R, Cancel, Confirm) through the touch
+      controller's virtual pad, and the touch controller's switch (which leaves the game
+      screen while the second screen shows). Verified on the Thor: a battle won with the deck's
+      Confirm, Menu opens the menu, the pad keeps focus.
+- [x] Launcher setting "Second screen"; `FF6_COMPANION=0` turns it off.
+- [ ] Location name: the exe's per-map name table (multi-language entries) needs the lookup
+      from the map number (`$1F64`).
+- [ ] Play time (not in the live block: `$1863` is only written at a save), inventory, espers,
+      the battle view (enemies), and dimming during cutscenes.

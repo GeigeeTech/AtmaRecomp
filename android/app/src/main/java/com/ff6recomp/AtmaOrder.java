@@ -57,6 +57,11 @@ final class AtmaOrder {
         return byFile.get(file.toLowerCase(Locale.ROOT));
     }
 
+    /** Every catalog file the installer can stage, with its option. */
+    java.util.Collection<Item> items() {
+        return byFile.values();
+    }
+
     /** The name a file is extracted under on Windows: its place in the mod order. */
     String staged(String file) {
         Item i = item(file);

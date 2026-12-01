@@ -15,7 +15,8 @@
     <application
         android:allowBackup="false"
         android:label="FF6Recomp"
-        android:icon="@android:drawable/sym_def_app_icon"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
         <activity

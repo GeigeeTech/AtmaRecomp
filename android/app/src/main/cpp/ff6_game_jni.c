@@ -31,6 +31,20 @@ JNIEXPORT void JNICALL Java_com_ff6recomp_GameActivity_nativeTouchButtons(
     ff6_set_touch_buttons(buttons);
 }
 
+/* The second-screen companion's snapshot (src/host/ff6_companion.c), polled by its view. Bytes,
+ * not a jstring: names come from game memory, and NewStringUTF aborts on invalid UTF-8. */
+JNIEXPORT jbyteArray JNICALL Java_com_ff6recomp_GameActivity_nativeCompanionState(
+        JNIEnv *env, jclass clazz) {
+    (void)clazz;
+    static char buf[8192];                           /* the UI thread is the only caller */
+    int n = ff6_companion_state(buf, sizeof buf);
+    if (n < 0) n = 0;
+    if (n >= (int)sizeof buf) n = sizeof buf - 1;
+    jbyteArray a = (*env)->NewByteArray(env, n);
+    if (a) (*env)->SetByteArrayRegion(env, a, 0, n, (const jbyte *)buf);
+    return a;
+}
+
 static char g_game_dir[1024], g_mods_profile[1024];
 
 static const char *signame(int sig) {
