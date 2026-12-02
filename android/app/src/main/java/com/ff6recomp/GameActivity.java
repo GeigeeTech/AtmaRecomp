@@ -37,6 +37,7 @@ import java.nio.charset.StandardCharsets;
  */
 public final class GameActivity extends SDLActivity {
     static final String EXTRA_GAME_DIR = "game_dir";
+    static final String EXTRA_GAME_LIBRARY = "game_library";
     static final String EXTRA_MODS_PROFILE = "mods_profile";
     static final String EXTRA_COMPANION = "companion";
     static final String ASPECT_RATIO = "aspect_ratio";
@@ -224,7 +225,19 @@ public final class GameActivity extends SDLActivity {
 
     @Override
     protected String[] getLibraries() {
-        return new String[] { "SDL2", "ff6game" };      // the last one holds SDL_main
+        return new String[] { "SDL2" };
+    }
+
+    @Override
+    public void loadLibraries() {
+        super.loadLibraries();
+        System.load(getMainSharedObject());
+    }
+
+    @Override
+    protected String getMainSharedObject() {
+        String path = getIntent().getStringExtra(EXTRA_GAME_LIBRARY);
+        return path != null ? path : new File(getApplicationInfo().nativeLibraryDir, "libff6game.so").getPath();
     }
 
     @Override

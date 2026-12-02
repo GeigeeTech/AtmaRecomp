@@ -8,10 +8,7 @@ add_library(ff6recomp SHARED ff6_jni.c)
 target_compile_options(ff6recomp PRIVATE -Wall -O2)
 target_link_libraries(ff6recomp log)
 
-# ---- libff6game.so: the lifted FF6.exe + pcrecomp's win32hle runtime + the FF6 host. ------------
-# Loaded only in the ":game" process (GameActivity). Development builds link the lift made on
-# this PC from the developer's own FF6.exe; that APK must never be distributed. Releases will
-# lift and compile on the device instead (docs/ROADMAP.md, M5).
+option(FF6_DESKTOP_LIFT "Package a local desktop lift for development" OFF)
 # ---- M2: SDL2 (zlib) for the window, GLES context and input; gl4es (MIT) for OpenGL 1.x -------
 # Both come from the pinned checkouts in external/ (tools/setup.ps1).
 set(SDL_SHARED ON  CACHE BOOL "" FORCE)
@@ -37,20 +34,8 @@ set(GEN  "${FF6_ROOT}/gen")
 set(HOST "${FF6_ROOT}/src/host")
 set(FF6_GUEST_DEFS RECOMP_FLAT_MEMORY RECOMP_STRICT_ICALL)
 
-if(EXISTS "${GEN}/recomp_dispatch.c")
-  # Generated code: -O1 keeps compile time sane; no FP contraction so results round like the
-  # original; no debug info (7M lines of it would only slow the build).
-  # FF6.exe's lift, and its second modules' (msvcp120.dll: run_lift.py --prefix msvcp120_)
-  # ftgl.dll's (--prefix ftgl_, from a copy rebased to 0x10100000: tools/ff6_rebase.py)
-  file(GLOB FF6_GEN_SOURCES CONFIGURE_DEPENDS "${GEN}/recomp_*.c" "${GEN}/msvcp120_recomp_*.c"
-       "${GEN}/ftgl_recomp_*.c")
-  add_library(ff6_guest OBJECT ${FF6_GEN_SOURCES})
-  target_include_directories(ff6_guest PRIVATE "${RT}/recomp32" "${GEN}")
-  target_compile_definitions(ff6_guest PRIVATE ${FF6_GUEST_DEFS})
-  target_compile_options(ff6_guest PRIVATE -O1 -g0 -w -fno-strict-aliasing -ffp-contract=off
-                         -include "${HOST}/portable_guest.h")
-
-  add_library(ff6game SHARED
+# The build kit includes this archive and gl4es. The phone links them with its lift of FF6.exe.
+add_library(ff6engine STATIC
     ff6_game_jni.c
     "${RT}/win32hle/host_lite.c"
     "${RT}/win32hle/host.c"
@@ -80,19 +65,31 @@ if(EXISTS "${GEN}/recomp_dispatch.c")
     "${FF6_ROOT}/src/hle/ff6_ole32.c"
     "${FF6_ROOT}/src/hle/ff6_xaudio2.c"
     "${FF6_ROOT}/src/hle/ff6_steam.c"
-    "${FF6_ROOT}/src/gfx/ff6_gl4es.c"
-    $<TARGET_OBJECTS:ff6_guest>)
-  target_include_directories(ff6game PRIVATE "${RT}/recomp32" "${RT}/win32hle" "${GEN}" "${HOST}"
+    "${FF6_ROOT}/src/gfx/ff6_gl4es.c")
+set_target_properties(ff6engine PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_include_directories(ff6engine PRIVATE "${RT}/recomp32" "${RT}/win32hle" "${HOST}"
                              "${FF6_ROOT}/src/hle" "${FF6_ROOT}/src/gfx" "${FF6_ROOT}/external/gl4es/include")
+target_compile_definitions(ff6engine PRIVATE ${FF6_GUEST_DEFS})
+target_compile_options(ff6engine PRIVATE -O1 -g0 -Wall -Wno-unused-function -Wno-unused-but-set-variable)
+set_source_files_properties("${FF6_ROOT}/src/gfx/ff6_gl4es.c" PROPERTIES
+  COMPILE_DEFINITIONS "${GL4ES_DEFS}"
+  INCLUDE_DIRECTORIES "${FF6_ROOT}/external/gl4es/src;${FF6_ROOT}/external/gl4es/src/util;${FF6_ROOT}/external/gl4es/src/glx")
+target_link_libraries(ff6engine PRIVATE SDL2::SDL2 GL)
+
+if(FF6_DESKTOP_LIFT)
+  foreach(prefix "" msvcp120_ ftgl_)
+    if(NOT EXISTS "${GEN}/${prefix}recomp_dispatch.c")
+      message(FATAL_ERROR "Missing ${prefix}recomp_dispatch.c in gen/ for FF6_DESKTOP_LIFT")
+    endif()
+  endforeach()
+  file(GLOB FF6_GEN_SOURCES CONFIGURE_DEPENDS "${GEN}/recomp_*.c" "${GEN}/msvcp120_recomp_*.c"
+       "${GEN}/ftgl_recomp_*.c")
+  add_library(ff6game SHARED ${FF6_GEN_SOURCES})
+  target_include_directories(ff6game PRIVATE "${RT}/recomp32" "${GEN}")
   target_compile_definitions(ff6game PRIVATE ${FF6_GUEST_DEFS})
-  target_compile_options(ff6game PRIVATE -O1 -g -Wall -Wno-unused-function -Wno-unused-but-set-variable)
-  # the glue reads gl4es's own state: same definitions and headers as gl4es
-  set_source_files_properties("${FF6_ROOT}/src/gfx/ff6_gl4es.c" PROPERTIES
-    COMPILE_DEFINITIONS "${GL4ES_DEFS}"
-    INCLUDE_DIRECTORIES "${FF6_ROOT}/external/gl4es/src;${FF6_ROOT}/external/gl4es/src/util;${FF6_ROOT}/external/gl4es/src/glx")
-  target_link_libraries(ff6game SDL2::SDL2 GL log m dl android aaudio)
-  # gl4es's symbols stay inside this library
-  target_link_options(ff6game PRIVATE "-Wl,--exclude-libs,ALL")
-else()
-  message(WARNING "gen/ has no lift: building the launcher only (run tools/run_lift.py lift)")
+  target_compile_options(ff6game PRIVATE -O1 -g0 -w -fno-strict-aliasing -ffp-contract=off
+                         -include "${HOST}/portable_guest.h")
+  target_link_libraries(ff6game PRIVATE -Wl,--whole-archive ff6engine -Wl,--no-whole-archive
+                        SDL2::SDL2 GL log m dl android aaudio)
+  target_link_options(ff6game PRIVATE "-Wl,--exclude-libs,libGL.a")
 endif()

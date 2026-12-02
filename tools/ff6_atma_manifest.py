@@ -83,42 +83,51 @@ def sections(exe_bytes):
     return base, out
 
 
-def main(exe, outdir, patches):
-    data = open(exe, "rb").read()
+def patch_manifest(data, path):
+    name = os.path.basename(path)
+    writes = read_patch(path)
+    bad = [off for off, old, _ in writes if off < 0 or off >= len(data)
+           or (old is not None and data[off] != old)]
+    if bad:
+        raise ValueError(f"{name}: {len(bad)} bytes do not match FF6.exe (first at 0x{bad[0]:X})")
     base, secs = sections(data)
+    code, ndata = {}, 0
+    for off, _old, new in writes:
+        sec = next((s for s in secs if s[3] <= off < s[3] + s[2]), None)
+        if sec is None:
+            continue
+        va = base + sec[1] + off - sec[3]
+        if sec[4] & 0x20000000:                         # IMAGE_SCN_MEM_EXECUTE
+            code[va] = new
+        else:
+            ndata += 1
+    runs = []
+    for va in sorted(code):
+        if runs and va == runs[-1][0] + len(runs[-1][1]):
+            runs[-1][1].append(code[va])
+        else:
+            runs.append((va, [code[va]]))
+    return {"patch": name, "data_bytes": ndata,
+            "code_writes": [{"offset": "0x%08X" % va, "bytes": bytes(b).hex(), "kind": "atma_code"}
+                            for va, b in runs]}
+
+
+def main(exe, outdir, patches):
+    with open(exe, "rb") as source:
+        data = source.read()
     os.makedirs(outdir, exist_ok=True)
     for p in patches:
         name = os.path.basename(p)
-        writes = read_patch(p)
-        bad = [o for o, old, _ in writes if o >= len(data) or (old is not None and data[o] != old)]
-        if bad:
-            print(f"[!] {name}: {len(bad)} bytes do not match this FF6.exe (first at file offset "
-                  f"0x{bad[0]:X}): refused")
+        try:
+            manifest = patch_manifest(data, p)
+        except ValueError as error:
+            print(f"[!] {error}: refused")
             continue
-        code, ndata = {}, 0
-        for off, _old, new in writes:
-            sec = next((s for s in secs if s[3] <= off < s[3] + s[2]), None)
-            if sec is None:
-                continue
-            va = base + sec[1] + off - sec[3]
-            if sec[4] & 0x20000000:                      # IMAGE_SCN_MEM_EXECUTE
-                code[va] = new
-            else:
-                ndata += 1
-        runs, cur = [], None                             # contiguous .text writes
-        for va in sorted(code):
-            if cur and va == cur[0] + len(cur[1]):
-                cur[1].append(code[va])
-            else:
-                cur = [va, [code[va]]]
-                runs.append(cur)
-        m = {"patch": name, "data_bytes": ndata,
-             "code_writes": [{"offset": "0x%08X" % va, "bytes": bytes(b).hex(), "kind": "atma_code"}
-                             for va, b in runs]}
         out = os.path.join(outdir, os.path.splitext(name)[0] + ".json")
-        json.dump(m, open(out, "w"), indent=1)
-        print(f"[*] {name}: {sum(len(b) for _, b in runs)} code bytes in {len(runs)} runs, "
-              f"{ndata} data bytes -> {out}")
+        with open(out, "w") as dest:
+            json.dump(manifest, dest, indent=1)
+        count = len(manifest["code_writes"])
+        print(f"[*] {name}: {count} code runs, {manifest['data_bytes']} data bytes -> {out}")
 
 
 if __name__ == "__main__":

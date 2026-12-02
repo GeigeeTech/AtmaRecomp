@@ -2,6 +2,9 @@ plugins {
     id("com.android.application")
 }
 
+val desktopLift = providers.gradleProperty("ff6DesktopLift").isPresent
+val deviceKit = file("../../build/device-kit")
+
 android {
     namespace = "com.ff6recomp"
     compileSdk = 36
@@ -14,10 +17,23 @@ android {
         versionCode = 1
         versionName = "0.0.1-a0"
         ndk { abiFilters += listOf("arm64-v8a") }
+        externalNativeBuild.cmake {
+            arguments += "-DFF6_DESKTOP_LIFT=${if (desktopLift) "ON" else "OFF"}"
+            targets += if (desktopLift) listOf("ff6recomp", "SDL2", "ff6game") else listOf("ff6recomp", "SDL2")
+        }
     }
 
     // SDL2's Android glue (SDLActivity and friends), from the pinned checkout (tools/setup.ps1)
     sourceSets["main"].java.srcDir("../../external/SDL2/android-project/app/src/main/java")
+    if (!desktopLift) {
+        sourceSets["main"].jniLibs.srcDir(deviceKit.resolve("jniLibs"))
+        sourceSets["main"].assets.srcDir(deviceKit.resolve("assets"))
+    }
+    packaging.jniLibs {
+        useLegacyPackaging = true      // run Python and LLVM from Android's executable native library directory
+        keepDebugSymbols += listOf("**/libllvm.so", "**/libpyrun.so", "**/libpython3.14.so", "**/libcapstone.so")
+    }
+    androidResources.noCompress += "zip"
 
     externalNativeBuild {
         cmake {
@@ -37,6 +53,18 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+}
+
+if (!desktopLift) {
+    val checkDeviceKit by tasks.registering {
+        doLast {
+            check(deviceKit.resolve("assets/ff6-device-kit.zip").isFile &&
+                  deviceKit.resolve("assets/ff6-device-kit.version").isFile) {
+                "Run python tools/prepare_device_kit.py from the repository root before building the APK."
+            }
+        }
+    }
+    tasks.named("preBuild").configure { dependsOn(checkDeviceKit) }
 }
 
 dependencies {

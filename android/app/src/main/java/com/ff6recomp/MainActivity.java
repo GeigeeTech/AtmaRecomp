@@ -8,6 +8,7 @@ import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.PowerManager;
 import android.provider.DocumentsContract;
 import android.provider.Settings;
 import android.view.Gravity;
@@ -36,8 +37,8 @@ import java.util.concurrent.Executors;
  * The launcher, in FF6's menu look: the commands on the left (Play, Mods Options, Downloaded Mods,
  * Save States, Settings, Game Files) and on the right the party of the newest save, or the page a
  * command opened. Play stays grey until the short setup (game folder, preset, customize) is done.
- * Play prepares the selected mods (ModInstall) and starts GameActivity (the lifted game, its own
- * process), with the second-screen companion unless switched off.
+ * Play prepares the selected mods, builds the game on this device when needed, and starts the
+ * game process with the second-screen companion unless switched off.
  */
 public final class MainActivity extends Activity {
     private static final int REQ_GAME_TREE = 1, REQ_MODS_AND_PLAY = 2, REQ_CATALOG = 3, REQ_SETUP_MODS = 4;
@@ -57,7 +58,10 @@ public final class MainActivity extends Activity {
     private InstallProgressView installProgress;
     /** The bar's latest state while mods are being prepared, kept for a re-render. */
     private ModInstall.Update progressState;
+    private String buildProgress;
     private boolean preparing, checkingGame, importingCatalog;
+    private boolean resumed;
+    private Intent readyToLaunch;
     /** The save to pick at the title once the game starts (SaveStates.autoload), or null. */
     private String autoloadNext;
     private volatile boolean cancelPreparation;
@@ -425,11 +429,10 @@ public final class MainActivity extends Activity {
 
     private String lastRunText() {
         File log = GameActivity.logFile(this);
-        if (!log.isFile()) return "";
-        String[] lines = GameActivity.tail(log, 4096).trim().split("\n");
-        StringBuilder s = new StringBuilder("Last run:\n");
-        for (int i = Math.max(0, lines.length - 14); i < lines.length; i++) s.append(lines[i]).append('\n');
-        return s.toString().trim();
+        File build = DeviceBuild.logFile(this);
+        String buildText = build.isFile() ? "Last build\n" + GameActivity.tail(build, 4096).trim() : "";
+        String runText = log.isFile() ? "Last run\n" + GameActivity.tail(log, 4096).trim() : "";
+        return (buildText + "\n\n" + runText).trim();
     }
 
     private LinearLayout column() {
@@ -524,7 +527,8 @@ public final class MainActivity extends Activity {
         installProgress = new InstallProgressView(this);
         parent.addView(installProgress, new LinearLayout.LayoutParams(-1, -2));
         if (!preparing) return;
-        if (progressState != null) installProgress.show(progressState);
+        if (buildProgress != null) installProgress.busy(buildProgress);
+        else if (progressState != null) installProgress.show(progressState);
         else installProgress.busy("Checking selected mods…");
     }
 
@@ -719,8 +723,16 @@ public final class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        resumed = true;
         refreshMods();
         if (setupStep == HOME && !preparing && page == PAGE_PARTY && pageHost != null) showPage(PAGE_PARTY);
+        if (readyToLaunch != null) launchGame(readyToLaunch);
+    }
+
+    @Override
+    protected void onPause() {
+        resumed = false;
+        super.onPause();
     }
 
     /** "primary:Games/FF6" (a folder picked in internal storage) -> /storage/emulated/0/Games/FF6. */
@@ -750,9 +762,17 @@ public final class MainActivity extends Activity {
             return;
         }
         String game = gamePath;
+        // Play comes from the visible launcher. The service can hold the CPU after the screen locks.
+        try {
+            startService(new Intent(this, BuildService.class));
+        } catch (IllegalStateException error) {
+            report("Open the launcher to start preparing the game.");
+            return;
+        }
         preparing = true;
         cancelPreparation = false;
         progressState = null;
+        buildProgress = null;
         updateButtons();
         report("");
         if (installProgress != null) installProgress.busy("Checking selected mods…");
@@ -768,19 +788,27 @@ public final class MainActivity extends Activity {
         };
         io.execute(() -> {
             File profile;
+            File library;
+            boolean building = false;
             try {
                 profile = ModInstall.run(this, new File(game), selected, cancellation, update -> runOnUiThread(() -> {
                     if (isDestroyed() || !preparing || cancelPreparation) return;
                     progressState = update;
                     if (installProgress != null) installProgress.show(update);
                 }));
+                building = true;
+                library = DeviceBuild.prepare(this, new File(game), profile, cancellation, message -> runOnUiThread(() -> {
+                    if (isDestroyed() || !preparing || cancelPreparation) return;
+                    buildProgress = message;
+                    if (installProgress != null) installProgress.busy(message);
+                }));
                 cancellation.check();
             } catch (Exception e) {
+                String failure = building ? "Could not build the game. " : "Could not prepare the selected mods.\n";
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
                     finishPreparing();
-                    report(cancelPreparation ? "Canceled. Completed downloads are still on this device."
-                            : "Could not prepare the selected mods.\n" + e.getMessage());
+                    report(cancelPreparation ? "Canceled. Completed work will be reused." : failure + e.getMessage());
                 });
                 return;
             }
@@ -800,8 +828,9 @@ public final class MainActivity extends Activity {
                 art = null;                       // a new profile: the portraits may change
                 report(profile == null ? "Starting original game…" : "Starting with your mod setup…");
                 String touch = prefs.getString(TOUCH_CONTROLS, "auto");
-                startActivity(new Intent(this, GameActivity.class)
+                launchGame(new Intent(this, GameActivity.class)
                         .putExtra(GameActivity.EXTRA_GAME_DIR, game)
+                        .putExtra(GameActivity.EXTRA_GAME_LIBRARY, library.getAbsolutePath())
                         .putExtra(GameActivity.EXTRA_MODS_PROFILE, profile == null ? "" : profile.getAbsolutePath())
                         .putExtra(GameActivity.ASPECT_RATIO, aspectRatio().name())
                         .putExtra(GameActivity.EXTRA_TOUCH_CONTROLS, "auto".equals(touch) ? null : touch)
@@ -811,9 +840,21 @@ public final class MainActivity extends Activity {
         });
     }
 
+    private void launchGame(Intent game) {
+        if (resumed && getSystemService(PowerManager.class).isInteractive()) {
+            readyToLaunch = null;
+            startActivity(game);
+        } else {
+            readyToLaunch = game;
+            report("Game ready");
+        }
+    }
+
     private void finishPreparing() {
         preparing = false;
         progressState = null;
+        buildProgress = null;
+        stopService(new Intent(this, BuildService.class));
         if (installProgress != null) installProgress.hide();
         updateButtons();
     }
@@ -940,6 +981,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         io.shutdownNow();
+        if (preparing) stopService(new Intent(this, BuildService.class));
         if (art != null) art.close();
         super.onDestroy();
     }
