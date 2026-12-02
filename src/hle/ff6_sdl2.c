@@ -403,9 +403,53 @@ static int autoload_event(SDL_Event *e) {
     return 1;
 }
 
+/* Presses the companion asks for (ff6_pad_press, game thread): each one is a button down on the
+ * game's first controller, then up 50 ms later, delivered by the game's own SDL_PollEvent as the
+ * autoload's are. The real pad keeps working alongside. */
+static int pad_queue[8], pad_head, pad_tail, pad_down = -1;
+static Uint32 pad_next;
+
+void ff6_pad_press(int button) {
+    if ((pad_tail + 1) % 8 == pad_head) return;                     /* full: the caller re-measures */
+    pad_queue[pad_tail] = button;
+    pad_tail = (pad_tail + 1) % 8;
+}
+
+int ff6_pad_idle(void) {
+    return pad_head == pad_tail && pad_down < 0 && (Sint32)(SDL_GetTicks() - pad_next) >= 0;
+}
+
+static int pad_event(SDL_Event *e) {
+    if (g_pad < 0 || (pad_down < 0 && pad_head == pad_tail)) return 0;
+    Uint32 now = SDL_GetTicks();
+    if ((Sint32)(now - pad_next) < 0) return 0;
+    int down = pad_down < 0;
+    int button = down ? pad_queue[pad_head] : pad_down;
+    memset(e, 0, sizeof *e);
+    e->type = down ? SDL_CONTROLLERBUTTONDOWN : SDL_CONTROLLERBUTTONUP;
+    e->cbutton.timestamp = now;
+    e->cbutton.which = g_pad;
+    e->cbutton.button = (Uint8)button;
+    e->cbutton.state = down ? SDL_PRESSED : SDL_RELEASED;
+    if (down) {
+        pad_head = (pad_head + 1) % 8;
+        pad_down = button;
+        pad_next = now + 50;
+    } else {
+        pad_down = -1;
+        pad_next = now + 60;                                        /* the game sees the release */
+    }
+    return 1;
+}
+
 static void s_PollEvent(void) {                               /* (SDL_Event *) */
     SDL_Event e;
     touch_update();
+    if (A32(0) && pad_event(&e)) {
+        memcpy(GPTR(A32(0)), &e, 56);
+        RET(1, 0);
+        return;
+    }
     if (A32(0) && autoload_event(&e)) {
         memcpy(GPTR(A32(0)), &e, 56);
         RET(1, 0);

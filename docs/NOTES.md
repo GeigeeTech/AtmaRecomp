@@ -441,3 +441,56 @@ and FF9Recomp (GPL-3.0, like this project); the code is our own.
 - Any picture opens full screen on a tap.
 - The preset pictures are 230 dp tall (were 150).
 - The Mods screen uses the launcher's look.
+
+## 2026-12-02 M4: the companion acts in the game (touch battle menu, Auto, field items, sounds)
+
+**How the panel drives the game** (`src/host/ff6_battle_menu.c`): presses on the game's first
+controller, injected by the `SDL_PollEvent` shim (`ff6_pad_press`), with the menu's cursor read
+after every press. Nothing is written into the menus.
+
+**The battle menu** (the port's own C++ UI, not the SNES one; found with the `FF6_BMTRACE`
+object-diff probe in `ff6_debug.c`):
+- **Root:** `[0x01CA3F90]` (singleton, `0x00577E30`) -> `cBattleCommand` -> `+8` its model:
+  `+0x18` the party slots' `cCharMenu`s, `+0x28` the action window, `+0x30` the command palette
+  (`+8` the list window), `+0x90` the slot whose turn it is.
+- **A character's menu model:** `+0x328` is 3 on its command list. `+0x32C` holds its buttons
+  (SNES command IDs at the button model's `+0x1C`). `+0x33C` is the cursor.
+- **Targets:** while one is chosen, the front of the button vector holds the targets' actor IDs.
+  They are the party by battle slot for allies.
+- **Windows:** the action window's `+0x248` is 1 while a target is chosen and `+0x2E8` while a
+  list is up. The list window: `+0x154` entries, `+0x1A0` cursor, `+0x160` the item picked.
+- **Command names:** read from FF6.exe's text table at file offset `0xCBF701`, by SNES ID.
+  ID 0x1E has no name and the game hides it too.
+
+**Auto** (switch on the battle view):
+1. A fallen ally and a Phoenix Down: revive.
+2. An ally under 40% HP: the smallest healing item that covers it, or Magitek's Healing Force.
+3. Otherwise Attack, or the first Magitek beam.
+
+The enemy is not considered. A battle keeps its own item count, so Auto counts its own uses.
+It checks the item the game picked. If an item fails, it attacks for the rest of the battle.
+- **Tested:** Narshe Mines. It healed Biggs with a Hi-Potion, then beat three Wererats with
+  Magitek.
+
+**Items from the field, without the menu:**
+- The Items menu's use (`0x00485790`) calls `0x004874C0`. That function checks the item would
+  do something, has the game apply it (`0x004760C0` -> translated code at `0x006F2C00`), and
+  returns 1 for "no effect". Otherwise the menu takes one from the place (`0x00476C10`).
+- `0x004874C0` reads only the menu's battle slot (`+0x6042`) and party table (`+0x6054`, the
+  singleton `0x00476040` returns), so a stand-in object carries them.
+- **Side effect:** the effect runs the battle engine's translated code in the SNES RAM the field
+  engine uses mid-frame. Unrestored, the field stopped taking input. So all of `$7E0000-$7FFFFF`
+  is restored afterwards except the characters (`$1600-$184F`). The inventory is outside it.
+- **Found with:** the `FF6_FUNCSAMPLE` probe, which spins on `g_cur_func` during an action.
+- **Tested:** Potion on Biggs (34 -> 84/107, Potion gone), Hi-Potion on Terra (35 -> 77/77,
+  place emptied). Walking still works afterwards.
+
+**Sounds:** `0x004E0EF0(id)`. `0x164` is the menus' select sound (293 call sites). `0x152` is an
+item used, as the Items menu plays it at `0x0048E376`. The panel plays select on the item and on
+the party member, then the game's item sound when the item is used.
+
+**Other pieces:**
+- **The field menus' input:** `[0x01CA2418]` (`cTapGroupCtrl`): `+4` the active group, each
+  group's cursor at `+8`.
+- **The menu dispatcher** `0x004DDED0` runs while any menu is open; it is hooked at
+  `0x0046C57B` (`ff6_companion_menu_open`).

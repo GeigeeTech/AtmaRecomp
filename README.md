@@ -1,5 +1,3 @@
-<p align="center"><img src="docs/images/banner.png" alt="FF6Recomp: FINAL FANTASY VI, native Android recomp. The app icon, a steampunk walker in iron and brass on a brass-rimmed base, ridden by a glowing pink-winged figure under falling snow"></p>
-
 # FF6Recomp
 
 FINAL FANTASY VI (PC, the 2015 Steam release) statically recompiled from its 32-bit x86
@@ -131,8 +129,6 @@ The kit takes LLVM, Python, Capstone, and the Android sysroot from the pinned, c
 Run `tools/prepare_device_kit.py` again after changing the runtime or lift tools. For local debugging
 with an existing three-module `gen/`, `assembleDebug -Pff6DesktopLift` embeds that desktop lift.
 The desktop-lift APK contains code generated from your copy of the game and is for private use.
-
-The app icon and the banner above come from `tools/ff6_icon.py`.
 
 ## Known limitations
 

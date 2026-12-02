@@ -34,7 +34,8 @@ import java.util.Map;
  * a header (where, play time, gil, the journal book), a row of tabs, the party on the left
  * (hideable with «) beside the tab's panel, and the command deck: Menu, Save, Load, Speed, Battles.
  *
- * Tabs: Auto (the enemies in battle, the map on the world map, items in fields), Party (a member's
+ * Tabs: Auto (in battle the touch battle menu, with Auto: On to play each turn; the map on the
+ * world map; items in fields: tap one, then who gets it, and the game uses it), Party (a member's
  * stats, gear and esper), Map (the route walked this session), Items, Key items and Extras (the
  * boosters and the collections the game keeps: espers, Bushido, Blitzes, Lores, Rages, Dances).
  *
@@ -56,7 +57,14 @@ final class CompanionView extends View {
         void load(java.util.function.Consumer<String> note);
         /** FF6_PANEL_* setting (src/hle/ff6_hle.h): 1 speed 1-3, 2 no random battles 0/1. */
         void set(int what, int value);
+        /** The touch battle menu (FF6_BATTLE_*, src/host/ff6_battle_menu.c); returns its request. */
+        int battle(int op, int arg);
     }
+
+    // FF6_BATTLE_* requests and the SDL controller buttons the pad row presses
+    private static final int BM_PAD = 1, BM_COMMAND = 2, BM_ITEM = 3, BM_TARGET = 5, BM_FIELD_ITEM = 6;
+    private static final int PAD_A = 0, PAD_B = 1, PAD_UP = 11, PAD_DOWN = 12, PAD_LEFT = 13, PAD_RIGHT = 14;
+    private static final int MODE_COMMANDS = 3, MODE_LIST = 1, MODE_TARGETS = 5, CMD_ITEMS = 1;
 
     private static final String[] NAMES = {"Terra", "Locke", "Cyan", "Shadow", "Edgar", "Sabin", "Celes",
             "Strago", "Relm", "Setzer", "Mog", "Gau", "Gogo", "Umaro"};
@@ -64,11 +72,13 @@ final class CompanionView extends View {
     private static final String[] STATS = {"Vigor", "Speed", "Stamina", "Magic"};
 
     static final int TAB_AUTO = 0, TAB_PARTY = 1, TAB_MAP = 2, TAB_ITEMS = 3, TAB_KEYS = 4, TAB_EXTRAS = 5,
-            SHOW_JOURNAL = 6, SHOW_FOES = 7;
+            SHOW_JOURNAL = 6, SHOW_FOES = 7, SHOW_BATTLE = 8;
     private static final String[] TABS = {"Auto", "Party", "Map", "Items", "Key items", "Extras"};
     private static final int CMD_MENU = 0, CMD_SAVE = 1, CMD_LOAD = 2, CMD_SPEED = 3, CMD_BATTLES = 4;
     private static final String[] DECK = {"Menu", "Save", "Load", "Speed", "Battles"};
-    private static final int SET_SPEED = 1, SET_NO_ENCOUNTERS = 2;
+    private static final int SET_SPEED = 1, SET_NO_ENCOUNTERS = 2, SET_AUTO = 5, SET_SOUND = 6;
+    /** The game's menu select sound (the native side plays 0x152, its item-used sound, after a use). */
+    private static final int SOUND_SELECT = 0x164;
 
     // FF6's menu windows
     private static final int WIN_TOP = 0xFF2E4398, WIN_BOTTOM = 0xFF0F1850, FRAME = 0xFFD6DBF2,
@@ -100,6 +110,8 @@ final class CompanionView extends View {
     private String note;
     private long noteUntil;
     private int scrolledView = -1;
+    private int battleRequest, battleDone;
+    private int pickItem = -1;                    // the field item waiting for who gets it
 
     static final class Session {
         final Map<Integer, Route> routes = new LinkedHashMap<>();
@@ -174,7 +186,44 @@ final class CompanionView extends View {
         removeCallbacks(poll);
     }
 
+    /** Developer aid, in debuggable builds only: files/companion.tap ("x y") taps the panel there,
+     *  and files/companion.shot makes it draw itself into files/companion.png with its snapshot in
+     *  companion.json (a screenshot of the Thor's bottom screen is black while that screen is off). */
+    private void selfShot() {
+        if ((getContext().getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) return;
+        java.io.File dir = getContext().getExternalFilesDir(null);
+        java.io.File tap = dir == null ? null : new java.io.File(dir, "companion.tap");
+        if (tap != null && tap.isFile()) {                  // "x y": a tap there (adb cannot reach this panel while its screen is off)
+            try {
+                String[] xy = new String(java.nio.file.Files.readAllBytes(tap.toPath()), StandardCharsets.US_ASCII).trim().split("\\s+");
+                float x = Float.parseFloat(xy[0]), y = Float.parseFloat(xy[1]);
+                long t = SystemClock.uptimeMillis();
+                MotionEvent down = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0);
+                MotionEvent up = MotionEvent.obtain(t, t + 60, MotionEvent.ACTION_UP, x, y, 0);
+                onTouchEvent(down);
+                onTouchEvent(up);
+                down.recycle();
+                up.recycle();
+            } catch (java.io.IOException | RuntimeException ignored) {
+                // a developer aid only
+            }
+            tap.delete();
+        }
+        java.io.File request = dir == null ? null : new java.io.File(dir, "companion.shot");
+        if (request == null || !request.delete() || getWidth() == 0) return;
+        Bitmap b = Bitmap.createBitmap(getWidth(), getHeight(), Bitmap.Config.ARGB_8888);
+        draw(new Canvas(b));
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(new java.io.File(dir, "companion.png"))) {
+            b.compress(Bitmap.CompressFormat.PNG, 100, out);
+            java.nio.file.Files.write(new java.io.File(dir, "companion.json").toPath(), last.getBytes(StandardCharsets.UTF_8));
+        } catch (java.io.IOException ignored) {
+            // a developer aid only
+        }
+        b.recycle();
+    }
+
     private void refresh() {
+        selfShot();
         boolean noteShown = note != null;
         if (noteShown && SystemClock.uptimeMillis() > noteUntil) {
             note = null;
@@ -189,6 +238,12 @@ final class CompanionView extends View {
             state = new JSONObject(s);
         } catch (org.json.JSONException e) {
             state = new JSONObject();
+        }
+        int done = state.optInt("bmDone");
+        if (done != battleDone) {                   // a battle menu request finished
+            battleDone = done;
+            String result = state.optString("bmNote");
+            if (done == battleRequest && !result.isEmpty()) note(result);
         }
         updateRoute();
         invalidate();
@@ -325,7 +380,7 @@ final class CompanionView extends View {
         RectF panel = new RectF(pad + (partyHidden ? 0 : colW + gap), top, w - pad, bottom);
         window(c, panel, u, false);
         int view = session.tab;
-        if (view == TAB_AUTO) view = battle ? SHOW_FOES : "world".equals(state.optString("mode")) ? TAB_MAP : TAB_ITEMS;
+        if (view == TAB_AUTO) view = battle ? SHOW_BATTLE : "world".equals(state.optString("mode")) ? TAB_MAP : TAB_ITEMS;
         if (view != scrolledView) {
             scrolledView = view;
             scroll = 0;
@@ -336,6 +391,7 @@ final class CompanionView extends View {
         contentH = 0;
         switch (view) {
             case SHOW_FOES: drawFoes(c, in, u); break;
+            case SHOW_BATTLE: drawBattle(c, in, u); break;
             case TAB_PARTY: drawParty(c, in, u); break;
             case TAB_MAP: drawMap(c, in, u); break;
             case TAB_ITEMS: drawItems(c, in, u); break;
@@ -344,6 +400,10 @@ final class CompanionView extends View {
             case SHOW_JOURNAL: drawJournal(c, in, u); break;
         }
         c.restore();
+        if (pickItem >= 0) {
+            if (battle) pickItem = -1;
+            else drawItemTarget(c, panel, u);
+        }
         if (!listRect.isEmpty()) {
             float max = Math.max(0, contentH - listRect.height());
             scroll = Math.min(scroll, max);
@@ -574,6 +634,284 @@ final class CompanionView extends View {
         contentH = foes.length() * rh;
     }
 
+    // ---- the touch battle menu (Auto in battle) -----------------------------------------------
+    // The game's own battle menu, mirrored ("bm" in the snapshot): whose turn, the command list,
+    // the Item list, the target list. A tap moves the game's cursor there and presses OK (the
+    // native side measures the cursor after every press), so the pad and taps can be mixed.
+
+    private void battle(int op, int arg) {
+        battleRequest = commands.battle(op, arg);
+    }
+
+    private void drawBattle(Canvas c, RectF in, float u) {
+        JSONObject bm = state.optJSONObject("bm");
+        if (bm == null) {
+            drawFoes(c, in, u);
+            return;
+        }
+        float gap = 12 * u, y = in.top;
+        // the enemies: one small tile each
+        JSONArray foes = state.optJSONArray("foes");
+        int nf = foes == null ? 0 : foes.length();
+        if (nf > 0) {
+            int cols = Math.min(3, nf), rows = Math.min(2, (nf + cols - 1) / cols);
+            float tw = (in.width() - (cols - 1) * 10 * u) / cols, th = 64 * u;
+            for (int i = 0; i < Math.min(nf, cols * 2); i++) {
+                JSONObject e = foes.optJSONObject(i);
+                if (e == null) continue;
+                float x = in.left + (i % cols) * (tw + 10 * u), ty = y + (i / cols) * (th + 8 * u);
+                int hp = e.optInt("hp"), mhp = e.optInt("mhp");
+                double f = mhp > 0 ? (double) hp / mhp : 0;
+                label(c, ellipsize(session.data.monster(e.optInt("id")), tw * 0.62f, 24 * u, bold), x, ty + 26 * u, 24 * u,
+                        hp == 0 ? DIM : TEXT, Paint.Align.LEFT, bold);
+                label(c, Integer.toString(hp), x + tw, ty + 26 * u, 22 * u, TEXT, Paint.Align.RIGHT, regular);
+                bar(c, x, ty + 38 * u, tw, 10 * u, f, f < 0.25 ? HP_CRIT : f < 0.5 ? HP_LOW : HP_BAR);
+            }
+            y += rows * (th + 8 * u);
+            rowLine(c, in.left, in.right, y, u);
+            y += gap;
+        }
+        // whose turn
+        int slot = bm.optInt("slot", -1), mode = bm.optInt("mode");
+        JSONObject who = memberInSlot(slot);
+        String turn = slot < 0 ? "Waiting for a turn…" : (who == null ? "Slot " + (slot + 1) : memberName(who)) + "'s turn";
+        label(c, turn, in.left, y + 34 * u, 34 * u, slot < 0 ? DIM : GOLD, Paint.Align.LEFT, bold);
+        // Auto: each turn played from the party's condition (native side: heal, revive, attack)
+        boolean auto = state.optInt("auto") == 1;
+        RectF autoButton = new RectF(in.right - 250 * u, y - 4 * u, in.right, y + 50 * u);
+        deckButton(c, autoButton, auto, pressedOn(autoButton), u);
+        label(c, auto ? "Auto: On" : "Auto: Off", autoButton.centerX(), autoButton.centerY() + 10 * u, 28 * u,
+                auto ? GOLD : TEXT, Paint.Align.CENTER, bold);
+        hits.add(new Hit(autoButton, () -> {
+            commands.set(SET_AUTO, auto ? 0 : 1);
+            note(auto ? "Auto off: your turns again" : "Auto: heals, revives, then attacks");
+        }, true));
+        y += 58 * u;
+        // the pad row, for anything the buttons above do not cover
+        float padH = 78 * u;
+        RectF padRow = new RectF(in.left, in.bottom - padH, in.right, in.bottom);
+        drawPadRow(c, padRow, u);
+        RectF menu = new RectF(in.left, y, in.right, padRow.top - gap);
+        if (slot < 0) {
+            empty(c, menu, "The menu comes up here on a character's turn", u);
+        } else if (mode == MODE_COMMANDS) {
+            drawCommandButtons(c, menu, bm, u);
+        } else if (mode == MODE_LIST && bm.optInt("chosen") == CMD_ITEMS) {
+            drawBattleItems(c, menu, bm, u);
+        } else if (mode == MODE_LIST) {
+            empty(c, menu, "Choose on the game screen: arrows, then OK", u);
+        } else if (mode == MODE_TARGETS) {
+            drawTargets(c, menu, bm, u);
+        } else {
+            empty(c, menu, "…", u);
+        }
+    }
+
+    /** The party member fighting in battle slot `slot`, or null. */
+    private JSONObject memberInSlot(int slot) {
+        if (slot < 0) return null;
+        for (JSONObject m : members()) if (m.optInt("slot") == slot) return m;
+        return null;
+    }
+
+    private void drawCommandButtons(Canvas c, RectF r, JSONObject bm, float u) {
+        JSONArray cmds = bm.optJSONArray("cmds");
+        List<int[]> list = new ArrayList<>();               // {place in the game's list, command}
+        for (int i = 0; cmds != null && i < cmds.length(); i++) {
+            int id = cmds.optInt(i, 255);
+            if (id != 255 && session.data.hasCommand(id)) list.add(new int[] {i, id});   // the game hides unnamed ones too
+        }
+        if (list.isEmpty()) {
+            empty(c, r, "No commands", u);
+            return;
+        }
+        int cols = 2, rows = (list.size() + 1) / 2, cur = bm.optInt("cur", -1);
+        float gap = 12 * u, bw = (r.width() - gap) / cols, bh = Math.min(120 * u, (r.height() - (rows - 1) * gap) / rows);
+        for (int k = 0; k < list.size(); k++) {
+            int place = list.get(k)[0], id = list.get(k)[1];
+            float x = r.left + (k % cols) * (bw + gap), y = r.top + (k / cols) * (bh + gap);
+            RectF b = new RectF(x, y, x + bw, y + bh);
+            bigButton(c, b, session.data.command(id), place == cur, u, () -> battle(BM_COMMAND, place));
+        }
+    }
+
+    /** The target list: the game reuses the command list's places for its targets (each one's
+     *  ID: a party member's actor ID first). A tap moves the hand there and confirms. */
+    private void drawTargets(Canvas c, RectF r, JSONObject bm, float u) {
+        JSONArray ids = bm.optJSONArray("cmds");
+        List<String> names = targetNames(bm);
+        int cur = bm.optInt("cur", -1);
+        float gap = 12 * u, y = r.top;
+        label(c, "Choose who", r.left, y + 30 * u, 28 * u, TEXT, Paint.Align.LEFT, regular);
+        y += 48 * u;
+        float bottomRow = 96 * u;
+        int cols = 2, rows = Math.max(1, (names.size() + 1) / 2);
+        float bw = (r.width() - gap) / cols, bh = Math.min(96 * u, (r.bottom - bottomRow - gap - y - (rows - 1) * gap) / rows);
+        for (int k = 0; k < names.size(); k++) {
+            int place = k;
+            float x = r.left + (k % cols) * (bw + gap), by = y + (k / cols) * (bh + gap);
+            bigButton(c, new RectF(x, by, x + bw, by + bh), names.get(k), place == cur, u, () -> battle(BM_TARGET, place));
+        }
+        if (names.isEmpty()) label(c, "▲ ▼ moves the hand on the game screen", r.left, y + 30 * u, 26 * u, DIM, Paint.Align.LEFT, regular);
+        float okW = (r.width() - gap) / 2;
+        RectF ok = new RectF(r.left, r.bottom - bottomRow, r.left + okW, r.bottom);
+        RectF back = new RectF(ok.right + gap, ok.top, r.right, r.bottom);
+        bigButton(c, ok, "OK", false, u, () -> battle(BM_PAD, PAD_A));
+        bigButton(c, back, "Back", false, u, () -> battle(BM_PAD, PAD_B));
+    }
+
+    /** The target list's names, by place: the game puts the targets at the front of the command
+     *  list's places, so they are named only when that front is exactly the party (by battle slot:
+     *  "party" in "bm") or exactly the enemies (by monster ID). Empty when neither fits. */
+    private List<String> targetNames(JSONObject bm) {
+        List<String> names = new ArrayList<>();
+        JSONArray ids = bm.optJSONArray("cmds"), slots = bm.optJSONArray("party"), foes = state.optJSONArray("foes");
+        if (ids == null) return names;
+        List<Integer> party = new ArrayList<>();
+        for (int i = 0; slots != null && i < slots.length(); i++) if (slots.optInt(i, 255) != 255) party.add(slots.optInt(i));
+        boolean allies = !party.isEmpty() && ids.length() >= party.size();
+        for (int k = 0; allies && k < party.size(); k++) allies = ids.optInt(k) == party.get(k);
+        if (allies) {
+            for (int id : party) {
+                String name = "Ally";
+                for (JSONObject m : members()) if (m.optInt("actor", -1) == id) name = memberName(m);
+                names.add(name);
+            }
+            return names;
+        }
+        int nf = foes == null ? 0 : foes.length();
+        boolean enemies = nf > 0 && ids.length() >= nf;
+        for (int k = 0; enemies && k < nf; k++) enemies = ids.optInt(k) == (foes.optJSONObject(k).optInt("id") & 0xFF);
+        for (int k = 0; enemies && k < nf; k++) names.add(session.data.monster(foes.optJSONObject(k).optInt("id")));
+        return names;
+    }
+
+    /** The Item list the game opened, in its order: the inventory, either all of it or only what is
+     *  used from a battle (the native side checks which by the list's length). */
+    private void drawBattleItems(Canvas c, RectF r, JSONObject bm, float u) {
+        List<int[]> shown = battleItems(bm.optInt("list"));
+        if (shown.isEmpty()) {
+            empty(c, r, "No items", u);
+            return;
+        }
+        listRect.set(r);
+        int cols = 2, cur = bm.optInt("lcur", -1);
+        float gap = 10 * u, cw = (r.width() - gap) / cols, rh = 72 * u, start = r.top - scroll;
+        for (int i = 0; i < shown.size(); i++) {
+            int id = shown.get(i)[0], count = shown.get(i)[1];
+            float x = r.left + (i % cols) * (cw + gap), y = start + (i / cols) * (rh + 8 * u);
+            if (y + rh < r.top - 4 * u || y > r.bottom + 4 * u) continue;
+            RectF b = new RectF(x, y, x + cw, y + rh);
+            boolean at = i == cur;
+            deckButton(c, b, at, pressedOn(b), u);
+            String n = Integer.toString(count);
+            text.setTextSize(26 * u);
+            float nw = text.measureText(n) + 24 * u;
+            label(c, ellipsize(session.data.item(id), cw - nw - 24 * u, 28 * u, bold), b.left + 18 * u, b.centerY() + 10 * u,
+                    28 * u, at ? GOLD : TEXT, Paint.Align.LEFT, bold);
+            label(c, n, b.right - 18 * u, b.centerY() + 10 * u, 26 * u, LABEL, Paint.Align.RIGHT, regular);
+            RectF hit = new RectF(b);
+            if (hit.intersect(r)) hits.add(new Hit(hit, () -> battle(BM_ITEM, id), true));
+        }
+        contentH = ((shown.size() + cols - 1) / cols) * (rh + 8 * u);
+    }
+
+    /** The Items tab: in battle the Item command with that item (then its target is chosen);
+     *  in the field the game's own menu uses it (FF6_BATTLE_FIELD_ITEM). */
+    private void useItem(int id) {
+        if (battle()) {
+            battle(BM_ITEM, id);
+            show(TAB_AUTO);
+        } else {
+            pickItem = id;                          // then who gets it, as the game's Items menu asks
+            commands.set(SET_SOUND, SOUND_SELECT);
+            invalidate();
+        }
+    }
+
+    /** The current party in the order the game's Items menu lists it (by battle slot). */
+    private List<JSONObject> currentParty() {
+        int party = state.optInt("cparty", 0);
+        List<JSONObject> all = members(), list = new ArrayList<>();
+        for (JSONObject m : all) if (m.optInt("party") == party) list.add(m);
+        if (list.isEmpty() && !all.isEmpty()) {     // the party number did not match: the first party
+            int first = all.get(0).optInt("party");
+            for (JSONObject m : all) if (m.optInt("party") == first) list.add(m);
+        }
+        list.sort((a, b) -> a.optInt("slot") - b.optInt("slot"));
+        return list;
+    }
+
+    /** "Use <item> on…": the party as the game's Items menu shows it; a tap uses it there. */
+    private void drawItemTarget(Canvas c, RectF panel, float u) {
+        RectF box = new RectF(panel.left + 30 * u, panel.top + 40 * u, panel.right - 30 * u, panel.bottom - 40 * u);
+        paint.setShader(null);
+        paint.setColor(0xC0000010);
+        c.drawRect(panel, paint);
+        window(c, box, u, false);
+        hits.add(new Hit(panel, () -> { }, false));                 // taps outside the buttons do nothing
+        int id = pickItem;
+        label(c, ellipsize("Use " + session.data.item(id) + " on…", box.width() - 48 * u, 32 * u, bold), box.left + 24 * u,
+                box.top + 52 * u, 32 * u, GOLD, Paint.Align.LEFT, bold);
+        List<JSONObject> party = currentParty();
+        float gap = 12 * u, y = box.top + 80 * u, bh = Math.min(104 * u, (box.height() - 200 * u) / Math.max(1, party.size()));
+        for (int k = 0; k < party.size(); k++) {
+            JSONObject m = party.get(k);
+            int battleSlot = m.optInt("slot");                    // the game names party members by battle slot
+            RectF b = new RectF(box.left + 24 * u, y + k * (bh + gap), box.right - 24 * u, y + k * (bh + gap) + bh);
+            deckButton(c, b, false, pressedOn(b), u);
+            label(c, memberName(m), b.left + 24 * u, b.centerY() + 11 * u, 32 * u, TEXT, Paint.Align.LEFT, bold);
+            String hp = "HP " + m.optInt("hp") + "/" + m.optInt("mhp") + (m.optInt("mmp") > 0 ? "   MP " + m.optInt("mp") + "/" + m.optInt("mmp") : "");
+            label(c, hp, b.right - 24 * u, b.centerY() + 10 * u, 26 * u, LABEL, Paint.Align.RIGHT, regular);
+            hits.add(new Hit(b, () -> {
+                pickItem = -1;
+                commands.set(SET_SOUND, SOUND_SELECT);
+                battle(BM_FIELD_ITEM, id | battleSlot << 12);
+                note("Using " + session.data.item(id) + "…");
+            }, true));
+        }
+        RectF cancel = new RectF(box.right - 24 * u - 240 * u, box.bottom - 96 * u, box.right - 24 * u, box.bottom - 20 * u);
+        bigButton(c, cancel, "Cancel", false, u, () -> {
+            pickItem = -1;
+            invalidate();
+        });
+    }
+
+    /** The inventory as the battle Item list shows it: {item, count}. */
+    private List<int[]> battleItems(int listed) {
+        List<int[]> all = new ArrayList<>(), usable = new ArrayList<>();
+        JSONArray items = state.optJSONArray("items");
+        for (int i = 0; items != null && i < items.length(); i++) {
+            JSONArray it = items.optJSONArray(i);
+            if (it == null) continue;
+            int id = it.optInt(0), count = it.optInt(1);
+            all.add(new int[] {id, count});
+            if (id >= 0xE7 && id <= 0xFE) usable.add(new int[] {id, count});
+        }
+        return listed == usable.size() && listed != all.size() ? usable : all;
+    }
+
+    private void drawPadRow(Canvas c, RectF r, float u) {
+        String[] labels = {"◀", "▲", "▼", "▶", "OK", "Back"};
+        int[] buttons = {PAD_LEFT, PAD_UP, PAD_DOWN, PAD_RIGHT, PAD_A, PAD_B};
+        float gap = 10 * u, bw = (r.width() - gap * (labels.length - 1)) / labels.length;
+        for (int i = 0; i < labels.length; i++) {
+            RectF b = new RectF(r.left + i * (bw + gap), r.top, r.left + i * (bw + gap) + bw, r.bottom);
+            int button = buttons[i];
+            deckButton(c, b, false, pressedOn(b), u);
+            label(c, labels[i], b.centerX(), b.centerY() + 11 * u, 30 * u, TEXT, Paint.Align.CENTER, bold);
+            hits.add(new Hit(b, () -> battle(BM_PAD, button), true));
+        }
+    }
+
+    /** A large command button; `at` outlines it in gold (the game's cursor is there). */
+    private void bigButton(Canvas c, RectF b, String text, boolean at, float u, Runnable run) {
+        deckButton(c, b, at, pressedOn(b), u);
+        label(c, text, b.centerX(), b.centerY() + 13 * u, fit(text, b.width() - 24 * u, 36 * u, bold), at ? GOLD : TEXT,
+                Paint.Align.CENTER, bold);
+        hits.add(new Hit(b, run, true));
+    }
+
     private void drawItems(Canvas c, RectF in, float u) {
         JSONArray items = state.optJSONArray("items");
         if (items == null || items.length() == 0) {
@@ -595,6 +933,9 @@ final class CompanionView extends View {
                     26 * u, TEXT, Paint.Align.LEFT, regular);
             label(c, count, x + cw, y + rh / 2 + 9 * u, 26 * u, LABEL, Paint.Align.RIGHT, regular);
             if (i % cols == cols - 1 || i == items.length() - 1) rowLine(c, in.left, in.right, y + rh, u);
+            int id = it.optInt(0);
+            RectF hit = new RectF(x, y, x + cw, y + rh);
+            if (hit.intersect(in)) hits.add(new Hit(hit, () -> useItem(id), true));
         }
         contentH = ((items.length() + cols - 1) / cols) * rh;
     }

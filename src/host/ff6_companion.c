@@ -121,6 +121,21 @@ static int in_battle(void) {
     return fighting >= 1 && fighting <= 4;
 }
 
+int ff6_companion_in_battle(void) { return in_battle(); }
+
+/* The menu dispatcher (0x004DDED0: main menu, Items, shops, saves...) is called from one place,
+ * 0x0046C57B, and runs for as long as a menu is open. */
+#define MENU_SESSION 0x0046C57Bu
+static int g_menu_open;
+
+static void menu_session(void) {
+    g_menu_open++;
+    recomp_lookup(0x004DDED0u)();
+    g_menu_open--;
+}
+
+int ff6_companion_menu_open(void) { return g_menu_open > 0; }
+
 /* The live play time in seconds ($021B-$021D). */
 unsigned ff6_companion_play_seconds(void) {
     return MEM8(SNES(0x021B)) * 3600u + MEM8(SNES(0x021C)) * 60u + MEM8(SNES(0x021D));
@@ -157,10 +172,11 @@ static void build(unsigned frame) {
     n += snprintf(s + n, cap - n, "{\"v\":3,\"ready\":%d,\"mode\":\"%s\",\"frame\":%u,\"map\":%u,"
                   "\"x\":%d,\"y\":%d,\"dir\":%d,\"gil\":%u,\"steps\":%u,\"time\":%u,"
                   "\"speed\":%d,\"noenc\":%d,\"saveRequest\":%d,\"saveRevision\":%u,\"saveError\":\"%s\","
-                  "\"loadRequest\":%d,\"loadError\":\"%s\",\"chars\":[",
+                  "\"loadRequest\":%d,\"loadError\":\"%s\",\"menu\":%d,\"cparty\":%u,\"chars\":[",
                   members > 0, battle ? "battle" : map <= 1 ? "world" : "field", frame,
                   MEM16(SNES(0x82)) & 0x3FF, x, y, direction, gil, steps, seconds, g_speed, g_noenc,
-                  g_done_save, g_save_revision, g_save_error, g_done_load, g_load_error);
+                  g_done_save, g_save_revision, g_save_error, g_done_load, g_load_error, g_menu_open > 0,
+                  MEM8(SNES(0x1A6D)));
     members = 0;
     for (int i = 0; i < 16 && n < cap - 512; i++) {
         uint32_t r = SNES(0x1600 + 37 * i);
@@ -214,7 +230,9 @@ static void build(unsigned frame) {
                       id, MEM16(SNES(0x3BF4) + 2 * e), mhp);
         first = 0;
     }
-    n += snprintf(s + n, cap - n, "]}");
+    n += snprintf(s + n, cap - n, "]");
+    if (n < cap - 512) n += ff6_battle_menu_json(s + n, cap - n);
+    n += snprintf(s + n, cap - n, "}");
     if (n >= cap) return;
     pthread_mutex_lock(&g_lock);
     memcpy(g_snap, s, (size_t)n + 1);
@@ -325,6 +343,7 @@ void ff6_companion_install(void) {
     ff6_callsite_install(CONTINUE_READ, continue_read);
     ff6_callsite_install(CONTINUE_PROMPT, continue_prompt);
     ff6_callsite_install(FIELD_SCROLL_INIT, field_scroll_init);
+    ff6_callsite_install(MENU_SESSION, menu_session);
 }
 
 int ff6_companion_load(const unsigned char *data, int size) {
@@ -357,6 +376,7 @@ void ff6_companion_frame(void) {
     int noenc = atomic_load(&g_want_noenc);
     if (noenc != g_noenc) { g_noenc = noenc; ff6_log("companion: random battles %s", noenc ? "off" : "on"); }
     if (g_noenc && !in_battle()) MEM16(SNES(0x1F6E)) = 0;
+    ff6_battle_menu_frame();
     int save = atomic_load(&g_want_save);
     if (save != g_done_save) {                  /* between frames: the state is consistent */
         g_done_save = save;
@@ -387,6 +407,9 @@ int ff6_companion_set(int what, int value) {
     if (what == FF6_PANEL_SPEED) atomic_store(&g_want_speed, value);
     else if (what == FF6_PANEL_NO_ENCOUNTERS) atomic_store(&g_want_noenc, value != 0);
     else if (what == FF6_PANEL_SAVE) return atomic_fetch_add(&g_want_save, 1) + 1;
+    else if (what == FF6_PANEL_BATTLE) return ff6_battle_menu_request(value >> 16, (int)(value & 0xFFFF));
+    else if (what == FF6_PANEL_AUTO) return ff6_battle_auto(value);
+    else if (what == FF6_PANEL_SOUND) return ff6_battle_sound(value);
     return 0;
 }
 

@@ -12,6 +12,7 @@ final class CompanionData {
     private static final int LOCATION_TEXT = 0xD8F8B2;
     private static final int MONSTER_TEXT = 0xCC29F3;       // by monster ID ($33A8 in battle)
     private static final int KEY_ITEM_TEXT = 0xD38E7A;      // key items, Cider to Master's Crown
+    private static final int COMMAND_TEXT = 0xCBF701;       // battle commands by SNES ID: Attack, Items...
     private static final int LANGUAGES = 13;
     private static final int ESPER_TEXT_INDEX = 336;
 
@@ -19,6 +20,7 @@ final class CompanionData {
     private String[] places = new String[0];
     private String[] monsters = new String[0];
     private String[] keyItems = new String[0];
+    private String[] commands = new String[0];
 
     static CompanionData load(String gameDir) {
         CompanionData data = new CompanionData();
@@ -28,6 +30,7 @@ final class CompanionData {
             data.places = names(exe, LOCATION_TEXT, 0x26000, 416);
             data.monsters = names(exe, MONSTER_TEXT, 0x40000, 420);
             data.keyItems = names(exe, KEY_ITEM_TEXT, 0x2000, 19);
+            data.commands = names(exe, COMMAND_TEXT, 0x2000, 0x1E);
         } catch (IOException ignored) {
             // Keep the numeric labels when the executable cannot be read.
         }
@@ -76,6 +79,15 @@ final class CompanionData {
 
     String monster(int id) {
         return at(monsters, id, "Monster " + id);
+    }
+
+    String command(int id) {
+        return at(commands, id, "Command " + id);
+    }
+
+    /** The game names the commands it shows; an unnamed one (0x1E) is hidden in its list too. */
+    boolean hasCommand(int id) {
+        return commands.length == 0 || (id >= 0 && id < commands.length && commands[id] != null && !commands[id].isEmpty());
     }
 
     String keyItem(int index) {
