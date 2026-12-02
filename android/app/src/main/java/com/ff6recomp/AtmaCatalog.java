@@ -55,15 +55,18 @@ final class AtmaCatalog {
         }
     }
 
+    /** The player's imported catalog when there is one (a newer release), otherwise the Atma Weapon
+     *  2026 catalog that ships with the app (assets/atma/URLs.ini: download links only). */
     static AtmaCatalog load(Context c) throws IOException {
         File local = new File(c.getFilesDir(), "URLs.ini");
         if (!local.isFile()) local = new File(c.getFilesDir(), "atma/URLs.ini"); // prior APKs
         if (!local.isFile()) local = new File(ModsPrep.root(c), "URLs.ini");
-        if (!local.isFile()) return new AtmaCatalog();
-        try (InputStream in = Files.newInputStream(local.toPath())) {
+        try (InputStream in = local.isFile() ? Files.newInputStream(local.toPath()) : c.getAssets().open(BUNDLED)) {
             return parse(new InputStreamReader(in, StandardCharsets.UTF_8));
         }
     }
+
+    static final String BUNDLED = "atma/URLs.ini";
 
     /** Import the catalog and preview images available in the selected release file. */
     static String install(Context c, InputStream in, AtmaPreviews previews, ModsPrep.Progress progress) throws IOException {

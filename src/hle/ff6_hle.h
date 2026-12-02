@@ -31,6 +31,8 @@ extern const win32hle_shim ff6_msvcr120_ext[];
 extern const win32hle_shim ff6_msvcp120[];
 extern const win32hle_shim ff6_sdl2[];
 void ff6_set_touch_buttons(int buttons);
+/* Game thread, GL context current: 1 swaps at the interval the game asked for, 0 never waits. */
+void ff6_sdl_vsync(int on);
 extern const win32hle_shim ff6_opengl32[];
 extern const win32hle_shim ff6_ole32[];
 uint32_t ff6_xaudio2_create(uint32_t *out);
@@ -43,6 +45,12 @@ void ff6_debug_install(uint32_t exe_base);
 void ff6_debug_frame(void);                 /* once per presented frame (FF6_MEMFIND) */
 void ff6_companion_frame(void);             /* once per presented frame: the companion snapshot */
 int ff6_companion_state(char *out, int cap);  /* the latest snapshot (JSON), any thread */
+/* The companion panel's settings, from the UI thread; applied on the game thread. */
+enum { FF6_PANEL_SPEED = 1, FF6_PANEL_NO_ENCOUNTERS = 2, FF6_PANEL_SAVE = 3 };
+void ff6_companion_set(int what, int value);
+int ff6_companion_party_ready(void);          /* game thread: someone is in a party */
+unsigned ff6_companion_play_seconds(void);    /* game thread: the live play time */
+int ff6_title_menu_seen(void);                /* bit 0 title logo up, bit 1 its menu loaded (ff6_mods.c) */
 extern const win32hle_shim ff6_steam[];
 
 /* 64-bit and floating-point arguments (two dwords at A32(i), A32(i+1)). */

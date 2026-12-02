@@ -1,6 +1,8 @@
 package com.ff6recomp;
 
 import android.content.Context;
+import android.content.SharedPreferences;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
@@ -9,6 +11,8 @@ import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
+import android.os.SystemClock;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.view.View;
@@ -18,21 +22,26 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.nio.charset.StandardCharsets;
-import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.TreeMap;
 
 /**
- * Live second-screen panels with four bottom tabs.
+ * The second screen (AYN Thor's bottom screen), laid out like FF7Recomp's and FF9Recomp's panels:
+ * a header (where, play time, gil, the journal book), a row of tabs, the party on the left
+ * (hideable with «) beside the tab's panel, and the command deck: Menu, Save, Load, Speed, Battles.
+ *
+ * Tabs: Auto (the enemies in battle, the map on the world map, items in fields), Party (a member's
+ * stats, gear and esper), Map (the route walked this session), Items, Key items and Extras (the
+ * boosters and the collections the game keeps: espers, Bushido, Blitzes, Lores, Rages, Dances).
  *
  * The game thread writes a JSON snapshot ten times a second (src/host/ff6_companion.c); this view
  * polls it on the UI thread and redraws when it changes. FF6's menu look: blue windows with a
- * light frame, white text, cyan labels.
+ * light frame, white text, cyan labels, gold for what is selected or on. Portraits come from the
+ * player's own game files (CompanionArt).
  */
 final class CompanionView extends View {
     interface SnapshotSource {
@@ -40,41 +49,69 @@ final class CompanionView extends View {
         byte[] state();
     }
 
+    /** What the panel's buttons do in the game (GameActivity). */
+    interface Commands {
+        void menu();
+        void save(java.util.function.Consumer<String> note);
+        void load(java.util.function.Consumer<String> note);
+        /** FF6_PANEL_* setting (src/hle/ff6_hle.h): 1 speed 1-3, 2 no random battles 0/1. */
+        void set(int what, int value);
+    }
+
     private static final String[] NAMES = {"Terra", "Locke", "Cyan", "Shadow", "Edgar", "Sabin", "Celes",
             "Strago", "Relm", "Setzer", "Mog", "Gau", "Gogo", "Umaro"};
-    private static final String[] TABS = {"Map", "Party", "Item", "Journal"};
     private static final String[] SLOTS = {"Right hand", "Left hand", "Head", "Body", "Relic 1", "Relic 2"};
     private static final String[] STATS = {"Vigor", "Speed", "Stamina", "Magic"};
-    private static final int MAP = 0, PARTY = 1, ITEMS = 2, JOURNAL = 3;
-    private static final int WIN_TOP = 0xFF2A3C94, WIN_BOTTOM = 0xFF0E164A, FRAME = 0xFFCDD2EC,
+
+    static final int TAB_AUTO = 0, TAB_PARTY = 1, TAB_MAP = 2, TAB_ITEMS = 3, TAB_KEYS = 4, TAB_EXTRAS = 5,
+            SHOW_JOURNAL = 6, SHOW_FOES = 7;
+    private static final String[] TABS = {"Auto", "Party", "Map", "Items", "Key items", "Extras"};
+    private static final int CMD_MENU = 0, CMD_SAVE = 1, CMD_LOAD = 2, CMD_SPEED = 3, CMD_BATTLES = 4;
+    private static final String[] DECK = {"Menu", "Save", "Load", "Speed", "Battles"};
+    private static final int SET_SPEED = 1, SET_NO_ENCOUNTERS = 2;
+
+    // FF6's menu windows
+    private static final int WIN_TOP = 0xFF2E4398, WIN_BOTTOM = 0xFF0F1850, FRAME = 0xFFD6DBF2,
             FRAME_DARK = 0xFF46508C, LABEL = 0xFF7FD3FF, TEXT = 0xFFFFFFFF, DIM = 0xFF9AA2C8,
+            GOLD = 0xFFF2CF6E, GOLD_A = 0xFFEACB6E, GOLD_B = 0xFFB98E2E, GOLD_INK = 0xFF2B1D02,
             HP_BAR = 0xFF66E08A, HP_LOW = 0xFFFFB347, HP_CRIT = 0xFFFF6B6B, MP_BAR = 0xFF6AB8FF,
-            BAR_BACK = 0xFF0A0F2E, PRESSED = 0xFF4E64C8;
+            BAR_BACK = 0xFF0A0F2E, PRESSED = 0xFF5A70D8, ROW_LINE = 0xFF344A80;
 
     private final SnapshotSource snapshots;
     private final Session session;
+    private final Commands commands;
+    private final SharedPreferences prefs;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final List<Action> actions = new ArrayList<>();
+    private final Paint bitmapPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+    private final Typeface regular = Typeface.create("sans-serif", Typeface.NORMAL);
+    private final Typeface bold = Typeface.create("sans-serif", Typeface.BOLD);
+    private final List<Hit> hits = new ArrayList<>();
     private final ScaleGestureDetector pinch;
     private final int touchSlop;
     private final RectF mapRect = new RectF(), listRect = new RectF();
     private String last = "";
-    private JSONObject state;
-    private int map = -1, tileX, tileY, facing, inspectedMap = -1, member = -1;
-    private float centerX, centerY, zoom = 1, scroll, maxScroll, unit;
+    private JSONObject state = new JSONObject();
+    private int map = -1, tileX, tileY, facing, inspectedMap = -1;
+    private float centerX, centerY, zoom = 1, scroll, contentH, unit = 1;
     private float downX, downY, lastX, lastY;
-    private boolean follow = true, mapGesture, listGesture, dragged;
+    private boolean follow = true, mapGesture, listGesture, dragged, partyHidden;
+    private Hit pressed;
+    private String note;
+    private long noteUntil;
+    private int scrolledView = -1;
 
     static final class Session {
         final Map<Integer, Route> routes = new LinkedHashMap<>();
         volatile CompanionData data = new CompanionData();
-        int tab = MAP;
+        CompanionArt art;
+        int tab = TAB_AUTO, member = -1;
         private boolean loading;
 
-        void load(String gameDir) {
+        void load(String gameDir, String profile) {
             if (loading) return;
             loading = true;
+            art = new CompanionArt(gameDir, profile);
             new Thread(() -> data = CompanionData.load(gameDir), "FF6 companion data").start();
         }
     }
@@ -90,13 +127,15 @@ final class CompanionView extends View {
         }
     }
 
-    private static final class Action {
+    private static final class Hit {
         final RectF rect;
         final Runnable run;
+        final boolean feedback;
 
-        Action(RectF rect, Runnable run) {
+        Hit(RectF rect, Runnable run, boolean feedback) {
             this.rect = rect;
             this.run = run;
+            this.feedback = feedback;
         }
     }
 
@@ -108,10 +147,13 @@ final class CompanionView extends View {
         }
     };
 
-    CompanionView(Context c, SnapshotSource snapshots, Session session) {
+    CompanionView(Context c, SnapshotSource snapshots, Session session, Commands commands) {
         super(c);
         this.snapshots = snapshots;
         this.session = session;
+        this.commands = commands;
+        prefs = c.getSharedPreferences("ff6companion", Context.MODE_PRIVATE);
+        partyHidden = prefs.getBoolean("party_hidden", false);
         touchSlop = ViewConfiguration.get(c).getScaledTouchSlop();
         pinch = new ScaleGestureDetector(c, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
             @Override public boolean onScale(ScaleGestureDetector detector) {
@@ -121,7 +163,6 @@ final class CompanionView extends View {
         });
         pinch.setQuickScaleEnabled(false);
         setBackgroundColor(Color.BLACK);
-        text.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
     }
 
     void start() {
@@ -134,6 +175,11 @@ final class CompanionView extends View {
     }
 
     private void refresh() {
+        boolean noteShown = note != null;
+        if (noteShown && SystemClock.uptimeMillis() > noteUntil) {
+            note = null;
+            invalidate();
+        }
         byte[] b = snapshots.state();
         if (b == null) return;
         String s = new String(b, StandardCharsets.UTF_8);
@@ -142,14 +188,14 @@ final class CompanionView extends View {
         try {
             state = new JSONObject(s);
         } catch (org.json.JSONException e) {
-            state = null;
+            state = new JSONObject();
         }
         updateRoute();
         invalidate();
     }
 
     private void updateRoute() {
-        if (state == null || chars().length() == 0) return;
+        if (!ready() || battle()) return;
         int x = state.optInt("x", -1), y = state.optInt("y", -1);
         if (x < 0 || y < 0 || x > 255 || y > 255) return;
         int next = state.optInt("map");
@@ -177,147 +223,541 @@ final class CompanionView extends View {
         }
     }
 
+    private boolean ready() {
+        return state.optInt("ready") == 1;
+    }
+
+    private boolean battle() {
+        return "battle".equals(state.optString("mode"));
+    }
+
+    private JSONArray chars() {
+        JSONArray a = state.optJSONArray("chars");
+        return a == null ? new JSONArray() : a;
+    }
+
+    void note(String message) {
+        note = message;
+        noteUntil = SystemClock.uptimeMillis() + 2200;
+        invalidate();
+    }
+
     // ---- drawing ------------------------------------------------------------------------------
 
     @Override
     protected void onDraw(Canvas c) {
-        float w = getWidth(), h = getHeight(), u = Math.min(w, h) / 100f, m = 2.2f * u;
+        float w = getWidth(), h = getHeight(), u = Math.min(w, h) / 1080f, pad = 14 * u, gap = 12 * u;
         unit = u;
-        actions.clear();
+        hits.clear();
         mapRect.setEmpty();
         listRect.setEmpty();
-        RectF tabs = new RectF(m, h - m - 10 * u, w - m, h - m);
-        RectF panel = new RectF(m, m, w - m, tabs.top - m);
-        switch (session.tab) {
-            case MAP: drawMap(c, panel, u); break;
-            case PARTY: drawParty(c, panel, u); break;
-            case ITEMS: drawItems(c, panel, u); break;
-            case JOURNAL: drawJournal(c, panel, u); break;
+        c.drawColor(Color.BLACK);
+        if (!ready()) {
+            label(c, "The party appears here once a game is loaded", w / 2, h / 2, 30 * u, DIM, Paint.Align.CENTER, regular);
+            return;
         }
-        drawTabs(c, tabs, u);
-    }
+        boolean battle = battle();
 
-    private void drawTabs(Canvas c, RectF r, float u) {
-        float gap = 1.2f * u, width = (r.width() - (TABS.length - 1) * gap) / TABS.length;
+        // header: where, play time, gil, the journal book
+        RectF head = new RectF(pad, pad, w - pad, pad + 96 * u);
+        window(c, head, u, false);
+        RectF book = new RectF(head.right - 88 * u, head.top + 18 * u, head.right - 24 * u, head.bottom - 18 * u);
+        drawBook(c, book, pressedOn(book), u);
+        hits.add(new Hit(new RectF(book.left - 12 * u, head.top, head.right, head.bottom), () -> show(SHOW_JOURNAL), true));
+        String gil = String.format(Locale.US, "%,d G", state.optLong("gil"));
+        long t = state.optLong("time");
+        String time = String.format(Locale.US, "%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60);
+        float right = book.left - 34 * u;
+        text.setTypeface(regular);
+        text.setTextSize(32 * u);
+        float gilW = Math.max(text.measureText(gil), 120 * u);
+        label(c, "Gil", right - gilW, head.top + 36 * u, 22 * u, LABEL, Paint.Align.LEFT, regular);
+        label(c, gil, right - gilW, head.top + 76 * u, 32 * u, GOLD, Paint.Align.LEFT, regular);
+        float tx = right - gilW - 40 * u - Math.max(text.measureText(time), 130 * u);
+        label(c, "Time", tx, head.top + 36 * u, 22 * u, LABEL, Paint.Align.LEFT, regular);
+        label(c, time, tx, head.top + 76 * u, 32 * u, TEXT, Paint.Align.LEFT, regular);
+        String where = battle ? "Battle" : session.data.place(state.optInt("map"));
+        label(c, ellipsize(where, tx - head.left - 60 * u, 38 * u, bold), head.left + 22 * u, head.centerY() + 13 * u,
+                38 * u, TEXT, Paint.Align.LEFT, bold);
+
+        // tabs and the party's «
+        float tabTop = head.bottom + gap, tabH = 64 * u, hideW = 70 * u;
+        float tw = (w - 2 * pad - hideW - TABS.length * 8 * u) / TABS.length;
         for (int i = 0; i < TABS.length; i++) {
             int tab = i;
-            float left = r.left + i * (width + gap);
-            RectF rect = new RectF(left, r.top, left + width, r.bottom);
-            button(c, rect, TABS[i], u, session.tab == i, () -> select(tab));
+            RectF r = new RectF(pad + i * (tw + 8 * u), tabTop, pad + i * (tw + 8 * u) + tw, tabTop + tabH);
+            boolean sel = session.tab == i;
+            tabShape(c, r, sel, pressedOn(r), u);
+            label(c, TABS[i], r.centerX(), r.centerY() + 10 * u, fit(TABS[i], r.width() - 14 * u, 27 * u, sel ? bold : regular),
+                    sel ? GOLD_INK : TEXT, Paint.Align.CENTER, sel ? bold : regular);
+            hits.add(new Hit(r, () -> show(tab), true));
+        }
+        RectF hide = new RectF(w - pad - hideW, tabTop, w - pad, tabTop + tabH);
+        tabShape(c, hide, false, pressedOn(hide), u);
+        label(c, partyHidden ? "»" : "«", hide.centerX(), hide.centerY() + 12 * u, 36 * u, TEXT, Paint.Align.CENTER, bold);
+        hits.add(new Hit(hide, () -> {
+            partyHidden = !partyHidden;
+            prefs.edit().putBoolean("party_hidden", partyHidden).apply();
+            invalidate();
+        }, true));
+
+        // the deck
+        float deckH = 104 * u, deckTop = h - pad - deckH;
+        float bw = (w - 2 * pad - (DECK.length - 1) * 10 * u) / DECK.length;
+        for (int i = 0; i < DECK.length; i++) {
+            int cmd = i;
+            RectF r = new RectF(pad + i * (bw + 10 * u), deckTop, pad + i * (bw + 10 * u) + bw, deckTop + deckH);
+            boolean on = isOn(cmd);
+            deckButton(c, r, on, pressedOn(r), u);
+            String l = DECK[i];
+            if (cmd == CMD_SPEED && on) l = "Speed " + state.optInt("speed", 1) + "×";
+            else if (cmd == CMD_BATTLES && on) l = "No battles";
+            deckIcon(c, cmd, r.centerX(), r.top + 38 * u, on ? GOLD : TEXT, u);
+            label(c, l, r.centerX(), r.bottom - 20 * u, fit(l, r.width() - 16 * u, 26 * u, bold), on ? GOLD : TEXT,
+                    Paint.Align.CENTER, bold);
+            hits.add(new Hit(r, () -> command(cmd), true));
+        }
+
+        // body: the party column and the panel
+        float top = tabTop + tabH + gap, bottom = deckTop - gap;
+        float colW = partyHidden ? 0 : 410 * u;
+        if (!partyHidden) drawPartyColumn(c, new RectF(pad, top, pad + colW, bottom), u);
+        RectF panel = new RectF(pad + (partyHidden ? 0 : colW + gap), top, w - pad, bottom);
+        window(c, panel, u, false);
+        int view = session.tab;
+        if (view == TAB_AUTO) view = battle ? SHOW_FOES : "world".equals(state.optString("mode")) ? TAB_MAP : TAB_ITEMS;
+        if (view != scrolledView) {
+            scrolledView = view;
+            scroll = 0;
+        }
+        RectF in = new RectF(panel.left + 20 * u, panel.top + 16 * u, panel.right - 20 * u, panel.bottom - 16 * u);
+        c.save();
+        c.clipRect(panel.left + 4 * u, panel.top + 4 * u, panel.right - 4 * u, panel.bottom - 4 * u);
+        contentH = 0;
+        switch (view) {
+            case SHOW_FOES: drawFoes(c, in, u); break;
+            case TAB_PARTY: drawParty(c, in, u); break;
+            case TAB_MAP: drawMap(c, in, u); break;
+            case TAB_ITEMS: drawItems(c, in, u); break;
+            case TAB_KEYS: drawKeys(c, in, u); break;
+            case TAB_EXTRAS: drawExtras(c, in, u); break;
+            case SHOW_JOURNAL: drawJournal(c, in, u); break;
+        }
+        c.restore();
+        if (!listRect.isEmpty()) {
+            float max = Math.max(0, contentH - listRect.height());
+            scroll = Math.min(scroll, max);
+            if (max > 0) {                       // a thin scroll bar
+                float th = Math.max(40 * u, listRect.height() * listRect.height() / contentH);
+                float ty = listRect.top + (listRect.height() - th) * (scroll / max);
+                paint.setShader(null);
+                paint.setColor(0x60C7CFE3);
+                c.drawRoundRect(panel.right - 12 * u, ty, panel.right - 7 * u, ty + th, 3 * u, 3 * u, paint);
+            }
+        }
+        if (note != null) {
+            text.setTypeface(bold);
+            text.setTextSize(28 * u);
+            float nw = text.measureText(note) + 48 * u;
+            RectF r = new RectF(panel.centerX() - nw / 2, panel.bottom - 76 * u, panel.centerX() + nw / 2, panel.bottom - 20 * u);
+            paint.setShader(null);
+            paint.setColor(0xE0101830);
+            c.drawRoundRect(r, 14 * u, 14 * u, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(2 * u);
+            paint.setColor(GOLD);
+            c.drawRoundRect(r, 14 * u, 14 * u, paint);
+            paint.setStyle(Paint.Style.FILL);
+            label(c, note, r.centerX(), r.centerY() + 10 * u, 28 * u, GOLD, Paint.Align.CENTER, bold);
         }
     }
 
-    private void select(int tab) {
-        if (session.tab != tab) {
-            session.tab = tab;
-            member = -1;
+    private boolean pressedOn(RectF r) {
+        return pressed != null && pressed.rect.equals(r);
+    }
+
+    private void show(int view) {
+        if (session.tab != view) {
+            session.tab = view;
             scroll = 0;
         }
         invalidate();
     }
 
-    private void button(Canvas c, RectF r, String title, float u, boolean selected, Runnable run) {
-        window(c, r, u, selected);
-        label(c, title, r.centerX(), r.centerY() + 1.25f * u, 3.5f * u,
-                selected ? LABEL : TEXT, Paint.Align.CENTER);
-        actions.add(new Action(r, run));
+    private boolean isOn(int cmd) {
+        if (cmd == CMD_SPEED) return state.optInt("speed", 1) > 1;
+        if (cmd == CMD_BATTLES) return state.optInt("noenc") == 1;
+        return false;
     }
 
-    private void window(Canvas c, RectF r, float u, boolean pressed) {
-        float rad = 1.4f * u;
-        paint.setStyle(Paint.Style.FILL);
-        paint.setShader(new LinearGradient(0, r.top, 0, r.bottom, pressed ? PRESSED : WIN_TOP, WIN_BOTTOM, Shader.TileMode.CLAMP));
-        c.drawRoundRect(r, rad, rad, paint);
-        paint.setShader(null);
+    private void command(int cmd) {
+        switch (cmd) {
+            case CMD_MENU:
+                commands.menu();
+                break;
+            case CMD_SAVE:
+                commands.save(this::note);
+                break;
+            case CMD_LOAD:
+                commands.load(this::note);
+                break;
+            case CMD_SPEED: {
+                int next = state.optInt("speed", 1) >= 3 ? 1 : state.optInt("speed", 1) + 1;
+                commands.set(SET_SPEED, next);
+                note(next == 1 ? "Normal speed" : "Speed " + next + "×");
+                break;
+            }
+            case CMD_BATTLES: {
+                boolean off = state.optInt("noenc") != 1;
+                commands.set(SET_NO_ENCOUNTERS, off ? 1 : 0);
+                note(off ? "No random battles" : "Random battles on");
+                break;
+            }
+        }
+    }
+
+    // ---- the party ----------------------------------------------------------------------------
+
+    /** The party in the order the game lists it: by party, then battle slot. */
+    private List<JSONObject> members() {
+        List<JSONObject> list = new ArrayList<>();
+        JSONArray all = chars();
+        for (int i = 0; i < all.length(); i++) {
+            JSONObject o = all.optJSONObject(i);
+            if (o != null) list.add(o);
+        }
+        list.sort((a, b) -> a.optInt("party") != b.optInt("party") ? a.optInt("party") - b.optInt("party")
+                : a.optInt("slot") - b.optInt("slot"));
+        return list;
+    }
+
+    private void drawPartyColumn(Canvas c, RectF col, float u) {
+        List<JSONObject> list = members();
+        float gap = 10 * u, cardH = (col.height() - 3 * gap) / 4;
+        for (int i = 0; i < 4; i++) {
+            RectF r = new RectF(col.left, col.top + i * (cardH + gap), col.right, col.top + i * (cardH + gap) + cardH);
+            JSONObject o = i < list.size() ? list.get(i) : null;
+            boolean sel = o != null && session.tab == TAB_PARTY && session.member == o.optInt("i");
+            window(c, r, u, pressedOn(r) || sel);
+            if (o == null) continue;
+            drawCard(c, r, o, u);
+            int id = o.optInt("i");
+            hits.add(new Hit(r, () -> {
+                session.member = id;
+                show(TAB_PARTY);
+            }, true));
+        }
+    }
+
+    private void drawCard(Canvas c, RectF r, JSONObject o, float u) {
+        float in = 14 * u, size = Math.min(r.height() - 2 * in, 120 * u);
+        RectF face = new RectF(r.left + in, r.top + (r.height() - size) / 2, r.left + in + size, r.top + (r.height() + size) / 2);
+        drawFace(c, face, o, u);
+        float x = face.right + 16 * u, right = r.right - in;
+        int st1 = o.optInt("st1"), hp = o.optInt("hp"), mhp = o.optInt("mhp"), mp = o.optInt("mp"), mmp = o.optInt("mmp");
+        boolean ko = (st1 & 0x80) != 0 || (mhp > 0 && hp == 0);
+        float nameY = r.top + r.height() * 0.30f;
+        label(c, "Lv " + o.optInt("lv"), right, nameY, 24 * u, LABEL, Paint.Align.RIGHT, regular);
+        text.setTextSize(24 * u);
+        float lvW = text.measureText("Lv " + o.optInt("lv")) + 12 * u;
+        label(c, ellipsize(memberName(o), right - x - lvW, 30 * u, bold), x, nameY, 30 * u, ko ? HP_CRIT : TEXT, Paint.Align.LEFT, bold);
+        double f = mhp > 0 ? (double) hp / mhp : 0;
+        int hpColor = ko || f < 0.25 ? HP_CRIT : f < 0.5 ? HP_LOW : HP_BAR;
+        float y1 = r.top + r.height() * 0.58f, y2 = r.top + r.height() * 0.84f;
+        statBar(c, "HP", hp, mhp, f, hpColor, x, right, y1, u);
+        if (mmp > 0) statBar(c, "MP", mp, mmp, (double) mp / mmp, MP_BAR, x, right, y2, u);
+        else {
+            String tags = statusTags(st1, ko);
+            if (!tags.isEmpty()) label(c, tags, x, y2, 22 * u, HP_LOW, Paint.Align.LEFT, regular);
+        }
+    }
+
+    private void statBar(Canvas c, String name, int value, int max, double f, int color, float x, float right, float y, float u) {
+        label(c, name, x, y, 22 * u, LABEL, Paint.Align.LEFT, regular);
+        String v = value + "/" + max;
+        text.setTextSize(24 * u);
+        float vw = text.measureText(v);
+        label(c, v, right, y, 24 * u, TEXT, Paint.Align.RIGHT, regular);
+        float bx = x + 44 * u, bw = right - vw - 14 * u - bx;
+        if (bw > 20 * u) bar(c, bx, y - 13 * u, bw, 10 * u, f, color);
+    }
+
+    private void drawFace(Canvas c, RectF r, JSONObject o, float u) {
+        Bitmap b = session.art == null ? null : session.art.face(o.optInt("gfx", -1), this::postInvalidate);
+        if (b != null) {
+            c.drawBitmap(b, null, r, bitmapPaint);
+        } else {
+            paint.setShader(new LinearGradient(0, r.top, 0, r.bottom, 0xFF3A4EA8, 0xFF141C58, Shader.TileMode.CLAMP));
+            c.drawRoundRect(r, 8 * u, 8 * u, paint);
+            paint.setShader(null);
+            String n = memberName(o);
+            label(c, n.isEmpty() ? "?" : n.substring(0, 1), r.centerX(), r.centerY() + 16 * u, 46 * u, LABEL, Paint.Align.CENTER, bold);
+        }
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(0.5f * u);
+        paint.setStrokeWidth(2 * u);
         paint.setColor(FRAME);
-        c.drawRoundRect(r, rad, rad, paint);
-        paint.setStrokeWidth(0.18f * u);
-        paint.setColor(FRAME_DARK);
-        RectF in = new RectF(r.left + 0.6f * u, r.top + 0.6f * u, r.right - 0.6f * u, r.bottom - 0.6f * u);
-        c.drawRoundRect(in, rad * 0.7f, rad * 0.7f, paint);
+        c.drawRoundRect(r, 8 * u, 8 * u, paint);
         paint.setStyle(Paint.Style.FILL);
     }
 
-    private void label(Canvas c, String s, float x, float y, float size, int color, Paint.Align align) {
-        text.setTextSize(size);
-        text.setTextAlign(align);
-        text.setColor(0xC0000000);
-        c.drawText(s, x + size * 0.07f, y + size * 0.07f, text);     // FF6's text shadow
-        text.setColor(color);
-        c.drawText(s, x, y, text);
+    private static String memberName(JSONObject o) {
+        String name = o.optString("name");
+        if (!name.isEmpty()) return name;
+        int actor = o.optInt("actor", -1);
+        if (actor >= 0 && actor < NAMES.length) return NAMES[actor];
+        return "Guest";
     }
 
-    private JSONArray chars() {
-        JSONArray a = state == null ? null : state.optJSONArray("chars");
-        return a == null ? new JSONArray() : a;
-    }
-
-    private void drawMap(Canvas c, RectF r, float u) {
-        window(c, r, u, false);
-        int shown = inspectedMap >= 0 ? inspectedMap : map;
-        Route route = session.routes.get(shown);
-        if (route == null) {
-            empty(c, r, "Load or start a game to show your route", u);
+    private void drawParty(Canvas c, RectF in, float u) {
+        List<JSONObject> list = members();
+        if (list.isEmpty()) {
+            empty(c, in, "No party yet", u);
             return;
         }
-        float x = r.left + 2.5f * u;
-        label(c, session.data.place(shown), x, r.top + 5.5f * u, 4.4f * u, TEXT, Paint.Align.LEFT);
+        JSONObject o = list.get(0);
+        for (JSONObject m : list) if (m.optInt("i") == session.member) o = m;
+        session.member = o.optInt("i");
+        RectF face = new RectF(in.left, in.top, in.left + 132 * u, in.top + 132 * u);
+        drawFace(c, face, o, u);
+        float x = face.right + 22 * u;
+        label(c, memberName(o), x, in.top + 44 * u, 38 * u, TEXT, Paint.Align.LEFT, bold);
+        String sub = "Lv " + o.optInt("lv") + "   ·   " + (o.optInt("row") == 1 ? "Back row" : "Front row");
+        String tags = statusTags(o.optInt("st1"), (o.optInt("st1") & 0x80) != 0);
+        label(c, tags.isEmpty() ? sub : sub + "   ·   " + tags, x, in.top + 84 * u, 26 * u, LABEL, Paint.Align.LEFT, regular);
+        label(c, "EXP " + String.format(Locale.US, "%,d", o.optInt("exp")), x, in.top + 122 * u, 26 * u, TEXT, Paint.Align.LEFT, regular);
+        float mid = in.centerX(), y = in.top + 190 * u, row = 46 * u;
+        JSONArray stats = o.optJSONArray("stats"), gear = o.optJSONArray("gear");
+        detail(c, "HP", o.optInt("hp") + " / " + o.optInt("mhp"), in.left, mid - 24 * u, y, u);
+        detail(c, "MP", o.optInt("mp") + " / " + o.optInt("mmp"), in.left, mid - 24 * u, y + row, u);
+        for (int i = 0; stats != null && i < STATS.length; i++) {
+            detail(c, STATS[i], Integer.toString(stats.optInt(i)), in.left, mid - 24 * u, y + (i + 2) * row, u);
+        }
+        for (int i = 0; gear != null && i < SLOTS.length; i++) {
+            detail(c, SLOTS[i], session.data.item(gear.optInt(i, -1)), mid + 24 * u, in.right, y + i * row, u);
+        }
+        detail(c, "Esper", session.data.esper(o.optInt("esper", 255)), mid + 24 * u, in.right, y + 6 * row, u);
+        if (list.size() > 1) {
+            label(c, "Tap a party member on the left to see them here", in.centerX(), in.bottom - 6 * u, 22 * u, DIM, Paint.Align.CENTER, regular);
+        }
+    }
+
+    private void detail(Canvas c, String title, String value, float left, float right, float y, float u) {
+        label(c, title, left, y, 24 * u, LABEL, Paint.Align.LEFT, regular);
+        text.setTextSize(24 * u);
+        float tw = text.measureText(title) + 16 * u;
+        label(c, ellipsize(value, right - left - tw, 27 * u, regular), right, y, 27 * u, TEXT, Paint.Align.RIGHT, regular);
+        rowLine(c, left, right, y + 14 * u, u);
+    }
+
+    // ---- panels -------------------------------------------------------------------------------
+
+    private void drawFoes(Canvas c, RectF in, float u) {
+        JSONArray foes = state.optJSONArray("foes");
+        label(c, "Enemies", in.left, in.top + 30 * u, 30 * u, TEXT, Paint.Align.LEFT, bold);
+        if (foes == null || foes.length() == 0) {
+            empty(c, in, "No enemies left", u);
+            return;
+        }
+        listRect.set(in.left, in.top + 50 * u, in.right, in.bottom);
+        float rh = 88 * u, start = listRect.top - scroll;
+        for (int i = 0; i < foes.length(); i++) {
+            JSONObject e = foes.optJSONObject(i);
+            if (e == null) continue;
+            float y = start + i * rh;
+            int hp = e.optInt("hp"), mhp = e.optInt("mhp");
+            double f = mhp > 0 ? (double) hp / mhp : 0;
+            label(c, session.data.monster(e.optInt("id")), in.left, y + 36 * u, 28 * u, hp == 0 ? DIM : TEXT, Paint.Align.LEFT, bold);
+            label(c, hp + " / " + mhp, in.right, y + 36 * u, 26 * u, TEXT, Paint.Align.RIGHT, regular);
+            bar(c, in.left, y + 52 * u, in.width(), 12 * u, f, hp == 0 ? HP_CRIT : f < 0.25 ? HP_CRIT : f < 0.5 ? HP_LOW : HP_BAR);
+            rowLine(c, in.left, in.right, y + rh - 6 * u, u);
+        }
+        contentH = foes.length() * rh;
+    }
+
+    private void drawItems(Canvas c, RectF in, float u) {
+        JSONArray items = state.optJSONArray("items");
+        if (items == null || items.length() == 0) {
+            empty(c, in, "No items", u);
+            return;
+        }
+        listRect.set(in);
+        int cols = 2;
+        float colGap = 28 * u, cw = (in.width() - colGap) / cols, rh = 52 * u, start = in.top - scroll;
+        for (int i = 0; i < items.length(); i++) {
+            JSONArray it = items.optJSONArray(i);
+            if (it == null) continue;
+            float x = in.left + (i % cols) * (cw + colGap), y = start + (i / cols) * rh;
+            if (y + rh < in.top - 4 * u || y > in.bottom + 4 * u) continue;
+            String count = String.valueOf(it.optInt(1));
+            text.setTextSize(26 * u);
+            float nw = text.measureText(count) + 16 * u;
+            label(c, ellipsize(session.data.item(it.optInt(0)), cw - nw, 26 * u, regular), x, y + rh / 2 + 9 * u,
+                    26 * u, TEXT, Paint.Align.LEFT, regular);
+            label(c, count, x + cw, y + rh / 2 + 9 * u, 26 * u, LABEL, Paint.Align.RIGHT, regular);
+            if (i % cols == cols - 1 || i == items.length() - 1) rowLine(c, in.left, in.right, y + rh, u);
+        }
+        contentH = ((items.length() + cols - 1) / cols) * rh;
+    }
+
+    private void drawKeys(Canvas c, RectF in, float u) {
+        JSONArray keys = state.optJSONArray("keys");
+        if (keys == null || keys.length() == 0) {
+            empty(c, in, "No key items yet", u);
+            return;
+        }
+        listRect.set(in);
+        float rh = 52 * u, start = in.top - scroll;
+        for (int i = 0; i < keys.length(); i++) {
+            float y = start + i * rh;
+            label(c, session.data.keyItem(keys.optInt(i)), in.left, y + rh / 2 + 9 * u, 27 * u, TEXT, Paint.Align.LEFT, regular);
+            rowLine(c, in.left, in.right, y + rh, u);
+        }
+        contentH = keys.length() * rh;
+    }
+
+    private void drawExtras(Canvas c, RectF in, float u) {
+        // the boosters, as on the deck
+        String[] names = {"High speed", "No battles"};
+        int[] cmds = {CMD_SPEED, CMD_BATTLES};
+        float bw = (in.width() - 14 * u) / 2, bh = 76 * u;
+        for (int i = 0; i < names.length; i++) {
+            int cmd = cmds[i];
+            RectF r = new RectF(in.left + i * (bw + 14 * u), in.top, in.left + i * (bw + 14 * u) + bw, in.top + bh);
+            boolean on = isOn(cmd);
+            deckButton(c, r, on, pressedOn(r), u);
+            String value = cmd == CMD_SPEED ? (on ? state.optInt("speed", 1) + "×" : "OFF") : on ? "ON" : "OFF";
+            text.setTypeface(regular);
+            text.setTextSize(28 * u);
+            float lw = text.measureText(names[i]);
+            text.setTypeface(bold);
+            text.setTextSize(24 * u);
+            float sw = text.measureText(value), lx = r.centerX() - (lw + 14 * u + sw) / 2;
+            label(c, names[i], lx, r.centerY() + 10 * u, 28 * u, on ? GOLD : TEXT, Paint.Align.LEFT, regular);
+            label(c, value, lx + lw + 14 * u, r.centerY() + 9 * u, 24 * u, on ? GOLD : TEXT, Paint.Align.LEFT, bold);
+            hits.add(new Hit(r, () -> command(cmd), true));
+        }
+
+        // what the game keeps track of
+        JSONObject k = state.optJSONObject("counters");
+        String[][] rows = {
+                {"Steps", String.format(Locale.US, "%,d", state.optLong("steps"))},
+                {"Espers", k == null ? "-" : k.optInt("espers") + " / 27"},
+                {"Bushido (Cyan)", k == null ? "-" : k.optInt("bushido") + " / 8"},
+                {"Blitzes (Sabin)", k == null ? "-" : k.optInt("blitz") + " / 8"},
+                {"Lores (Strago)", k == null ? "-" : k.optInt("lores") + " / 24"},
+                {"Rages (Gau)", k == null ? "-" : String.valueOf(k.optInt("rages"))},
+                {"Dances (Mog)", k == null ? "-" : k.optInt("dances") + " / 8"},
+        };
+        float y = in.top + bh + 24 * u, rh = Math.min(54 * u, (in.bottom - y) / rows.length);
+        for (int i = 0; i < rows.length; i++) {
+            float ry = y + i * rh, fs = Math.min(28 * u, rh * 0.55f);
+            label(c, rows[i][0], in.left, ry + rh / 2 + fs * 0.36f, fs, LABEL, Paint.Align.LEFT, regular);
+            label(c, rows[i][1], in.right, ry + rh / 2 + fs * 0.36f, fs, TEXT, Paint.Align.RIGHT, regular);
+            if (i < rows.length - 1) rowLine(c, in.left, in.right, ry + rh, u);
+        }
+    }
+
+    private void drawJournal(Canvas c, RectF in, float u) {
+        label(c, "Journal", in.left, in.top + 30 * u, 30 * u, TEXT, Paint.Align.LEFT, bold);
+        label(c, "Visited this session", in.right, in.top + 30 * u, 24 * u, LABEL, Paint.Align.RIGHT, regular);
+        int count = session.routes.size();
+        if (count == 0) {
+            empty(c, in, "Places appear as you explore", u);
+            return;
+        }
+        listRect.set(in.left, in.top + 50 * u, in.right, in.bottom);
+        List<Integer> visited = new ArrayList<>(session.routes.keySet());
+        float rh = 56 * u, start = listRect.top - scroll;
+        for (int i = 0; i < count; i++) {
+            float y = start + i * rh;
+            int id = visited.get(count - 1 - i);
+            label(c, session.data.place(id), in.left, y + rh / 2 + 9 * u, 27 * u, TEXT, Paint.Align.LEFT, regular);
+            label(c, id == map ? "Here" : "Show route", in.right, y + rh / 2 + 9 * u, 24 * u, LABEL, Paint.Align.RIGHT, regular);
+            rowLine(c, in.left, in.right, y + rh, u);
+            RectF row = new RectF(in.left, y, in.right, y + rh);
+            if (row.intersect(listRect)) hits.add(new Hit(row, () -> viewRoute(id), false));
+        }
+        contentH = count * rh;
+    }
+
+    private void viewRoute(int id) {
+        show(TAB_MAP);
+        if (id == map) {
+            recenter();
+            return;
+        }
+        Route route = session.routes.get(id);
+        inspectedMap = id;
+        centerX = route.x;
+        centerY = route.y;
+        follow = false;
+    }
+
+    private void drawMap(Canvas c, RectF in, float u) {
+        int shown = inspectedMap >= 0 ? inspectedMap : map;
+        Route route = session.routes.get(shown);
+        label(c, session.data.place(shown), in.left, in.top + 30 * u, 30 * u, TEXT, Paint.Align.LEFT, bold);
+        if (route == null) {
+            empty(c, in, "Your route appears as you walk", u);
+            return;
+        }
         String position = inspectedMap >= 0 ? "Last visited tile " + route.x + ", " + route.y
                 : "Area " + map + "  ·  Tile " + tileX + ", " + tileY;
-        label(c, position, x, r.top + 10.1f * u, 3.1f * u, LABEL, Paint.Align.LEFT);
+        label(c, position, in.left, in.top + 64 * u, 24 * u, LABEL, Paint.Align.LEFT, regular);
         if (!follow) {
-            button(c, new RectF(r.right - 25 * u, r.top + 2 * u, r.right - 2 * u, r.top + 10 * u),
-                    "Recenter", u, false, this::recenter);
+            RectF r = new RectF(in.right - 170 * u, in.top, in.right, in.top + 64 * u);
+            deckButton(c, r, false, pressedOn(r), u);
+            label(c, "Recenter", r.centerX(), r.centerY() + 9 * u, 26 * u, TEXT, Paint.Align.CENTER, bold);
+            hits.add(new Hit(r, this::recenter, true));
         }
-        mapRect.set(r.left + 2 * u, r.top + 12 * u, r.right - 2 * u, r.bottom - 2 * u);
+        mapRect.set(in.left, in.top + 84 * u, in.right, in.bottom);
         c.save();
         c.clipRect(mapRect);
         c.drawColor(0xFF0B122B);
         float size = tileSize(), mx = mapRect.centerX(), my = mapRect.centerY();
         float dx = mx - centerX * size, dy = my - centerY * size;
+        paint.setShader(null);
         paint.setColor(0xFF23335C);
-        paint.setStrokeWidth(Math.max(1, 0.1f * u));
+        paint.setStrokeWidth(Math.max(1, u));
         for (float gx = mapRect.left + ((dx - mapRect.left - size / 2) % size); gx < mapRect.right; gx += size) {
             c.drawLine(gx, mapRect.top, gx, mapRect.bottom, paint);
         }
         for (float gy = mapRect.top + ((dy - mapRect.top - size / 2) % size); gy < mapRect.bottom; gy += size) {
             c.drawLine(mapRect.left, gy, mapRect.right, gy, paint);
         }
-        int minX = Math.max(0, (int)Math.floor((mapRect.left - dx) / size));
-        int maxX = Math.min(255, (int)Math.ceil((mapRect.right - dx) / size));
-        int minY = Math.max(0, (int)Math.floor((mapRect.top - dy) / size));
-        int maxY = Math.min(255, (int)Math.ceil((mapRect.bottom - dy) / size));
+        int minX = Math.max(0, (int) Math.floor((mapRect.left - dx) / size));
+        int maxX = Math.min(255, (int) Math.ceil((mapRect.right - dx) / size));
+        int minY = Math.max(0, (int) Math.floor((mapRect.top - dy) / size));
+        int maxY = Math.min(255, (int) Math.ceil((mapRect.bottom - dy) / size));
         paint.setColor(0xFF416E99);
         for (int row = minY; row <= maxY; row++) {
             for (int tile = route.tiles.nextSetBit(row * 256 + minX);
-                    tile >= 0 && tile <= row * 256 + maxX; tile = route.tiles.nextSetBit(tile + 1)) {
-                float tx = dx + (tile % 256) * size, ty = dy + row * size;
-                c.drawRect(tx - size * 0.44f, ty - size * 0.44f, tx + size * 0.44f, ty + size * 0.44f, paint);
+                 tile >= 0 && tile <= row * 256 + maxX; tile = route.tiles.nextSetBit(tile + 1)) {
+                float px = dx + (tile % 256) * size, py = dy + row * size;
+                c.drawRect(px - size * 0.44f, py - size * 0.44f, px + size * 0.44f, py + size * 0.44f, paint);
             }
         }
         if (shown == map) {
-            float tx = dx + tileX * size, ty = dy + tileY * size, radius = Math.max(1.2f * u, size * 0.35f);
+            float px = dx + tileX * size, py = dy + tileY * size, radius = Math.max(12 * u, size * 0.35f);
             c.save();
-            c.rotate(90 * facing, tx, ty);
+            c.rotate(90 * facing, px, py);
             Path arrow = new Path();
-            arrow.moveTo(tx, ty - radius);
-            arrow.lineTo(tx + radius * 0.8f, ty + radius);
-            arrow.lineTo(tx, ty + radius * 0.6f);
-            arrow.lineTo(tx - radius * 0.8f, ty + radius);
+            arrow.moveTo(px, py - radius);
+            arrow.lineTo(px + radius * 0.8f, py + radius);
+            arrow.lineTo(px, py + radius * 0.6f);
+            arrow.lineTo(px - radius * 0.8f, py + radius);
             arrow.close();
             paint.setColor(0xFFFFD987);
             c.drawPath(arrow, paint);
             c.restore();
         }
-        label(c, "Explored route", mapRect.left + 1.4f * u, mapRect.bottom - 1.5f * u,
-                2.9f * u, LABEL, Paint.Align.LEFT);
+        label(c, "Drag to look around, pinch to zoom", mapRect.left + 12 * u, mapRect.bottom - 14 * u, 22 * u, LABEL,
+                Paint.Align.LEFT, regular);
         c.restore();
     }
 
     private float tileSize() {
-        return 3.2f * unit * zoom;
+        return 32 * unit * zoom;
     }
 
     private void changeZoom(float factor, float x, float y) {
@@ -338,202 +778,163 @@ final class CompanionView extends View {
         invalidate();
     }
 
+    // ---- shapes and text ----------------------------------------------------------------------
+
+    private void window(Canvas c, RectF r, float u, boolean lit) {
+        float rad = 12 * u;
+        paint.setStyle(Paint.Style.FILL);
+        paint.setShader(new LinearGradient(0, r.top, 0, r.bottom, lit ? PRESSED : WIN_TOP, WIN_BOTTOM, Shader.TileMode.CLAMP));
+        c.drawRoundRect(r, rad, rad, paint);
+        paint.setShader(null);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(4 * u);
+        paint.setColor(FRAME);
+        c.drawRoundRect(r, rad, rad, paint);
+        paint.setStrokeWidth(1.6f * u);
+        paint.setColor(FRAME_DARK);
+        RectF in = new RectF(r.left + 5 * u, r.top + 5 * u, r.right - 5 * u, r.bottom - 5 * u);
+        c.drawRoundRect(in, rad * 0.7f, rad * 0.7f, paint);
+        paint.setStyle(Paint.Style.FILL);
+    }
+
+    private void tabShape(Canvas c, RectF r, boolean selected, boolean hot, float u) {
+        float rad = 12 * u;
+        paint.setStyle(Paint.Style.FILL);
+        if (selected) paint.setShader(new LinearGradient(0, r.top, 0, r.bottom, GOLD_A, GOLD_B, Shader.TileMode.CLAMP));
+        else paint.setShader(new LinearGradient(0, r.top, 0, r.bottom, hot ? PRESSED : WIN_TOP, WIN_BOTTOM, Shader.TileMode.CLAMP));
+        c.drawRoundRect(r, rad, rad, paint);
+        paint.setShader(null);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(3 * u);
+        paint.setColor(selected ? 0xFFF8E6A8 : FRAME);
+        c.drawRoundRect(r, rad, rad, paint);
+        paint.setStyle(Paint.Style.FILL);
+    }
+
+    private void deckButton(Canvas c, RectF r, boolean on, boolean hot, float u) {
+        float rad = 12 * u;
+        paint.setStyle(Paint.Style.FILL);
+        paint.setShader(new LinearGradient(0, r.top, 0, r.bottom, hot ? PRESSED : on ? 0xFF4A4A78 : WIN_TOP,
+                on ? 0xFF1E1A3C : WIN_BOTTOM, Shader.TileMode.CLAMP));
+        c.drawRoundRect(r, rad, rad, paint);
+        paint.setShader(null);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth((on ? 4 : 3) * u);
+        paint.setColor(on ? GOLD : FRAME);
+        c.drawRoundRect(r, rad, rad, paint);
+        paint.setStyle(Paint.Style.FILL);
+    }
+
+    /** Small line icons for the deck: Menu, Save, Load, Speed, Battles. */
+    private void deckIcon(Canvas c, int cmd, float cx, float cy, int color, float u) {
+        paint.setShader(null);
+        paint.setColor(color);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(4 * u);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        float s = 18 * u;
+        switch (cmd) {
+            case CMD_MENU:
+                for (int i = -1; i <= 1; i++) c.drawLine(cx - s, cy + i * s * 0.6f, cx + s, cy + i * s * 0.6f, paint);
+                break;
+            case CMD_SAVE: {
+                RectF r = new RectF(cx - s, cy - s, cx + s, cy + s);
+                c.drawRoundRect(r, 4 * u, 4 * u, paint);
+                c.drawRect(cx - s * 0.5f, cy - s, cx + s * 0.4f, cy - s * 0.35f, paint);
+                c.drawRect(cx - s * 0.6f, cy + s * 0.15f, cx + s * 0.6f, cy + s, paint);
+                break;
+            }
+            case CMD_LOAD: {
+                Path p = new Path();
+                p.moveTo(cx - s, cy + s * 0.8f);
+                p.lineTo(cx - s, cy - s * 0.8f);
+                p.lineTo(cx - s * 0.3f, cy - s * 0.8f);
+                p.lineTo(cx - s * 0.1f, cy - s * 0.5f);
+                p.lineTo(cx + s, cy - s * 0.5f);
+                p.lineTo(cx + s, cy + s * 0.8f);
+                p.close();
+                c.drawPath(p, paint);
+                break;
+            }
+            case CMD_SPEED: {
+                paint.setStyle(Paint.Style.FILL);
+                for (int i = 0; i < 2; i++) {
+                    float x0 = cx - s + i * s;
+                    Path p = new Path();
+                    p.moveTo(x0, cy - s * 0.7f);
+                    p.lineTo(x0 + s, cy);
+                    p.lineTo(x0, cy + s * 0.7f);
+                    p.close();
+                    c.drawPath(p, paint);
+                }
+                break;
+            }
+            case CMD_BATTLES: {
+                Path p = new Path();
+                p.moveTo(cx, cy - s);
+                p.lineTo(cx + s * 0.9f, cy - s * 0.6f);
+                p.lineTo(cx + s * 0.75f, cy + s * 0.3f);
+                p.lineTo(cx, cy + s);
+                p.lineTo(cx - s * 0.75f, cy + s * 0.3f);
+                p.lineTo(cx - s * 0.9f, cy - s * 0.6f);
+                p.close();
+                c.drawPath(p, paint);
+                break;
+            }
+        }
+        paint.setStyle(Paint.Style.FILL);
+    }
+
+    /** The journal: a closed book. */
+    private void drawBook(Canvas c, RectF b, boolean hot, float u) {
+        paint.setShader(null);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(hot ? 0xFFFFF4D0 : 0xFFF4EBD0);
+        c.drawRoundRect(b, 6 * u, 6 * u, paint);
+        paint.setColor(0xFF8A5A2A);
+        c.drawRect(b.left, b.top, b.left + 10 * u, b.bottom, paint);
+        paint.setColor(0xFF6A7AB0);
+        for (int i = 1; i <= 3; i++) {
+            float y = b.top + i * b.height() / 4.5f + 4 * u;
+            c.drawRect(b.left + 18 * u, y, b.right - 10 * u, y + 3 * u, paint);
+        }
+    }
+
+    private void label(Canvas c, String s, float x, float y, float size, int color, Paint.Align align, Typeface face) {
+        text.setTypeface(face);
+        text.setTextSize(size);
+        text.setTextAlign(align);
+        text.setColor(0xB0000000);
+        c.drawText(s, x + size * 0.06f, y + size * 0.06f, text);     // FF6's text shadow
+        text.setColor(color);
+        c.drawText(s, x, y, text);
+    }
+
+    private float fit(String s, float width, float size, Typeface face) {
+        text.setTypeface(face);
+        text.setTextSize(size);
+        float w = text.measureText(s);
+        return w <= width ? size : size * width / w;
+    }
+
+    private String ellipsize(String s, float width, float size, Typeface face) {
+        text.setTypeface(face);
+        text.setTextSize(size);
+        if (width <= 0 || text.measureText(s) <= width) return s;
+        String dots = "…";
+        int n = s.length();
+        while (n > 0 && text.measureText(s.substring(0, n) + dots) > width) n--;
+        return s.substring(0, n) + dots;
+    }
+
     private void empty(Canvas c, RectF r, String message, float u) {
-        label(c, message, r.centerX(), r.centerY() + u, 3.6f * u, DIM, Paint.Align.CENTER);
+        label(c, message, r.centerX(), r.centerY(), 28 * u, DIM, Paint.Align.CENTER, regular);
     }
 
-    private void drawParty(Canvas c, RectF r, float u) {
-        window(c, r, u, false);
-        JSONArray all = chars();
-        if (all.length() == 0) {
-            empty(c, r, "Load or start a game to show the party", u);
-            return;
-        }
-        for (int i = 0; member >= 0 && i < all.length(); i++) {
-            JSONObject o = all.optJSONObject(i);
-            if (o != null && o.optInt("i") == member) {
-                drawDetails(c, r, o, u);
-                return;
-            }
-        }
-        // members by party, each party in battle-slot order
-        TreeMap<Integer, List<JSONObject>> parties = new TreeMap<>();
-        for (int i = 0; i < all.length(); i++) {
-            JSONObject o = all.optJSONObject(i);
-            if (o == null) continue;
-            List<JSONObject> p = parties.get(o.optInt("party"));
-            if (p == null) parties.put(o.optInt("party"), p = new ArrayList<>());
-            p.add(o);
-        }
-        int rows = 0;
-        for (List<JSONObject> p : parties.values()) {
-            p.sort((a, b) -> a.optInt("slot") - b.optInt("slot"));
-            rows += p.size();
-        }
-        boolean several = parties.size() > 1;
-        float pad = 2 * u, top = r.top + pad, avail = r.height() - 2 * pad - (several ? parties.size() * 5 * u : 0);
-        float rowH = Math.min(avail / Math.max(rows, 1), 18 * u);
-        for (java.util.Map.Entry<Integer, List<JSONObject>> e : parties.entrySet()) {
-            if (several) {
-                label(c, "Party " + e.getKey(), r.left + 3 * u, top + 3.8f * u, 3.2f * u, LABEL, Paint.Align.LEFT);
-                top += 5 * u;
-            }
-            for (JSONObject o : e.getValue()) {
-                RectF row = new RectF(r.left + pad, top, r.right - pad, top + rowH);
-                drawMember(c, row, o, u);
-                actions.add(new Action(row, () -> {
-                    member = o.optInt("i");
-                    invalidate();
-                }));
-                top += rowH;
-            }
-        }
-    }
-
-    private void drawDetails(Canvas c, RectF r, JSONObject o, float u) {
-        button(c, new RectF(r.right - 23 * u, r.top + 2 * u, r.right - 2 * u, r.top + 10 * u),
-                "Back", u, false, () -> {
-                    member = -1;
-                    invalidate();
-                });
-        label(c, memberName(o) + "   ·   Lv " + o.optInt("lv"), r.left + 3 * u, r.top + 7.5f * u,
-                5 * u, TEXT, Paint.Align.LEFT);
-        float mid = r.centerX(), x = r.left + 3 * u, y = r.top + 16 * u;
-        JSONArray stats = o.optJSONArray("stats"), gear = o.optJSONArray("gear");
-        detail(c, "HP", o.optInt("hp") + "/" + o.optInt("mhp"), x, mid - 3 * u, y, u);
-        detail(c, "MP", o.optInt("mp") + "/" + o.optInt("mmp"), x, mid - 3 * u, y + 5 * u, u);
-        for (int i = 0; stats != null && i < STATS.length; i++) {
-            detail(c, STATS[i], Integer.toString(stats.optInt(i)), x, mid - 3 * u, y + (i + 2) * 5 * u, u);
-        }
-        detail(c, "EXP", NumberFormat.getIntegerInstance(Locale.US).format(o.optInt("exp")),
-                x, mid - 3 * u, y + 30 * u, u);
-        for (int i = 0; gear != null && i < SLOTS.length; i++) {
-            detail(c, SLOTS[i], session.data.item(gear.optInt(i, -1)), mid + 2 * u, r.right - 3 * u, y + i * 5 * u, u);
-        }
-        detail(c, "Esper", session.data.esper(o.optInt("esper", 255)), mid + 2 * u, r.right - 3 * u, y + 30 * u, u);
-    }
-
-    private void detail(Canvas c, String title, String value, float left, float right, float y, float u) {
-        label(c, title, left, y, 3.1f * u, LABEL, Paint.Align.LEFT);
-        label(c, value, right, y, 3.45f * u, TEXT, Paint.Align.RIGHT);
-    }
-
-    private static String memberName(JSONObject o) {
-        String name = o.optString("name");
-        if (!name.isEmpty()) return name;
-        int actor = o.optInt("actor", -1);
-        if (actor >= 0 && actor < NAMES.length) return NAMES[actor];
-        return "Guest";
-    }
-
-    private void drawMember(Canvas c, RectF r, JSONObject o, float u) {
-        float k = Math.min(1f, r.height() / (18 * u));        // rows shrink when the party is large
-        String name = memberName(o);
-        int st1 = o.optInt("st1"), hp = o.optInt("hp"), mhp = o.optInt("mhp"), mp = o.optInt("mp"), mmp = o.optInt("mmp");
-        boolean ko = (st1 & 0x80) != 0 || (mhp > 0 && hp == 0);
-        float x = r.left + 1.5f * u, base = r.top + r.height() * 0.42f;
-        label(c, name, x, base, 5f * u * k, ko ? HP_CRIT : TEXT, Paint.Align.LEFT);
-        label(c, "LV", x, base + 5.2f * u * k, 3.2f * u * k, LABEL, Paint.Align.LEFT);
-        label(c, String.valueOf(o.optInt("lv")), x + 13 * u, base + 5.2f * u * k, 3.8f * u * k, TEXT, Paint.Align.RIGHT);
-        String tags = statusTags(st1, ko);
-        if (!tags.isEmpty()) label(c, tags, x + 16 * u, base + 5.2f * u * k, 3f * u * k, HP_LOW, Paint.Align.LEFT);
-
-        float bx = r.left + r.width() * 0.40f, bw = r.width() * 0.34f, bh = 1.6f * u * k;
-        float nx = r.right - 1.5f * u;
-        double f = mhp > 0 ? (double) hp / mhp : 0;
-        int hpColor = ko ? HP_CRIT : f < 0.25 ? HP_CRIT : f < 0.5 ? HP_LOW : HP_BAR;
-        float y1 = r.top + r.height() * 0.36f, y2 = r.top + r.height() * 0.76f;
-        label(c, "HP", bx - 1.2f * u, y1, 3.2f * u * k, LABEL, Paint.Align.RIGHT);
-        bar(c, bx + 0.6f * u, y1 - bh * 1.6f, bw, bh, f, hpColor);
-        label(c, hp + "/" + mhp, nx, y1, 3.8f * u * k, TEXT, Paint.Align.RIGHT);
-        if (mmp > 0) {
-            label(c, "MP", bx - 1.2f * u, y2, 3.2f * u * k, LABEL, Paint.Align.RIGHT);
-            bar(c, bx + 0.6f * u, y2 - bh * 1.6f, bw, bh, (double) mp / mmp, MP_BAR);
-            label(c, mp + "/" + mmp, nx, y2, 3.8f * u * k, TEXT, Paint.Align.RIGHT);
-        }
-    }
-
-    private void drawItems(Canvas c, RectF r, float u) {
-        window(c, r, u, false);
-        JSONArray items = state == null ? null : state.optJSONArray("items");
-        int count = items == null ? 0 : items.length();
-        panelTitle(c, r, "Inventory", chars().length() == 0 ? ""
-                : NumberFormat.getIntegerInstance(Locale.US).format(state.optLong("gil")) + " gil", u);
-        if (count == 0) {
-            empty(c, r, chars().length() == 0 ? "Load or start a game to show items" : "No items in your inventory", u);
-            return;
-        }
-        float rowHeight = 7.6f * u;
-        startList(c, r, count, rowHeight, u);
-        for (int i = (int)(scroll / rowHeight); i < count; i++) {
-            RectF row = listRow(i, rowHeight);
-            if (row.top >= listRect.bottom) break;
-            JSONArray item = items.optJSONArray(i);
-            if (item != null) {
-                rowLabel(c, row, session.data.item(item.optInt(0)), "×" + item.optInt(1), u);
-            }
-        }
-        c.restore();
-    }
-
-    private void drawJournal(Canvas c, RectF r, float u) {
-        window(c, r, u, false);
-        int count = session.routes.size();
-        panelTitle(c, r, "Visited this session", state == null || chars().length() == 0 ? ""
-                : NumberFormat.getIntegerInstance(Locale.US).format(state.optLong("steps")) + " steps", u);
-        if (count == 0) {
-            empty(c, r, "Locations appear as you explore", u);
-            return;
-        }
-        List<Integer> visited = new ArrayList<>(session.routes.keySet());
-        float rowHeight = 7.6f * u;
-        startList(c, r, count, rowHeight, u);
-        for (int i = (int)(scroll / rowHeight); i < count; i++) {
-            RectF row = listRow(i, rowHeight);
-            if (row.top >= listRect.bottom) break;
-            int id = visited.get(count - 1 - i);
-            rowLabel(c, row, session.data.place(id), id == map ? "Here" : "Area " + id, u);
-            if (row.intersect(listRect)) actions.add(new Action(row, () -> viewRoute(id)));
-        }
-        c.restore();
-    }
-
-    private void viewRoute(int id) {
-        select(MAP);
-        if (id == map) {
-            recenter();
-            return;
-        }
-        Route route = session.routes.get(id);
-        inspectedMap = id;
-        centerX = route.x;
-        centerY = route.y;
-        follow = false;
-    }
-
-    private void panelTitle(Canvas c, RectF r, String title, String trailing, float u) {
-        label(c, title, r.left + 3 * u, r.top + 6.4f * u, 4.4f * u, TEXT, Paint.Align.LEFT);
-        label(c, trailing, r.right - 3 * u, r.top + 6.4f * u, 3.4f * u, LABEL, Paint.Align.RIGHT);
-    }
-
-    private void startList(Canvas c, RectF r, int count, float rowHeight, float u) {
-        listRect.set(r.left + 2 * u, r.top + 9 * u, r.right - 2 * u, r.bottom - 2 * u);
-        maxScroll = Math.max(0, count * rowHeight - listRect.height());
-        scroll = Math.min(scroll, maxScroll);
-        c.save();
-        c.clipRect(listRect);
-    }
-
-    private RectF listRow(int row, float rowHeight) {
-        float top = listRect.top + row * rowHeight - scroll;
-        return new RectF(listRect.left, top, listRect.right, top + rowHeight);
-    }
-
-    private void rowLabel(Canvas c, RectF row, String title, String trailing, float u) {
-        paint.setColor(0xFF344A80);
-        c.drawRect(row.left, row.bottom - 0.2f * u, row.right, row.bottom, paint);
-        label(c, title, row.left + u, row.centerY() + 1.3f * u, 4 * u, TEXT, Paint.Align.LEFT);
-        label(c, trailing, row.right - u, row.centerY() + 1.3f * u, 3.6f * u, LABEL, Paint.Align.RIGHT);
+    private void rowLine(Canvas c, float left, float right, float y, float u) {
+        paint.setShader(null);
+        paint.setColor(ROW_LINE);
+        c.drawRect(left, y - u, right, y + u, paint);
     }
 
     private static String statusTags(int st1, boolean ko) {
@@ -550,6 +951,7 @@ final class CompanionView extends View {
 
     private void bar(Canvas c, float x, float y, float w, float h, double f, int color) {
         f = Math.max(0, Math.min(1, f));
+        paint.setShader(null);
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(BAR_BACK);
         c.drawRoundRect(new RectF(x, y, x + w, y + h), h / 2, h / 2, paint);
@@ -559,48 +961,60 @@ final class CompanionView extends View {
         }
     }
 
+    // ---- touch --------------------------------------------------------------------------------
+
+    private Hit hitAt(float x, float y) {
+        for (int i = hits.size() - 1; i >= 0; i--) if (hits.get(i).rect.contains(x, y)) return hits.get(i);
+        return null;
+    }
+
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         int i = e.getActionIndex();
         if (mapGesture) pinch.onTouchEvent(e);
         switch (e.getActionMasked()) {
-            case MotionEvent.ACTION_DOWN:
-            case MotionEvent.ACTION_POINTER_DOWN: {
-                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
-                    downX = lastX = e.getX(i);
-                    downY = lastY = e.getY(i);
-                    dragged = false;
-                    mapGesture = mapRect.contains(downX, downY);
-                    listGesture = listRect.contains(downX, downY);
-                    if (mapGesture) pinch.onTouchEvent(e);
-                } else {
-                    dragged = true;
-                }
+            case MotionEvent.ACTION_DOWN: {
+                downX = lastX = e.getX(i);
+                downY = lastY = e.getY(i);
+                dragged = false;
+                mapGesture = mapRect.contains(downX, downY);
+                listGesture = listRect.contains(downX, downY);
+                if (mapGesture) pinch.onTouchEvent(e);
+                pressed = mapGesture ? null : hitAt(downX, downY);
+                if (pressed != null) invalidate();
                 return true;
             }
-            case MotionEvent.ACTION_UP:
-            case MotionEvent.ACTION_POINTER_UP: {
-                if (e.getActionMasked() == MotionEvent.ACTION_UP) {
-                    if (!dragged) {
-                        for (Action a : actions) {
-                            if (a.rect.contains(downX, downY) && a.rect.contains(e.getX(i), e.getY(i))) {
-                                a.run.run();
-                                performClick();
-                                break;
-                            }
-                        }
-                    }
-                    mapGesture = listGesture = false;
-                } else {
-                    int remaining = i == 0 ? 1 : 0;
-                    lastX = e.getX(remaining);
-                    lastY = e.getY(remaining);
+            case MotionEvent.ACTION_POINTER_DOWN:
+                dragged = true;
+                pressed = null;
+                return true;
+            case MotionEvent.ACTION_UP: {
+                Hit h = pressed;
+                pressed = null;
+                if (!dragged && h != null && h.rect.contains(e.getX(i), e.getY(i))) {
+                    if (h.feedback) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                    h.run.run();
+                    performClick();
                 }
+                mapGesture = listGesture = false;
+                invalidate();
+                return true;
+            }
+            case MotionEvent.ACTION_POINTER_UP: {
+                int remaining = i == 0 ? 1 : 0;
+                lastX = e.getX(remaining);
+                lastY = e.getY(remaining);
                 return true;
             }
             case MotionEvent.ACTION_MOVE: {
                 float x = e.getX(), y = e.getY();
-                if (!dragged && Math.hypot(x - downX, y - downY) > touchSlop) dragged = true;
+                if (!dragged && Math.hypot(x - downX, y - downY) > touchSlop) {
+                    dragged = true;
+                    if (pressed != null) {
+                        pressed = null;
+                        invalidate();
+                    }
+                }
                 if (dragged && e.getPointerCount() == 1 && !pinch.isInProgress()) {
                     if (mapGesture) {
                         follow = false;
@@ -608,7 +1022,7 @@ final class CompanionView extends View {
                         centerY = Math.max(0, Math.min(255, centerY - (y - lastY) / tileSize()));
                         invalidate();
                     } else if (listGesture) {
-                        scroll = Math.max(0, Math.min(maxScroll, scroll - y + lastY));
+                        scroll = Math.max(0, scroll - y + lastY);
                         invalidate();
                     }
                 }
@@ -618,6 +1032,8 @@ final class CompanionView extends View {
             }
             case MotionEvent.ACTION_CANCEL:
                 mapGesture = listGesture = false;
+                pressed = null;
+                invalidate();
                 return true;
             default:
                 return true;

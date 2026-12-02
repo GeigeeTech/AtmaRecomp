@@ -339,3 +339,105 @@ The commit therefore does not compile (6 errors):
 - `ModsPrep.Progress` has no `transfer(String, long, long)` or `transferLabel(...)`;
 - `MainActivity:453` and `ModsActivity:331` still call the removed `AtmaDownloads.install(...)`;
 - nothing calls `ModInstall.run` yet.
+
+## 2026-12-01 M4: one progress bar for mods; the companion in FF7/FF9Recomp's layout
+
+**Progress bar (commit `a3d7971`).** `ModInstall.run` drives the whole install as one timeline:
+- the processes are Downloading mods, Extracting mods and Finishing touches. A process with
+  nothing to do is left out of the count;
+- archives count by size, and extraction reports bytes;
+- `InstallProgressView` shows `Process n of m: name | bar % | Mod n / total` in both the setup
+  flow and Manage mods.
+
+Tested on the Thor by moving two archives aside, which forced a fresh download and extraction.
+
+**More of the SNES RAM, live** (probed with `FF6_MEMFIND` on File 1, Narshe Mines):
+- `$021B-$021D`: play time (h, m, s), ticking. `$1863` is only a save's copy.
+- **Battle RAM sits at the SNES addresses too**, and is filled with 0xFF outside battle.
+  - `$3A76`: party members fighting (255 in the field).
+  - Entities 0-3 are the party by battle slot; 4-9 are the monsters.
+  - Per entity: `$33A8` monster ID, `$3BF4` HP, `$3C08` MP, `$3C1C` max HP, `$3C30` max MP.
+  - Three Wererats (ID 19) at 24 HP.
+- `$1F6E`: the random-encounter counter. Steps add to it; a battle resets it to 0.
+- Collections: espers `$1A69`, Bushido `$1CF7`, Blitzes `$1D28`, Lores `$1D29` (3 at the
+  start), Rages `$1D2C`, Dances `$1D4C`.
+- Key items: bits at `$1EBA`, read in the game's name order (19 names). Not yet checked
+  against a save that has any.
+
+**Names and portraits from the player's FF6.exe and main.obb.** These are English records of the
+13-language tables.
+- Monsters: file 0xCC29F3, by ID.
+- Key items: file 0xD38E7A. Each entry has a `00 C8 AE` marker in front.
+- Portraits: `Graphic/Ui/Face_M/F_<graphic>000_M.png`, where the graphic is byte 1 of the
+  character record (Wedge and Biggs: 0x0E, the soldier). The panel takes a selected mod's copy
+  first (profile overlays), then main.obb's.
+
+**The frame limiter.** `0x0045FEF0` waits out `table[mode]` from the doubles at 0x0121ECF0
+(1/120, 1/60, 1/30, 1/20, 1/15, 1/5).
+- `0x0045FEB0(mode, flag)` sets the mode: 1 is normal, and some scenes use 2-4.
+- Atma's FPS60CHOCOBOAIRSHIP.dif turns entry 2 (1/30) into 1/60.
+- The panel's Speed divides the whole table (2x/3x) and swaps without vsync while above 1x
+  (`ff6_sdl_vsync`).
+
+**Companion rework** (`CompanionView`, `CompanionArt`, snapshot v3). The layout follows FF7Recomp
+and FF9Recomp (GPL-3.0, like this project); the code is our own.
+- Header: place, Time, Gil and the journal book.
+- Tabs: Auto, Party, Map, Items, Key items, Extras, and « (hide the party).
+- Left column: four party cards, each with a portrait, HP and MP. In battle they show the
+  fight's numbers.
+- Deck: Menu, Save, Load, Speed, Battles.
+- Auto shows the enemies (name, HP) in battle, the map on the world map (map 0/1, not yet
+  seen), and items in fields.
+- Extras: High speed, No battles (holds `$1F6E` at 0 in the field), and the collection counts.
+- Menu presses Y as the player's controller, or through the touch controller when there is
+  none.
+- Save and Load are not wired yet. The game's own save writes the container from a worker
+  thread: `FF6_LOG_SAVE=1` logs the guest stack at each cloud write and read, and showed only
+  the thread start (0x00B40C7C, 0x00B3CEC9).
+- The game's main menu has Items, Abilities, Equip, Status, Quicksave (saves and quits to
+  the title) and Save.
+
+## 2026-12-01 (evening) M4: FF6-style launcher, save states, previews
+
+**Save container** (game folder `userdata/data`, the same file in `userdata/cloud/data`; 147,280 bytes):
+- **Layout:** a 0x70-byte header, then six slots of 0x5210 bytes from 0x70: Files 1-5, then slot 5,
+  the title's Continue. Each slot's save time (u64, Unix seconds) is at 0x23F10 + 8i.
+- **Slot contents:** a checksum at +0 (`0x00439FD0` over 0x5200 bytes from +0x10), then SNES RAM
+  from `$1600` at +0x10. The SNES checksum of `$1600-$1FFD` sits at `$1FFE`.
+- **Names:** at +0x1214 in File 1 but +0x2414 in Continue, not yet explained. So File slots are
+  loaded where they are and never copied into Continue.
+- **FF6.exe:** `0x004EDF00` checks a slot, `0x004EE040` clears one, `0x004E68D0` loads one (slot
+  in `[0x14599C1]`). `0x004E7A40` (cdecl, slot) saves the live state into the in-memory container,
+  and `0x004EF4B0` -> `0x004EF6F0` commit it (checksums, times) and hand the whole container to
+  `0x004E2E30`.
+- **The panel's Save** calls `0x004E7A40(5)` between frames ("companion: saved to the Continue
+  slot"), but no file write followed. Whatever `0x004E2E30` queues is not written by then. Next:
+  trace it.
+
+**Auto-load** (`FF6_AUTOLOAD=<c|1-5>:<seconds>`, `src/hle/ff6_sdl2.c`):
+- **Mechanism:** synthesized controller events on the game's own pad. The first A waits for the
+  title logo (`Flb/TitleLogo/Demo_TitleLogo.flb`); the rest wait for the title menu's layout
+  (`Ui/Title/Title.flb`, loaded only after that first press).
+- **Sequence:** Load Game is down, down, A, then right n-1 times for File n, then A until loaded.
+- **"Loaded":** the live play time matches the save's. The title plays the opening with its own
+  party (Terra Lv 3, Wedge, Biggs), so a party alone proves nothing.
+- **Tested:** the launcher's Save States -> File 1 loaded Narshe Mines at 0:13:47 after 6 presses.
+
+**Launcher** (`Ff6Menu`, `MainActivity`):
+- **Layout:** FF6's menu windows. Commands on the left with the glove cursor: Play (gold, grey
+  until setup), Mods Options, Downloaded Mods, Save States, Settings, Game Files.
+- **Right panel:** the newest save's party, with portraits from mods or main.obb.
+- **Setup:** the catalog step is gone. Atma Weapon 2026's `URLs.ini` ships in
+  `assets/atma/URLs.ini`, and an imported one still wins.
+- **Game Files:** Repair deletes the downloaded mods, the extracted cache, the profile and the
+  selection; saves are untouched.
+- **Settings:** companion, aspect ratio, touch controls (Always, Never, or without a controller),
+  previews import, and defaults.
+
+**Previews:** all 359 comparison images were measured.
+- 173 are 44x48 sprites. They enlarge sharply.
+- 28 are wide strips: fonts 260x60, text boxes 500x94, battle portraits 470x113. They now stack
+  (original above highlighted), so each gets the full width.
+- Any picture opens full screen on a tap.
+- The preset pictures are 230 dp tall (were 150).
+- The Mods screen uses the launcher's look.

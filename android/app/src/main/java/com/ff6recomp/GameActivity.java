@@ -35,6 +35,10 @@ public final class GameActivity extends SDLActivity {
     static final String EXTRA_MODS_PROFILE = "mods_profile";
     static final String EXTRA_COMPANION = "companion";
     static final String ASPECT_RATIO = "aspect_ratio";
+    /** Pick Continue at the title (a save state was just put there): FF6_AUTOLOAD, src/hle/ff6_sdl2.c. */
+    static final String EXTRA_AUTOLOAD = "autoload";
+    /** The launcher's touch-controls setting: "1" always, "0" never, absent without a controller. */
+    static final String EXTRA_TOUCH_CONTROLS = "touch_controls";
     private static final String FIRST_FRAME = "first frame presented";
 
     enum AspectRatio {
@@ -66,6 +70,108 @@ public final class GameActivity extends SDLActivity {
     private Companion companion;
     private static native void nativeTouchButtons(int buttons);
     private static native byte[] nativeCompanionState();
+    private static native void nativeCompanionSet(int what, int value);
+    /** The touch controller's bit for Y (TouchControls, src/hle/ff6_sdl2.c): FF6's menu button. */
+    private static final int TOUCH_Y = 1 << 7;
+
+    /** What the companion's buttons do. */
+    private final class PanelCommands implements CompanionView.Commands {
+        /** FF6 opens its menu with Y: pressed as the player's own controller when there is one,
+         *  otherwise through the touch controller. */
+        @Override public void menu() {
+            int pad = gamepadId();
+            if (pad >= 0) {
+                long now = android.os.SystemClock.uptimeMillis();
+                dispatchKeyEvent(new android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_DOWN,
+                        android.view.KeyEvent.KEYCODE_BUTTON_Y, 0, 0, pad, 0, 0, android.view.InputDevice.SOURCE_GAMEPAD));
+                ui.postDelayed(() -> dispatchKeyEvent(new android.view.KeyEvent(now, android.os.SystemClock.uptimeMillis(),
+                        android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_BUTTON_Y, 0, 0, pad, 0, 0,
+                        android.view.InputDevice.SOURCE_GAMEPAD)), 120);
+            } else {
+                nativeTouchButtons(TOUCH_Y);
+                ui.postDelayed(() -> { if (controls != null) controls.releaseAll(); }, 120);
+            }
+        }
+
+        /** The game saves itself into its Continue slot (src/host/ff6_companion.c); once its file is
+         *  written, that slot is kept as a save state (SaveStates). */
+        @Override public void save(java.util.function.Consumer<String> note) {
+            String game = getIntent().getStringExtra(EXTRA_GAME_DIR);
+            if (saving || game == null) return;
+            saving = true;
+            int[] before = saveCounts();
+            long written = SaveStates.modified(game);
+            nativeCompanionSet(3, 0);
+            note.accept("Saving…");
+            new Thread(() -> {
+                String result = "The game did not save. Try again.";
+                for (int i = 0; i < 100; i++) {
+                    android.os.SystemClock.sleep(100);
+                    int[] now = saveCounts();
+                    if (now[1] > before[1]) {
+                        result = "Can't save during a battle";
+                        break;
+                    }
+                    if (now[0] > before[0] && SaveStates.modified(game) > written) {
+                        android.os.SystemClock.sleep(300);           // the write finishes
+                        try {
+                            SaveStates.Save s = SaveStates.keepContinue(GameActivity.this, game);
+                            result = "Saved  ·  " + s.time();
+                        } catch (java.io.IOException e) {
+                            result = "Saved in the game, but not kept: " + e.getMessage();
+                        }
+                        break;
+                    }
+                }
+                String message = result;
+                ui.post(() -> {
+                    saving = false;
+                    note.accept(message);
+                });
+            }, "FF6 save state").start();
+        }
+
+        /** The newest save state: the launcher puts it in the Continue slot and starts the game again. */
+        @Override public void load(java.util.function.Consumer<String> note) {
+            java.util.List<SaveStates.Save> kept = SaveStates.kept(GameActivity.this);
+            if (kept.isEmpty()) {
+                note.accept("No save states yet: Save keeps one");
+                return;
+            }
+            note.accept("Loading the save from " + kept.get(0).time() + "…");
+            ui.postDelayed(() -> {
+                startActivity(new android.content.Intent(GameActivity.this, MainActivity.class)
+                        .putExtra(MainActivity.EXTRA_LOAD_STATE, kept.get(0).file.getAbsolutePath())
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP));
+                finish();
+            }, 600);
+        }
+
+        @Override public void set(int what, int value) {
+            nativeCompanionSet(what, value);
+        }
+    }
+
+    private boolean saving;
+
+    /** The game's saves and refused saves this run, from the companion snapshot. */
+    private static int[] saveCounts() {
+        try {
+            byte[] b = nativeCompanionState();
+            org.json.JSONObject o = new org.json.JSONObject(new String(b, java.nio.charset.StandardCharsets.UTF_8));
+            return new int[] {o.optInt("saved"), o.optInt("refused")};
+        } catch (Exception e) {
+            return new int[] {0, 0};
+        }
+    }
+
+    private static int gamepadId() {
+        for (int id : android.view.InputDevice.getDeviceIds()) {
+            android.view.InputDevice d = android.view.InputDevice.getDevice(id);
+            if (d != null && !d.isVirtual() && d.supportsSource(android.view.InputDevice.SOURCE_GAMEPAD)) return id;
+        }
+        return -1;
+    }
 
     static File logFile(android.app.Activity a) {
         File dir = new File(a.getExternalFilesDir(null), "logs");
@@ -111,6 +217,14 @@ public final class GameActivity extends SDLActivity {
     @Override
     protected void onCreate(Bundle state) {
         loadDevEnv();
+        String autoload = getIntent().getStringExtra(EXTRA_AUTOLOAD);
+        if (autoload != null) {
+            try {
+                android.system.Os.setenv("FF6_AUTOLOAD", autoload, true);
+            } catch (android.system.ErrnoException ignored) {
+                // the title waits for the player instead
+            }
+        }
         logFile = logFile(this);
         logFile.delete();                               // the poll must not show the last run's log
         super.onCreate(state);
@@ -123,14 +237,15 @@ public final class GameActivity extends SDLActivity {
         // a game: the screen stays on while it runs (otherwise Android's timeout pauses it)
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
+        String touch = android.system.Os.getenv("FF6_TOUCH_CONTROLS");
         controls = new TouchControls(this, GameActivity::nativeTouchButtons,
-                android.system.Os.getenv("FF6_TOUCH_CONTROLS"));
+                touch != null ? touch : getIntent().getStringExtra(EXTRA_TOUCH_CONTROLS));
         mLayout.addView(controls, new ViewGroup.LayoutParams(-1, -1));
 
         // the second screen (AYN Thor): on unless the launcher's setting or FF6_COMPANION=0 says not
         String c = android.system.Os.getenv("FF6_COMPANION");
         if (c != null ? !"0".equals(c) : getIntent().getBooleanExtra(EXTRA_COMPANION, true)) {
-            companion = new Companion(this, GameActivity::nativeCompanionState);
+            companion = new Companion(this, GameActivity::nativeCompanionState, new PanelCommands());
         }
 
         logView = new TextView(this);

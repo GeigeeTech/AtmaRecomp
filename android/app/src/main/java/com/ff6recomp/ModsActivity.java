@@ -32,11 +32,13 @@ public final class ModsActivity extends Activity {
     static final String EXTRA_GAME = "mods_game_dir";
     static final String EXTRA_PLAY = "mods_continue_to_play";
     static final String EXTRA_SETUP = "mods_first_run";
+    /** Downloaded Mods: the same screen, showing only what is on the device. */
+    static final String EXTRA_DOWNLOADED = "mods_downloaded_only";
     private static final String PRESETS = "Presets", MUSIC = "Music", OTHER = "Other mods";
     private static final int REQ_CATALOG = 1, REQ_MOD = 2;
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
-    private final Map<String, Button> tabs = new LinkedHashMap<>();
+    private final Map<String, Ff6Menu.Row> tabs = new LinkedHashMap<>();
     private final Set<String> selection = new LinkedHashSet<>();
     private final Set<String> installed = new LinkedHashSet<>();
     private AtmaOrder order;
@@ -49,7 +51,7 @@ public final class ModsActivity extends Activity {
     private Button catalogButton, importButton, installButton, cancelButton, playButton;
     private TextView status, details;
     private String page;
-    private boolean busy, setup;
+    private boolean busy, setup, downloadedOnly;
     private volatile boolean canceled;
 
     @Override
@@ -60,18 +62,23 @@ public final class ModsActivity extends Activity {
         previews = new AtmaPreviews(this);
         selection.addAll(ModsPrep.loadSelection(this));
         setup = getIntent().getBooleanExtra(EXTRA_SETUP, false);
-        String first = setup ? order.options.values().stream().findFirst()
-                .map(option -> option.section).orElse(MUSIC) : PRESETS;
+        downloadedOnly = getIntent().getBooleanExtra(EXTRA_DOWNLOADED, false);
+        for (String file : ModsPrep.available(this)) installed.add(AtmaCatalog.key(file));
+        String first = setup || downloadedOnly ? order.options.values().stream()
+                .filter(option -> !downloadedOnly || hasInstalled(option.key, option.choices.keySet()))
+                .findFirst().map(option -> option.section).orElse(downloadedOnly ? OTHER : MUSIC) : PRESETS;
         page = state == null ? first : state.getString("section", first);
 
         LinearLayout root = column();
-        root.setBackgroundColor(MainActivity.BG);
-        root.setPadding(dp(16), dp(10), dp(16), dp(8));
+        root.setBackgroundColor(Ff6Menu.BACKDROP);
+        root.setPadding(dp(14), dp(10), dp(14), dp(8));
         LinearLayout header = new LinearLayout(this);
+        header.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        header.setPadding(0, dp(4), 0, dp(6));
         header.addView(button("Back", v -> onBackPressed()));
-        TextView title = text(setup ? "Customize mods" : "Atma Weapon", 22, MainActivity.ACCENT);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setPadding(dp(12), dp(8), 0, 0);
+        TextView title = Ff6Menu.text(this, setup ? "Customize mods" : downloadedOnly ? "Downloaded Mods" : "Mods Options",
+                24, Ff6Menu.GOLD, true);
+        title.setPadding(dp(14), dp(8), 0, 0);
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         catalogButton = button("Catalog", v -> catalogMenu());
         importButton = button("Add mod file", v -> pick(REQ_MOD));
@@ -80,18 +87,23 @@ public final class ModsActivity extends Activity {
         root.addView(header);
 
         LinearLayout body = new LinearLayout(this);
+        body.setPadding(0, dp(8), 0, dp(4));
         navigation = column();
-        navigation.setPadding(0, 0, dp(8), 0);
-        body.addView(scroller(navigation), new LinearLayout.LayoutParams(dp(174), -1));
+        navigation.setPadding(dp(4), dp(10), dp(8), dp(10));
+        ScrollView side = scroller(navigation);
+        side.setBackground(Ff6Menu.window(this));
+        body.addView(side, new LinearLayout.LayoutParams(dp(250), -1));
         contents = column();
-        contents.setPadding(dp(16), dp(4), dp(12), dp(8));
+        contents.setPadding(dp(18), dp(12), dp(16), dp(12));
         scroll = scroller(contents);
-        scroll.setBackgroundColor(MainActivity.CARD);
-        body.addView(scroll, new LinearLayout.LayoutParams(0, -1, 1));
+        scroll.setBackground(Ff6Menu.window(this));
+        LinearLayout.LayoutParams panel = new LinearLayout.LayoutParams(0, -1, 1);
+        panel.leftMargin = dp(12);
+        body.addView(scroll, panel);
         root.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        status = text("", 13, MainActivity.TEXT);
-        details = text("", 13, MainActivity.DIM);
+        status = text("", 15, Ff6Menu.TEXT);
+        details = text("", 14, Ff6Menu.LABEL);
         details.setMaxLines(3);
         progress = new InstallProgressView(this);
         root.addView(details);
@@ -116,12 +128,13 @@ public final class ModsActivity extends Activity {
         root.addView(footer);
         setContentView(root);
 
-        if (!setup) addTab(PRESETS);
+        if (!setup && !downloadedOnly) addTab(PRESETS);
+        boolean music = !downloadedOnly || hasInstalledMusic();
         for (AtmaOrder.Option option : order.options.values()) {
-            if (option.section.equals("Fonts and interface")) addTab(MUSIC);
-            addTab(option.section);
+            if (option.section.equals("Fonts and interface") && music) addTab(MUSIC);
+            if (!downloadedOnly || hasInstalled(option.key, option.choices.keySet())) addTab(option.section);
         }
-        addTab(MUSIC);
+        if (music) addTab(MUSIC);
         addTab(OTHER);
         loadCatalog();
         show(page, true);
@@ -129,7 +142,8 @@ public final class ModsActivity extends Activity {
 
     private void addTab(String label) {
         if (tabs.containsKey(label)) return;
-        Button tab = button(label, v -> show(label, true));
+        Ff6Menu.Row tab = new Ff6Menu.Row(this, label, 17, Ff6Menu.TEXT);
+        tab.setOnClickListener(v -> show(label, true));
         tabs.put(label, tab);
         navigation.addView(tab, new LinearLayout.LayoutParams(-1, -2));
     }
@@ -139,11 +153,13 @@ public final class ModsActivity extends Activity {
         Set<String> local = ModsPrep.available(this);
         installed.clear();
         for (String file : local) installed.add(AtmaCatalog.key(file));
-        for (Map.Entry<String, Button> entry : tabs.entrySet())
-            entry.getValue().setTextColor(page.equals(entry.getKey()) ? MainActivity.ACCENT : MainActivity.TEXT);
+        for (Map.Entry<String, Ff6Menu.Row> entry : tabs.entrySet()) {
+            boolean here = page.equals(entry.getKey());
+            entry.getValue().setChosen(here);
+            entry.getValue().label.setTextColor(here ? Ff6Menu.GOLD : Ff6Menu.TEXT);
+        }
         contents.removeAllViews();
-        TextView name = text(page, 19, MainActivity.TEXT);
-        name.setTypeface(Typeface.DEFAULT_BOLD);
+        TextView name = Ff6Menu.text(this, page, 22, Ff6Menu.GOLD, true);
         contents.addView(name);
         if (page.equals(PRESETS)) {
             if (catalog.entries().isEmpty()) {
@@ -164,9 +180,10 @@ public final class ModsActivity extends Activity {
             }
         } else if (page.equals(OTHER)) {
             Map<String, String> other = new LinkedHashMap<>();
-            for (AtmaCatalog.Entry entry : catalog.entries()) addOther(other, entry.file);
+            if (!downloadedOnly) for (AtmaCatalog.Entry entry : catalog.entries()) addOther(other, entry.file);
             for (String file : local) addOther(other, file);
-            if (other.isEmpty()) contents.addView(text("Add a .7z, .zip, .ips or .dif file to use a local mod.", 14, MainActivity.DIM));
+            if (other.isEmpty()) contents.addView(text(downloadedOnly ? "No other mods downloaded."
+                    : "Add a .7z, .zip, .ips or .dif file to use a local mod.", 14, MainActivity.DIM));
             for (String file : other.values()) {
                 String key = AtmaCatalog.key(file);
                 boolean selected = selection.stream().anyMatch(f -> AtmaCatalog.key(f).equals(key));
@@ -192,7 +209,39 @@ public final class ModsActivity extends Activity {
             other.putIfAbsent(AtmaCatalog.key(file), file);
     }
 
+    /** Some choice of this option, other than the original, is entirely on the device. */
+    private boolean hasInstalled(String key, java.util.Collection<String> values) {
+        for (String value : values) {
+            List<String> files = order.files(key, value);
+            if (files.isEmpty()) continue;
+            boolean all = true;
+            for (String file : files) all &= installed.contains(AtmaCatalog.key(file));
+            if (all) return true;
+        }
+        return false;
+    }
+
+    private boolean hasInstalledMusic() {
+        for (String song : presets.songs.keySet())
+            for (String file : order.files("bgm_" + song, null))
+                if (installed.contains(AtmaCatalog.key(file))) return true;
+        return false;
+    }
+
     private void addOption(String title, String key, Map<String, String> choices) {
+        if (downloadedOnly) {                      // the original, and what is on the device
+            Map<String, String> kept = new LinkedHashMap<>();
+            boolean any = false;
+            for (Map.Entry<String, String> c : choices.entrySet()) {
+                List<String> files = order.files(key, c.getKey());
+                boolean all = true;
+                for (String file : files) all &= installed.contains(AtmaCatalog.key(file));
+                if (all) kept.put(c.getKey(), c.getValue());
+                any |= all && !files.isEmpty();
+            }
+            if (!any) return;
+            choices = kept;
+        }
         List<String> values = new ArrayList<>(choices.keySet());
         List<String> names = new ArrayList<>(choices.values());
         String[] labels = new String[values.size()];
@@ -422,17 +471,22 @@ public final class ModsActivity extends Activity {
         super.onDestroy();
     }
 
+    /** A choice in the menu's look: the name in white, what is chosen or needed in cyan below. */
     private View choiceRow(String name, String subtitle, View.OnClickListener action) {
-        TextView row = text(name + "\n" + subtitle, 15, MainActivity.TEXT);
-        row.setMinHeight(dp(48));
-        row.setPadding(dp(8), dp(6), dp(8), dp(6));
-        android.util.TypedValue background = new android.util.TypedValue();
-        getTheme().resolveAttribute(android.R.attr.selectableItemBackground, background, true);
-        row.setBackgroundResource(background.resourceId);
+        Ff6Menu.Row row = new Ff6Menu.Row(this, "", 18, Ff6Menu.TEXT);
+        android.text.SpannableStringBuilder s = new android.text.SpannableStringBuilder(name);
+        if (subtitle != null && !subtitle.isEmpty()) {
+            int start = s.length() + 1;
+            s.append('\n').append(subtitle);
+            s.setSpan(new android.text.style.ForegroundColorSpan(Ff6Menu.LABEL), start, s.length(), 0);
+            s.setSpan(new android.text.style.RelativeSizeSpan(0.8f), start, s.length(), 0);
+            s.setSpan(new android.text.style.StyleSpan(Typeface.NORMAL), start, s.length(), 0);
+        }
+        row.label.setText(s);
+        row.setMinimumHeight(dp(56));
         row.setOnClickListener(v -> {
             if (!busy) action.onClick(v);
         });
-        row.setFocusable(true);
         return row;
     }
 
@@ -450,19 +504,17 @@ public final class ModsActivity extends Activity {
     }
 
     private Button button(String label, View.OnClickListener action) {
-        Button b = new Button(this);
-        b.setText(label);
-        b.setAllCaps(false);
-        b.setOnClickListener(action);
+        Button b = Ff6Menu.button(this, label, action);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.leftMargin = dp(8);
+        b.setLayoutParams(lp);
         return b;
     }
 
     private TextView text(String label, int sp, int color) {
-        TextView v = new TextView(this);
-        v.setText(label);
-        v.setTextColor(color);
-        v.setTextSize(sp);
-        return v;
+        int c = color == MainActivity.DIM ? Ff6Menu.LABEL : color == MainActivity.ACCENT ? Ff6Menu.GOLD
+                : color == MainActivity.TEXT ? Ff6Menu.TEXT : color;
+        return Ff6Menu.text(this, label, sp, c, false);
     }
 
     private int dp(int n) {

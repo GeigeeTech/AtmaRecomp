@@ -276,10 +276,17 @@ int ff6_mods_patch_exe(uint32_t base) {
 #define OBB_LOOKUP_SITE 0x0043F9D3u
 #define OBB_LOOKUP_FUNC 0x00440120u
 
+/* The title screen's progress, for FF6_AUTOLOAD: bit 0 its logo is up (it waits for a button),
+ * bit 1 its menu's layout has been opened (after that first button). */
+static volatile int g_title_menu;
+int ff6_title_menu_seen(void) { return g_title_menu; }
+
 static void obb_lookup_hook(void) {
     static int log_all = -1;
     if (log_all < 0) { const char *e = getenv("FF6_LOG_OBB"); log_all = e && !strcmp(e, "1"); }
     const char *name = (const char *)(uintptr_t)A32(0);
+    if (strstr(name, "TitleLogo/Demo_TitleLogo.flb")) g_title_menu |= 1;
+    if (strstr(name, "Ui/Title/Title.flb")) g_title_menu |= 2;
     char rel[700], host[1200];
     snprintf(rel, sizeof rel, "obb/%s", name);
     const char *mod = ff6_mods_lookup(rel);
@@ -299,6 +306,6 @@ static void obb_lookup_hook(void) {
 }
 
 void ff6_mods_install_hooks(void) {
-    if (!g_enabled && !getenv("FF6_LOG_OBB")) return;
+    if (!g_enabled && !getenv("FF6_LOG_OBB") && !getenv("FF6_AUTOLOAD")) return;
     ff6_callsite_install(OBB_LOOKUP_SITE, obb_lookup_hook);
 }

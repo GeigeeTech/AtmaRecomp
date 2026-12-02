@@ -30,15 +30,17 @@ import android.view.WindowManager;
 final class Companion implements DisplayManager.DisplayListener {
     private final Activity activity;
     private final CompanionView.SnapshotSource snapshots;
+    private final CompanionView.Commands commands;
     private final DisplayManager displays;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final CompanionView.Session session = new CompanionView.Session();
     private Panel panel;
     private boolean started;
 
-    Companion(Activity activity, CompanionView.SnapshotSource snapshots) {
+    Companion(Activity activity, CompanionView.SnapshotSource snapshots, CompanionView.Commands commands) {
         this.activity = activity;
         this.snapshots = snapshots;
+        this.commands = commands;
         this.displays = (DisplayManager) activity.getSystemService(Context.DISPLAY_SERVICE);
     }
 
@@ -78,7 +80,8 @@ final class Companion implements DisplayManager.DisplayListener {
         if (panel != null && (d == null || panel.getDisplay().getDisplayId() != d.getDisplayId())) dismiss();
         if (d != null && panel == null) {
             try {
-                session.load(activity.getIntent().getStringExtra(GameActivity.EXTRA_GAME_DIR));
+                session.load(activity.getIntent().getStringExtra(GameActivity.EXTRA_GAME_DIR),
+                        activity.getIntent().getStringExtra(GameActivity.EXTRA_MODS_PROFILE));
                 Panel p = new Panel(activity, d);
                 p.show();
                 panel = p;
@@ -104,7 +107,7 @@ final class Companion implements DisplayManager.DisplayListener {
 
         Panel(Context outer, Display display) {
             super(outer, display);
-            view = new CompanionView(getContext(), snapshots, session);
+            view = new CompanionView(getContext(), snapshots, session, commands);
         }
 
         @Override

@@ -296,9 +296,17 @@ static void s_GL_DeleteContext(void) {
     h_del(H_CONTEXT, A32(0));
     RET(0, 0);
 }
-static void s_GL_SetSwapInterval(void) { RET((uint32_t)SDL_GL_SetSwapInterval((int)A32(0)), 0); }
+static int g_swap_interval = 1, g_vsync_off;          /* the game's request; the panel's speed-up */
+static void s_GL_SetSwapInterval(void) {
+    g_swap_interval = (int)A32(0);
+    RET((uint32_t)(g_vsync_off ? 0 : SDL_GL_SetSwapInterval(g_swap_interval)), 0);
+}
+void ff6_sdl_vsync(int on) {
+    g_vsync_off = !on;
+    SDL_GL_SetSwapInterval(on ? g_swap_interval : 0);
+}
+static uint32_t frames;                 /* presented so far */
 static void s_GL_SwapWindow(void) {
-    static uint32_t frames;
     SDL_Window *w = h_get(H_WINDOW, A32(0));
     ff6_gl_pre_swap();
     int d = mach_release_all();
@@ -326,9 +334,83 @@ static int keep_event(SDL_Event *e) {
     }
     return e->type < SDL_USEREVENT;
 }
+/* FF6_AUTOLOAD (the launcher's Save States): which save to load at the title, and its play time,
+ * "<which>:<seconds>", pressed on the game's own controller once the title is up
+ * (ff6_title_menu_seen):
+ *   "c"    Continue (the menu's first item; a kept state was put in its slot), then A until
+ *          the save is loaded (its question);
+ *   "1"-"5" Load Game (two down), File n (n-1 right), then A until the save is loaded.
+ * Loaded: the live play time is the save's (the title's opening scene has a party of its own,
+ * so a party alone proves nothing). The title shows the menu at the first A. Gives up after 30
+ * presses. */
+static SDL_JoystickID g_pad = -1;       /* the first controller the game opened */
+static int autoload_event(SDL_Event *e) {
+    static int on = -1, down, presses, step, file;
+    static long expect = -1;
+    static Uint32 next;
+    static uint8_t script[16];
+    static int length;
+    if (on < 0) {
+        const char *v = getenv("FF6_AUTOLOAD");
+        on = v && (*v == 'c' || (*v >= '1' && *v <= '5')) && (!v[1] || v[1] == ':');
+        if (on && v[1] == ':') expect = strtol(v + 2, NULL, 10);
+        if (on) {
+            file = *v == 'c' ? 0 : *v - '0';
+            script[length++] = SDL_CONTROLLER_BUTTON_A;                 /* the title menu */
+            if (file) {
+                script[length++] = SDL_CONTROLLER_BUTTON_DPAD_DOWN;
+                script[length++] = SDL_CONTROLLER_BUTTON_DPAD_DOWN;
+                script[length++] = SDL_CONTROLLER_BUTTON_A;             /* Load Game */
+                for (int i = 1; i < file; i++) script[length++] = SDL_CONTROLLER_BUTTON_DPAD_RIGHT;
+            }
+            ff6_log("autoload: will load %s%.0d at the title", file ? "File " : "Continue", file);
+        }
+    }
+    /* the first press waits for the title's logo, the others for its menu */
+    int title = ff6_title_menu_seen();
+    if (!on || frames == 0 || g_pad < 0 || !(step == 0 ? title : title & 2)) return 0;
+    Uint32 now = SDL_GetTicks();
+    long now_s = (long)ff6_companion_play_seconds();
+    if (!down && step >= length && ff6_companion_party_ready()
+        && (expect < 0 || (now_s >= expect && now_s <= expect + 120))) {
+        on = 0;
+        ff6_log("autoload: the save is loaded (%d presses, play time %ld s)", presses, now_s);
+        return 0;
+    }
+    static int menu_seen;
+    if (!next) next = now + 1500;                                       /* the logo settles */
+    if (step > 0 && !menu_seen) {                                       /* the menu fades in */
+        menu_seen = 1;
+        next = now + 1200;
+    }
+    if ((Sint32)(now - next) < 0) return 0;
+    int button = step < length ? script[step] : SDL_CONTROLLER_BUTTON_A;
+    memset(e, 0, sizeof *e);
+    e->type = down ? SDL_CONTROLLERBUTTONUP : SDL_CONTROLLERBUTTONDOWN;
+    e->cbutton.timestamp = now;
+    e->cbutton.which = g_pad;
+    e->cbutton.button = (Uint8)button;
+    e->cbutton.state = down ? SDL_RELEASED : SDL_PRESSED;
+    if (down) {
+        step++;
+        if (++presses >= 30) {
+            on = 0;
+            ff6_log("autoload: no game after %d presses; stopped", presses);
+        }
+    }
+    next = now + (down ? (button == SDL_CONTROLLER_BUTTON_A ? 1500 : 450) : 120);
+    down = !down;
+    return 1;
+}
+
 static void s_PollEvent(void) {                               /* (SDL_Event *) */
     SDL_Event e;
     touch_update();
+    if (A32(0) && autoload_event(&e)) {
+        memcpy(GPTR(A32(0)), &e, 56);
+        RET(1, 0);
+        return;
+    }
     int d = mach_release_all();
     int got;
     if (!A32(0)) got = SDL_PollEvent(NULL);
@@ -345,6 +427,7 @@ static void s_IsGameController(void) { RET(SDL_IsGameController((int)A32(0)), 0)
 static void s_GameControllerOpen(void) {
     SDL_GameController *c = SDL_GameControllerOpen((int)A32(0));
     if (c) ff6_log("controller %d opened: %s", (int)A32(0), SDL_GameControllerName(c));
+    if (c && g_pad < 0) g_pad = SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(c));
     RET(h_put(H_PAD, c), 0);
 }
 static void s_GameControllerClose(void) {
