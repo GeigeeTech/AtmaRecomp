@@ -400,19 +400,19 @@ and FF9Recomp (GPL-3.0, like this project); the code is our own.
 ## 2026-12-01 (evening) M4: FF6-style launcher, save states, previews
 
 **Save container** (game folder `userdata/data`, the same file in `userdata/cloud/data`; 147,280 bytes):
-- **Layout:** a 0x70-byte header, then six slots of 0x5210 bytes from 0x70: Files 1-5, then slot 5,
-  the title's Continue. Each slot's save time (u64, Unix seconds) is at 0x23F10 + 8i.
-- **Slot contents:** a checksum at +0 (`0x00439FD0` over 0x5200 bytes from +0x10), then SNES RAM
-  from `$1600` at +0x10. The SNES checksum of `$1600-$1FFD` sits at `$1FFE`.
-- **Names:** at +0x1214 in File 1 but +0x2414 in Continue, not yet explained. So File slots are
-  loaded where they are and never copied into Continue.
-- **FF6.exe:** `0x004EDF00` checks a slot, `0x004EE040` clears one, `0x004E68D0` loads one (slot
-  in `[0x14599C1]`). `0x004E7A40` (cdecl, slot) saves the live state into the in-memory container,
-  and `0x004EF4B0` -> `0x004EF6F0` commit it (checksums, times) and hand the whole container to
-  `0x004E2E30`.
-- **The panel's Save** calls `0x004E7A40(5)` between frames ("companion: saved to the Continue
-  slot"), but no file write followed. Whatever `0x004E2E30` queues is not written by then. Next:
-  trace it.
+- Files 1–5 take 0x5210 bytes each from 0x70. Continue takes 0x6410 bytes from 0x19AC0. The slot
+  CRC32 at +0 covers the bytes from +0x10 to the end of that slot. Names start at +0x1214 in a
+  File slot and +0x2414 in Continue. Each slot's timestamp is at 0x23F10 + 8i (u64, Unix seconds).
+- `0x004EF6F0` increments the revision at 0x44 and writes the container CRC32 at 0x60. The CRC
+  covers 0x10 to the end with the four CRC bytes zeroed. Launcher restores do the same after
+  backing up the container and restoring the full Continue slot. Files 1–5 load in place.
+- Companion Save updates the saved play clock and calls `0x004E78A0` between frames. It keeps a
+  snapshot once the matching container revision is readable and its checksums agree. Older kept
+  states with omitted zero padding can be read if their full slot CRC32 matches.
+- Companion Load restores the newest kept state inside the running game. The field loop tests
+  `$59` and goes through its scene initializer, which reads the kept state through Continue.
+  The native read borrows the in-memory Continue slot and restores its previous bytes afterwards.
+  The AYN Thor restored the saved position and play clock in Narshe Mines with the same game PID.
 
 **Auto-load** (`FF6_AUTOLOAD=<c|1-5>:<seconds>`, `src/hle/ff6_sdl2.c`):
 - **Mechanism:** synthesized controller events on the game's own pad. The first A waits for the

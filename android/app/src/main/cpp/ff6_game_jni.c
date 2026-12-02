@@ -36,7 +36,7 @@ JNIEXPORT void JNICALL Java_com_ff6recomp_GameActivity_nativeTouchButtons(
 JNIEXPORT jbyteArray JNICALL Java_com_ff6recomp_GameActivity_nativeCompanionState(
         JNIEnv *env, jclass clazz) {
     (void)clazz;
-    static char buf[16384];                          /* the UI thread is the only caller */
+    char buf[16384];                                /* the save worker also polls this snapshot */
     int n = ff6_companion_state(buf, sizeof buf);
     if (n < 0) n = 0;
     if (n >= (int)sizeof buf) n = sizeof buf - 1;
@@ -45,12 +45,30 @@ JNIEXPORT jbyteArray JNICALL Java_com_ff6recomp_GameActivity_nativeCompanionStat
     return a;
 }
 
-/* The companion's settings (Speed, No battles), applied by the game thread at its next frame. */
-JNIEXPORT void JNICALL Java_com_ff6recomp_GameActivity_nativeCompanionSet(
+/* The companion's commands (Speed, No battles, Save), applied on the next game frame. */
+JNIEXPORT jint JNICALL Java_com_ff6recomp_GameActivity_nativeCompanionSet(
         JNIEnv *env, jclass clazz, jint what, jint value) {
     (void)env;
     (void)clazz;
-    ff6_companion_set(what, value);
+    return ff6_companion_set(what, value);
+}
+
+JNIEXPORT jint JNICALL Java_com_ff6recomp_GameActivity_nativeCompanionLoad(
+        JNIEnv *env, jclass clazz, jbyteArray slot) {
+    (void)clazz;
+    jsize size = (*env)->GetArrayLength(env, slot);
+    jbyte *data = (*env)->GetByteArrayElements(env, slot, NULL);
+    if (!data) return 0;
+    int request = ff6_companion_load((const unsigned char *)data, size);
+    (*env)->ReleaseByteArrayElements(env, slot, data, JNI_ABORT);
+    return request;
+}
+
+JNIEXPORT jboolean JNICALL Java_com_ff6recomp_GameActivity_nativeCompanionCancelLoad(
+        JNIEnv *env, jclass clazz, jint request) {
+    (void)env;
+    (void)clazz;
+    return ff6_companion_cancel_load(request) ? JNI_TRUE : JNI_FALSE;
 }
 
 static char g_game_dir[1024], g_mods_profile[1024];

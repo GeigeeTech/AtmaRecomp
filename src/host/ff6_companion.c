@@ -39,6 +39,7 @@
 #include "recomp_types.h"
 #include "ff6_boot.h"
 #include "ff6_hle.h"
+#include "ff6_mods.h"
 
 #define SNES(a)  (0x0145ADBCu + ((uint32_t)(a) - 0x1600u))
 #define NAMES    0x01438550u
@@ -53,16 +54,36 @@
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static char g_snap[16384] = "{}";
 
-/* FF6's quicksave (0x004E78A0, cdecl, no arguments): it gathers the whole game state (the GBA
- * memory map the port keeps, 0x2400 bytes) into 0x014937BC, stores it in the save container's
- * Continue slot (0x004EF9E0: slot 5, 0x6410 bytes from 0x19AC0), sets that slot's checksum and
- * time, and writes the container (0x004EF6F0 -> 0x004E2E30, synchronous). The File save
- * (0x004E7A40) only takes slots 0-4. */
+/* FF6's quicksave serializer packs the live state, commits it to Continue and starts the
+ * container write without leaving the field. The save manager at 0x01438B98 holds the live
+ * container pointer, and 0x004EF6F0 increments its revision when committing a save. */
 #define QUICKSAVE 0x004E78A0u
+#define SAVE_CONTAINER_PTR 0x01438B98u
+#define SAVE_REVISION 0x44u
+#define CONTINUE_AT 0x19AC0u
+#define CONTINUE_SIZE 0x6410u
+
+/* The field loop checks $59 before returning to its scene initializer. Mode 9 in $0200
+ * enters the game's Continue path, including the normal map and renderer setup. */
+#define FIELD_RESTART_FLAG SNES(0x0059)
+#define LOAD_MODE SNES(0x0200)
+#define CONTINUE_MODE 9
+#define FIELD_CHECK_RESTART 0x006F60DAu
+#define FIELD_INIT 0x006F64D4u
+#define CONTINUE_READ 0x00827CEEu
+
+static int g_next_load, g_want_load;
+static unsigned char g_pending_slot[CONTINUE_SIZE];  /* protected by g_lock */
+static int g_active_load, g_done_load;
+static unsigned char g_load_slot[CONTINUE_SIZE];     /* game thread only */
+static const char *g_load_error = "";
+static int g_load_read;
 
 /* The panel's settings: requested on the UI thread, applied on the game thread. */
 static atomic_int g_want_speed = 1, g_want_noenc = 0, g_want_save = 0;
-static int g_speed = 1, g_noenc, g_done_save, g_saves, g_refused;
+static int g_speed = 1, g_noenc, g_done_save;
+static uint32_t g_save_revision;
+static const char *g_save_error = "";
 static double g_periods[FRAME_MODES];
 static int g_periods_saved;
 
@@ -125,10 +146,11 @@ static void build(unsigned frame) {
     }
     n += snprintf(s + n, cap - n, "{\"v\":3,\"ready\":%d,\"mode\":\"%s\",\"frame\":%u,\"map\":%u,"
                   "\"x\":%d,\"y\":%d,\"dir\":%d,\"gil\":%u,\"steps\":%u,\"time\":%u,"
-                  "\"speed\":%d,\"noenc\":%d,\"saved\":%d,\"refused\":%d,\"chars\":[",
+                  "\"speed\":%d,\"noenc\":%d,\"saveRequest\":%d,\"saveRevision\":%u,\"saveError\":\"%s\","
+                  "\"loadRequest\":%d,\"loadError\":\"%s\",\"chars\":[",
                   members > 0, battle ? "battle" : map <= 1 ? "world" : "field", frame,
                   MEM16(SNES(0x82)) & 0x3FF, x, y, direction, gil, steps, seconds, g_speed, g_noenc,
-                  g_saves, g_refused);
+                  g_done_save, g_save_revision, g_save_error, g_done_load, g_load_error);
     members = 0;
     for (int i = 0; i < 16 && n < cap - 512; i++) {
         uint32_t r = SNES(0x1600 + 37 * i);
@@ -202,6 +224,75 @@ static void apply_speed(int s) {
     ff6_log("companion: speed %dx", s);
 }
 
+/* Runs before the field loop tests its restart flag, outside its update and draw calls. */
+static void field_check_restart(void) {
+    pthread_mutex_lock(&g_lock);
+    if (g_want_load && !g_active_load && !in_battle() && ff6_companion_party_ready()) {
+        g_active_load = g_want_load;
+        memcpy(g_load_slot, g_pending_slot, CONTINUE_SIZE);
+        g_want_load = 0;
+        MEM8(FIELD_RESTART_FLAG) = 1;
+        ff6_log("companion: field reload requested");
+    }
+    pthread_mutex_unlock(&g_lock);
+    recomp_lookup(0x00439C50u)();
+}
+
+static void field_init(void) {
+    if (g_active_load) {
+        MEM8(LOAD_MODE) = CONTINUE_MODE;
+        g_load_read = 0;
+    }
+    recomp_lookup(0x00827680u)();
+    if (g_active_load) {
+        g_done_load = g_active_load;
+        g_active_load = 0;
+        g_load_error = g_load_read ? "" : "restore failed";
+        ff6_log("companion: field reload %s", g_load_read ? "complete" : "failed");
+    }
+}
+
+/* The game's Continue reader copies its state synchronously. Substitute the kept state for
+ * that read only, so the slot in the game's save container keeps its original contents. */
+static void continue_read(void) {
+    if (!g_active_load) {
+        recomp_lookup(0x004E4510u)();
+        return;
+    }
+    void *slot = GPTR(MEM32(SAVE_CONTAINER_PTR) + CONTINUE_AT);
+    unsigned char original[CONTINUE_SIZE];
+    memcpy(original, slot, CONTINUE_SIZE);
+    memcpy(slot, g_load_slot, CONTINUE_SIZE);
+    recomp_lookup(0x004E4510u)();
+    memcpy(slot, original, CONTINUE_SIZE);
+    g_load_read = g_eax == 0;
+    ff6_log("companion: restored quicksave (guest result 0x%08X)", g_eax);
+}
+
+void ff6_companion_install(void) {
+    ff6_callsite_install(FIELD_CHECK_RESTART, field_check_restart);
+    ff6_callsite_install(FIELD_INIT, field_init);
+    ff6_callsite_install(CONTINUE_READ, continue_read);
+}
+
+int ff6_companion_load(const unsigned char *data, int size) {
+    if (size != CONTINUE_SIZE) return 0;
+    pthread_mutex_lock(&g_lock);
+    memcpy(g_pending_slot, data, CONTINUE_SIZE);
+    int request = ++g_next_load;
+    g_want_load = request;
+    pthread_mutex_unlock(&g_lock);
+    return request;
+}
+
+int ff6_companion_cancel_load(int request) {
+    pthread_mutex_lock(&g_lock);
+    int pending = g_want_load == request;
+    if (pending) g_want_load = 0;
+    pthread_mutex_unlock(&g_lock);
+    return pending;
+}
+
 /* Once per presented frame, on the game thread: the panel's settings, and a new snapshot ten
  * times a second at 60 fps. */
 void ff6_companion_frame(void) {
@@ -217,14 +308,22 @@ void ff6_companion_frame(void) {
     int save = atomic_load(&g_want_save);
     if (save != g_done_save) {                  /* between frames: the state is consistent */
         g_done_save = save;
-        if (!in_battle() && ff6_companion_party_ready()) {
-            hle_call_guest(QUICKSAVE, 0, NULL);
-            g_saves++;
-            ff6_log("companion: quicksaved to the Continue slot (%d this run)", g_saves);
+        g_save_error = "";
+        if (in_battle()) {
+            g_save_error = "battle";
+        } else if (!ff6_companion_party_ready() || !ff6_companion_play_seconds()) {
+            g_save_error = "no game";
         } else {
-            g_refused++;
-            ff6_log("companion: save refused (%s)", in_battle() ? "in battle" : "no game loaded");
+            /* The in-game Quicksave command copies the live play clock into the saved RAM. */
+            memcpy(GPTR(SNES(0x1863)), GPTR(SNES(0x021B)), 3);
+            if (hle_call_guest(QUICKSAVE, 0, NULL) == 0) {
+                g_save_revision = MEM32(MEM32(SAVE_CONTAINER_PTR) + SAVE_REVISION);
+                ff6_log("companion: quicksave submitted (revision %u)", g_save_revision);
+            } else {
+                g_save_error = "write failed";
+            }
         }
+        if (*g_save_error) ff6_log("companion: quicksave refused (%s)", g_save_error);
         build(frame);                           /* the panel learns at once */
     }
     if (++frame % (6 * g_speed)) return;
@@ -232,10 +331,11 @@ void ff6_companion_frame(void) {
 }
 
 /* The panel's settings (JNI, UI thread). */
-void ff6_companion_set(int what, int value) {
+int ff6_companion_set(int what, int value) {
     if (what == FF6_PANEL_SPEED) atomic_store(&g_want_speed, value);
     else if (what == FF6_PANEL_NO_ENCOUNTERS) atomic_store(&g_want_noenc, value != 0);
-    else if (what == FF6_PANEL_SAVE) atomic_fetch_add(&g_want_save, 1);
+    else if (what == FF6_PANEL_SAVE) return atomic_fetch_add(&g_want_save, 1) + 1;
+    return 0;
 }
 
 /* The latest snapshot, for the UI thread (JNI). */
