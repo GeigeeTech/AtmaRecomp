@@ -79,9 +79,10 @@ launches reuse the result. A newly selected executable code patch can trigger a 
    the 2026.2.2 release ZIP to see its preview pictures.
 4. Choose a preset and compare its sprites with the original. Press **Next** to customize or
    **Skip customization** to go straight to the Play page. **Play** prepares the selected mods
-   and builds the game the first time. The build took about eight minutes on the AYN Thor with
-   both displays off. The game opens when you return to the launcher. Canceled builds reuse
-   completed work when you press **Play** again. **Game Files** shows the latest build and game logs.
+   and builds the game the first time. This took about eight minutes on the AYN Thor. You can
+   turn off both displays during the build. The game opens when you return to the launcher.
+   Canceled builds reuse completed work when you press **Play** again. **Game Files** shows
+   the latest build and game logs.
 
 ## Mods
 

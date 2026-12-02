@@ -147,5 +147,5 @@ volume stay with the game (`Companion.java`, `CompanionView.java`).
 - [x] The builder uses the catalog for all three pinned inputs and compiles each generated
       source as it becomes available.
 - [x] APK inspection confirms it carries no precompiled game library or Steam game files.
-- [x] Build from the Steam folder through Play on the AYN Thor with both displays off, reach
-      the title menu, and relaunch with the cached game library.
+- [x] Build from the Steam folder through Play on the AYN Thor, verify that work continues with
+      both displays off, reach the title menu, and relaunch with the cached game library.

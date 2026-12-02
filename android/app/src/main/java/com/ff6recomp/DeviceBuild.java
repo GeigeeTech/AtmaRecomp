@@ -1,6 +1,7 @@
 package com.ff6recomp;
 
 import android.content.Context;
+import android.util.Log;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -16,10 +17,12 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -45,6 +48,7 @@ final class DeviceBuild {
              FileLock lock = coordinator.getChannel().tryLock()) {
             if (lock == null) throw new IOException("A game build is already running.");
             Path kit = installKit(context, work, cancel, progress);
+            removeOtherKits(kit, progress);
             return run(context, kit, nativeDir, game, profile, work, cancel, progress);
         } catch (OverlappingFileLockException error) {
             throw new IOException("A game build is already running.", error);
@@ -81,15 +85,38 @@ final class DeviceBuild {
             }
             Files.move(stage, kit, StandardCopyOption.ATOMIC_MOVE);
         } finally {
-            if (Files.isDirectory(stage)) {
-                try (var paths = Files.walk(stage)) {
-                    for (Path path : paths.sorted(Comparator.reverseOrder()).collect(Collectors.toList())) {
-                        Files.deleteIfExists(path);
-                    }
-                }
-            }
+            if (Files.isDirectory(stage)) deleteTree(stage);
         }
         return kit;
+    }
+
+    /** Each APK update with a new kit unpacks it beside the old ones (about 90 MB each). Only the
+     *  APK's own kit is used again, so the rest (and interrupted unpacks) go. The caller holds the
+     *  launcher lock: no build is using them. Storage only, so a failure does not stop Play. */
+    private static void removeOtherKits(Path kit, Consumer<String> progress) {
+        List<Path> old;
+        try (Stream<Path> entries = Files.list(kit.getParent())) {
+            old = entries.filter(entry -> !entry.equals(kit)).collect(Collectors.toList());
+        } catch (IOException error) {
+            Log.w("FF6Recomp", "Could not list the build kits", error);
+            return;
+        }
+        if (!old.isEmpty()) progress.accept("Removing old build kits…");
+        for (Path entry : old) {
+            try {
+                deleteTree(entry);
+            } catch (IOException error) {
+                Log.w("FF6Recomp", "Could not remove the old build kit " + entry.getFileName(), error);
+            }
+        }
+    }
+
+    private static void deleteTree(Path root) throws IOException {
+        try (Stream<Path> paths = Files.walk(root)) {
+            for (Path path : paths.sorted(Comparator.reverseOrder()).collect(Collectors.toList())) {
+                Files.deleteIfExists(path);
+            }
+        }
     }
 
     private static File run(Context context, Path kit, File nativeDir, File game, File profile,
