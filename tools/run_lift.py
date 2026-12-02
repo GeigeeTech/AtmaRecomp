@@ -184,11 +184,11 @@ def manifest_patches(manifest_paths, img, base, md, fds):
         return patch_sites, variants
     # Original instruction boundaries of every catalogued function.
     starts, ends = set(), set()
-    for fd in fds:
-        for s, e, _succ, _ex in fd["blocks"]:
-            for ins in md.disasm(img[s - base:e - base], s):
-                starts.add(ins.address)
-                ends.add(ins.address + ins.size)
+    blocks = {(start, end) for fd in fds for start, end, _, _ in fd["blocks"]}
+    for start, end in blocks:
+        for address, size, _, _ in md.disasm_lite(img[start - base:end - base], start):
+            starts.add(address)
+            ends.add(address + size)
     sorted_starts = sorted(starts)
     import bisect
 
@@ -341,7 +341,7 @@ def whole(path):
 
 
 def cmd_lift(exe, catalog, outdir, split=400, names_path=None, prefix="", manifests=None,
-             chunk_bytes=0, shard=None, resume=False):
+             chunk_bytes=0, shard=None, resume=False, on_source=None):
     import pefile
     from lift32 import Lifter
     info = analyze_pe(exe)
@@ -445,6 +445,8 @@ def cmd_lift(exe, catalog, outdir, split=400, names_path=None, prefix="", manife
         write(name, f"/* AUTO-GENERATED from {module} by run_lift.py (pcrecomp lift32). DO NOT EDIT, DO NOT COMMIT. */\n"
               + f'#define RECOMP_GENERATED_CODE\n#include "recomp_types.h"\n#include "{prefix}recomp_funcs.h"\n#include <math.h>\n#include <string.h>\n\n'
               + body)
+        if on_source is not None:
+            on_source(os.path.join(outdir, name))
         lines_total += body.count("\n")
         idx += 1
         chunk, chunk_len = [], 0

@@ -58,7 +58,7 @@ and I would rather you know before you install it.
 | M2 Display | ✅ the title screen renders (gl4es on GLES) |
 | M3 Playable | ✅ new game into the Narshe mines with sound, saves and the Thor's controller |
 | M4 Mods | Atma Weapon launcher, downloads and mod loading implemented. Companion features in progress. |
-| M5 Launcher | to do: on-device build from your `FF6.exe` |
+| M5 Launcher | On-device build from the Steam folder |
 | M6 Polish | to do: save states, frame rate, controller mapping, achievements |
 
 [docs/ROADMAP.md](docs/ROADMAP.md) has each milestone's checks; [docs/NOTES.md](docs/NOTES.md)
@@ -66,20 +66,22 @@ is the engineering log.
 
 ## Playing
 
-For now the APK is built on a PC from your own `FF6.exe` (see [Building](#building)), so it
-contains code generated from your copy: **do not share your APK.** Building on the device, as
-FF7Recomp does, is M5.
+The APK contains the launcher and build tools. The first **Play** lifts `FF6.exe`, `msvcp120.dll`,
+and `ftgl.dll` from your selected Steam folder and compiles them on the Android device. Later
+launches reuse the result. A newly selected executable code patch can trigger a rebuild.
 
 1. Install the APK on an arm64 Android device (Android 10 or later).
 2. On the first launch, copy your Steam `Final Fantasy 6` folder to the device and use **Choose
-   game folder**. The launcher checks `FF6.exe`'s SHA-1 (`235bc6bf...`, the current Steam build).
+   game folder**. Use the Steam folder with `FF6.exe`, `main.obb`, `msvcp120.dll`, and `ftgl.dll`.
+   The supported `FF6.exe` has SHA-1 `235bc6bf...`.
    Developer shortcut: `adb push` the folder to `/sdcard/Android/data/com.ff6recomp/files/game`.
-3. Import Atma Weapon's `URL.ini` or `URLs.ini` to enable downloads. Import its 2026.2.2 release
-   ZIP to also see the preview pictures. **Continue without a catalog** keeps local mods and the
-   original game available.
+3. The launcher includes an Atma Weapon catalog. Import a `URLs.ini` to replace it or import
+   the 2026.2.2 release ZIP to see its preview pictures.
 4. Choose a preset and compare its sprites with the original. Press **Next** to customize or
    **Skip customization** to go straight to the Play page. **Play** prepares the selected mods
-   and starts the game. To revisit these pages, use **Run setup again** in the launcher.
+   and builds the game the first time. The build took about eight minutes on the AYN Thor with
+   both displays off. The game opens when you return to the launcher. Canceled builds reuse
+   completed work when you press **Play** again. **Game Files** shows the latest build and game logs.
 
 ## Mods
 
@@ -112,21 +114,22 @@ game while you touch the companion. Turn it off with **Second screen** under **P
 
 ## Building
 
-Windows, with the Android SDK and NDK (28.2), JDK 17 and Python 3:
+Windows, with the Android SDK, NDK 28.2.13676358, CMake 3.31.6, JDK 17, and Python 3.11 or later.
+The build uses no Steam game files on the PC.
+
 ```powershell
-.\tools\setup.ps1                                   # pcrecomp + patches, .venv
-.\.venv\Scripts\python.exe -I tools\ff6_seeds.py <FF6.exe> config\seeds.json
-.\.venv\Scripts\python.exe -I tools\run_lift.py catalog <FF6.exe> config\seeds.json analysis\catalog.json
-.\.venv\Scripts\python.exe -I tools\run_lift.py lift <FF6.exe> analysis\catalog.json gen
-.\.venv\Scripts\python.exe -I tools\compile_check.py
+.\tools\setup.ps1
+python tools\prepare_device_kit.py
 cd android
 .\gradlew.bat assembleDebug
 adb install -r app\build\outputs\apk\debug\app-debug.apk
 ```
-`msvcp120.dll` and `ftgl.dll` from the game folder are lifted the same way as second and third
-modules (`--prefix`; `ftgl.dll` from a copy rebased with `tools/ff6_rebase.py`), and Atma
-Weapon's code patches as variants (`--manifests`). [docs/NOTES.md](docs/NOTES.md) has the
-details. Everything generated (`gen/`, `analysis/`) is gitignored.
+
+The kit takes LLVM, Python, Capstone, and the Android sysroot from the pinned, checksum-verified
+[FF7Recomp v2.0.10 release](https://github.com/bhuiyah/ff7-recomp-android/releases/tag/v2.0.10).
+Run `tools/prepare_device_kit.py` again after changing the runtime or lift tools. For local debugging
+with an existing three-module `gen/`, `assembleDebug -Pff6DesktopLift` embeds that desktop lift.
+The desktop-lift APK contains code generated from your copy of the game and is for private use.
 
 The app icon and the banner above come from `tools/ff6_icon.py`.
 
@@ -134,7 +137,6 @@ The app icon and the banner above come from `tools/ff6_icon.py`.
 
 - Only the current Steam `FF6.exe` (SHA-1 above) is supported.
 - Tested on the AYN Thor only.
-- Mods must be copied to the device by hand until downloads arrive (M5).
 - The companion map shows your explored route. Floor plans and a dedicated battle view are pending.
 - Achievements are not available.
 

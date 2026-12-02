@@ -7,8 +7,8 @@ mod launcher. Route: FF7Recomp's (pcrecomp `lift32` + win32hle, flat guest memor
 Pinned input: `FF6.exe` SHA-1 `235bc6bfaa4950c3fb2e8c1ab70509fd6258e359` (built 2015-12-21, VS2013).
 
 ## Rules
-- Nothing derived from the game goes in the repo or the APK: the player's device lifts and builds
-  its own `FF6.exe`. Only `config/catalog.json.gz` (function addresses) is committed.
+- The player's device lifts and builds its own Steam binaries. Only the function and block
+  addresses in `config/catalog.json.gz` are committed.
 - Fix the toolkit (a pcrecomp patch in `patches/pcrecomp/`), never the generated code.
 - Every behaviour change gets an on/off environment switch; nothing falls back silently. An
   unimplemented import or instruction stops with its name.
@@ -136,3 +136,16 @@ volume stay with the game (`Companion.java`, `CompanionView.java`).
 - [x] Party member details with stats, equipment, and Esper. Item lists inventory quantities.
 - [x] Launcher setting "Second screen"; `FF6_COMPANION=0` turns it off.
 - [ ] Full map floor plans, play time, battle details, and dimming during cutscenes.
+
+## M5: build on Android
+
+- [x] The APK verifies a selected Steam folder and bundles a build kit with LLVM, Python,
+      pcrecomp, and the FF6 host archives.
+- [x] The launcher lifts `FF6.exe`, `msvcp120.dll`, and `ftgl.dll` from that folder and prepares
+      lifted variants for installed executable code patches. The phone links and caches the
+      ARM64 game library in its private storage.
+- [x] The builder uses the catalog for all three pinned inputs and compiles each generated
+      source as it becomes available.
+- [x] APK inspection confirms it carries no precompiled game library or Steam game files.
+- [x] Build from the Steam folder through Play on the AYN Thor with both displays off, reach
+      the title menu, and relaunch with the cached game library.

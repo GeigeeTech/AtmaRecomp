@@ -18,7 +18,7 @@ final class GameFiles {
     static final String FF6_EXE_SHA1 = "235bc6bfaa4950c3fb2e8c1ab70509fd6258e359";
 
     static final class Result {
-        boolean exeFound, obbFound, looseObbDir, exeMatches;
+        boolean exeFound, obbFound, looseObbDir, exeMatches, msvcpFound, ftglFound;
         long obbSize;
         String exeSha1 = "";
         String error;
@@ -30,12 +30,14 @@ final class GameFiles {
             else if (exeMatches) s.append("FF6.exe: verified (2015 Steam release)\n");
             else s.append("FF6.exe: unsupported version (SHA-1 ").append(exeSha1).append(")\n");
             s.append(obbFound ? String.format("main.obb: found (%,d MB)\n", obbSize >> 20) : "main.obb: not found\n");
+            if (!msvcpFound) s.append("msvcp120.dll: not found\n");
+            if (!ftglFound) s.append("ftgl.dll: not found\n");
             s.append(looseObbDir ? "obb/ folder: found" : "obb/ folder: not found");
             return s.toString();
         }
 
         boolean ok() {
-            return error == null && exeFound && exeMatches && obbFound;
+            return error == null && exeFound && exeMatches && obbFound && msvcpFound && ftglFound;
         }
     }
 
@@ -54,6 +56,8 @@ final class GameFiles {
                 boolean dir = DocumentsContract.Document.MIME_TYPE_DIR.equals(c.getString(2));
                 if (name.equalsIgnoreCase("FF6.exe") && !dir) { r.exeFound = true; exeId = c.getString(0); }
                 else if (name.equalsIgnoreCase("main.obb") && !dir) { r.obbFound = true; r.obbSize = c.getLong(3); }
+                else if (name.equalsIgnoreCase("msvcp120.dll") && !dir) r.msvcpFound = true;
+                else if (name.equalsIgnoreCase("ftgl.dll") && !dir) r.ftglFound = true;
                 else if (name.equalsIgnoreCase("obb") && dir) r.looseObbDir = true;
             }
             if (exeId != null) {
@@ -74,6 +78,8 @@ final class GameFiles {
         File exe = new File(dir, "FF6.exe"), obb = new File(dir, "main.obb");
         r.exeFound = exe.isFile();
         r.obbFound = obb.isFile();
+        r.msvcpFound = new File(dir, "msvcp120.dll").isFile();
+        r.ftglFound = new File(dir, "ftgl.dll").isFile();
         r.obbSize = obb.length();
         r.looseObbDir = new File(dir, "obb").isDirectory();
         if (r.exeFound) {
