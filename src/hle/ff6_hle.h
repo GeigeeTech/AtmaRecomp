@@ -33,6 +33,10 @@ extern const win32hle_shim ff6_sdl2[];
 void ff6_set_touch_buttons(int buttons);
 /* Game thread, GL context current: 1 swaps at the interval the game asked for, 0 never waits. */
 void ff6_sdl_vsync(int on);
+/* Game thread: press an SDL_GameControllerButton on the game's first controller (down, then up),
+ * through the game's own event polling; ff6_pad_idle() once it has been released. */
+void ff6_pad_press(int button);
+int ff6_pad_idle(void);
 extern const win32hle_shim ff6_opengl32[];
 extern const win32hle_shim ff6_ole32[];
 uint32_t ff6_xaudio2_create(uint32_t *out);
@@ -47,7 +51,22 @@ void ff6_companion_install(void);            /* in-game Continue hook */
 void ff6_companion_frame(void);             /* once per presented frame: the companion snapshot */
 int ff6_companion_state(char *out, int cap);  /* the latest snapshot (JSON), any thread */
 /* The companion panel's settings, from the UI thread; applied on the game thread. */
-enum { FF6_PANEL_SPEED = 1, FF6_PANEL_NO_ENCOUNTERS = 2, FF6_PANEL_SAVE = 3 };
+enum { FF6_PANEL_SPEED = 1, FF6_PANEL_NO_ENCOUNTERS = 2, FF6_PANEL_SAVE = 3, FF6_PANEL_BATTLE = 4, FF6_PANEL_AUTO = 5,
+       FF6_PANEL_SOUND = 6 };
+/* The touch battle menu (src/host/ff6_battle_menu.c). FF6_PANEL_BATTLE's value is
+ * op << 16 | arg: PAD an SDL_GameControllerButton, COMMAND a place in the command list, ITEM an
+ * item ID (Items, then that item, stopping at its target), LIST a place in the open list,
+ * TARGET a place in the target list, FIELD_ITEM an item ID | party place << 12 (the game's own
+ * Items menu, outside battles). AUTO is Auto's own turn (FF6_PANEL_AUTO switches it). */
+enum { FF6_BATTLE_PAD = 1, FF6_BATTLE_COMMAND = 2, FF6_BATTLE_ITEM = 3, FF6_BATTLE_LIST = 4, FF6_BATTLE_TARGET = 5,
+       FF6_FIELD_ITEM = 6, FF6_BATTLE_AUTO = 7 };
+int ff6_battle_menu_request(int op, int arg);
+int ff6_battle_auto(int on);
+int ff6_battle_sound(int id);                  /* one of the game's sound effects, next frame */
+int ff6_companion_menu_open(void);             /* game thread: a menu (the dispatcher) is running */
+int ff6_companion_in_battle(void);
+void ff6_battle_menu_frame(void);              /* game thread, every frame */
+int ff6_battle_menu_json(char *out, int cap);  /* game thread: ,"bm":... for the snapshot */
 int ff6_companion_set(int what, int value);   /* returns the request number for a save */
 int ff6_companion_load(const unsigned char *data, int size);
 int ff6_companion_cancel_load(int request);

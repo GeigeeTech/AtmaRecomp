@@ -149,17 +149,207 @@ static void scan_range(uint32_t lo, uint32_t hi, const int *pat, int n, int *hit
     }
 }
 
+/* FF6_BMTRACE=<marker file>: the battle menu's objects, traced. From the battle UI singleton
+ * ([0x01CA3F90], made by 0x00577E30; its +0 is the cBattleCommand), every guest-heap object
+ * within BT_DEPTH pointer hops (its first BT_SIZE bytes, at most BT_MAX objects) is compared with
+ * the previous frame, and each changed dword is logged with the object's first dword (its vtable,
+ * for C++ objects). A field that keeps changing is logged BT_NOISY times, then left out. The graph
+ * is walked again every 30 frames, so windows the menu opens later are picked up. If the marker
+ * file exists, its text is logged ("bm MARK ...") and the file removed: a driver script marks
+ * each button press that way. Off unless set; costs nothing outside battles. */
+#define BT_MAX 320
+#define BT_SIZE 0x400
+#define BT_DEPTH 5
+#define BT_NOISY 24
+static struct bt_obj {
+    uint32_t addr, from, from_off;
+    int depth;
+    uint32_t prev[BT_SIZE / 4];
+    uint8_t changes[BT_SIZE / 4];
+} bt[BT_MAX], bt_next[BT_MAX];
+static int bt_n;
+
+static int bt_find(const struct bt_obj *list, int n, uint32_t addr) {
+    for (int i = 0; i < n; i++) if (list[i].addr == addr) return i;
+    return -1;
+}
+
+/* FF6_BMTRACE_VT=<hex vtable>,...: roots found on the guest stack instead (the field menus are
+ * objects of blocking menu loops: on the stack, or on the heap with a pointer on the stack).
+ * The stack above the current guest esp is scanned, 256 KB at most. */
+static uint32_t bt_vts[16];
+static int bt_nvt;
+
+static int bt_is_vt(uint32_t w) {
+    for (int i = 0; i < bt_nvt; i++) if (bt_vts[i] == w) return 1;
+    return 0;
+}
+
+static int bt_stack_roots(uint32_t *roots, int max, uint32_t lo, uint32_t hi) {
+    int n = 0;
+    uint32_t sp = g_esp & ~3u;
+    if (sp < lo || sp >= hi) return 0;
+    uint32_t end = sp + 0x40000u < hi ? sp + 0x40000u : hi;
+    for (uint32_t p = sp; p < end && n < max; p += 4) {
+        uint32_t w = MEM32(p), at = 0;
+        if (bt_is_vt(w)) at = p;
+        else if (w >= lo && w < hi - BT_SIZE && !(w & 3) && bt_is_vt(MEM32(w))) at = w;
+        int dup = 0;
+        for (int i = 0; i < n; i++) dup |= roots[i] == at;
+        if (at && !dup) roots[n++] = at;
+    }
+    return n;
+}
+
+static void bt_walk(uint32_t root, uint32_t lo, uint32_t hi) {
+    int n = 0;
+    uint32_t roots[16];
+    int nroots = bt_nvt ? bt_stack_roots(roots, 16, lo, hi) : 0;
+    if (!bt_nvt) roots[nroots++] = root;
+    for (int r = 0; r < nroots; r++) {
+        bt_next[n].addr = roots[r]; bt_next[n].from = 0; bt_next[n].from_off = 0; bt_next[n].depth = 0; n++;
+    }
+    for (int i = 0; i < n; i++) {
+        if (bt_next[i].depth >= BT_DEPTH) continue;
+        const uint32_t *w = GPTR(bt_next[i].addr);
+        for (int k = 0; k < BT_SIZE / 4 && n < BT_MAX; k++) {
+            uint32_t p = w[k];
+            if (p < lo || p >= hi - BT_SIZE || (p & 3) || bt_find(bt_next, n, p) >= 0) continue;
+            bt_next[n].addr = p; bt_next[n].from = bt_next[i].addr; bt_next[n].from_off = (uint32_t)k * 4;
+            bt_next[n].depth = bt_next[i].depth + 1;
+            n++;
+        }
+    }
+    for (int i = 0; i < n; i++) {                      /* keep what is known about each object */
+        int old = bt_find(bt, bt_n, bt_next[i].addr);
+        if (old >= 0) {
+            memcpy(bt_next[i].prev, bt[old].prev, sizeof bt[old].prev);
+            memcpy(bt_next[i].changes, bt[old].changes, sizeof bt[old].changes);
+        } else {
+            memcpy(bt_next[i].prev, GPTR(bt_next[i].addr), BT_SIZE);
+            memset(bt_next[i].changes, 0, sizeof bt_next[i].changes);
+            ff6_log("bm new %08X vt=%08X d%d from %08X+%03X", bt_next[i].addr, bt_next[i].prev[0],
+                    bt_next[i].depth, bt_next[i].from, bt_next[i].from_off);
+        }
+    }
+    memcpy(bt, bt_next, sizeof bt[0] * (size_t)n);
+    bt_n = n;
+}
+
+static void bt_frame(const char *marker, unsigned frame) {
+    FILE *m = fopen(marker, "r");
+    if (m) {
+        char text[128] = "";
+        if (fgets(text, sizeof text, m)) text[strcspn(text, "\r\n")] = 0;
+        fclose(m);
+        remove(marker);
+        ff6_log("bm MARK %u %s", frame, text);
+    }
+    uint32_t root = bt_nvt ? 1 : MEM32(0x01CA3F90u);
+    static uint32_t last_root;
+    if (root != last_root) {
+        ff6_log("bm root %08X -> %08X (frame %u)", last_root, root, frame);
+        last_root = root;
+        bt_n = 0;
+    }
+    uint32_t lo, hi;
+    guest_alloc_arena(&lo, &hi);
+    if (!bt_nvt && (!root || root < lo || root >= hi)) return;
+    if (bt_n == 0 || frame % 30 == 0) bt_walk(root, lo, hi);
+    for (int i = 0; i < bt_n; i++) {
+        const uint32_t *w = GPTR(bt[i].addr);
+        for (int k = 0; k < BT_SIZE / 4; k++) {
+            if (w[k] == bt[i].prev[k]) continue;
+            if (bt[i].changes[k] < BT_NOISY) {
+                bt[i].changes[k]++;
+                ff6_log("bm %u %08X vt=%08X +%03X: %08X -> %08X%s", frame, bt[i].addr, bt[i].prev[0] == w[0] ? w[0] : bt[i].prev[0],
+                        k * 4, bt[i].prev[k], w[k], bt[i].changes[k] == BT_NOISY ? " (noisy: no more)" : "");
+            }
+            bt[i].prev[k] = w[k];
+        }
+    }
+}
+
+/* FF6_FUNCSAMPLE=<marker file>: when the marker appears ("<label> <milliseconds>"), a host
+ * thread spins on g_cur_func (written at every lifted function's entry) for that long and logs
+ * each function seen, in first-seen order with a count. Comparing a window around an action with
+ * an idle one names the functions the action ran. */
+#include <pthread.h>
+#include <time.h>
+#define FS_MAX 4096
+static uint32_t fs_va[FS_MAX], fs_hits[FS_MAX];
+
+static void *fs_thread(void *arg) {
+    const char *marker = arg;
+    for (;;) {
+        struct timespec nap = {0, 20 * 1000 * 1000};
+        nanosleep(&nap, NULL);
+        FILE *m = fopen(marker, "r");
+        if (!m) continue;
+        char label[64] = "?";
+        int ms = 1000;
+        if (fscanf(m, "%63s %d", label, &ms) < 1) ms = 1000;
+        fclose(m);
+        remove(marker);
+        int n = 0;
+        uint32_t last = 0;
+        struct timespec t0, t;
+        clock_gettime(CLOCK_MONOTONIC, &t0);
+        for (unsigned spin = 0;; spin++) {
+            uint32_t va = *(volatile uint32_t *)&g_cur_func;
+            if (va != last) {
+                last = va;
+                int i = 0;
+                while (i < n && fs_va[i] != va) i++;
+                if (i == n && n < FS_MAX) { fs_va[n] = va; fs_hits[n] = 0; n++; }
+                if (i < n) fs_hits[i]++;
+            }
+            if ((spin & 1023) == 0) {
+                clock_gettime(CLOCK_MONOTONIC, &t);
+                if ((t.tv_sec - t0.tv_sec) * 1000 + (t.tv_nsec - t0.tv_nsec) / 1000000 >= ms) break;
+            }
+        }
+        ff6_log("funcsample %s: %d functions in %d ms", label, n, ms);
+        for (int i = 0; i < n; i += 8) {
+            char line[256];
+            int o = 0;
+            for (int k = i; k < n && k < i + 8; k++) o += snprintf(line + o, sizeof line - o, " %08X:%u", fs_va[k], fs_hits[k]);
+            ff6_log("funcsample %s%s", label, line);
+        }
+    }
+    return NULL;
+}
+
 void ff6_debug_frame(void) {
-    static const char *req;
+    static const char *req, *bmtrace;
     static int init;
     static unsigned frame;
     if (!init) {
+        const char *fs = getenv("FF6_FUNCSAMPLE");
+        if (fs && *fs) {
+            pthread_t t;
+            if (pthread_create(&t, NULL, fs_thread, (void *)fs) == 0) {
+                pthread_detach(t);
+                ff6_log("debug: function sampler on, marker file %s", fs);
+            }
+        }
+        bmtrace = getenv("FF6_BMTRACE");
+        if (bmtrace && !*bmtrace) bmtrace = NULL;
+        if (bmtrace) ff6_log("debug: battle menu trace on, marker file %s", bmtrace);
+        const char *vts = getenv("FF6_BMTRACE_VT");
+        for (char *e; vts && *vts && bt_nvt < 16; vts = *e ? e + 1 : e) {
+            bt_vts[bt_nvt++] = (uint32_t)strtoul(vts, &e, 16);
+            if (e == vts) break;
+        }
+        if (bt_nvt) ff6_log("debug: menu trace roots: %d vtables on the guest stack", bt_nvt);
         init = 1;
         req = getenv("FF6_MEMFIND");
         if (req && !*req) req = NULL;
         if (req) ff6_log("debug: memory search requests are read from %s", req);
     }
-    if (!req || ++frame % 60) return;
+    ++frame;
+    if (bmtrace) bt_frame(bmtrace, frame);
+    if (!req || frame % 60) return;
     FILE *f = fopen(req, "r");
     if (!f) return;
     uint32_t alo, ahi;

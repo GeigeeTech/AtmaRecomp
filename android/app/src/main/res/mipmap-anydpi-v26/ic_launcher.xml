@@ -1,6 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@drawable/ic_launcher_background"/>
-    <foreground android:drawable="@drawable/ic_launcher_foreground"/>
-    <monochrome android:drawable="@drawable/ic_launcher_monochrome"/>
+    <background android:drawable="@android:color/white"/>
+    <foreground>
+        <!-- Center the 4:3 image in the visible 72 x 72 portion of the 108 x 108 layer. -->
+        <inset
+            android:insetLeft="16.66667%"
+            android:insetRight="16.66667%"
+            android:insetTop="25%"
+            android:insetBottom="25%">
+            <bitmap
+                android:src="@drawable/ic_launcher_artwork"
+                android:gravity="fill"
+                android:filter="true"
+                android:mipMap="true"/>
+        </inset>
+    </foreground>
 </adaptive-icon>

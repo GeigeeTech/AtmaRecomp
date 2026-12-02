@@ -79,7 +79,7 @@ public final class GameActivity extends SDLActivity {
     private static native int nativeCompanionSet(int what, int value);
     private static native int nativeCompanionLoad(byte[] slot);
     private static native boolean nativeCompanionCancelLoad(int request);
-    private static final int PANEL_SAVE = 3;
+    private static final int PANEL_SAVE = 3, PANEL_BATTLE = 4;
     /** The touch controller's bit for Y (TouchControls, src/hle/ff6_sdl2.c): FF6's menu button. */
     private static final int TOUCH_Y = 1 << 7;
 
@@ -151,6 +151,10 @@ public final class GameActivity extends SDLActivity {
                     if (!isFinishing()) note.accept(message);
                 });
             }, "FF6 load state").start();
+        }
+
+        @Override public int battle(int op, int arg) {
+            return nativeCompanionSet(PANEL_BATTLE, op << 16 | (arg & 0xFFFF));
         }
 
         @Override public void set(int what, int value) {
