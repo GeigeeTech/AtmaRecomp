@@ -29,7 +29,9 @@ import java.util.Locale;
  */
 final class SaveStates {
     static final int SLOT_SIZE = 0x5210, SLOTS_AT = 0x70, TIMES_AT = 0x23F10, CONTAINER_SIZE = 147280;
-    static final int CONTINUE = 5;
+    /** The Continue slot holds the quicksave: 0x2400 bytes of state from +0x10 (names at +0x2414),
+     *  a checksum over 0x6400 bytes, so 0x6410 bytes in all, reaching past the slot stride. */
+    static final int CONTINUE = 5, CONTINUE_AT = SLOTS_AT + CONTINUE * SLOT_SIZE, CONTINUE_SIZE = 0x6410;
     /** The names are at +0x1214 in the Files written so far and at +0x2414 in Continue; which of
      *  the two the game uses where is not known yet, so the panel reads whichever is filled. */
     private static final int RAM = 0x10, NAMES = 0x1214, NAMES_CONTINUE = 0x2414, NAME_LEN = 27;
