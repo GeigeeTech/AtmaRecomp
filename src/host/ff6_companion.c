@@ -53,11 +53,12 @@
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static char g_snap[16384] = "{}";
 
-/* FF6's own save (0x004E7A40, cdecl (slot)): the play time into $1863, the checksum at $1FFE,
- * the live state into that slot of the save container, and the container's write (by a worker
- * thread). The menus call it the same way. Slot 5 is the title's Continue. */
-#define SAVE_GAME 0x004E7A40u
-#define CONTINUE_SLOT 5u
+/* FF6's quicksave (0x004E78A0, cdecl, no arguments): it gathers the whole game state (the GBA
+ * memory map the port keeps, 0x2400 bytes) into 0x014937BC, stores it in the save container's
+ * Continue slot (0x004EF9E0: slot 5, 0x6410 bytes from 0x19AC0), sets that slot's checksum and
+ * time, and writes the container (0x004EF6F0 -> 0x004E2E30, synchronous). The File save
+ * (0x004E7A40) only takes slots 0-4. */
+#define QUICKSAVE 0x004E78A0u
 
 /* The panel's settings: requested on the UI thread, applied on the game thread. */
 static atomic_int g_want_speed = 1, g_want_noenc = 0, g_want_save = 0;
@@ -217,10 +218,9 @@ void ff6_companion_frame(void) {
     if (save != g_done_save) {                  /* between frames: the state is consistent */
         g_done_save = save;
         if (!in_battle() && ff6_companion_party_ready()) {
-            uint32_t slot = CONTINUE_SLOT;
-            hle_call_guest(SAVE_GAME, 1, &slot);
+            hle_call_guest(QUICKSAVE, 0, NULL);
             g_saves++;
-            ff6_log("companion: saved to the Continue slot (%d this run)", g_saves);
+            ff6_log("companion: quicksaved to the Continue slot (%d this run)", g_saves);
         } else {
             g_refused++;
             ff6_log("companion: save refused (%s)", in_battle() ? "in battle" : "no game loaded");
