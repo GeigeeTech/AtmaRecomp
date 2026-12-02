@@ -7,6 +7,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.TypedValue;
 import android.view.Surface;
 import android.view.SurfaceHolder;
@@ -17,9 +18,13 @@ import android.widget.TextView;
 
 import org.libsdl.app.SDLActivity;
 import org.libsdl.app.SDLSurface;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 import java.io.File;
+import java.io.IOException;
 import java.io.RandomAccessFile;
+import java.nio.charset.StandardCharsets;
 
 /**
  * Runs the game in its own process (":game", AndroidManifest.xml). SDL2 owns the window, the
@@ -35,7 +40,7 @@ public final class GameActivity extends SDLActivity {
     static final String EXTRA_MODS_PROFILE = "mods_profile";
     static final String EXTRA_COMPANION = "companion";
     static final String ASPECT_RATIO = "aspect_ratio";
-    /** Pick Continue at the title (a save state was just put there): FF6_AUTOLOAD, src/hle/ff6_sdl2.c. */
+    /** Pick a save at the title (FF6_AUTOLOAD, src/hle/ff6_sdl2.c). */
     static final String EXTRA_AUTOLOAD = "autoload";
     /** The launcher's touch-controls setting: "1" always, "0" never, absent without a controller. */
     static final String EXTRA_TOUCH_CONTROLS = "touch_controls";
@@ -70,7 +75,10 @@ public final class GameActivity extends SDLActivity {
     private Companion companion;
     private static native void nativeTouchButtons(int buttons);
     private static native byte[] nativeCompanionState();
-    private static native void nativeCompanionSet(int what, int value);
+    private static native int nativeCompanionSet(int what, int value);
+    private static native int nativeCompanionLoad(byte[] slot);
+    private static native boolean nativeCompanionCancelLoad(int request);
+    private static final int PANEL_SAVE = 3;
     /** The touch controller's bit for Y (TouchControls, src/hle/ff6_sdl2.c): FF6's menu button. */
     private static final int TOUCH_Y = 1 << 7;
 
@@ -97,54 +105,51 @@ public final class GameActivity extends SDLActivity {
          *  written, that slot is kept as a save state (SaveStates). */
         @Override public void save(java.util.function.Consumer<String> note) {
             String game = getIntent().getStringExtra(EXTRA_GAME_DIR);
-            if (saving || game == null) return;
+            if (saving || loading || game == null) return;
             saving = true;
-            int[] before = saveCounts();
-            long written = SaveStates.modified(game);
-            nativeCompanionSet(3, 0);
+            int request = nativeCompanionSet(PANEL_SAVE, 0);
             note.accept("Saving…");
             new Thread(() -> {
-                String result = "The game did not save. Try again.";
-                for (int i = 0; i < 100; i++) {
-                    android.os.SystemClock.sleep(100);
-                    int[] now = saveCounts();
-                    if (now[1] > before[1]) {
-                        result = "Can't save during a battle";
-                        break;
-                    }
-                    if (now[0] > before[0] && SaveStates.modified(game) > written) {
-                        android.os.SystemClock.sleep(300);           // the write finishes
-                        try {
-                            SaveStates.Save s = SaveStates.keepContinue(GameActivity.this, game);
-                            result = "Saved  ·  " + s.time();
-                        } catch (java.io.IOException e) {
-                            result = "Saved in the game, but not kept: " + e.getMessage();
-                        }
-                        break;
-                    }
-                }
-                String message = result;
+                String message = waitForSave(game, request);
                 ui.post(() -> {
                     saving = false;
-                    note.accept(message);
+                    if (!isFinishing()) note.accept(message);
                 });
             }, "FF6 save state").start();
         }
 
-        /** The newest save state: the launcher puts it in the Continue slot and starts the game again. */
+        /** Restore the newest kept state on the running game's field thread. */
         @Override public void load(java.util.function.Consumer<String> note) {
+            if (loading) return;
+            if (saving) {
+                note.accept("Wait for the save to finish");
+                return;
+            }
+            if ("battle".equals(companionStatus().optString("mode"))) {
+                note.accept("Finish the battle before loading");
+                return;
+            }
             java.util.List<SaveStates.Save> kept = SaveStates.kept(GameActivity.this);
             if (kept.isEmpty()) {
                 note.accept("No save states yet: Save keeps one");
                 return;
             }
-            note.accept("Loading the save from " + kept.get(0).time() + "…");
-            ui.postDelayed(() -> {
-                startActivity(new android.content.Intent(GameActivity.this, MainActivity.class)
-                        .putExtra(MainActivity.EXTRA_LOAD_STATE, kept.get(0).file.getAbsolutePath())
-                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP));
-                finish();
-            }, 600);
+            SaveStates.Save save = kept.get(0);
+            if (controls != null) controls.releaseAll();
+            int request = nativeCompanionLoad(save.data);
+            if (request == 0) {
+                note.accept("Could not read the quicksave");
+                return;
+            }
+            loading = true;
+            note.accept("Loading…");
+            new Thread(() -> {
+                String message = waitForLoad(request, save);
+                ui.post(() -> {
+                    loading = false;
+                    if (!isFinishing()) note.accept(message);
+                });
+            }, "FF6 load state").start();
         }
 
         @Override public void set(int what, int value) {
@@ -152,16 +157,54 @@ public final class GameActivity extends SDLActivity {
         }
     }
 
-    private boolean saving;
+    private boolean saving, loading;
 
-    /** The game's saves and refused saves this run, from the companion snapshot. */
-    private static int[] saveCounts() {
+    private String waitForSave(String game, int request) {
+        long revision = -1;
+        for (int i = 0; i < 100; i++) {
+            SystemClock.sleep(100);
+            if (revision < 0) {
+                JSONObject state = companionStatus();
+                if (state.optInt("saveRequest") != request) continue;
+                switch (state.optString("saveError")) {
+                    case "battle": return "Can't save during a battle";
+                    case "no game": return "Enter the game before saving";
+                    case "write failed": return "Could not write the quicksave. Try again.";
+                    default: revision = state.optLong("saveRevision", -1);
+                }
+            }
+            try {
+                SaveStates.Save save = SaveStates.keepContinue(this, game, revision);
+                if (save != null) return "Saved  ·  " + save.time();
+            } catch (IOException e) {
+                return "Could not keep the quicksave: " + e.getMessage();
+            }
+        }
+        return "The game did not finish saving. Try again.";
+    }
+
+    private String waitForLoad(int request, SaveStates.Save save) {
+        long deadline = SystemClock.uptimeMillis() + 3000;
+        boolean waitingForField = true;
+        while (true) {
+            SystemClock.sleep(100);
+            JSONObject state = companionStatus();
+            if (state.optInt("loadRequest") == request) {
+                return state.optString("loadError").isEmpty()
+                        ? "Loaded  ·  " + save.time() : "Could not restore the quicksave";
+            }
+            if (waitingForField && SystemClock.uptimeMillis() >= deadline) {
+                if (nativeCompanionCancelLoad(request)) return "Return to the field to load a quicksave";
+                waitingForField = false;
+            }
+        }
+    }
+
+    private static JSONObject companionStatus() {
         try {
-            byte[] b = nativeCompanionState();
-            org.json.JSONObject o = new org.json.JSONObject(new String(b, java.nio.charset.StandardCharsets.UTF_8));
-            return new int[] {o.optInt("saved"), o.optInt("refused")};
-        } catch (Exception e) {
-            return new int[] {0, 0};
+            return new JSONObject(new String(nativeCompanionState(), StandardCharsets.UTF_8));
+        } catch (JSONException e) {
+            return new JSONObject();
         }
     }
 

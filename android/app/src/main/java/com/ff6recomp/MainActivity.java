@@ -45,8 +45,6 @@ public final class MainActivity extends Activity {
     private static final int PAGE_PARTY = 0, PAGE_STATES = 1, PAGE_SETTINGS = 2, PAGE_FILES = 3;
     private static final String SETUP_COMPLETE = "setup_complete", SETUP_STEP = "setup_step";
     static final String TOUCH_CONTROLS = "touch_controls";
-    /** A kept save state's path (the companion's Load): load it and play. */
-    static final String EXTRA_LOAD_STATE = "load_state";
     static final int BG = 0xFF101418, CARD = 0xFF1B2128, ACCENT = 0xFFE0B050, TEXT = 0xFFE8E8E8, DIM = 0xFF9AA4AE;
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
@@ -65,7 +63,7 @@ public final class MainActivity extends Activity {
     private volatile boolean cancelPreparation;
     private int setupStep, page = PAGE_PARTY;
     private String gameMessage = "Checking the game folder…", setupMessage = "", statusMessage = "";
-    private String highlightedPreset, pendingLoad;
+    private String highlightedPreset;
     private boolean invalidGame;
     /** The verified game folder as a file path the native game can open, or null. */
     private String gamePath;
@@ -78,18 +76,8 @@ public final class MainActivity extends Activity {
         prefs = getSharedPreferences("ff6recomp", MODE_PRIVATE);
         setupStep = Math.min(prefs.getInt(SETUP_STEP, HOME), READY);
         highlightedPreset = state == null ? null : state.getString("highlighted_preset");
-        pendingLoad = getIntent().getStringExtra(EXTRA_LOAD_STATE);
         render();
         refreshGame();
-    }
-
-    @Override
-    protected void onNewIntent(Intent intent) {
-        super.onNewIntent(intent);
-        String load = intent.getStringExtra(EXTRA_LOAD_STATE);
-        if (load == null) return;
-        pendingLoad = load;
-        if (gamePath != null && !checkingGame) loadPending();
     }
 
     private boolean setupDone() {
@@ -309,21 +297,6 @@ public final class MainActivity extends Activity {
                 runOnUiThread(() -> report("Could not load that save. " + e.getMessage()));
             }
         });
-    }
-
-    /** The companion's Load: a kept state, loaded once the game folder is known. */
-    private void loadPending() {
-        String path = pendingLoad;
-        pendingLoad = null;
-        if (path == null || gamePath == null) return;
-        for (SaveStates.Save s : SaveStates.kept(this)) {
-            if (s.file.getAbsolutePath().equals(path)) {
-                if (setupStep != HOME) goTo(HOME);
-                loadAndPlay(s);
-                return;
-            }
-        }
-        report("That save state is gone.");
     }
 
     private void pageSettings() {
@@ -912,10 +885,6 @@ public final class MainActivity extends Activity {
                 showGameStatus();
                 updateButtons();
                 if (setupStep == HOME && pageHost != null && (page == PAGE_PARTY || page == PAGE_STATES)) showPage(page);
-                if (pendingLoad != null) {
-                    loadPending();
-                    return;
-                }
                 // Developer shortcut: `am start -n com.ff6recomp/.MainActivity --ez autoplay true`
                 if (gamePath != null && getIntent().getBooleanExtra("autoplay", false)) {
                     getIntent().removeExtra("autoplay");

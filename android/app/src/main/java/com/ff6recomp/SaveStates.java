@@ -6,34 +6,30 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
+import java.util.zip.CRC32;
 
 /**
  * Save states: the game's own save slots, and copies of them the app keeps.
  *
- * FF6's save container (the game folder's userdata/data, and the same file in userdata/cloud) is
- * 147,280 bytes: a 0x70-byte header, six slots of 0x5210 bytes from 0x70 (Files 1-5, then
- * slot 5, the title's Continue), and each slot's save time (u64, Unix seconds) at 0x23F10 + 8i.
- * A slot is a checksum (+0, over the 0x5200 bytes after +0x10, so a slot can be moved to another
- * position as it is), then from +0x10 the SNES RAM from $1600, and the names (16 x 27 bytes of
- * UTF-8) at +0x1214. FF6.exe: 0x004EDF00 checks a slot, 0x004EE040 clears one, 0x004E7A40 saves
- * the live state into one, 0x004E68D0 loads one (docs/NOTES.md, 2026-12-01).
- *
- * A state the app keeps is one slot's 0x5210 bytes (states/state-&lt;unix time&gt;.ff6slot). Loading
- * any state puts it in the Continue slot (both container copies, after a backup) and the game
- * then starts with FF6_AUTOLOAD, which picks Continue at the title.
+ * userdata/data and userdata/cloud/data hold the same container format. Five 0x5210-byte File
+ * slots start at 0x70, followed by the 0x6410-byte Continue quicksave. Each slot has a CRC32 at
+ * +0 covering its payload from +0x10, and a Unix timestamp in the table at 0x23F10.
+ * The container has its own CRC32 covering 0x10 to the end with the CRC field at 0x60 zeroed.
+ * FF6.exe checks these in 0x004EDF00 (File), 0x004EDF60 (Continue) and the container reader.
+ * A kept state is a copy of Continue, which the launcher can restore before starting the game.
  */
 final class SaveStates {
-    static final int SLOT_SIZE = 0x5210, SLOTS_AT = 0x70, TIMES_AT = 0x23F10, CONTAINER_SIZE = 147280;
-    /** The Continue slot holds the quicksave: 0x2400 bytes of state from +0x10 (names at +0x2414),
-     *  a checksum over 0x6400 bytes, so 0x6410 bytes in all, reaching past the slot stride. */
-    static final int CONTINUE = 5, CONTINUE_AT = SLOTS_AT + CONTINUE * SLOT_SIZE, CONTINUE_SIZE = 0x6410;
-    /** The names are at +0x1214 in the Files written so far and at +0x2414 in Continue; which of
-     *  the two the game uses where is not known yet, so the panel reads whichever is filled. */
+    private static final int FILE_SIZE = 0x5210, SLOTS_AT = 0x70, CONTAINER_SIZE = 0x23F50;
+    private static final int CONTINUE = 5, CONTINUE_SIZE = 0x6410;
+    private static final int TIMES_AT = 0x23F10, REVISION_AT = 0x44, CONTAINER_CRC_AT = 0x60;
     private static final int RAM = 0x10, NAMES = 0x1214, NAMES_CONTINUE = 0x2414, NAME_LEN = 27;
     private static final String[] ACTORS = {"Terra", "Locke", "Cyan", "Shadow", "Edgar", "Sabin", "Celes",
             "Strago", "Relm", "Setzer", "Mog", "Gau", "Gogo", "Umaro"};
@@ -61,7 +57,7 @@ final class SaveStates {
             this.file = file;
             this.data = data;
             this.savedAt = savedAt;
-            empty = !parse();
+            empty = !validSlot(data) || !parse();
         }
 
         private int u8(int at) {
@@ -77,9 +73,7 @@ final class SaveStates {
         }
 
         private boolean parse() {
-            int names = NAMES;
-            for (int i = 0; i < 16; i++) if (data[NAMES_CONTINUE + NAME_LEN * i] != 0) names = NAMES_CONTINUE;
-            for (int i = 0; i < 16; i++) if (data[NAMES + NAME_LEN * i] != 0) names = NAMES;
+            int names = slot < 0 || slot == CONTINUE ? NAMES_CONTINUE : NAMES;
             gil = u8(ram(0x1860)) | u8(ram(0x1861)) << 8 | u8(ram(0x1862)) << 16;
             seconds = u8(ram(0x1863)) * 3600 + u8(ram(0x1864)) * 60 + u8(ram(0x1865));
             steps = u8(ram(0x1866)) | u8(ram(0x1867)) << 8 | u8(ram(0x1868)) << 16;
@@ -127,22 +121,38 @@ final class SaveStates {
         List<Save> list = new ArrayList<>();
         byte[] c = readContainer(gameDir);
         if (c == null) return list;
-        for (int i = 0; i < 6; i++) {
-            byte[] slot = Arrays.copyOfRange(c, SLOTS_AT + i * SLOT_SIZE, SLOTS_AT + (i + 1) * SLOT_SIZE);
-            list.add(new Save(i == CONTINUE ? "Continue" : "File " + (i + 1), i, null, slot, u64(c, TIMES_AT + 8 * i)));
-        }
+        for (int i = 0; i <= CONTINUE; i++) list.add(gameSave(c, i));
         return list;
     }
 
-    /** The newer of the two container copies (the game compares their times too), or null. */
-    static byte[] readContainer(String gameDir) {
+    private static Save gameSave(byte[] container, int slot) {
+        return new Save(slot == CONTINUE ? "Continue" : "File " + (slot + 1), slot, null,
+                slotBytes(container, slot), readLE(container, TIMES_AT + 8 * slot, 8));
+    }
+
+    private static byte[] slotBytes(byte[] container, int slot) {
+        int at = SLOTS_AT + slot * FILE_SIZE;
+        return Arrays.copyOfRange(container, at, at + (slot == CONTINUE ? CONTINUE_SIZE : FILE_SIZE));
+    }
+
+    /** The latest valid container copy. A local write can be in progress while the game runs. */
+    private static byte[] readContainer(String gameDir) {
         if (gameDir == null) return null;
-        File a = container(gameDir), b = cloudContainer(gameDir);
-        File pick = a.isFile() && (!b.isFile() || a.lastModified() >= b.lastModified()) ? a : b;
+        File local = container(gameDir), cloud = cloudContainer(gameDir);
+        byte[] a = readContainer(local), b = readContainer(cloud);
+        if (a == null) return b;
+        if (b == null) return a;
+        long ar = readLE(a, REVISION_AT, 4), br = readLE(b, REVISION_AT, 4);
+        if (ar != br) return ar > br ? a : b;
+        return local.lastModified() >= cloud.lastModified() ? a : b;
+    }
+
+    private static byte[] readContainer(File file) {
         try {
-            byte[] c = Files.readAllBytes(pick.toPath());
-            return c.length == CONTAINER_SIZE ? c : null;
-        } catch (IOException | RuntimeException e) {
+            if (file.length() != CONTAINER_SIZE) return null;
+            byte[] c = Files.readAllBytes(file.toPath());
+            return c.length == CONTAINER_SIZE && readLE(c, CONTAINER_CRC_AT, 4) == containerCrc(c) ? c : null;
+        } catch (IOException | SecurityException e) {
             return null;
         }
     }
@@ -170,32 +180,43 @@ final class SaveStates {
         if (files == null) return list;
         for (File f : files) {
             try {
+                long length = f.length();
+                if (length != CONTINUE_SIZE && length != FILE_SIZE) continue;
                 byte[] data = Files.readAllBytes(f.toPath());
-                if (data.length != SLOT_SIZE) continue;
-                long t = Long.parseLong(f.getName().substring(6, f.getName().length() - 8));
-                list.add(new Save("Save state", -1, f, data, t));
+                // Older builds dropped the tail. Restore its zero padding only if the original CRC matches.
+                if (data.length == FILE_SIZE) data = Arrays.copyOf(data, CONTINUE_SIZE);
+                if (data.length != CONTINUE_SIZE) continue;
+                String name = f.getName().substring(6, f.getName().length() - 8);
+                int suffix = name.indexOf('-');
+                long time = Long.parseLong(suffix < 0 ? name : name.substring(0, suffix));
+                Save save = new Save("Save state", -1, f, data, time);
+                if (!save.empty) list.add(save);
             } catch (IOException | NumberFormatException e) {
                 // not one of ours
             }
         }
-        list.sort((a, b) -> Long.compare(b.savedAt, a.savedAt));
+        list.sort(Comparator.comparingLong((Save s) -> s.savedAt)
+                .thenComparingLong(s -> s.file.lastModified()).reversed());
         return list;
     }
 
-    /** Keep the container's Continue slot (just written by the game) as a new state. */
-    static Save keepContinue(Context ctx, String gameDir) throws IOException {
+    /** Keep the Continue slot from this quicksave, or return null while the game is writing it. */
+    static Save keepContinue(Context ctx, String gameDir, long revision) throws IOException {
         byte[] c = readContainer(gameDir);
-        if (c == null) throw new IOException("The game's save file is not readable.");
-        byte[] slot = Arrays.copyOfRange(c, SLOTS_AT + CONTINUE * SLOT_SIZE, SLOTS_AT + (CONTINUE + 1) * SLOT_SIZE);
-        long now = System.currentTimeMillis() / 1000;
-        File f = new File(dir(ctx), "state-" + now + ".ff6slot");
-        Files.write(f.toPath(), slot);
-        Save s = new Save("Save state", -1, f, slot, now);
-        if (s.empty) {
-            f.delete();
-            throw new IOException("The save came out empty.");
+        if (c == null || readLE(c, REVISION_AT, 4) != revision) return null;
+        long time = readLE(c, TIMES_AT + 8 * CONTINUE, 8);
+        Path tmp = Files.createTempFile(dir(ctx).toPath(), "state-" + time + "-", ".tmp");
+        try {
+            String name = tmp.getFileName().toString();
+            Path file = tmp.resolveSibling(name.substring(0, name.length() - 4) + ".ff6slot");
+            Save save = new Save("Save state", -1, file.toFile(), slotBytes(c, CONTINUE), time);
+            if (save.empty) throw new IOException("The quicksave is empty or damaged.");
+            Files.write(tmp, save.data);
+            Files.move(tmp, file, StandardCopyOption.ATOMIC_MOVE);
+            return save;
+        } finally {
+            Files.deleteIfExists(tmp);
         }
-        return s;
     }
 
     /** How the game is told which save to load at its title (FF6_AUTOLOAD, src/hle/ff6_sdl2.c):
@@ -210,33 +231,59 @@ final class SaveStates {
         if (save.empty) throw new IOException("That save is empty.");
         if (save.slot >= 0) return;                              // the game loads it from its own slot
         byte[] c = readContainer(gameDir);
-        if (c == null) throw new IOException("The game has no save file yet. Save once in the game first.");
+        if (c == null) throw new IOException("The game's save file is missing or damaged.");
         File backups = new File(dir(ctx), "backups");
         backups.mkdirs();
-        Files.write(new File(backups, "data-" + System.currentTimeMillis() / 1000 + ".bin").toPath(), c);
+        Files.write(Files.createTempFile(backups.toPath(), "data-", ".bin"), c);
         File[] old = backups.listFiles();
         if (old != null && old.length > 10) {
             Arrays.sort(old, (a, b) -> Long.compare(a.lastModified(), b.lastModified()));
             for (int i = 0; i < old.length - 10; i++) old[i].delete();
         }
-        System.arraycopy(save.data, 0, c, SLOTS_AT + CONTINUE * SLOT_SIZE, SLOT_SIZE);
-        long now = System.currentTimeMillis() / 1000;
-        for (int i = 0; i < 8; i++) c[TIMES_AT + 8 * CONTINUE + i] = (byte) (now >>> (8 * i));
-        for (File target : new File[] {container(gameDir), cloudContainer(gameDir)}) {
-            if (!target.getParentFile().isDirectory()) continue;
-            File tmp = new File(target.getParentFile(), ".ff6recomp-" + target.getName() + ".tmp");
-            Files.write(tmp.toPath(), c);
-            Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        System.arraycopy(save.data, 0, c, SLOTS_AT + CONTINUE * FILE_SIZE, CONTINUE_SIZE);
+        writeLE(c, TIMES_AT + 8 * CONTINUE, 8, System.currentTimeMillis() / 1000);
+        writeLE(c, REVISION_AT, 4, readLE(c, REVISION_AT, 4) + 1);
+        writeLE(c, CONTAINER_CRC_AT, 4, containerCrc(c));
+
+        Path[] targets = {container(gameDir).toPath(), cloudContainer(gameDir).toPath()};
+        Path[] staged = new Path[targets.length];
+        try {
+            for (int i = 0; i < targets.length; i++) {
+                Files.createDirectories(targets[i].getParent());
+                Path tmp = targets[i].resolveSibling(".ff6recomp-" + UUID.randomUUID() + ".tmp");
+                staged[i] = Files.createFile(tmp);
+                Files.write(staged[i], c);
+            }
+            for (int i = 0; i < targets.length; i++) {
+                Files.move(staged[i], targets[i], StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            }
+        } finally {
+            for (Path tmp : staged) if (tmp != null) Files.deleteIfExists(tmp);
         }
     }
 
-    private static long u64(byte[] b, int at) {
+    private static boolean validSlot(byte[] data) {
+        CRC32 crc = new CRC32();
+        crc.update(data, RAM, data.length - RAM);
+        return readLE(data, 0, 4) == crc.getValue();
+    }
+
+    private static long containerCrc(byte[] data) {
+        CRC32 crc = new CRC32();
+        crc.update(data, 0x10, CONTAINER_CRC_AT - 0x10);
+        for (int i = 0; i < 4; i++) crc.update(0);
+        int afterCrc = CONTAINER_CRC_AT + 4;
+        crc.update(data, afterCrc, data.length - afterCrc);
+        return crc.getValue();
+    }
+
+    private static long readLE(byte[] b, int at, int size) {
         long v = 0;
-        for (int i = 7; i >= 0; i--) v = v << 8 | (b[at + i] & 0xFF);
+        for (int i = size - 1; i >= 0; i--) v = v << 8 | (b[at + i] & 0xFF);
         return v;
     }
 
-    static long modified(String gameDir) {
-        return gameDir == null ? 0 : Math.max(container(gameDir).lastModified(), cloudContainer(gameDir).lastModified());
+    private static void writeLE(byte[] b, int at, int size, long value) {
+        for (int i = 0; i < size; i++) b[at + i] = (byte) (value >>> (8 * i));
     }
 }
