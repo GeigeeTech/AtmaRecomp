@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import signal
 import subprocess
 import sys
@@ -123,8 +124,13 @@ def lift(game, cfg, work, variants, version, report, on_source):
     return sources
 
 
+def objects_dir(kit, work):
+    # One folder per compiler and options: a kit that changes neither keeps its objects.
+    return work / "obj" / key(read(kit / "compile.version"), *COMPILE_OPTIONS)
+
+
 def build_objects(kit, llvm, game, work, variants, report):
-    objects = work / "obj" / key(read(kit / "compile.version"), *COMPILE_OPTIONS)
+    objects = objects_dir(kit, work)
     objects.mkdir(parents=True, exist_ok=True)
     base = [llvm, "clang", f"--sysroot={kit / 'sysroot'}", f"-resource-dir={kit / 'clang'}",
             f"-I{kit / 'include'}", "-include", kit / "include/portable_guest.h", *COMPILE_OPTIONS]
@@ -215,6 +221,14 @@ def build(kit, native, game, work, profile):
     for previous in work.glob("libff6game-*.so"):
         if previous != output:
             previous.unlink(missing_ok=True)
+    # Objects from another compiler or option set (about 450 MB each) are never linked again.
+    current = objects_dir(kit, work)
+    for previous in (work / "obj").glob("*"):
+        if previous != current:
+            try:
+                shutil.rmtree(previous)
+            except OSError as error:
+                print(f"Could not remove old objects {previous.name}: {error}", flush=True)
 
 
 def main():

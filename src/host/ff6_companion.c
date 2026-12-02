@@ -66,11 +66,20 @@ static char g_snap[16384] = "{}";
 /* The field loop checks $59 before returning to its scene initializer. Mode 9 in $0200
  * enters the game's Continue path, including the normal map and renderer setup. */
 #define FIELD_RESTART_FLAG SNES(0x0059)
+#define SAME_MAP_RELOAD SNES(0x0058)
 #define LOAD_MODE SNES(0x0200)
+#define CONTINUE_SELECTION SNES(0x0205)
 #define CONTINUE_MODE 9
 #define FIELD_CHECK_RESTART 0x006F60DAu
 #define FIELD_INIT 0x006F64D4u
 #define CONTINUE_READ 0x00827CEEu
+#define CONTINUE_PROMPT 0x00827E1Cu
+#define FIELD_SCROLL_INIT 0x007AD0E1u
+#define SAVED_MAP SNES(0x1F64)
+#define FIELD_PARTY_OBJECT SNES(0x0803)
+#define FIELD_OBJECTS SNES(0x0867)
+#define FIELD_SCROLL_TILE SNES(0x0541)
+#define FIELD_SCROLL_BOUNDS SNES(0x062C)
 
 static int g_next_load, g_want_load;
 static unsigned char g_pending_slot[CONTINUE_SIZE];  /* protected by g_lock */
@@ -78,6 +87,7 @@ static int g_active_load, g_done_load;
 static unsigned char g_load_slot[CONTINUE_SIZE];     /* game thread only */
 static const char *g_load_error = "";
 static int g_load_read;
+static int g_center_field_camera;
 
 /* The panel's settings: requested on the UI thread, applied on the game thread. */
 static atomic_int g_want_speed = 1, g_want_noenc = 0, g_want_save = 0;
@@ -242,9 +252,16 @@ static void field_init(void) {
     if (g_active_load) {
         MEM8(LOAD_MODE) = CONTINUE_MODE;
         g_load_read = 0;
+        g_center_field_camera = 0;
     }
     recomp_lookup(0x00827680u)();
     if (g_active_load) {
+        /* The menu-return path sets $58 to reuse the current map. Clear it after restoring a
+         * save so the next field load rebuilds the scroll range from the restored party position. */
+        if (g_load_read) {
+            MEM8(SAME_MAP_RELOAD) = 0;
+            g_center_field_camera = (MEM16(SAVED_MAP) & 0x1ffu) >= 3;
+        }
         g_done_load = g_active_load;
         g_active_load = 0;
         g_load_error = g_load_read ? "" : "restore failed";
@@ -269,10 +286,45 @@ static void continue_read(void) {
     ff6_log("companion: restored quicksave (guest result 0x%08X)", g_eax);
 }
 
+static void continue_prompt(void) {
+    if (g_active_load && g_load_read) {
+        /* The panel has already chosen and restored its snapshot. A zero menu result also
+         * skips the initializer's later read from the live Continue slot. */
+        MEM8(CONTINUE_SELECTION) = 0;
+        RET(0, 0);
+    }
+    recomp_lookup(0x004EA2B0u)();
+}
+
+static uint8_t camera_tile(uint16_t pixels, uint32_t bounds) {
+    uint8_t tile = pixels >> 4;
+    uint8_t min = MEM8(bounds), max = MEM8(bounds + 1);
+    if (tile < min) return min;
+    if (tile > max) return max;
+    return tile;
+}
+
+static void field_scroll_init(void) {
+    if (g_center_field_camera) {
+        g_center_field_camera = 0;
+        /* A Continue slot can keep the map entrance in $1FC0 even after restoring the party
+         * elsewhere. Start the map's scroll initialization at the restored object's position. */
+        uint32_t party = FIELD_OBJECTS + MEM16(FIELD_PARTY_OBJECT);
+        uint8_t x = camera_tile(MEM16(party + 3), FIELD_SCROLL_BOUNDS);
+        uint8_t y = camera_tile(MEM16(party + 6), FIELD_SCROLL_BOUNDS + 2);
+        MEM8(FIELD_SCROLL_TILE) = x;
+        MEM8(FIELD_SCROLL_TILE + 1) = y;
+        ff6_log("companion: centered field camera at (%u, %u)", x, y);
+    }
+    recomp_lookup(0x008040D0u)();
+}
+
 void ff6_companion_install(void) {
     ff6_callsite_install(FIELD_CHECK_RESTART, field_check_restart);
     ff6_callsite_install(FIELD_INIT, field_init);
     ff6_callsite_install(CONTINUE_READ, continue_read);
+    ff6_callsite_install(CONTINUE_PROMPT, continue_prompt);
+    ff6_callsite_install(FIELD_SCROLL_INIT, field_scroll_init);
 }
 
 int ff6_companion_load(const unsigned char *data, int size) {
