@@ -24,6 +24,8 @@ final class TouchControls extends FrameLayout implements InputManager.InputDevic
     private final GridLayout actions;
     private int buttons;
     private boolean deckRequested, enabled;
+    /** The launcher's setting: "1" always shown (even with a controller), "0" never, else only without one. */
+    private String mode;
 
     TouchControls(Context context, IntConsumer publish, String setting) {
         super(context);
@@ -60,6 +62,7 @@ final class TouchControls extends FrameLayout implements InputManager.InputDevic
             deckRequested = !deckRequested;
             updateControllerState();
         });
+        mode = setting;
         deckRequested = !"0".equals(setting);
         updateControllerState();
     }
@@ -83,7 +86,7 @@ final class TouchControls extends FrameLayout implements InputManager.InputDevic
     @Override public void onInputDeviceRemoved(int id) { updateControllerState(); }
 
     private void updateControllerState() {
-        boolean gamepad = hasGamepad();
+        boolean gamepad = "1".equals(mode) ? false : "0".equals(mode) || hasGamepad();
         setVisibility(gamepad ? GONE : VISIBLE);
         boolean visible = !gamepad && deckRequested;
         directions.setVisibility(visible ? VISIBLE : GONE);

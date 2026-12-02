@@ -145,6 +145,8 @@ final class PresetPicker {
         BitmapDrawable drawable = new BitmapDrawable(activity.getResources(), bitmap);
         drawable.setFilterBitmap(bitmap.getWidth() > 240);
         view.setImageDrawable(drawable);
+        view.setOnClickListener(v -> Ff6Menu.fullscreen(activity, bitmap,
+                view.getContentDescription() == null ? "Preview" : view.getContentDescription().toString()));
     }
 
     private LinearLayout comparisonColumn(LinearLayout parent) {
@@ -163,8 +165,8 @@ final class PresetPicker {
     private ImageView image(LinearLayout col) {
         ImageView image = new ImageView(activity);
         image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        image.setBackgroundColor(MainActivity.BG);
-        col.addView(image, new LinearLayout.LayoutParams(-1, activity.dp(150)));
+        image.setBackgroundColor(0xFF0C1028);
+        col.addView(image, new LinearLayout.LayoutParams(-1, activity.dp(230)));
         return image;
     }
 }

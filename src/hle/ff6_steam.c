@@ -120,8 +120,23 @@ static mode_t save_mode(const char *path) {
     }
     return 0666 & ~mask;
 }
+/* FF6_LOG_SAVE=1: the FF6.exe code addresses on the guest stack at each save read or write (its
+ * callers, nearest first), to find the game's own save and load routines. */
+static void log_callers(const char *what) {
+    static int on = -1;
+    if (on < 0) { const char *e = getenv("FF6_LOG_SAVE"); on = e && *e == '1'; }
+    if (!on) return;
+    char line[512];
+    int n = snprintf(line, sizeof line, "save trace %s:", what);
+    const uint32_t *sp = (const uint32_t *)(uintptr_t)g_esp;
+    for (int i = 0, k = 0; i < 512 && k < 20 && n < (int)sizeof line - 12; i++)
+        if (sp[i] >= 0x00401000u && sp[i] < 0x00B44000u) { n += snprintf(line + n, sizeof line - n, " %08X", sp[i]); k++; }
+    ff6_log("%s", line);
+}
+
 static void rs_FileWrite(void) {                              /* (name, data, size) -> bool */
     const char *name = GPTR(A32(0));
+    log_callers("write");
     const char *p = cloud_path(A32(0));
     unsigned size = A32(2);
     /* Write beside the current save, then replace it once the full write has
@@ -149,6 +164,7 @@ static void rs_FileWrite(void) {                              /* (name, data, si
 }
 static void rs_FileRead(void) {                               /* (name, buf, size) -> bytes read */
     const char *p = cloud_path(A32(0));
+    log_callers("read");
     FILE *f = p ? fopen(p, "rb") : NULL;
     uint32_t n = f ? (uint32_t)fread(GPTR(A32(1)), 1, A32(2), f) : 0;
     if (f) fclose(f);

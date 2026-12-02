@@ -36,13 +36,21 @@ JNIEXPORT void JNICALL Java_com_ff6recomp_GameActivity_nativeTouchButtons(
 JNIEXPORT jbyteArray JNICALL Java_com_ff6recomp_GameActivity_nativeCompanionState(
         JNIEnv *env, jclass clazz) {
     (void)clazz;
-    static char buf[8192];                           /* the UI thread is the only caller */
+    static char buf[16384];                          /* the UI thread is the only caller */
     int n = ff6_companion_state(buf, sizeof buf);
     if (n < 0) n = 0;
     if (n >= (int)sizeof buf) n = sizeof buf - 1;
     jbyteArray a = (*env)->NewByteArray(env, n);
     if (a) (*env)->SetByteArrayRegion(env, a, 0, n, (const jbyte *)buf);
     return a;
+}
+
+/* The companion's settings (Speed, No battles), applied by the game thread at its next frame. */
+JNIEXPORT void JNICALL Java_com_ff6recomp_GameActivity_nativeCompanionSet(
+        JNIEnv *env, jclass clazz, jint what, jint value) {
+    (void)env;
+    (void)clazz;
+    ff6_companion_set(what, value);
 }
 
 static char g_game_dir[1024], g_mods_profile[1024];

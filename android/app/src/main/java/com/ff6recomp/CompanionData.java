@@ -7,13 +7,18 @@ import java.nio.charset.StandardCharsets;
 
 /** Names read from the player's pinned 2015 FF6 executable. */
 final class CompanionData {
-    private static final int ITEM_TEXT = 0xC9D3C1;
+    // English entries of the game's 13-language text tables (file offsets in the pinned FF6.exe)
+    private static final int ITEM_TEXT = 0xC9D3C1;          // items, Bushido, spells, espers, Blitzes...
     private static final int LOCATION_TEXT = 0xD8F8B2;
+    private static final int MONSTER_TEXT = 0xCC29F3;       // by monster ID ($33A8 in battle)
+    private static final int KEY_ITEM_TEXT = 0xD38E7A;      // key items, Cider to Master's Crown
     private static final int LANGUAGES = 13;
     private static final int ESPER_TEXT_INDEX = 336;
 
     private String[] names = new String[0];
     private String[] places = new String[0];
+    private String[] monsters = new String[0];
+    private String[] keyItems = new String[0];
 
     static CompanionData load(String gameDir) {
         CompanionData data = new CompanionData();
@@ -21,6 +26,8 @@ final class CompanionData {
         try (RandomAccessFile exe = new RandomAccessFile(new File(gameDir, "FF6.exe"), "r")) {
             data.names = names(exe, ITEM_TEXT, 0x18000, 390);
             data.places = names(exe, LOCATION_TEXT, 0x26000, 416);
+            data.monsters = names(exe, MONSTER_TEXT, 0x40000, 420);
+            data.keyItems = names(exe, KEY_ITEM_TEXT, 0x2000, 19);
         } catch (IOException ignored) {
             // Keep the numeric labels when the executable cannot be read.
         }
@@ -40,6 +47,7 @@ final class CompanionData {
             }
             if (record % LANGUAGES == 0 && i - start <= 90) {
                 String value = new String(block, start, i - start, StandardCharsets.UTF_8)
+                        .replaceFirst("^[\\u0000-\\u001f\\u022c\\u022e]+", "")   // key items' style marker
                         .replace('\r', ' ').replace('\n', ' ').trim().replaceAll(" +", " ");
                 if (value.codePoints().noneMatch(c -> Character.isISOControl(c) || c == 0xfffd)) {
                     result[record / LANGUAGES] = value;
@@ -64,6 +72,14 @@ final class CompanionData {
     String esper(int id) {
         if (id == 255) return "—";
         return id >= 0 && id <= 30 ? at(names, ESPER_TEXT_INDEX + id, "Esper " + id) : "Esper " + id;
+    }
+
+    String monster(int id) {
+        return at(monsters, id, "Monster " + id);
+    }
+
+    String keyItem(int index) {
+        return at(keyItems, index, "Key item " + (index + 1));
     }
 
     String place(int id) {

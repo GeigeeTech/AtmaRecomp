@@ -39,6 +39,7 @@ final class ModChoiceDialog {
     private int highlighted, frame;
     private AlertDialog dialog;
     private ListView choices;
+    private LinearLayout panels;
     private final PreviewColumn before, after;
     private final TextView page;
     private final Button previous, next, importButton;
@@ -94,14 +95,17 @@ final class ModChoiceDialog {
             }
             @Override public void onNothingSelected(android.widget.AdapterView<?> list) {}
         });
-        body.addView(choices, new LinearLayout.LayoutParams(0, -1, 0.33f));
+        body.addView(choices, new LinearLayout.LayoutParams(0, -1, 0.26f));
 
         LinearLayout comparison = vertical();
         comparison.setPadding(dp(12), 0, 0, 0);
-        LinearLayout panels = new LinearLayout(activity);
+        panels = new LinearLayout(activity);
         panels.addView(before.root, new LinearLayout.LayoutParams(0, -1, 1));
         panels.addView(after.root, new LinearLayout.LayoutParams(0, -1, 1));
         comparison.addView(panels, new LinearLayout.LayoutParams(-1, 0, 1));
+        TextView hint = text("Tap a picture to see it full screen", 12, MainActivity.DIM);
+        hint.setGravity(Gravity.CENTER);
+        comparison.addView(hint);
         LinearLayout nav = new LinearLayout(activity);
         nav.setGravity(Gravity.CENTER_VERTICAL);
         nav.addView(previous);
@@ -109,7 +113,7 @@ final class ModChoiceDialog {
         nav.addView(importButton);
         nav.addView(next);
         comparison.addView(nav);
-        body.addView(comparison, new LinearLayout.LayoutParams(0, -1, 0.67f));
+        body.addView(comparison, new LinearLayout.LayoutParams(0, -1, 0.74f));
 
         dialog = new AlertDialog.Builder(activity).setTitle(title).setView(body)
                 .setNegativeButton(android.R.string.cancel, null)
@@ -120,6 +124,7 @@ final class ModChoiceDialog {
             if (render != null) render.cancel(false);
         });
         dialog.show();
+        dialog.getWindow().setBackgroundDrawable(Ff6Menu.window(activity));
         int width = activity.getResources().getDisplayMetrics().widthPixels;
         int height = activity.getResources().getDisplayMetrics().heightPixels;
         dialog.getWindow().setLayout(width - dp(30), (int) (height * 0.90f));
@@ -143,8 +148,8 @@ final class ModChoiceDialog {
         boolean ready = previews.ready();
         String originalName = names.get(original);
         String modName = names.get(highlighted);
-        before.label.setText("Original (Steam)\n" + originalName);
-        after.label.setText("Highlighted\n" + modName);
+        before.title("Original (Steam)", originalName);
+        after.title("Highlighted", modName);
         int total = ready ? Math.max(originals.size(), mods.size()) : 0;
         frame = Math.max(0, Math.min(frame, total - 1));
         previous.setVisibility(total > 1 ? View.VISIBLE : View.GONE);
@@ -170,10 +175,28 @@ final class ModChoiceDialog {
             Bitmap right = originalPicture != null && originalPicture.equals(modPicture) ? left : decode(modPicture);
             activity.runOnUiThread(() -> {
                 if (request != imageRequest || !dialog.isShowing()) return;
+                arrange(left, right);
                 before.picture(left, originalPicture == null ? "No matching image" : "Image unavailable");
                 after.picture(right, modPicture == null ? "No matching image" : "Image unavailable");
             });
         });
+    }
+
+    /** Wide pictures (fonts, text boxes, battle portrait rows) go one above the other, so each gets
+     *  the whole width; the others side by side. */
+    private void arrange(Bitmap left, Bitmap right) {
+        float wide = 0;
+        for (Bitmap b : new Bitmap[] {left, right})
+            if (b != null && b.getHeight() > 0) wide = Math.max(wide, (float) b.getWidth() / b.getHeight());
+        boolean stacked = wide > 1.9f;
+        if (stacked == (panels.getOrientation() == LinearLayout.VERTICAL)) return;
+        panels.setOrientation(stacked ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        for (PreviewColumn c : new PreviewColumn[] {before, after}) {
+            c.root.setLayoutParams(stacked ? new LinearLayout.LayoutParams(-1, 0, 1) : new LinearLayout.LayoutParams(0, -1, 1));
+            c.stacked = stacked;
+            c.label.setLines(stacked ? 1 : 2);
+            c.title(c.head, c.name);
+        }
     }
 
     private Bitmap decode(String picture) {
@@ -207,18 +230,29 @@ final class ModChoiceDialog {
         final LinearLayout root;
         final TextView label, message;
         final ImageView image;
+        private Bitmap shown;
+        String head = "", name = "";
+        boolean stacked;
+
+        /** "Original (Steam)" and the choice's name: two lines side by side, one line stacked. */
+        void title(String head, String name) {
+            this.head = head;
+            this.name = name;
+            label.setText(stacked ? head + "  ·  " + name : head + "\n" + name);
+        }
 
         PreviewColumn(Context context) {
             root = vertical();
-            root.setPadding(dp(5), 0, dp(5), 0);
-            label = text("", 15, MainActivity.TEXT);
+            root.setPadding(dp(5), dp(2), dp(5), dp(4));
+            label = text("", 14, MainActivity.TEXT);
             label.setTypeface(Typeface.DEFAULT_BOLD);
-            label.setLines(3);
+            label.setLines(2);
             label.setEllipsize(TextUtils.TruncateAt.END);
             root.addView(label);
             image = new ImageView(context);
-            image.setBackgroundColor(Color.rgb(25, 28, 33));
+            image.setBackgroundColor(Color.rgb(12, 16, 40));
             image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            image.setOnClickListener(v -> Ff6Menu.fullscreen(activity, shown, label.getText().toString().replace('\n', ' ')));
             root.addView(image, new LinearLayout.LayoutParams(-1, 0, 1));
             message = text("", 14, MainActivity.DIM);
             message.setGravity(Gravity.CENTER);
@@ -227,6 +261,7 @@ final class ModChoiceDialog {
         }
 
         void picture(Bitmap bitmap, String fallback) {
+            shown = bitmap;
             BitmapDrawable drawable = null;
             if (bitmap != null) {
                 drawable = new BitmapDrawable(activity.getResources(), bitmap);
