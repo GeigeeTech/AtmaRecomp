@@ -53,7 +53,7 @@ public final class GameActivity extends SDLActivity {
 
     enum AspectRatio {
         ORIGINAL("Original (3:2)", 3, 2),
-        WIDESCREEN("Widescreen (16:9 stretch)", 16, 9),
+        WIDESCREEN("Widescreen (16:9)", 16, 9),
         FILL("Fill screen (stretch)", 0, 0);
 
         final String label;
@@ -283,6 +283,12 @@ public final class GameActivity extends SDLActivity {
     @Override
     protected void onCreate(Bundle state) {
         loadDevEnv();
+        AspectRatio aspect = AspectRatio.read(getIntent().getStringExtra(ASPECT_RATIO));
+        try {
+            android.system.Os.setenv("FF6_WIDESCREEN", aspect == AspectRatio.WIDESCREEN ? "1" : "0", true);
+        } catch (android.system.ErrnoException ignored) {
+            // Use the original camera projection if the setting cannot be passed to the game.
+        }
         String autoload = getIntent().getStringExtra(EXTRA_AUTOLOAD);
         if (autoload != null) {
             try {
@@ -314,7 +320,6 @@ public final class GameActivity extends SDLActivity {
             companion = new Companion(this, GameActivity::nativeCompanionState, new PanelCommands());
         }
 
-        String autoload = getIntent().getStringExtra(EXTRA_AUTOLOAD);
         coverUntilLoaded = autoload != null && !autoload.isEmpty();
         cover = new TextView(this);
         cover.setText(coverUntilLoaded ? "Loading your save…" : "Starting…");
@@ -384,8 +389,15 @@ public final class GameActivity extends SDLActivity {
                 width = scale * aspect.width;
                 height = scale * aspect.height;
             }
-            // FF6 lays out its UI, camera and hit boxes in 3:2. Scale the surface as a View
-            // so Android applies the same transform (in reverse) to pointer coordinates.
+            if (width == 0 || height == 0) {
+                super.onMeasure(widthSpec, heightSpec);
+                return;
+            }
+            if (aspect != AspectRatio.FILL) {
+                setMeasuredDimension(width, height);
+                return;
+            }
+            // The explicit stretch setting keeps the original surface and scales it as a View.
             int scale = Math.min(width / 3, height / 2);
             if (scale == 0) {
                 super.onMeasure(widthSpec, heightSpec);

@@ -33,7 +33,7 @@ final class GameFiles {
                     + "\". Press Choose game folder again and open that folder.";
             if (!exeFound) return "This is not the game folder: FF6.exe is not in it. Choose the folder you copied "
                     + "from Steam, the one with FF6.exe inside.";
-            if (!exeMatches) return "This FF6.exe is a different version. FF6Recomp needs the 2015 Steam release, "
+            if (!exeMatches) return "This FF6.exe is a different version. AtmaRecomp needs the 2015 Steam release, "
                     + "not the Pixel Remaster.";
             StringBuilder missing = new StringBuilder();
             if (!obbFound || obbSize == 0) missing.append(", main.obb");

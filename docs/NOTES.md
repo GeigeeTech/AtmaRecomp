@@ -1,4 +1,4 @@
-# FF6Recomp engineering notes
+# AtmaRecomp engineering notes
 
 A dated log of findings. Newest last.
 
@@ -580,8 +580,8 @@ with Back does not: the page shows again on the next start.
   copying, and the verified folder in green with a check.
 - **All files access is asked in step 1, not at Play.** Next becomes "Allow access" with a note.
   On return it carries on to step 2 (pending `setup`) or says access is still missing.
-- **Step 3:** "Press Play and FF6Recomp will: 1 get your mods ready, 2 build the game, 3 start
-  it", matching the progress card's stages, plus a low-space warning.
+- **Step 3:** Press Play to prepare the mods, build the game, and start it. The page matches the
+  progress card's stages and includes a low-space warning.
 - **Preset picker:** "Keep current choices" no longer shows empty preview frames.
 
 **Tested on the Thor:**

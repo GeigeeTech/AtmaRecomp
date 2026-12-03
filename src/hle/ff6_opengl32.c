@@ -18,18 +18,74 @@
  */
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 #define GL_GLEXT_PROTOTYPES 1
 #include <GL/gl.h>
 #include <GL/glext.h>
 #include "guest_alloc.h"
 #include "ff6_hle.h"
 #include "ff6_boot.h"
+#include "ff6_mods.h"
 
 static float F(int i) { uint32_t u = A32(i); float f; memcpy(&f, &u, 4); return f; }
 #define D(i)  ff6_adouble(i)
 #define P(i)  GPTR(A32(i))
 #define E(i)  ((GLenum)A32(i))
 #define I(i)  ((GLint)A32(i))
+
+/* The field uses a 480x320 projection. Add equally to both sides of that projection so
+ * the camera center and the original pixel scale survive the switch to a wider drawable. */
+static double g_camera_margin;
+static int g_camera_width, g_camera_height;
+
+#define SCENE_RENDERER 0x0045F030u
+#define DRAW_MAP_TILES 0x00449430u
+
+/* The field tile renderer submits 16 columns of 32 scene units, including its scroll buffer.
+ * Ask it for neighboring columns when the wider camera sees beyond that buffer. The scissor
+ * keeps the extra draws from blending over tiles already drawn by the original call. */
+static void draw_wide_map_tiles(void) {
+    enum { ARG_COUNT = 21, PIXEL_SCROLL_X = 10, MAP_COLUMN = 12, TILE_WIDTH = 32, TILE_COLUMNS = 16 };
+    if (g_camera_margin > 0) {
+        uint32_t args[ARG_COUNT];
+        for (int i = 0; i < ARG_COUNT; ++i) args[i] = A32(i);
+        const int offset = (int)args[PIXEL_SCROLL_X];
+        const double scale = g_camera_height / 320.0;
+        const int left = (int)((g_camera_margin - offset) * scale + 0.5);
+        const int right = (int)((g_camera_margin - offset + TILE_COLUMNS * TILE_WIDTH) * scale + 0.5);
+
+        GLint clip[4] = {0, 0, g_camera_width, g_camera_height};
+        if (glIsEnabled(GL_SCISSOR_TEST)) glGetIntegerv(GL_SCISSOR_BOX, clip);
+        int clip_end = clip[0] + clip[2];
+        if (offset >= 0 && offset < TILE_WIDTH && (left > clip[0] || right < clip_end)) {
+            const int extra_columns = (int)((g_camera_margin + TILE_WIDTH - 1) / TILE_WIDTH) + 1;
+            glPushAttrib(GL_SCISSOR_BIT);
+            glEnable(GL_SCISSOR_TEST);
+            if (left > clip[0]) {
+                int end = left < clip_end ? left : clip_end;
+                args[PIXEL_SCROLL_X] = (uint32_t)(offset + extra_columns * TILE_WIDTH);
+                args[MAP_COLUMN] = A32(MAP_COLUMN) - (uint32_t)extra_columns;
+                glScissor(clip[0], clip[1], end - clip[0], clip[3]);
+                hle_call_guest(DRAW_MAP_TILES, ARG_COUNT, args);
+            }
+            if (right < clip_end) {
+                int start = right > clip[0] ? right : clip[0];
+                args[PIXEL_SCROLL_X] = (uint32_t)(offset - extra_columns * TILE_WIDTH);
+                args[MAP_COLUMN] = A32(MAP_COLUMN) + (uint32_t)extra_columns;
+                glScissor(start, clip[1], clip_end - start, clip[3]);
+                hle_call_guest(DRAW_MAP_TILES, ARG_COUNT, args);
+            }
+            glPopAttrib();
+        }
+    }
+    recomp_lookup(DRAW_MAP_TILES)();
+}
+
+void ff6_gl_install_widescreen(void) {
+    ff6_callsite_install(0x0044ACCBu, draw_wide_map_tiles);
+    ff6_callsite_install(0x0044ADF4u, draw_wide_map_tiles);
+    ff6_callsite_install(0x0044AF08u, draw_wide_map_tiles);
+}
 
 /* ---- state ---------------------------------------------------------------------------------- */
 static void g_AlphaFunc(void)   { glAlphaFunc(E(0), F(1)); RET(0, 2); }
@@ -47,7 +103,48 @@ static void g_FrontFace(void)   { glFrontFace(E(0)); RET(0, 1); }
 static void g_Hint(void)        { glHint(E(0), E(1)); RET(0, 2); }
 static void g_Scissor(void)     { glScissor(I(0), I(1), I(2), I(3)); RET(0, 4); }
 static void g_ShadeModel(void)  { glShadeModel(E(0)); RET(0, 1); }
-static void g_Viewport(void)    { glViewport(I(0), I(1), I(2), I(3)); RET(0, 4); }
+
+/* The HUD's quads reuse the field projection, then its text installs a projection in pixels
+ * of the stock viewport. Restore the stock projection as soon as the HUD switches viewports. */
+static void restore_hud_projection(void) {
+    GLfloat projection[16];
+    double span = 480.0 + 2.0 * g_camera_margin;
+    glGetFloatv(GL_PROJECTION_MATRIX, projection);
+    if (fabs(projection[0] - 2.0 / span) > 0.00001 ||
+        fabs(projection[12] + 480.0 / span) > 0.00001) return;
+
+    GLint mode;
+    glGetIntegerv(GL_MATRIX_MODE, &mode);
+    glMatrixMode(GL_PROJECTION);
+    glTranslatef((GLfloat)-g_camera_margin, 0, 0);
+    glScalef((GLfloat)(span / 480.0), 1, 1);
+    glMatrixMode((GLenum)mode);
+}
+
+static void g_Viewport(void) {
+    int x = I(0), y = I(1), width = I(2), height = I(3);
+    static int widescreen = -1;
+    if (widescreen < 0) {
+        const char *setting = getenv("FF6_WIDESCREEN");
+        widescreen = setting && !strcmp(setting, "1");
+    }
+    if (g_camera_margin > 0 && g_cur_func != SCENE_RENDERER && width < g_camera_width)
+        restore_hud_projection();
+    g_camera_margin = 0;
+    int window_width = (int)MEM32(0x01CB48E8u);
+    int window_height = (int)MEM32(0x01CB48ECu);
+    if (widescreen && g_cur_func == SCENE_RENDERER && y == 0 && height == window_height && height > 0 &&
+        window_width * 2 > height * 3 && ff6_companion_play_seconds() > 0 &&
+        !ff6_companion_menu_open() && !ff6_continue_prompt_open() && !ff6_companion_in_battle()) {
+        x = 0;
+        width = window_width;
+        g_camera_margin = (width * 320.0 / height - 480.0) / 2.0;
+        g_camera_width = width;
+        g_camera_height = height;
+    }
+    glViewport(x, y, width, height);
+    RET(0, 4);
+}
 static void g_PushAttrib(void)  { glPushAttrib((GLbitfield)A32(0)); RET(0, 1); }
 static void g_PopAttrib(void)   { glPopAttrib(); RET(0, 0); }
 static void g_PushClientAttrib(void) { glPushClientAttrib((GLbitfield)A32(0)); RET(0, 1); }
@@ -70,7 +167,16 @@ static void g_LoadMatrixf(void)  { glLoadMatrixf(P(0)); RET(0, 1); }
 static void g_MultMatrixf(void)  { glMultMatrixf(P(0)); RET(0, 1); }
 static void g_PushMatrix(void)   { glPushMatrix(); RET(0, 0); }
 static void g_PopMatrix(void)    { glPopMatrix(); RET(0, 0); }
-static void g_Ortho(void)        { glOrtho(D(0), D(2), D(4), D(6), D(8), D(10)); RET(0, 12); }
+static void g_Ortho(void) {
+    double left = D(0), right = D(2), bottom = D(4), top = D(6);
+    if (g_camera_margin > 0 && left == 0 && right == 480 &&
+        ((bottom == 320 && top == 0) || (bottom == 0 && top == 320))) {
+        left -= g_camera_margin;
+        right += g_camera_margin;
+    }
+    glOrtho(left, right, bottom, top, D(8), D(10));
+    RET(0, 12);
+}
 static void g_Rotatef(void)      { glRotatef(F(0), F(1), F(2), F(3)); RET(0, 4); }
 static void g_Scalef(void)       { glScalef(F(0), F(1), F(2)); RET(0, 3); }
 static void g_Translatef(void)   { glTranslatef(F(0), F(1), F(2)); RET(0, 3); }

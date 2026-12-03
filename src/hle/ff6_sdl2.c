@@ -113,7 +113,7 @@ static void touch_update(void) {
             .type = SDL_JOYSTICK_TYPE_GAMECONTROLLER,
             .naxes = SDL_CONTROLLER_AXIS_MAX,
             .nbuttons = SDL_CONTROLLER_BUTTON_MAX,
-            .name = "FF6Recomp Touch Controller",
+            .name = "AtmaRecomp Touch Controller",
         };
         int device = SDL_JoystickAttachVirtualEx(&desc);
         if (device >= 0) touch_pad = SDL_JoystickOpen(device);
@@ -306,12 +306,30 @@ void ff6_sdl_vsync(int on) {
     SDL_GL_SetSwapInterval(on ? g_swap_interval : 0);
 }
 static uint32_t frames;                 /* presented so far */
+
+/* FF6 caches its window size during graphics initialization. The Android surface can resize
+ * again once immersive mode settles or the activity resumes. Use the live drawable on the
+ * next frame so the viewport and the game's window-to-scene input conversion agree. */
+static void sync_guest_drawable(SDL_Window *window) {
+    int width = 0, height = 0;
+    SDL_GL_GetDrawableSize(window, &width, &height);
+    if (width <= 0 || height <= 0 ||
+        (MEM32(0x01CB48E8u) == (uint32_t)width && MEM32(0x01CB48ECu) == (uint32_t)height)) return;
+
+    MEM32(0x01CB48E8u) = (uint32_t)width;
+    MEM32(0x01CB48ECu) = (uint32_t)height;
+    MEM32(0x01CB48F0u) = (uint32_t)width;
+    MEM32(0x01CB48F4u) = (uint32_t)height;
+    ff6_log("drawable resized to %dx%d", width, height);
+}
+
 static void s_GL_SwapWindow(void) {
     SDL_Window *w = h_get(H_WINDOW, A32(0));
     ff6_gl_pre_swap();
     int d = mach_release_all();
     SDL_GL_SwapWindow(w);
     mach_reacquire(d);
+    sync_guest_drawable(w);
     if (++frames == 1) ff6_log("first frame presented");
     else if ((frames & 1023) == 0) ff6_log("%u frames presented", frames);
     ff6_debug_frame();
@@ -447,6 +465,27 @@ static int pad_event(SDL_Event *e) {
     return 1;
 }
 
+/* R3 belongs to the speed toggle during battle. Consume its matching release as well,
+ * even if the battle ended between the button press and release. */
+static int battle_speed_event(const SDL_Event *event) {
+    static SDL_JoystickID toggled_pad = -1;
+    if (event->type == SDL_CONTROLLERDEVICEREMOVED && event->cdevice.which == toggled_pad)
+        toggled_pad = -1;
+    if ((event->type != SDL_CONTROLLERBUTTONDOWN && event->type != SDL_CONTROLLERBUTTONUP) ||
+        event->cbutton.button != SDL_CONTROLLER_BUTTON_RIGHTSTICK) return 0;
+    if (event->type == SDL_CONTROLLERBUTTONUP) {
+        if (event->cbutton.which != toggled_pad) return 0;
+        toggled_pad = -1;
+        return 1;
+    }
+    if (!ff6_companion_in_battle()) return 0;
+    if (toggled_pad != event->cbutton.which) {
+        ff6_toggle_battle_speed();
+        toggled_pad = event->cbutton.which;
+    }
+    return 1;
+}
+
 static void s_PollEvent(void) {                               /* (SDL_Event *) */
     SDL_Event e;
     touch_update();
@@ -460,12 +499,18 @@ static void s_PollEvent(void) {                               /* (SDL_Event *) *
         RET(1, 0);
         return;
     }
-    int d = mach_release_all();
     int got;
-    if (!A32(0)) got = SDL_PollEvent(NULL);
-    else while ((got = SDL_PollEvent(&e)) && !keep_event(&e)) {}
-    mach_reacquire(d);
-    if (got && A32(0)) memcpy(GPTR(A32(0)), &e, 56);
+    uint32_t out = A32(0);
+    do {
+        int d = mach_release_all();
+        if (!out) got = SDL_PollEvent(NULL);
+        else while ((got = SDL_PollEvent(&e)) && !keep_event(&e)) {}
+        mach_reacquire(d);
+    } while (got && out && battle_speed_event(&e));
+    if (got && out) {
+        if (e.type == SDL_APP_WILLENTERBACKGROUND) ff6_autosave_background();
+        memcpy(GPTR(out), &e, 56);
+    }
     RET((uint32_t)got, 0);
 }
 static void s_StartTextInput(void) { RET(0, 0); }

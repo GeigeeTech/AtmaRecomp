@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "FF6Recomp"
+rootProject.name = "AtmaRecomp"
 include(":app")

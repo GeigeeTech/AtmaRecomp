@@ -48,6 +48,9 @@ uint32_t *ff6_iat_slot(uint32_t exe_base, const char *dll, const char *name);
 void ff6_debug_install(uint32_t exe_base);
 void ff6_debug_frame(void);                 /* once per presented frame (FF6_MEMFIND) */
 void ff6_companion_install(void);            /* in-game Continue hook */
+void ff6_gl_install_widescreen(void);
+void ff6_autosave_background(void);
+void ff6_toggle_battle_speed(void);
 void ff6_companion_frame(void);             /* once per presented frame: the companion snapshot */
 int ff6_companion_state(char *out, int cap);  /* the latest snapshot (JSON), any thread */
 /* The companion panel's settings, from the UI thread; applied on the game thread. */

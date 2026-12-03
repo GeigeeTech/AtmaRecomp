@@ -264,13 +264,13 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         hello.setLetterSpacing(0.3f);
         hello.setPadding(dp(4), 0, 0, 0);
         left.addView(hello);
-        TextView brand = Ff6Menu.title(this, "FINAL FANTASY VI", 32);
+        TextView brand = Ff6Menu.title(this, getString(R.string.app_name), 32);
         brand.setLetterSpacing(0.12f);
         brand.setMaxLines(1);
         brand.setAutoSizeTextTypeUniformWithConfiguration(16, 32, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
         brand.setPadding(dp(4), 0, 0, 0);
         left.addView(brand, new LinearLayout.LayoutParams(-1, dp(48)));
-        TextView tag = Ff6Menu.text(this, "Recompiled for Android", 15, Ff6Menu.LABEL, false);
+        TextView tag = Ff6Menu.text(this, "Final Fantasy VI for Android", 15, Ff6Menu.LABEL, false);
         tag.setLetterSpacing(0.08f);
         tag.setPadding(dp(4), 0, 0, 0);
         left.addView(tag);
@@ -285,7 +285,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         begin.setOnClickListener(v -> {
             if (!debounce()) leaveWelcome(true);
         });
-        begin.setChosen(true);                     // the glove points at the way in
+        begin.setChosen(true);
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2);
         bp.topMargin = dp(16);
         left.addView(begin, bp);
@@ -329,7 +329,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         hp.topMargin = dp(8);
         list.addView(help, hp);
         list.addView(new View(this), new LinearLayout.LayoutParams(-1, 0, 1));    // the note sits at the bottom
-        TextView fine = Ff6Menu.text(this, "FF6Recomp contains no game data: everything is built from your own copy.",
+        TextView fine = Ff6Menu.text(this, "AtmaRecomp builds the game from your own copy.",
                 12, Ff6Menu.DISABLED, false);
         fine.setPadding(0, dp(10), 0, 0);
         list.addView(fine);
@@ -353,7 +353,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     /** How the game folder gets from the PC to this device, step by step. */
     private void copyHelp() {
         showDialog(Ff6Menu.dialog(this).setTitle("Copying the game to this device")
-                .setMessage("FF6Recomp builds the game from the files of your own Steam copy of FINAL FANTASY VI "
+                .setMessage("AtmaRecomp builds the game from the files of your own Steam copy of FINAL FANTASY VI "
                         + "(the 2015 release).\n\n"
                         + "1.  In Steam on your PC, right-click FINAL FANTASY VI, then choose Manage › Browse local "
                         + "files.\n\n"
@@ -462,7 +462,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         brand.setEllipsize(TextUtils.TruncateAt.END);
         brand.setPadding(dp(8), 0, 0, 0);
         left.addView(brand);
-        TextView tag = Ff6Menu.text(this, "Recompiled for Android", 12, Ff6Menu.LABEL, false);
+        TextView tag = Ff6Menu.text(this, getString(R.string.app_name), 12, Ff6Menu.LABEL, false);
         tag.setLetterSpacing(0.08f);
         tag.setPadding(dp(8), 0, 0, 0);
         left.addView(tag);
@@ -509,7 +509,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         showPage(page, false);
     }
 
-    /** A gold card with the glove beside it (Play, and Begin on the welcome page): its title,
+    /** A gold card with the cursor beside it (Play, and Begin on the welcome page): its title,
      *  and a line under it saying what it will do. The card is the row's child 1, the line the card's. */
     private Ff6Menu.Row goldRow(String title, String line) {
         Ff6Menu.Row r = new Ff6Menu.Row(this, title, 28, HERO_TEXT);
@@ -602,7 +602,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         return false;
     }
 
-    /** The glove points at one command: the one last chosen or reached with the controller. */
+    /** The cursor marks the command last chosen or reached with the controller. */
     private void choose(Ff6Menu.Row chosen) {
         if (hero != null) hero.setChosen(hero == chosen);
         for (Ff6Menu.Row r : rows) r.setChosen(r == chosen);
@@ -1029,7 +1029,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         } catch (Throwable t) {
             core = "native core failed to load: " + t;
         }
-        TextView about = Ff6Menu.text(this, "FF6 Recomp " + BuildInfo.versionName(this) + "\n" + core, 12, Ff6Menu.LABEL, false);
+        TextView about = Ff6Menu.text(this, getString(R.string.app_name) + " " + BuildInfo.versionName(this) + "\n" + core,
+                12, Ff6Menu.LABEL, false);
         about.setPadding(dp(8), dp(16), 0, 0);
         list.addView(about);
     }
@@ -1215,13 +1216,15 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         });
     }
 
-    /** A copy of a log in Download/FF6Recomp, where a file manager or a PC finds it for a bug report. */
+    /** A copy of a log in Download/AtmaRecomp for a bug report. */
     private void downloadLog(String title, File file) {
         if (!file.isFile() || file.length() == 0) {
             report("The " + title.toLowerCase(Locale.US) + " is empty: nothing to download yet.", false);
             return;
         }
-        String name = "FF6Recomp " + title.toLowerCase(Locale.US) + " "
+        String appName = getString(R.string.app_name);
+        String directory = android.os.Environment.DIRECTORY_DOWNLOADS + "/" + appName;
+        String name = appName + " " + title.toLowerCase(Locale.US) + " "
                 + new java.text.SimpleDateFormat("yyyy-MM-dd HHmmss", Locale.US).format(new Date()) + ".txt";
         background(io, () -> {
             String failure = null;
@@ -1231,8 +1234,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 android.content.ContentValues v = new android.content.ContentValues();
                 v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
                 v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "text/plain");
-                v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,
-                        android.os.Environment.DIRECTORY_DOWNLOADS + "/FF6Recomp");
+                v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, directory);
                 v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
                 uri = cr.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
                 if (uri == null) throw new IOException("Android did not create the file.");
@@ -1250,7 +1252,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 if (uri != null) try { cr.delete(uri, null, null); } catch (RuntimeException ignored) { }
             }
             String readFailure = failure;
-            runOnUiThread(() -> report(readFailure == null ? title + " saved to Download/FF6Recomp/" + name + "."
+            runOnUiThread(() -> report(readFailure == null ? title + " saved to " + directory + "/" + name + "."
                     : "Could not save the " + title.toLowerCase(Locale.US) + ". " + readFailure, readFailure != null));
         });
     }
@@ -1451,7 +1453,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 contents.addView(gameStatus);
                 showGameStatus();
                 accessNote = text("One more thing: the game reads its files straight from that folder, so Android asks "
-                        + "you to allow \"All files access\" for FF6Recomp. Press Allow access.", 15, Ff6Menu.GOLD);
+                        + "you to allow \"All files access\" for AtmaRecomp. Press Allow access.", 15, Ff6Menu.GOLD);
                 contents.addView(accessNote);
                 break;
             case PRESET:
@@ -1463,7 +1465,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 break;
             case READY:
                 // what Play does, in the stages its progress shows (Mods, Build, Start)
-                TextView press = text("Press Play and FF6Recomp will:", 16, Ff6Menu.TEXT);
+                TextView press = text("Press Play to get started", 16, Ff6Menu.TEXT);
                 contents.addView(press);
                 modsStatus = checkItem(contents, "1", Ff6Menu.GOLD, "Get your mods ready", "");
                 refreshMods();
@@ -1657,7 +1659,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                     else if (hero != null) hero.performClick();
                     else if (setupPlay != null && setupPlay.isEnabled()) setupPlay.performClick();
                 } else if (focus != null && focus.isEnabled()) focus.performClick();
-                else if (focus == null && welcomeBegin != null) welcomeBegin.performClick();  // where the glove points
+                else if (focus == null && welcomeBegin != null) welcomeBegin.performClick();
             }
             return true;
         }
@@ -2035,7 +2037,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     private void askAccess(String what, String autoload) {
         showDialog(Ff6Menu.dialog(this).setTitle("Allow access to the game folder")
                 .setMessage("The game reads its files straight from " + gamePath + ". On the next screen, turn on "
-                        + "\"All files access\" for FF6Recomp, then come back: "
+                        + "\"All files access\" for AtmaRecomp, then come back: "
                         + ("play".equals(what) ? "Play carries on." : "setup".equals(what) ? "setup carries on."
                         : "the save loads."))
                 .setPositiveButton("Open settings", (d, w) -> openAccessSettings(what, autoload))
@@ -2065,7 +2067,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         String what = pendingAccess, autoload = pendingAutoload;
         pendingAccess = pendingAutoload = null;
         if (!canAccessGame()) {
-            report("FF6Recomp still cannot read " + (gamePath == null ? "the game folder" : gamePath)
+            report("AtmaRecomp still cannot read " + (gamePath == null ? "the game folder" : gamePath)
                     + ". Allow \"All files access\" to play from there.", true);
             return;
         }

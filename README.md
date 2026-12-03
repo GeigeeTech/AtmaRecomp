@@ -1,4 +1,4 @@
-# FF6Recomp
+# AtmaRecomp
 
 FINAL FANTASY VI (PC, the 2015 Steam release) statically recompiled from its 32-bit x86
 `FF6.exe` to native ARM64 Android, with an Atma Weapon-style mod launcher. Built for the AYN Thor
@@ -9,7 +9,7 @@ FINAL FANTASY VI (PC, the 2015 Steam release) statically recompiled from its 32-
 > `FF6.exe`; nothing derived from the game is published here.
 > Not affiliated with or endorsed by Square Enix. FINAL FANTASY is a trademark of Square Enix.
 
-<p align="center"><img src="docs/images/second-screen.jpg" width="620" alt="The AYN Thor's bottom screen while FF6Recomp runs: gil and steps, the party with levels, HP and MP bars and their Magitek status, and a deck of buttons: Menu, Hint, Start, Touch pad, L, R, Cancel, Confirm"></p>
+<p align="center"><img src="docs/images/second-screen.jpg" width="620" alt="The AYN Thor's bottom screen while AtmaRecomp runs: gil and steps, the party with levels, HP and MP bars and their Magitek status, and a deck of buttons: Menu, Hint, Start, Touch pad, L, R, Cancel, Confirm"></p>
 
 ## Made with AI
 
@@ -122,7 +122,7 @@ The build uses no Steam game files on the PC.
 python tools\prepare_device_kit.py
 cd android
 .\gradlew.bat assembleDebug
-adb install -r app\build\outputs\apk\debug\app-debug.apk
+adb install -r app\build\outputs\apk\debug\AtmaRecomp.apk
 ```
 
 The kit takes LLVM, Python, Capstone, and the Android sysroot from the pinned, checksum-verified
