@@ -49,6 +49,10 @@ final class PlayJob {
         /** Time left as estimated at etaAt, or -1. */
         long eta = -1, etaAt;
         boolean canceling, firstBuild;
+        /** The build is translating or compiling (minutes of work), not just checking or linking. */
+        boolean compiling;
+        /** This job's build compiled (stays set once it has). */
+        boolean compiled;
         /** FAILED: what failed, why, and whether the build log has more. */
         String error = "", reason = "";
         boolean buildFailed;
@@ -88,6 +92,10 @@ final class PlayJob {
     private boolean launcherVisible;
     /** The last request, for Retry. */
     private Request last;
+    /** How this job's build runs, as chosen in the launcher once it starts compiling: true, every
+     *  core with the screen kept on; false, 4 compiles at once with the screen off; null, not
+     *  chosen yet (run as false). */
+    private volatile Boolean fastBuild;
 
     static PlayJob get() {
         return INSTANCE;
@@ -120,6 +128,17 @@ final class PlayJob {
         return last;
     }
 
+    Boolean fastBuild() {
+        return fastBuild;
+    }
+
+    /** The launcher's choice (main thread). The build script reads it as it goes. */
+    void chooseBuild(Context context, boolean fast) {
+        fastBuild = fast;
+        DeviceBuild.jobs(context, fast);
+        for (Listener l : new ArrayList<>(listeners)) l.changed(state);
+    }
+
     /** The one-time note, once. */
     String takeNote() {
         String n = note;
@@ -143,6 +162,8 @@ final class PlayJob {
         cancel = false;
         note = null;
         last = request;
+        fastBuild = null;
+        DeviceBuild.jobs(app, false);
         State s = new State();
         s.status = Status.RUNNING;
         s.stage = MODS;
@@ -272,6 +293,9 @@ final class PlayJob {
             boolean[] full = {false};
             File library = DeviceBuild.prepare(app, game, profile, cancellation, step -> {
                 full[0] |= step.full();
+                w.compiling = step.full() || step.label().startsWith("Translating")
+                        || step.label().startsWith("Compiling") && step.percent() < 99;
+                w.compiled |= w.compiling;
                 w.label = step.label();
                 w.detail = step.detail();
                 w.percent = step.percent();

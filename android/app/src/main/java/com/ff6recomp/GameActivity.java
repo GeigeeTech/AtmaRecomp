@@ -2,7 +2,6 @@ package com.ff6recomp;
 
 import android.content.Context;
 import android.graphics.Color;
-import android.graphics.Typeface;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -31,9 +30,11 @@ import java.nio.charset.StandardCharsets;
  * GLES context and input; its thread calls SDL_main in libff6game.so, which boots the lifted
  * FF6.exe (ff6_game_jni.c). The game draws OpenGL 1.x, which gl4es turns into GLES2.
  *
- * Until the first frame is presented the boot log shows over the (black) surface; the native side
- * logs "first frame presented" and the overlay goes away. When the game stops (an unimplemented
- * import, a fault) the process ends and the launcher shows the last lines of the log.
+ * A black cover says "Starting…" over the surface (the boot log stays in game.log, not on screen)
+ * until the native side logs "first frame presented", or "Loading your save…" until the autoload
+ * logs that the chosen save is loaded (src/hle/ff6_sdl2.c), so its title and Load Game presses
+ * are not seen. When the game stops (an unimplemented import, a fault) the process ends and the
+ * launcher shows the last lines of the log.
  */
 public final class GameActivity extends SDLActivity {
     static final String EXTRA_GAME_DIR = "game_dir";
@@ -46,6 +47,9 @@ public final class GameActivity extends SDLActivity {
     /** The launcher's touch-controls setting: "1" always, "0" never, absent without a controller. */
     static final String EXTRA_TOUCH_CONTROLS = "touch_controls";
     private static final String FIRST_FRAME = "first frame presented";
+    private static final String[] AUTOLOAD_ENDED = {"autoload: the save is loaded", "autoload: no game after"};
+    /** The cover goes this long after the first frame even if the autoload never says it ended. */
+    private static final long AUTOLOAD_COVER_MS = 45_000;
 
     enum AspectRatio {
         ORIGINAL("Original (3:2)", 3, 2),
@@ -70,7 +74,9 @@ public final class GameActivity extends SDLActivity {
     }
 
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private TextView logView;
+    private TextView cover;
+    private boolean coverUntilLoaded;
+    private long firstFrameAt;
     private File logFile;
     private TouchControls controls;
     private Companion companion;
@@ -308,24 +314,29 @@ public final class GameActivity extends SDLActivity {
             companion = new Companion(this, GameActivity::nativeCompanionState, new PanelCommands());
         }
 
-        logView = new TextView(this);
-        logView.setTextColor(MainActivity.TEXT);
-        logView.setBackgroundColor(Color.argb(200, 0, 0, 0));
-        logView.setTypeface(Typeface.MONOSPACE);
-        logView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        logView.setPadding(24, 16, 24, 16);
-        logView.setGravity(android.view.Gravity.BOTTOM);
-        mLayout.addView(logView, new ViewGroup.LayoutParams(-1, -1));
+        String autoload = getIntent().getStringExtra(EXTRA_AUTOLOAD);
+        coverUntilLoaded = autoload != null && !autoload.isEmpty();
+        cover = new TextView(this);
+        cover.setText(coverUntilLoaded ? "Loading your save…" : "Starting…");
+        cover.setTextColor(MainActivity.DIM);
+        cover.setBackgroundColor(Color.BLACK);
+        cover.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        cover.setGravity(android.view.Gravity.CENTER);
+        mLayout.addView(cover, new ViewGroup.LayoutParams(-1, -1));
         ui.post(this::poll);
     }
 
+    /** The cover goes when the game logs its first frame, or with a save chosen, when it is loaded. */
     private void poll() {
-        String text = tail(logFile, 6144);
-        if (text.contains(FIRST_FRAME)) {
-            logView.setVisibility(View.GONE);
+        String log = tail(logFile, 6144);
+        if (firstFrameAt == 0 && log.contains(FIRST_FRAME)) firstFrameAt = android.os.SystemClock.uptimeMillis();
+        boolean ready = firstFrameAt != 0 && (!coverUntilLoaded
+                || android.os.SystemClock.uptimeMillis() - firstFrameAt > AUTOLOAD_COVER_MS);
+        for (String ended : AUTOLOAD_ENDED) ready |= firstFrameAt != 0 && log.contains(ended);
+        if (ready) {
+            cover.setVisibility(View.GONE);
             return;
         }
-        logView.setText(text);
         ui.postDelayed(this::poll, 300);
     }
 

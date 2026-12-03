@@ -33,20 +33,19 @@ final class ModChoiceDialog {
     private final String[] labels;
     private final int original;
     private final IntConsumer apply;
-    private final Runnable importPreviews;
     private int highlighted, frame;
     private AlertDialog dialog;
     private ListView choices;
     private LinearLayout panels;
     private final PreviewColumn before, after;
     private final TextView page;
-    private final Button previous, next, importButton;
+    private final Button previous, next;
     private Future<?> render;
     private int imageRequest;
 
     ModChoiceDialog(ModsActivity activity, AtmaPreviews previews, ExecutorService io, String option,
                     List<String> values, List<String> names, String[] labels, int original, int selected,
-                    IntConsumer apply, Runnable importPreviews) {
+                    IntConsumer apply) {
         this.activity = activity;
         this.previews = previews;
         this.io = io;
@@ -57,17 +56,12 @@ final class ModChoiceDialog {
         this.original = original;
         highlighted = selected;
         this.apply = apply;
-        this.importPreviews = importPreviews;
         before = new PreviewColumn(activity);
         after = new PreviewColumn(activity);
         page = text(" ", 13, MainActivity.DIM);
         page.setGravity(Gravity.CENTER);
         previous = button("Previous", () -> { frame--; refresh(); });
         next = button("Next", () -> { frame++; refresh(); });
-        importButton = button("Import previews", () -> {
-            dialog.dismiss();
-            importPreviews.run();
-        });
     }
 
     void show(String title) {
@@ -110,7 +104,6 @@ final class ModChoiceDialog {
         nav.setGravity(Gravity.CENTER_VERTICAL);
         nav.addView(previous);
         nav.addView(page, new LinearLayout.LayoutParams(0, -2, 1));
-        nav.addView(importButton);
         nav.addView(next);
         comparison.addView(nav);
         body.addView(comparison, new LinearLayout.LayoutParams(0, -1, 0.74f));
@@ -148,7 +141,6 @@ final class ModChoiceDialog {
     private void refresh() {
         List<String> originals = previews.pictures(option, values.get(original));
         List<String> mods = previews.pictures(option, values.get(highlighted));
-        boolean supported = !originals.isEmpty() || !mods.isEmpty();
         boolean ready = previews.ready();
         String originalName = names.get(original);
         String modName = names.get(highlighted);
@@ -161,7 +153,6 @@ final class ModChoiceDialog {
         previous.setEnabled(frame > 0);
         next.setEnabled(frame + 1 < total);
         page.setText(total > 1 ? (frame + 1) + " / " + total : "");
-        importButton.setVisibility(supported && !ready ? View.VISIBLE : View.GONE);
 
         int request = ++imageRequest;
         if (render != null) render.cancel(false);

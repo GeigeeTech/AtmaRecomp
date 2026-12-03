@@ -23,6 +23,26 @@ final class GameFiles {
         long obbSize;
         String exeSha1 = "";
         String error;
+        /** A folder directly inside the chosen one that has FF6.exe (the player picked its parent). */
+        String gameSubfolder;
+
+        /** Why a folder cannot be used and what to do about it, in a sentence or two. */
+        String advice() {
+            if (error != null) return "Could not read that folder. Choose it again.";
+            if (!exeFound && gameSubfolder != null) return "The game is one folder deeper, in \"" + gameSubfolder
+                    + "\". Press Choose game folder again and open that folder.";
+            if (!exeFound) return "This is not the game folder: FF6.exe is not in it. Choose the folder you copied "
+                    + "from Steam, the one with FF6.exe inside.";
+            if (!exeMatches) return "This FF6.exe is a different version. FF6Recomp needs the 2015 Steam release, "
+                    + "not the Pixel Remaster.";
+            StringBuilder missing = new StringBuilder();
+            if (!obbFound || obbSize == 0) missing.append(", main.obb");
+            if (!msvcpFound) missing.append(", msvcp120.dll");
+            if (!ftglFound) missing.append(", ftgl.dll");
+            if (!fontFound) missing.append(", the obb/font folder");
+            return "Some of the game's files are missing or empty (" + missing.substring(2)
+                    + "). Copy the whole folder from Steam again.";
+        }
 
         String describe() {
             if (error != null) return "Error: " + error;
@@ -55,15 +75,18 @@ final class GameFiles {
         String[] cols = {DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME,
                 DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_SIZE};
         String exeId = null;
+        java.util.Map<String, String> folders = new java.util.LinkedHashMap<>();    // id -> name
         try (Cursor c = cr.query(children, cols, null, null, null)) {
             while (c != null && c.moveToNext()) {
                 String name = c.getString(1);
                 boolean dir = DocumentsContract.Document.MIME_TYPE_DIR.equals(c.getString(2));
+                if (dir && folders.size() < 40) folders.put(c.getString(0), name);
                 if (name.equalsIgnoreCase("FF6.exe") && !dir) { r.exeFound = true; exeId = c.getString(0); }
                 else if (name.equalsIgnoreCase("main.obb") && !dir) { r.obbFound = true; r.obbSize = c.getLong(3); }
                 else if (name.equalsIgnoreCase("msvcp120.dll") && !dir) r.msvcpFound = true;
                 else if (name.equalsIgnoreCase("ftgl.dll") && !dir) r.ftglFound = true;
             }
+            if (exeId == null) r.gameSubfolder = subfolderWithExe(cr, tree, folders);
             if (exeId != null) {
                 try (InputStream in = cr.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, exeId))) {
                     r.exeSha1 = sha1(in);
@@ -82,6 +105,20 @@ final class GameFiles {
             // describe() identifies the missing or unreadable font.
         }
         return r;
+    }
+
+    /** The name of the first of these folders (id -> name) with FF6.exe directly in it, or null. */
+    private static String subfolderWithExe(ContentResolver cr, Uri tree, java.util.Map<String, String> folders) {
+        String[] cols = {DocumentsContract.Document.COLUMN_DISPLAY_NAME};
+        for (java.util.Map.Entry<String, String> folder : folders.entrySet()) {
+            Uri kids = DocumentsContract.buildChildDocumentsUriUsingTree(tree, folder.getKey());
+            try (Cursor c = cr.query(kids, cols, null, null, null)) {
+                while (c != null && c.moveToNext()) if ("FF6.exe".equalsIgnoreCase(c.getString(0))) return folder.getValue();
+            } catch (RuntimeException ignored) {
+                // an unreadable folder is not the game's
+            }
+        }
+        return null;
     }
 
     /** Developer path: the folder pushed with adb to Android/data/com.ff6recomp/files/game. */

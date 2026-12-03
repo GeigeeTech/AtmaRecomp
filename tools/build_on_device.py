@@ -4,6 +4,7 @@
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import fcntl
 import hashlib
+import heapq
 import json
 import os
 from pathlib import Path
@@ -11,12 +12,11 @@ import shutil
 import signal
 import subprocess
 import sys
-from threading import Event
+from threading import Condition, Event, Lock, Thread
 from time import monotonic
 
 from ff6_atma_manifest import patch_manifest
 from ff6_rebase import main as rebase
-from run_lift import cmd_lift
 
 
 MODULES = {
@@ -24,13 +24,20 @@ MODULES = {
     "msvcp120.dll": ("msvcp120_", "efd1e306c1092c17f6944cc6bf9a1bfad4d14613"),
     "ftgl.dll": ("ftgl_", "554c35d5d7f28f391704e4582ad2ec85710e21d7"),
 }
-# These two backend passes dominate Clang's time on FF6's largest lifted functions.
+# Machine CSE and CodeGenPrepare dominate Clang's time on FF6's largest lifted functions, and the
+# two instruction schedulers take a tenth of the rest for little on the Thor's out-of-order cores.
 # Keep -O1 for the remaining passes and use the regular Release flags for the host engine.
 COMPILE_OPTIONS = ("--target=aarch64-none-linux-android29", "-DRECOMP_FLAT_MEMORY", "-DRECOMP_STRICT_ICALL",
                    "-fdata-sections", "-ffunction-sections", "-funwind-tables", "-fstack-protector-strong",
                    "-D_FORTIFY_SOURCE=2", "-fPIC", "-O1", "-mllvm", "-disable-machine-cse", "-mllvm",
-                   "-disable-cgp", "-w", "-fno-strict-aliasing", "-ffp-contract=off")
+                   "-disable-cgp", "-mllvm", "-enable-misched=false", "-mllvm", "-enable-post-misched=false",
+                   "-w", "-fno-strict-aliasing", "-ffp-contract=off")
+# Each module's C files end about every CHUNK_BYTES (run_lift.py file_plan), the unit lifted and
+# compiled at once: small enough that the Thor's slower cores do not hold up the end of the build.
+CHUNK_BYTES = 3 << 20
+RUN_LIFT = Path(__file__).with_name("run_lift.py")
 children = set()
+lift_servers = set()
 stopping = Event()
 
 
@@ -57,6 +64,11 @@ def terminate(signal_number, frame):
     stopping.set()
     for child in children.copy():
         child.kill()
+    for server in lift_servers.copy():
+        try:
+            os.killpg(server.pid, signal.SIGKILL)   # its forked workers too
+        except OSError:
+            pass
     if signal_number is not None:
         raise SystemExit(130)
 
@@ -96,32 +108,173 @@ def patch_variants(game, profile, work):
     return output
 
 
-def lift(game, cfg, work, variants, version, report, on_source):
-    sources = []
-    for name, (prefix, sha1) in MODULES.items():
-        exe = game / name
-        patches = variants if not prefix else ()
-        module_key = key(version, sha1, *(p.stem for p in patches))
-        directory = work / (prefix or "ff6")
-        directory.mkdir(exist_ok=True)
-        gen = directory / "gen"
-        stamp = directory / "lifted"
-        if read(stamp) != module_key or not (gen / (prefix + "recomp_dispatch.c")).is_file():
-            report(f"Lifting {name}…")
+class Slots:
+    """The build's CPU slots, shared by lift workers and compiles: as many as job_limit says, read
+    again as the build goes. Files waiting to be lifted go first, the largest first: every
+    compile needs a lifted file, and the lift is the longer part."""
+
+    def __init__(self, work):
+        self.work = work
+        self.cond = Condition()
+        self.running = 0
+        self.lifts = []
+        self.order = 0
+
+    def add(self, server, costs):
+        with self.cond:
+            for k, cost in enumerate(costs):
+                heapq.heappush(self.lifts, (-cost, self.order, k, server))
+                self.order += 1
+            self._pump()
+
+    def pump(self):
+        with self.cond:
+            self._pump()
+
+    def _pump(self):
+        limit = job_limit(self.work)
+        while self.lifts and self.running < limit and not stopping.is_set():
+            _, _, k, server = heapq.heappop(self.lifts)
+            self.running += 1
+            server.send(f"lift {k}")
+        self.cond.notify_all()
+
+    def take(self):
+        with self.cond:
+            while not stopping.is_set() and (self.lifts or self.running >= job_limit(self.work)):
+                self.cond.wait(1)
+            if stopping.is_set():
+                raise InterruptedError("Build canceled")
+            self.running += 1
+
+    def give(self):
+        with self.cond:
+            self.running -= 1
+            self._pump()
+
+
+class LiftServer:
+    """run_lift.py serve for one module: it loads the module once and lifts each file the build
+    hands it in a worker of its own."""
+
+    def __init__(self, name, prefix, gen, args, slots, on_source, changed):
+        self.name, self.prefix, self.gen, self.slots = name, prefix, gen, slots
+        self.total = self.left = None
+        self.error = None
+        self.finished = self.exited = False
+        self.lock = Lock()
+        self.process = subprocess.Popen([str(arg) for arg in args], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                        text=True, bufsize=1, start_new_session=True)
+        lift_servers.add(self.process)
+        Thread(target=self.read, args=(on_source, changed), daemon=True).start()
+
+    def send(self, line):
+        with self.lock:
+            try:
+                self.process.stdin.write(line + "\n")
+                self.process.stdin.flush()
+            except OSError as error:
+                self.error = self.error or f"stopped taking work ({error})"
+
+    def read(self, on_source, changed):
+        try:
+            for line in self.process.stdout:
+                if line.startswith("@plan "):
+                    costs = [int(word) for word in line.split()[2:]]
+                    self.total = self.left = len(costs)
+                    if costs:
+                        self.slots.add(self, costs)
+                    else:
+                        self.send("finish")
+                elif line.startswith("@done "):
+                    self.left -= 1
+                    self.slots.give()
+                    on_source(self.gen / f"{self.prefix}recomp_{int(line.split()[1]):04d}.c")
+                    if not self.left:
+                        self.send("finish")
+                elif line.startswith("@fail "):
+                    self.error = self.error or line[6:].strip()
+                elif line.startswith("@finished"):
+                    self.finished = True
+                else:
+                    print(line, end="", flush=True)
+                changed.set()
+        except Exception as error:  # noqa: BLE001
+            self.error = self.error or repr(error)
+        finally:
+            self.process.wait()
+            lift_servers.discard(self.process)
+            self.exited = True
+            changed.set()
+
+
+def lift(game, cfg, work, variants, version, native, slots, report, on_source):
+    """Lift every module whose stamp is out of date, all at once (a LiftServer each), and return
+    the C files of all three."""
+    servers, done = [], []
+    changed = Event()
+    try:
+        for name, (prefix, sha1) in MODULES.items():
+            exe = game / name
+            patches = variants if not prefix else ()
+            module_key = key(version, sha1, *(p.stem for p in patches))
+            directory = work / (prefix or "ff6")
+            directory.mkdir(exist_ok=True)
+            gen = directory / "gen"
+            stamp = directory / "lifted"
+            if read(stamp) == module_key and (gen / (prefix + "recomp_dispatch.c")).is_file():
+                continue
             if name == "ftgl.dll":
                 rebased = directory / "ftgl.dll"
                 rebase(exe, 0x10100000, rebased)
                 exe = rebased
-            catalog = cfg / f"{prefix}catalog.json.gz"
-            cmd_lift(str(exe), str(catalog), str(gen), prefix=prefix,
-                     manifests=[str(path) for path in patches], chunk_bytes=4 << 20,
-                     on_source=on_source)
-            stats = json.loads(read(gen / (prefix + "lift_stats.json")))
-            if stats["lift_failures"]:
-                raise RuntimeError(f"Could not lift {name}. See the build log for the failed functions.")
-            publish(stamp, module_key)
-        sources.extend(sorted(gen.glob(prefix + "recomp_*.c")))
+            args = [native / "libpyrun.so", "-u", "-B", RUN_LIFT, "serve", exe, cfg / f"{prefix}catalog.json.gz", gen,
+                    "--chunk-bytes", CHUNK_BYTES]
+            if prefix:
+                args += ["--prefix", prefix]
+            if patches:
+                args += ["--manifests", ",".join(str(path) for path in patches)]
+            servers.append(LiftServer(name, prefix, gen, args, slots, on_source, changed))
+            done.append((gen, prefix, stamp, module_key, name))
+        if servers:
+            what = "FF6.exe" if any(server.name == "FF6.exe" for server in servers) else \
+                " and ".join(server.name for server in servers)
+            report(f"Translating {what}…")
+            while not all(server.exited for server in servers):
+                changed.wait(1)
+                changed.clear()
+                if stopping.is_set():
+                    raise InterruptedError("Build canceled")
+                for server in servers:
+                    if server.error or server.exited and not server.finished:
+                        raise RuntimeError(f"Could not lift {server.name}: {server.error or 'the lifter stopped'}."
+                                           " See the build log.")
+                slots.pump()   # the launcher may have raised the limit
+                if all(server.total is not None for server in servers):
+                    total = sum(server.total for server in servers)
+                    report(f"Translating {what} ({total - sum(server.left for server in servers)}/{total})")
+    except BaseException:
+        terminate(None, None)
+        raise
+    for gen, prefix, stamp, module_key, name in done:
+        stats = json.loads(read(gen / (prefix + "lift_stats.json")))
+        if stats["lift_failures"]:
+            raise RuntimeError(f"Could not lift {name}. See the build log for the failed functions.")
+        publish(stamp, module_key)
+    sources = []
+    for name, (prefix, _) in MODULES.items():
+        sources.extend(sorted((work / (prefix or "ff6") / "gen").glob(prefix + "recomp_*.c")))
     return sources
+
+
+def job_limit(work):
+    """CPU slots: what the launcher asks for in the "jobs" file (every core for a fast build with
+    the screen on), re-read as the build goes, or 4 until it says."""
+    try:
+        wanted = int(read(work / "jobs") or 4)
+    except ValueError:
+        wanted = 4
+    return max(1, min(os.cpu_count() or 1, wanted))
 
 
 def objects_dir(kit, work):
@@ -129,25 +282,28 @@ def objects_dir(kit, work):
     return work / "obj" / key(read(kit / "compile.version"), *COMPILE_OPTIONS)
 
 
-def build_objects(kit, llvm, game, work, variants, report):
+def build_objects(kit, native, game, work, variants, report):
     objects = objects_dir(kit, work)
     objects.mkdir(parents=True, exist_ok=True)
-    base = [llvm, "clang", f"--sysroot={kit / 'sysroot'}", f"-resource-dir={kit / 'clang'}",
+    base = [native / "libllvm.so", "clang", f"--sysroot={kit / 'sysroot'}", f"-resource-dir={kit / 'clang'}",
             f"-I{kit / 'include'}", "-include", kit / "include/portable_guest.h", *COMPILE_OPTIONS]
+    slots = Slots(work)
 
     def compile_one(source, obj):
+        slots.take()
         tmp = obj.with_suffix(f".{os.getpid()}.tmp")
         try:
             run([*base, f"-I{source.parent}", "-c", source, "-o", tmp])
             tmp.replace(obj)
         finally:
             tmp.unlink(missing_ok=True)
+            slots.give()
 
     jobs = {}
-    with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as executor:
+    with ThreadPoolExecutor(max_workers=os.cpu_count() or 1) as executor:
         def enqueue(path):
             source = Path(path)
-            if source in jobs:
+            if source in jobs or stopping.is_set():
                 return
             obj = objects / (source.stem + ".o")
             jobs[source] = (executor.submit(compile_one, source, obj)
@@ -155,7 +311,8 @@ def build_objects(kit, llvm, game, work, variants, report):
 
         try:
             # The lifter publishes complete C files after writing the module's declarations.
-            sources = lift(game, kit / "lift/config", work, variants, read(kit / "lift.version"), report, enqueue)
+            sources = lift(game, kit / "lift/config", work, variants, read(kit / "lift.version"), native, slots,
+                           report, enqueue)
             for source in sorted(sources, key=lambda path: path.stat().st_size, reverse=True):
                 enqueue(source)
             pending = [job for job in jobs.values() if job is not None]
@@ -170,12 +327,12 @@ def build_objects(kit, llvm, game, work, variants, report):
     return [objects / (source.stem + ".o") for source in sources]
 
 
-def link(kit, native, objects, output):
+def link(kit, native, objects, output, threads):
     sysroot = kit / "sysroot"
     libs = sysroot / "usr/lib/aarch64-linux-android"
     api = libs / "29"
     builtins = kit / "clang/lib/linux/libclang_rt.builtins-aarch64-android.a"
-    run([native / "libllvm.so", "ld.lld", "--threads=1", "-shared", "-m", "aarch64linux", "--no-undefined",
+    run([native / "libllvm.so", "ld.lld", f"--threads={threads}", "-shared", "-m", "aarch64linux", "--no-undefined",
          "--hash-style=gnu", "--eh-frame-hdr", "--build-id=sha1", "--exclude-libs", "libGL.a",
          "-z", "relro", "-z", "now", "-z", "max-page-size=16384", "-soname", "libff6game.so",
          f"--sysroot={sysroot}", f"-L{api}", f"-L{libs}", api / "crtbegin_so.o", *objects,
@@ -187,9 +344,12 @@ def link(kit, native, objects, output):
 def build(kit, native, game, work, profile):
     started = monotonic()
 
+    reporting = Lock()
+
     def report(message):
-        publish(work / "progress", message)
-        print(f"[{monotonic() - started:.1f}s] {message}", flush=True)
+        with reporting:   # the lift servers' threads report too
+            publish(work / "progress", message)
+            print(f"[{monotonic() - started:.1f}s] {message}", flush=True)
 
     report("Verifying game files…")
     game = game.resolve()
@@ -207,11 +367,11 @@ def build(kit, native, game, work, profile):
     version = key(kit.name, digest(native / "libSDL2.so"), *(path.stem for path in known))
     output = work / f"libff6game-{version}.so"
     if not output.is_file():
-        compiled = build_objects(kit, native / "libllvm.so", game, work, known, report)
+        compiled = build_objects(kit, native, game, work, known, report)
         report("Linking game…")
         temp = output.with_suffix(f".{os.getpid()}.tmp")
         try:
-            link(kit, native, compiled, temp)
+            link(kit, native, compiled, temp, job_limit(work))
             temp.chmod(0o400)
             temp.replace(output)
         finally:

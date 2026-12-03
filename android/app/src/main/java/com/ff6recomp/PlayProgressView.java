@@ -142,9 +142,13 @@ final class PlayProgressView extends LinearLayout {
         bar.setVisibility(failed ? GONE : VISIBLE);
         bar.setIndeterminate(running && !known);
         if (!running || known) bar.setProgress(ready ? 100 : Math.max(0, s.percent), true);
-        note.setText(running && s.firstBuild && s.stage == PlayJob.BUILD ? "The first build translates and compiles the "
-                + "game on this device, once. Later starts take seconds. You can turn the screen off: a notification "
-                + "says when the game is ready."
+        Boolean fast = PlayJob.get().fastBuild();
+        note.setText(running && s.stage == PlayJob.BUILD && Boolean.TRUE.equals(fast) ? "Fast build: every processor core, "
+                + "with the screen on until the game is ready. The fan may get loud."
+                : running && s.stage == PlayJob.BUILD && Boolean.FALSE.equals(fast) ? "Screen off build: the screen goes "
+                + "dark and turns off, and turns back on when the game is ready."
+                : running && s.firstBuild && s.stage == PlayJob.BUILD ? "The first build translates and compiles the "
+                + "game on this device, once. Later starts take seconds."
                 : failed && s.buildFailed ? "Steps that finished are kept: Retry does not repeat them."
                 : "");
         note.setVisibility(note.getText().length() == 0 ? GONE : VISIBLE);

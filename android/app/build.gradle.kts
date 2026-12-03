@@ -4,6 +4,8 @@ plugins {
 
 val desktopLift = providers.gradleProperty("ff6DesktopLift").isPresent
 val deviceKit = file("../../build/device-kit")
+// Atma Weapon 2026.2.2's preview pictures, from the release (tools/prepare_atma_previews.py)
+val atmaPreviews = file("../../build/atma-previews")
 
 android {
     namespace = "com.ff6recomp"
@@ -25,6 +27,7 @@ android {
 
     // SDL2's Android glue (SDLActivity and friends), from the pinned checkout (tools/setup.ps1)
     sourceSets["main"].java.srcDir("../../external/SDL2/android-project/app/src/main/java")
+    sourceSets["main"].assets.srcDir(atmaPreviews.resolve("assets"))
     if (!desktopLift) {
         sourceSets["main"].jniLibs.srcDir(deviceKit.resolve("jniLibs"))
         sourceSets["main"].assets.srcDir(deviceKit.resolve("assets"))
@@ -33,7 +36,7 @@ android {
         useLegacyPackaging = true      // run Python and LLVM from Android's executable native library directory
         keepDebugSymbols += listOf("**/libllvm.so", "**/libpyrun.so", "**/libpython3.14.so", "**/libcapstone.so")
     }
-    androidResources.noCompress += "zip"
+    androidResources.noCompress += listOf("zip", "bin")      // previews.bin: each picture is read in place
 
     externalNativeBuild {
         cmake {
@@ -66,6 +69,15 @@ if (!desktopLift) {
     }
     tasks.named("preBuild").configure { dependsOn(checkDeviceKit) }
 }
+
+val checkAtmaPreviews by tasks.registering {
+    doLast {
+        check(atmaPreviews.resolve("assets/atma/previews.bin").isFile) {
+            "Run python tools/prepare_atma_previews.py from the repository root before building the APK."
+        }
+    }
+}
+tasks.named("preBuild").configure { dependsOn(checkAtmaPreviews) }
 
 dependencies {
     // .7z mod archives (Atma Weapon's format): Apache Commons Compress (Apache-2.0) with XZ for
