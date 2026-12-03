@@ -18,9 +18,12 @@ import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
@@ -29,6 +32,21 @@ import java.util.zip.ZipInputStream;
 /** Builds and caches the native game in app-private storage. The APK carries the host and tools. */
 final class DeviceBuild {
     private static final String KIT = "ff6-device-kit";
+    /** What the first build writes (the build kit, the lifted C and its objects), with room to spare. */
+    static final long FIRST_BUILD_BYTES = 1536L << 20;
+    private static final Pattern LIFTED = Pattern.compile("\\[\\*\\] (\\d+)/(\\d+) lifted");
+    private static final Pattern COMPILED = Pattern.compile("Compiling game \\((\\d+)/(\\d+)\\)");
+    /** FF6.exe's lift on the Thor: 80 "[*] n/m lifted" lines in 156 s, then 20 s of tables. */
+    private static final int FF6_LIFT_LINES = 80;
+    private static final double FF6_LIFT_LINE_SHARE = 0.88;
+
+    /**
+     * Where the build is, for the launcher: what it is doing, a detail line, its share done
+     * (0-100, or -1 while unknown), and whether it is translating FF6.exe (the long first build).
+     * The shares follow a measured first build on the Thor: FF6.exe 57%, msvcp120.dll 10%,
+     * ftgl.dll 3%, compiling what remains 27%, linking the last 1%.
+     */
+    record Step(String label, String detail, int percent, boolean full) {}
 
     private DeviceBuild() {}
 
@@ -36,13 +54,77 @@ final class DeviceBuild {
         return new File(context.getExternalFilesDir(null), "logs/build.log");
     }
 
+    static File workDir(Context context) {
+        return new File(context.getFilesDir(), "device-build");
+    }
+
+    /** Whether a game library is already here (a developer build or an earlier device build). */
+    static boolean hasLibrary(Context context) {
+        if (new File(context.getApplicationInfo().nativeLibraryDir, "libff6game.so").isFile()) return true;
+        File[] built = workDir(context).listFiles((dir, name) -> name.matches("libff6game-[0-9a-f]{64}\\.so"));
+        return built != null && built.length > 0;
+    }
+
+    /** Bytes the build has already written (kept and reused by the next one). */
+    static long workBytes(Context context) {
+        try (Stream<Path> paths = Files.walk(workDir(context).toPath())) {
+            return paths.filter(Files::isRegularFile).mapToLong(path -> path.toFile().length()).sum();
+        } catch (IOException | RuntimeException error) {
+            return 0;
+        }
+    }
+
+    /** The launcher's words for the build script's status (tools/build_on_device.py) and, while
+     *  lifting, the lifter's latest "[*] n/m lifted" line from the build log. */
+    static Step step(String status, String logTail) {
+        if (status.startsWith("Lifting ")) {
+            String module = status.substring(8).replace("…", "").trim();
+            int from = module.equals("FF6.exe") ? 2 : module.equals("msvcp120.dll") ? 59 : 69;
+            int span = module.equals("FF6.exe") ? 57 : module.equals("msvcp120.dll") ? 10 : 3;
+            // only lines after this module's own "Lifting" line count
+            int mark = logTail.lastIndexOf(status);
+            Matcher m = LIFTED.matcher(mark >= 0 ? logTail.substring(mark) : logTail);
+            long done = -1, total = 0;
+            int chunks = 0;
+            while (m.find()) {
+                done = Long.parseLong(m.group(1));
+                total = Long.parseLong(m.group(2));
+                chunks++;
+            }
+            boolean known = done >= 0 && total > 0;
+            double share;
+            if (module.equals("FF6.exe")) {
+                // A line per 4 MB of C, about every 2 s on the Thor, while the functions per line vary
+                // a hundredfold: the lines keep time. The tables after the last take the rest.
+                share = Math.min(0.97, FF6_LIFT_LINE_SHARE * chunks / FF6_LIFT_LINES);
+            } else {
+                share = known ? (double) Math.min(done, total) / total : 0;
+            }
+            int percent = from + (int) (span * share);
+            return new Step("Translating " + module, known
+                    ? String.format(Locale.US, "%,d of %,d functions", done, total) : "Reading the program…",
+                    percent, module.equals("FF6.exe"));
+        }
+        Matcher c = COMPILED.matcher(status);
+        if (c.find()) {
+            long done = Long.parseLong(c.group(1)), total = Math.max(1, Long.parseLong(c.group(2)));
+            return new Step("Compiling the game", String.format(Locale.US, "%,d of %,d files", done, total),
+                    72 + (int) (27 * Math.min(done, total) / total), false);
+        }
+        if (status.startsWith("Linking")) return new Step("Linking the game", "Almost there", 99, false);
+        if (status.startsWith("Verifying")) return new Step("Checking your game files", "", -1, false);
+        if (status.startsWith("Preparing the build kit")) return new Step("Unpacking the build tools", "", -1, false);
+        if (status.startsWith("Removing old build kits")) return new Step("Removing old build tools", "", -1, false);
+        return new Step(status.replace("…", "").trim(), "", -1, false);
+    }
+
     static File prepare(Context context, File game, File profile, ModsPrep.Progress cancel,
-                        Consumer<String> progress) throws IOException {
+                        Consumer<Step> progress) throws IOException {
         File nativeDir = new File(context.getApplicationInfo().nativeLibraryDir);
         File desktopLift = new File(nativeDir, "libff6game.so");
         if (desktopLift.isFile()) return desktopLift;          // explicit developer build
 
-        Path work = context.getFilesDir().toPath().resolve("device-build");
+        Path work = workDir(context).toPath();
         Files.createDirectories(work);
         try (RandomAccessFile coordinator = new RandomAccessFile(work.resolve("launcher.lock").toFile(), "rw");
              FileLock lock = coordinator.getChannel().tryLock()) {
@@ -56,7 +138,7 @@ final class DeviceBuild {
     }
 
     private static Path installKit(Context context, Path work, ModsPrep.Progress cancel,
-                                   Consumer<String> progress) throws IOException {
+                                   Consumer<Step> progress) throws IOException {
         String version;
         try (BufferedReader in = new BufferedReader(new InputStreamReader(
                 context.getAssets().open(KIT + ".version"), StandardCharsets.US_ASCII))) {
@@ -67,7 +149,7 @@ final class DeviceBuild {
         Path kit = versions.resolve(version);
         if (Files.isDirectory(kit)) return kit;
 
-        progress.accept("Preparing the build kit…");
+        progress.accept(step("Preparing the build kit…", ""));
         Files.createDirectories(versions);
         Path stage = Files.createTempDirectory(versions, "unpacking-");
         try {
@@ -93,7 +175,7 @@ final class DeviceBuild {
     /** Each APK update with a new kit unpacks it beside the old ones (about 90 MB each). Only the
      *  APK's own kit is used again, so the rest (and interrupted unpacks) go. The caller holds the
      *  launcher lock: no build is using them. Storage only, so a failure does not stop Play. */
-    private static void removeOtherKits(Path kit, Consumer<String> progress) {
+    private static void removeOtherKits(Path kit, Consumer<Step> progress) {
         List<Path> old;
         try (Stream<Path> entries = Files.list(kit.getParent())) {
             old = entries.filter(entry -> !entry.equals(kit)).collect(Collectors.toList());
@@ -101,7 +183,7 @@ final class DeviceBuild {
             Log.w("FF6Recomp", "Could not list the build kits", error);
             return;
         }
-        if (!old.isEmpty()) progress.accept("Removing old build kits…");
+        if (!old.isEmpty()) progress.accept(step("Removing old build kits…", ""));
         for (Path entry : old) {
             try {
                 deleteTree(entry);
@@ -120,7 +202,7 @@ final class DeviceBuild {
     }
 
     private static File run(Context context, Path kit, File nativeDir, File game, File profile,
-                            Path work, ModsPrep.Progress cancel, Consumer<String> progress) throws IOException {
+                            Path work, ModsPrep.Progress cancel, Consumer<Step> progress) throws IOException {
         File log = logFile(context);
         Files.createDirectories(log.toPath().getParent());
         Files.deleteIfExists(work.resolve("error"));
@@ -142,13 +224,18 @@ final class DeviceBuild {
         cancel.check();
         Process process = command.start();
         try {
-            String last = "";
-            while (!process.waitFor(250, TimeUnit.MILLISECONDS)) {
+            Step last = null;
+            for (int tick = 0; !process.waitFor(250, TimeUnit.MILLISECONDS); tick++) {
                 cancel.check();
                 String status = read(work.resolve("progress"));
-                if (!status.isEmpty() && !status.equals(last)) {
-                    progress.accept(status);
-                    last = status;
+                if (status.isEmpty()) continue;
+                // the lifter's count is in the log: read its end once a second while lifting
+                boolean lifting = status.startsWith("Lifting ");
+                if (lifting && tick % 4 != 0 && last != null && last.label().endsWith(status.substring(8).replace("…", "").trim())) continue;
+                Step now = step(status, lifting ? GameActivity.tail(log, 16 * 1024) : "");
+                if (!now.equals(last)) {
+                    progress.accept(now);
+                    last = now;
                 }
             }
             cancel.check();

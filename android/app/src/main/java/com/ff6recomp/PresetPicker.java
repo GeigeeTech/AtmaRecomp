@@ -46,7 +46,11 @@ final class PresetPicker {
 
         root = new LinearLayout(activity);
         root.setPadding(activity.dp(14), activity.dp(10), activity.dp(14), activity.dp(10));
-        root.setBackgroundColor(MainActivity.CARD);
+        android.graphics.drawable.GradientDrawable card = new android.graphics.drawable.GradientDrawable();
+        card.setColor(0x6608103A);
+        card.setStroke(Math.max(1, activity.dp(1)), 0x40D8BC74);
+        card.setCornerRadius(activity.dp(10));
+        root.setBackground(card);
         parent.addView(root, new LinearLayout.LayoutParams(-1, -2));
         RadioGroup choices = new RadioGroup(activity);
         choices.setPadding(0, 0, activity.dp(12), 0);
@@ -87,6 +91,8 @@ final class PresetPicker {
         choice.setId(View.generateViewId());
         choice.setText(name);
         choice.setTextColor(MainActivity.TEXT);
+        choice.setButtonTintList(android.content.res.ColorStateList.valueOf(Ff6Menu.GOLD));
+        choice.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16);
         choice.setMinHeight(activity.dp(47));
         choices.addView(choice, new RadioGroup.LayoutParams(-1, -2));
         if (name.equals(current)) choices.check(choice.getId());

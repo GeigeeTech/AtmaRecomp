@@ -8,7 +8,6 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.text.TextUtils;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -33,7 +32,7 @@ final class InstallProgressView extends LinearLayout {
 
         LinearLayout row = new LinearLayout(c);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        process = label(c, 15, MainActivity.TEXT);
+        process = label(c, 15, Ff6Menu.TEXT);
         process.setTypeface(Typeface.DEFAULT_BOLD);
         process.setSingleLine(true);
         row.addView(process);
@@ -41,26 +40,26 @@ final class InstallProgressView extends LinearLayout {
         bar = new ProgressBar(c, null, android.R.attr.progressBarStyleHorizontal);
         bar.setMax(100);
         bar.setProgressDrawable(track());
-        bar.setIndeterminateTintList(ColorStateList.valueOf(MainActivity.ACCENT));
+        bar.setIndeterminateTintList(ColorStateList.valueOf(Ff6Menu.GOLD));
         bar.setMinHeight(dp(10));
         bar.setMaxHeight(dp(10));
         LayoutParams barSize = new LayoutParams(0, dp(10), 1);
         barSize.setMargins(dp(14), 0, dp(10), 0);
         row.addView(bar, barSize);
 
-        percent = label(c, 15, MainActivity.ACCENT);
+        percent = label(c, 15, Ff6Menu.GOLD);
         percent.setTypeface(Typeface.DEFAULT_BOLD);
         percent.setMinEms(3);
         percent.setGravity(Gravity.END);
         row.addView(percent);
 
-        mods = label(c, 15, MainActivity.TEXT);
+        mods = label(c, 15, Ff6Menu.TEXT);
         mods.setMinEms(6);
         mods.setGravity(Gravity.END);
         row.addView(mods);
         addView(row);
 
-        detail = label(c, 12, MainActivity.DIM);
+        detail = label(c, 12, Ff6Menu.LABEL);
         detail.setMaxLines(2);
         detail.setEllipsize(TextUtils.TruncateAt.END);
         addView(detail);
@@ -100,10 +99,11 @@ final class InstallProgressView extends LinearLayout {
 
     private Drawable track() {
         GradientDrawable back = new GradientDrawable();
-        back.setColor(0xFF2C343D);
+        back.setColor(0xB0050A24);
+        back.setStroke(Math.max(1, dp(1)), 0x40D8BC74);
         back.setCornerRadius(dp(5));
-        GradientDrawable fill = new GradientDrawable();
-        fill.setColor(MainActivity.ACCENT);
+        GradientDrawable fill = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[] {0xFFB8892E, Ff6Menu.GOLD, 0xFFFFF1C4});
         fill.setCornerRadius(dp(5));
         LayerDrawable layers = new LayerDrawable(new Drawable[] {back, new ClipDrawable(fill, Gravity.START, ClipDrawable.HORIZONTAL)});
         layers.setId(0, android.R.id.background);
@@ -112,10 +112,7 @@ final class InstallProgressView extends LinearLayout {
     }
 
     private TextView label(Context c, int sp, int color) {
-        TextView t = new TextView(c);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
-        t.setTextColor(color);
-        return t;
+        return Ff6Menu.text(c, "", sp, color, false);
     }
 
     private int dp(int v) {
