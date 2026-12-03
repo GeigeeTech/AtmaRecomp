@@ -96,6 +96,45 @@ final class AtmaOrder {
         return result;
     }
 
+    /** A preset's choices as the options list names them (grouped options, such as the Kefka
+     *  battle sprites, under their group with the value that picks them). */
+    Map<String, String> normalize(Map<String, String> choices) {
+        Map<String, String> result = new LinkedHashMap<>();
+        for (Map.Entry<String, String> choice : choices.entrySet()) {
+            String var = choice.getKey(), value = choice.getValue();
+            if (group(var).equals(var)) result.put(var, value);
+            else if (value.equalsIgnoreCase("YES")) result.put(group(var), value(var, value));
+        }
+        return result;
+    }
+
+    /** The choice each option has in a selection of files (the largest one whose files are all in
+     *  it, as the Mods screen shows it); options left at the original game are not listed. */
+    Map<String, String> current(Set<String> selection) {
+        Map<String, String> result = new LinkedHashMap<>();
+        for (Option o : options.values()) {
+            String best = null;
+            int size = 0;
+            for (String value : o.choices.keySet()) {
+                List<String> files = files(o.key, value);
+                if (!files.isEmpty() && files.size() > size && selection.containsAll(files)) {
+                    best = value;
+                    size = files.size();
+                }
+            }
+            if (best != null) result.put(o.key, best);
+        }
+        return result;
+    }
+
+    /** The option's choice that installs nothing: the original game's (null if it has none). */
+    String original(String option) {
+        Option o = options.get(option);
+        if (o == null) return null;
+        for (String value : o.choices.keySet()) if (files(option, value).isEmpty()) return value;
+        return null;
+    }
+
     void select(Set<String> selection, String var, String value) {
         selection.removeAll(files(var, null));
         selection.addAll(files(var, value));

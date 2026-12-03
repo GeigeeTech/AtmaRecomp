@@ -74,7 +74,7 @@ final class Ff6Menu {
         android.widget.Button b = new android.widget.Button(c);
         b.setText(label);
         b.setAllCaps(false);
-        b.setTextColor(new ColorStateList(new int[][] {{-android.R.attr.state_enabled}, {}}, new int[] {DISABLED, TEXT}));
+        plain(b);
         b.setTypeface(SANS_BOLD);
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         b.setShadowLayer(2, 1, 1, 0xC0000000);
@@ -84,6 +84,12 @@ final class Ff6Menu {
         b.setMinHeight(Math.round(48 * d));
         b.setStateListAnimator(null);
         if (action != null) b.setOnClickListener(action);
+        return b;
+    }
+
+    /** A button's text in white, grey while it cannot be used. */
+    static <B extends android.widget.TextView> B plain(B b) {
+        b.setTextColor(new ColorStateList(new int[][] {{-android.R.attr.state_enabled}, {}}, new int[] {DISABLED, TEXT}));
         return b;
     }
 
@@ -137,20 +143,32 @@ final class Ff6Menu {
         return d;
     }
 
-    /** A picture full screen (tap to close): small pixel art stays sharp when enlarged. */
+    /** A picture full screen (tap to close): small pixel art stays sharp when enlarged. A tall one
+     *  (the final battle's tower) shows as wide as it can, up to its own size, and scrolls, rather
+     *  than as a thin strip. */
     static void fullscreen(android.app.Activity a, Bitmap bitmap, String caption) {
-        if (bitmap == null) return;
+        if (bitmap == null || bitmap.getWidth() <= 0 || bitmap.getHeight() <= 0) return;
         android.app.Dialog d = new android.app.Dialog(a, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
         LinearLayout col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setBackgroundColor(0xFF000000);
-        android.widget.ImageView image = new android.widget.ImageView(a);
-        android.graphics.drawable.BitmapDrawable drawable = new android.graphics.drawable.BitmapDrawable(a.getResources(), bitmap);
-        drawable.setFilterBitmap(bitmap.getWidth() > 240);
-        image.setImageDrawable(drawable);
-        image.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
-        col.addView(image, new LinearLayout.LayoutParams(-1, 0, 1));
-        TextView label = text(a, caption + "   ·   tap to close", 16, LABEL, true);
+        PreviewPicture picture = new PreviewPicture(a);
+        picture.set(bitmap);
+        picture.setOnClickListener(v -> d.dismiss());
+        android.util.DisplayMetrics m = a.getResources().getDisplayMetrics();
+        int screenW = m.widthPixels, screenH = m.heightPixels - Math.round(44 * m.density);
+        float fit = PreviewPicture.scale(bitmap, screenW, screenH);
+        float s = Math.min((float) screenW / bitmap.getWidth(), Math.max(fit, 1f));
+        boolean tall = bitmap.getHeight() * s > screenH * 1.25f;
+        if (tall) {
+            android.widget.ScrollView scroll = new android.widget.ScrollView(a);
+            scroll.setFillViewport(true);
+            scroll.addView(picture, new android.widget.FrameLayout.LayoutParams(-1, Math.round(bitmap.getHeight() * s)));
+            col.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        } else {
+            col.addView(picture, new LinearLayout.LayoutParams(-1, 0, 1));
+        }
+        TextView label = text(a, caption + (tall ? "   ·   scroll to see all   ·   tap to close" : "   ·   tap to close"), 16, LABEL, true);
         label.setGravity(Gravity.CENTER);
         label.setPadding(0, 8, 0, 16);
         col.addView(label);

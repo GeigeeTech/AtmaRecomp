@@ -553,3 +553,63 @@ the party member, then the game's item sound when the item is used.
 - A screen-off rebuild (179 s, with cached objects): the ready notification appeared, and the
   game auto-started on wake.
 - After a killed process, the next launch reported it.
+
+## 2026-12-02 M4: the welcome page (first start only)
+
+**Who sees it:** `MainActivity.firstRun()` runs in onCreate, before anything writes a setting. A
+fresh install has an empty `ff6recomp` prefs store, no `ff6companion` prefs, no `device-build`
+folder or build log, no downloaded mods, no game log, no kept states and no developer `game/FF6.exe`.
+Anything else (an update keeps the app's data) sets `welcomed` at once, so returning players never
+see the page, even after clearing mods or builds. Begin or Look around first also sets it. Leaving
+with Back does not: the page shows again on the next start.
+- **Developer:** `am start -n <package>/com.ff6recomp.MainActivity --ez welcome true` shows it
+  anyway without resetting anything.
+
+**Page:**
+- **Left:** "Welcome to FINAL FANTASY VI", one line on what this is, the gold Begin card (the
+  Play card's look, glove on it), and "Look around first".
+- **Right:** "What you need": your own 2015 Steam copy (not the Pixel Remaster); about 2 GB free
+  (the device's free space shown, red when short); about 10 minutes once. Also "How do I copy the
+  game?" (Steam > Manage > Browse local files, USB file transfer, internal storage) and the
+  no-game-data note.
+- **Controller:** A with nothing focused (touch mode) presses Begin, START presses Begin, B leaves
+  the app.
+
+**Setup changes:**
+- **Step 1:** numbered copy steps, Choose game folder in gold until a folder is chosen, Help
+  copying, and the verified folder in green with a check.
+- **All files access is asked in step 1, not at Play.** Next becomes "Allow access" with a note.
+  On return it carries on to step 2 (pending `setup`) or says access is still missing.
+- **Step 3:** "Press Play and FF6Recomp will: 1 get your mods ready, 2 build the game, 3 start
+  it", matching the progress card's stages, plus a low-space warning.
+- **Preset picker:** "Keep current choices" no longer shows empty preview frames.
+
+**Tested on the Thor:**
+- The user's install is a returning user: `welcomed` was set on the first launch and the main menu
+  showed.
+- A temporary `com.ff6recomp.firstrun` package gave a real fresh install. It showed the welcome
+  (no prefs written until Begin), the welcome again after a restart, Begin into step 1, step 1 again
+  after a restart, the folder picker with verification and the Allow access path (not granted), and
+  Look around first. It was uninstalled afterwards.
+- The user does not want Android emulators on their PC. Clean-install tests use a temporary
+  package on the Thor.
+
+**Preset step gallery** (`PresetPicker`, 2026-12-02 late):
+- **Pages:** each choice shows Original vs changed, one option per page, using the first preview
+  picture for each option the preset changes. The most visible options come first: party sprites,
+  Terra, both portrait sets, title screen, font, interface, battle backgrounds, monsters,
+  wallpaper, world map. Page with ‹ ›.
+- **Under the pictures:** "Changes N things: …", which also counts music.
+- **Keep current choices:** shows the player's real mix. `AtmaOrder.current(selection)` maps the
+  saved files back to option values, the same rule the Mods screen uses.
+- **How choices map:** `AtmaOrder.normalize` maps preset keys to option keys (the grouped Kefka
+  and difficulty options). `AtmaOrder.original` is the choice that installs no files.
+- **No more black frames:** a frame says "Loading…" while it decodes, and "Picture unavailable"
+  or "The original has no picture" when a picture is missing. Decoded bitmaps are cached (24).
+- **Without the imported release (any fresh install):** the pictures exist only in the Atma
+  Weapon 2026.2.2 installer, which Nexus Mods serves only to signed-in users, so the app cannot
+  fetch them. The gallery area explains this and offers "Get it on Nexus Mods" (browser, files
+  tab) and "Import the ZIP" (the existing catalog import, which re-renders the step with
+  pictures). The changes line still tells the presets apart.
+- **Default choice:** a first setup with no mods chosen opens on the first preset (Remastered), so
+  its pictures show first. "Create your own" is still the way to the original game.

@@ -5,7 +5,6 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.graphics.drawable.BitmapDrawable;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
@@ -14,7 +13,6 @@ import android.widget.AbsListView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckedTextView;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
@@ -75,9 +73,11 @@ final class ModChoiceDialog {
     void show(String title) {
         LinearLayout body = new LinearLayout(activity);
         body.setPadding(dp(16), dp(4), dp(16), dp(4));
-        choices = new ListView(activity);
+        // the dialog's theme, so the radio buttons are gold like the rest of the launcher's dialogs
+        Context themed = new android.view.ContextThemeWrapper(activity, R.style.Ff6Dialog);
+        choices = new ListView(themed);
         choices.setChoiceMode(ListView.CHOICE_MODE_SINGLE);
-        choices.setAdapter(new ArrayAdapter<String>(activity, android.R.layout.simple_list_item_single_choice, labels) {
+        choices.setAdapter(new ArrayAdapter<String>(themed, android.R.layout.simple_list_item_single_choice, labels) {
             @Override public View getView(int position, View recycled, ViewGroup parent) {
                 CheckedTextView row = (CheckedTextView) super.getView(position, recycled, parent);
                 row.setLayoutParams(new AbsListView.LayoutParams(-1, -2));
@@ -115,7 +115,13 @@ final class ModChoiceDialog {
         comparison.addView(nav);
         body.addView(comparison, new LinearLayout.LayoutParams(0, -1, 0.74f));
 
-        dialog = new AlertDialog.Builder(activity).setTitle(title).setView(body)
+        // The dialog's content panel only wraps its content, so without a height of its own the
+        // comparison shrinks to the pictures' pixel size (a 48x49 sprite stayed 48x49). Asking for
+        // the whole window makes the panel give it everything between the title and the buttons.
+        int width = activity.getResources().getDisplayMetrics().widthPixels;
+        int height = activity.getResources().getDisplayMetrics().heightPixels;
+        body.setMinimumHeight((int) (height * 0.90f));
+        dialog = Ff6Menu.dialog(activity).setTitle(title).setView(body)
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton("Use selection", (d, which) -> apply.accept(highlighted))
                 .create();
@@ -124,9 +130,7 @@ final class ModChoiceDialog {
             if (render != null) render.cancel(false);
         });
         dialog.show();
-        dialog.getWindow().setBackgroundDrawable(Ff6Menu.window(activity));
-        int width = activity.getResources().getDisplayMetrics().widthPixels;
-        int height = activity.getResources().getDisplayMetrics().heightPixels;
+        dialog.getWindow().setBackgroundDrawable(Ff6Menu.window(activity, false, true));
         dialog.getWindow().setLayout(width - dp(30), (int) (height * 0.90f));
         choices.setItemChecked(highlighted, true);
         choices.setSelection(highlighted);
@@ -182,13 +186,14 @@ final class ModChoiceDialog {
         });
     }
 
-    /** Wide pictures (fonts, text boxes, battle portrait rows) go one above the other, so each gets
-     *  the whole width; the others side by side. */
+    /** Side by side, or one above the other when that shows them bigger (fonts, text boxes, battle
+     *  portrait rows). Side by side, each column has a two-line label; stacked, one line each. */
     private void arrange(Bitmap left, Bitmap right) {
-        float wide = 0;
-        for (Bitmap b : new Bitmap[] {left, right})
-            if (b != null && b.getHeight() > 0) wide = Math.max(wide, (float) b.getWidth() / b.getHeight());
-        boolean stacked = wide > 1.9f;
+        int w = panels.getWidth(), h = panels.getHeight() - 2 * before.label.getLineHeight();
+        int edge = dp(18), tall = dp(14);
+        boolean stacked = w > 0 && h > 0
+                ? PreviewPicture.stack(left, right, w / 2 - edge, h - tall, w - edge, h / 2 - tall)
+                : PreviewPicture.aspect(left, right) > 1.9f;
         if (stacked == (panels.getOrientation() == LinearLayout.VERTICAL)) return;
         panels.setOrientation(stacked ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         for (PreviewColumn c : new PreviewColumn[] {before, after}) {
@@ -229,8 +234,7 @@ final class ModChoiceDialog {
     private final class PreviewColumn {
         final LinearLayout root;
         final TextView label, message;
-        final ImageView image;
-        private Bitmap shown;
+        final PreviewPicture image;
         String head = "", name = "";
         boolean stacked;
 
@@ -249,10 +253,10 @@ final class ModChoiceDialog {
             label.setLines(2);
             label.setEllipsize(TextUtils.TruncateAt.END);
             root.addView(label);
-            image = new ImageView(context);
+            image = new PreviewPicture(context);
             image.setBackgroundColor(Color.rgb(12, 16, 40));
-            image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            image.setOnClickListener(v -> Ff6Menu.fullscreen(activity, shown, label.getText().toString().replace('\n', ' ')));
+            image.setPadding(dp(4), dp(4), dp(4), dp(4));
+            image.setOnClickListener(v -> Ff6Menu.fullscreen(activity, image.bitmap(), label.getText().toString().replace('\n', ' ')));
             root.addView(image, new LinearLayout.LayoutParams(-1, 0, 1));
             message = text("", 14, MainActivity.DIM);
             message.setGravity(Gravity.CENTER);
@@ -261,13 +265,7 @@ final class ModChoiceDialog {
         }
 
         void picture(Bitmap bitmap, String fallback) {
-            shown = bitmap;
-            BitmapDrawable drawable = null;
-            if (bitmap != null) {
-                drawable = new BitmapDrawable(activity.getResources(), bitmap);
-                drawable.setFilterBitmap(bitmap.getWidth() > 240);
-            }
-            image.setImageDrawable(drawable);
+            image.set(bitmap);
             image.setVisibility(bitmap == null ? View.GONE : View.VISIBLE);
             image.setContentDescription(label.getText());
             message.setText(fallback);
