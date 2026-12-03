@@ -54,7 +54,6 @@ void ff6_gl_install_widescreen(void);
 void ff6_autosave_background(void);
 int ff6_companion_autosaves(void);            /* autosaves written so far (any thread) */
 void ff6_toggle_battle_speed(void);
-void ff6_companion_auto_speed(int on);        /* UI thread: Auto's 4x on, or the speed from before it */
 void ff6_companion_frame(void);             /* once per presented frame: the companion snapshot */
 int ff6_companion_state(char *out, int cap);  /* the latest snapshot (JSON), any thread */
 /* The companion panel's settings, from the UI thread; applied on the game thread. */
@@ -66,11 +65,13 @@ enum { FF6_PANEL_SPEED = 1, FF6_PANEL_ENCOUNTERS = 2, FF6_PANEL_SAVE = 3, FF6_PA
  * op << 16 | arg: PAD an SDL_GameControllerButton, COMMAND a place in the command list, ITEM an
  * item ID (Items, then that item, stopping at its target), LIST a place in the open list,
  * TARGET a place in the target list, FIELD_ITEM an item ID | party place << 12 (the game's own
- * Items menu, outside battles). AUTO is unused (Auto presses on its own: ff6_battle_menu.c). */
+ * Items menu, outside battles). */
 enum { FF6_BATTLE_PAD = 1, FF6_BATTLE_COMMAND = 2, FF6_BATTLE_ITEM = 3, FF6_BATTLE_LIST = 4, FF6_BATTLE_TARGET = 5,
-       FF6_FIELD_ITEM = 6, FF6_BATTLE_AUTO = 7 };
+       FF6_FIELD_ITEM = 6 };
 int ff6_battle_menu_request(int op, int arg);
-int ff6_battle_auto(int on);
+void ff6_battle_auto_install(void);
+int ff6_battle_auto_enabled(void);
+void ff6_battle_auto_toggle(void);
 int ff6_battle_sound(int id);                  /* one of the game's sound effects, next frame */
 int ff6_companion_menu_open(void);             /* game thread: a menu (the dispatcher) is running */
 int ff6_companion_in_battle(void);
