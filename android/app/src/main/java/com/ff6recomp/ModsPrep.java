@@ -127,6 +127,15 @@ final class ModsPrep {
         return null;
     }
 
+    /** Deletes a downloaded mod from this device: the file and the folder it was extracted to. */
+    static boolean delete(Context c, String file) {
+        File local = local(c, file);
+        if (local == null) return true;
+        File extracted = extractedDir(c, local);
+        if (extracted.exists()) deleteTree(extracted);
+        return local.delete() || !local.exists();
+    }
+
     static Set<String> available(Context c) {
         Set<String> files = new LinkedHashSet<>();
         for (File dir : new File[] {modsDir(c), patchesDir(c)}) {

@@ -34,17 +34,17 @@ final class DeviceBuild {
     private static final String KIT = "ff6-device-kit";
     /** What the first build writes (the build kit, the lifted C and its objects), with room to spare. */
     static final long FIRST_BUILD_BYTES = 1536L << 20;
-    private static final Pattern LIFTED = Pattern.compile("\\[\\*\\] (\\d+)/(\\d+) lifted");
+    private static final Pattern COUNT = Pattern.compile("\\((\\d+)/(\\d+)\\)");
     private static final Pattern COMPILED = Pattern.compile("Compiling game \\((\\d+)/(\\d+)\\)");
-    /** FF6.exe's lift on the Thor: 80 "[*] n/m lifted" lines in 156 s, then 20 s of tables. */
-    private static final int FF6_LIFT_LINES = 80;
-    private static final double FF6_LIFT_LINE_SHARE = 0.88;
+    /** Where translating ends and compiling starts, in percent (a measured first build on the Thor). */
+    private static final int TRANSLATED = 20;
 
     /**
      * Where the build is, for the launcher: what it is doing, a detail line, its share done
      * (0-100, or -1 while unknown), and whether it is translating FF6.exe (the long first build).
-     * The shares follow a measured first build on the Thor: FF6.exe 57%, msvcp120.dll 10%,
-     * ftgl.dll 3%, compiling what remains 27%, linking the last 1%.
+     * The shares follow a measured first build on the Thor (Fast, 426 s): translating the three
+     * programs (all at once, a file per free processor core) to 20%, compiling the rest to 99%,
+     * linking the last 1%.
      */
     record Step(String label, String detail, int percent, boolean full) {}
 
@@ -56,6 +56,22 @@ final class DeviceBuild {
 
     static File workDir(Context context) {
         return new File(context.getFilesDir(), "device-build");
+    }
+
+    /** How many compiles the build script runs at once; it reads this again as it goes, so a
+     *  choice made while it runs counts. Every core for a fast build (the screen on), or 4. */
+    static void jobs(Context context, boolean fast) {
+        int jobs = fast ? Math.max(4, Runtime.getRuntime().availableProcessors()) : 4;
+        File dir = workDir(context);
+        try {
+            Files.createDirectories(dir.toPath());
+            Path temp = dir.toPath().resolve("jobs.tmp");
+            Files.write(temp, String.valueOf(jobs).getBytes(StandardCharsets.US_ASCII));
+            Files.move(temp, dir.toPath().resolve("jobs"), StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE);
+        } catch (IOException error) {
+            Log.w("FF6Recomp", "Could not set how many compiles the build runs", error);
+        }
     }
 
     /** Whether a game library is already here (a developer build or an earlier device build). */
@@ -74,42 +90,21 @@ final class DeviceBuild {
         }
     }
 
-    /** The launcher's words for the build script's status (tools/build_on_device.py) and, while
-     *  lifting, the lifter's latest "[*] n/m lifted" line from the build log. */
-    static Step step(String status, String logTail) {
-        if (status.startsWith("Lifting ")) {
-            String module = status.substring(8).replace("…", "").trim();
-            int from = module.equals("FF6.exe") ? 2 : module.equals("msvcp120.dll") ? 59 : 69;
-            int span = module.equals("FF6.exe") ? 57 : module.equals("msvcp120.dll") ? 10 : 3;
-            // only lines after this module's own "Lifting" line count
-            int mark = logTail.lastIndexOf(status);
-            Matcher m = LIFTED.matcher(mark >= 0 ? logTail.substring(mark) : logTail);
-            long done = -1, total = 0;
-            int chunks = 0;
-            while (m.find()) {
-                done = Long.parseLong(m.group(1));
-                total = Long.parseLong(m.group(2));
-                chunks++;
-            }
-            boolean known = done >= 0 && total > 0;
-            double share;
-            if (module.equals("FF6.exe")) {
-                // A line per 4 MB of C, about every 2 s on the Thor, while the functions per line vary
-                // a hundredfold: the lines keep time. The tables after the last take the rest.
-                share = Math.min(0.97, FF6_LIFT_LINE_SHARE * chunks / FF6_LIFT_LINES);
-            } else {
-                share = known ? (double) Math.min(done, total) / total : 0;
-            }
-            int percent = from + (int) (span * share);
-            return new Step("Translating " + module, known
-                    ? String.format(Locale.US, "%,d of %,d functions", done, total) : "Reading the program…",
-                    percent, module.equals("FF6.exe"));
+    /** The launcher's words for the build script's status (tools/build_on_device.py). */
+    static Step step(String status) {
+        if (status.startsWith("Translating ")) {
+            Matcher m = COUNT.matcher(status);
+            boolean known = m.find();
+            long done = known ? Long.parseLong(m.group(1)) : 0, total = known ? Math.max(1, Long.parseLong(m.group(2))) : 1;
+            return new Step("Translating the game", known
+                    ? String.format(Locale.US, "%,d of %,d parts", Math.min(done, total), total) : "Reading the program…",
+                    2 + (int) ((TRANSLATED - 2) * Math.min(done, total) / total), status.contains("FF6.exe"));
         }
         Matcher c = COMPILED.matcher(status);
         if (c.find()) {
             long done = Long.parseLong(c.group(1)), total = Math.max(1, Long.parseLong(c.group(2)));
             return new Step("Compiling the game", String.format(Locale.US, "%,d of %,d files", done, total),
-                    72 + (int) (27 * Math.min(done, total) / total), false);
+                    TRANSLATED + (int) ((99 - TRANSLATED) * Math.min(done, total) / total), false);
         }
         if (status.startsWith("Linking")) return new Step("Linking the game", "Almost there", 99, false);
         if (status.startsWith("Verifying")) return new Step("Checking your game files", "", -1, false);
@@ -149,7 +144,7 @@ final class DeviceBuild {
         Path kit = versions.resolve(version);
         if (Files.isDirectory(kit)) return kit;
 
-        progress.accept(step("Preparing the build kit…", ""));
+        progress.accept(step("Preparing the build kit…"));
         Files.createDirectories(versions);
         Path stage = Files.createTempDirectory(versions, "unpacking-");
         try {
@@ -183,7 +178,7 @@ final class DeviceBuild {
             Log.w("FF6Recomp", "Could not list the build kits", error);
             return;
         }
-        if (!old.isEmpty()) progress.accept(step("Removing old build kits…", ""));
+        if (!old.isEmpty()) progress.accept(step("Removing old build kits…"));
         for (Path entry : old) {
             try {
                 deleteTree(entry);
@@ -225,14 +220,11 @@ final class DeviceBuild {
         Process process = command.start();
         try {
             Step last = null;
-            for (int tick = 0; !process.waitFor(250, TimeUnit.MILLISECONDS); tick++) {
+            while (!process.waitFor(250, TimeUnit.MILLISECONDS)) {
                 cancel.check();
                 String status = read(work.resolve("progress"));
                 if (status.isEmpty()) continue;
-                // the lifter's count is in the log: read its end once a second while lifting
-                boolean lifting = status.startsWith("Lifting ");
-                if (lifting && tick % 4 != 0 && last != null && last.label().endsWith(status.substring(8).replace("…", "").trim())) continue;
-                Step now = step(status, lifting ? GameActivity.tail(log, 16 * 1024) : "");
+                Step now = step(status);
                 if (!now.equals(last)) {
                     progress.accept(now);
                     last = now;

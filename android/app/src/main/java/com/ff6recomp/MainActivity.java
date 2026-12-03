@@ -32,6 +32,7 @@ import android.view.Gravity;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.WindowManager;
 import android.view.ViewParent;
 import android.widget.Button;
 import android.widget.FrameLayout;
@@ -67,7 +68,7 @@ import java.util.function.Consumer;
  * whenever it runs, failed, or has a game ready.
  */
 public final class MainActivity extends Activity implements PlayJob.Listener {
-    private static final int REQ_GAME_TREE = 1, REQ_MODS_AND_PLAY = 2, REQ_CATALOG = 3, REQ_SETUP_MODS = 4, REQ_NOTIFY = 5;
+    private static final int REQ_GAME_TREE = 1, REQ_MODS_AND_PLAY = 2, REQ_SETUP_MODS = 4, REQ_NOTIFY = 5;
     private static final int HOME = -1, GAME = 0, PRESET = 1, READY = 2;
     private static final int PAGE_PARTY = 0, PAGE_STATES = 1, PAGE_SETTINGS = 2, PAGE_FILES = 3;
     static final String SETUP_COMPLETE = "setup_complete", SETUP_STEP = "setup_step";
@@ -117,13 +118,13 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     // the setup
     private TextView gameStatus, modsStatus, setupStatus, accessNote;
-    private Button setupPlay, nextButton, pickGame, backButton, skipButton;
-    private View setupScroll, setupFooter;
+    private Button setupPlay, nextButton, pickGame, backButton;
+    private View setupScroll, setupFooter, setupHeading;
     private PlayProgressView setupProgress;
 
     private PlayJob.State job = new PlayJob.State();
     private int setupStep, page = PAGE_PARTY, gameChecks;
-    private boolean checkingGame, importingCatalog, loadingSave, repairing, resumed, invalidGame, statusError, startReadyAsked;
+    private boolean checkingGame, loadingSave, repairing, resumed, invalidGame, statusError, startReadyAsked;
     private String gameMessage = "Checking the game folder…", statusMessage = "", setupMessage = "";
     private String highlightedPreset;
     /** The verified game folder as a file path the native game can open, or null. */
@@ -136,6 +137,9 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     /** Whether the game folder was readable at the last look (names and portraits need it). */
     private boolean hadAccess;
     private AlertDialog dialog;
+    /** A build's question (Fast or Screen off), and Screen off's black cover. */
+    private AlertDialog buildDialog;
+    private android.app.Dialog darkScreen;
     private CompanionArt art;
     private CompanionData names;
     private SaveStates.Save latest;
@@ -198,7 +202,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     /** Busy with something Play or the pages must wait for. */
     private boolean busy() {
-        return job.running() || importingCatalog || loadingSave || repairing;
+        return job.running() || loadingSave || repairing;
     }
 
     /** True for a second press too soon after the last (a double tap or a bouncing button). */
@@ -212,8 +216,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     private void render() {
         if (dialog != null) dialog.dismiss();
         gameStatus = modsStatus = setupStatus = accessNote = heroLine = banner = notifyValue = null;
-        setupPlay = nextButton = pickGame = backButton = skipButton = null;
-        setupScroll = setupFooter = null;
+        setupPlay = nextButton = pickGame = backButton = null;
+        setupScroll = setupFooter = setupHeading = null;
         setupProgress = progress = null;
         hero = modsRow = downloadedRow = statesRow = settingsRow = filesRow = welcomeBegin = null;
         heroCard = null;
@@ -314,9 +318,9 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                         : "Only " + Formatter.formatShortFileSize(this, free) + " free on this device: free up some "
                         + "space before the first build.");
         space.setTextColor(free >= SETUP_BYTES ? Ff6Menu.HP : Ff6Menu.ERROR);
-        checkItem(list, "3", Ff6Menu.GOLD, "About 10 minutes, once",
-                "The first start builds the game on this device. After that it starts in seconds. You can turn "
-                + "the screen off meanwhile.");
+        checkItem(list, "3", Ff6Menu.GOLD, "7 to 9 minutes, once",
+                "The first start builds the game on this device: about 7 minutes with the screen on, or about 9 "
+                + "with it off. After that it starts in seconds.");
         Button help = button("How do I copy the game?");
         help.setOnClickListener(v -> {
             if (!debounce()) copyHelp();
@@ -433,6 +437,13 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     private static String gigabytes(long bytes) {
         return Math.round(bytes / 1e9) + " GB";            // the same units as Formatter's "23 GB free"
+    }
+
+    /** "512.3 MB", or "1.4 GB" from 1 GB up (1024s, as the MB figure always was). Decided on the
+     *  rounded MB, so it never reads "1024.0 MB". */
+    static String megabytesOrGigabytes(long bytes) {
+        double mb = Math.round(bytes / 104857.6) / 10.0;
+        return mb >= 1024 ? String.format(Locale.US, "%.1f GB", mb / 1024) : String.format(Locale.US, "%.1f MB", mb);
     }
 
     // ---- the main menu ------------------------------------------------------------------------
@@ -650,10 +661,9 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         } else if (job.status == PlayJob.Status.READY) {
             title = "Start game";
             line = "Ready. Press to start.";
-        } else if (importingCatalog || loadingSave || repairing) {
+        } else if (loadingSave || repairing) {
             title = "Play";
-            line = repairing ? "Repairing game files…"
-                    : importingCatalog ? "Importing the Atma Weapon file…" : "Loading the save…";
+            line = repairing ? "Repairing game files…" : "Loading the save…";
             lit = false;
         } else if (!setupDone()) {
             title = "Set up";
@@ -694,6 +704,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             setupProgress.setVisibility(active ? View.VISIBLE : View.GONE);
             setupScroll.setVisibility(active ? View.GONE : View.VISIBLE);
             setupFooter.setVisibility(active ? View.GONE : View.VISIBLE);
+            setupHeading.setVisibility(active ? View.GONE : View.VISIBLE);   // the progress has its own title
             if (active) setupProgress.show(job);
         }
         boolean needAccess = setupStep == GAME && gamePath != null && !checkingGame && !canAccessGame();
@@ -709,7 +720,6 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             else Ff6Menu.plain(pickGame);
         }
         if (backButton != null) backButton.setEnabled(idle);
-        if (skipButton != null) skipButton.setEnabled(idle);
     }
 
     private void showPage(int which, boolean animate) {
@@ -756,7 +766,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             col.addView(Ff6Menu.text(this, "Three short steps and the game is yours:", 17, Ff6Menu.TEXT, false));
             String[] steps = {"Choose your Steam FINAL FANTASY VI folder (the 2015 release).",
                     "Pick a mod preset, or play the original game.",
-                    "Press Play. The first start builds the game on this device, about 10 minutes, once."};
+                    "Press Play. The first start builds the game on this device: 7 to 9 minutes, once."};
             for (int i = 0; i < steps.length; i++) {
                 TextView t = Ff6Menu.text(this, (i + 1) + ".  " + steps[i], 15, Ff6Menu.LABEL, false);
                 t.setPadding(dp(8), dp(8), 0, 0);
@@ -852,8 +862,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     private void pageStates() {
         LinearLayout col = column();
-        header(col, "Save States", "Choose a save to load it. States kept by the second screen's Save button can be "
-                + "deleted here too.");
+        header(col, "Save States", "Choose a save to start the game there. States kept by the second screen's Save "
+                + "button can be deleted with their Delete button.");
         LinearLayout list = column();
         ScrollView scroll = new ScrollView(this);
         scroll.addView(list);
@@ -914,30 +924,28 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         LinearLayout box = column();
         box.addView(r);
         box.addView(sub);
+        // a save loads at once; only a kept state (a file of ours) can be deleted, on its own button
         r.setOnClickListener(v -> {
-            if (!debounce()) saveChoices(s);
+            if (!debounce()) loadAndPlay(s);
         });
-        return box;
+        if (s.file == null) return box;
+        LinearLayout line = new LinearLayout(this);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.addView(box, new LinearLayout.LayoutParams(0, -2, 1));
+        Button delete = button("Delete");
+        delete.setContentDescription("Delete " + s.title);
+        delete.setOnClickListener(v -> {
+            if (!debounce()) confirmDelete(s);
+        });
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-2, -2);
+        dl.leftMargin = dp(10);
+        line.addView(delete, dl);
+        return line;
     }
 
     private static String when(SaveStates.Save s) {
         return s.savedAt > 0 ? DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
                 .format(new Date(s.savedAt * 1000)) : "";
-    }
-
-    /** A save's choices: load it, or delete it (a kept state). */
-    private void saveChoices(SaveStates.Save s) {
-        String lead = s.party.isEmpty() ? "" : s.party.get(0).name + " Lv " + s.party.get(0).level + "\n";
-        AlertDialog.Builder b = Ff6Menu.dialog(this)
-                .setTitle(s.title + "  ·  " + place(s))
-                .setMessage(lead + s.time() + "  ·  " + String.format(Locale.US, "%,d gil", s.gil)
-                        + (when(s).isEmpty() ? "" : "\nSaved " + when(s))
-                        + (s.slot >= 0 ? "\n\nLoad starts the game and loads this file."
-                        : "\n\nLoad makes this the game's Continue save (the old one is backed up) and starts the game there."))
-                .setPositiveButton("Load", (d, w) -> loadAndPlay(s))
-                .setNegativeButton(android.R.string.cancel, null);
-        if (s.file != null) b.setNeutralButton("Delete", (d, w) -> confirmDelete(s));
-        showDialog(b);
     }
 
     private void confirmDelete(SaveStates.Save s) {
@@ -1013,8 +1021,6 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             v.setText(touchLabel(next));
         });
         setting(list, "Menu wallpaper", wallpaperLabel(), this::chooseWallpaper);
-        setting(list, "Mod previews", new AtmaPreviews(this).ready() ? "Ready" : "Import the Atma Weapon release",
-                v -> pickCatalog());
         notifyValue = setting(list, "Notifications", notificationsOn() ? "On" : "Off", v -> notificationSettings());
         setting(list, "Restore default settings", "", v -> confirmDefaults());
         String core;
@@ -1195,8 +1201,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         setting(list, "Choose game folder", gamePath == null ? "Not set" : new File(gamePath).getName(), v -> pickGameFolder());
         setting(list, "Run setup again", "", v -> goTo(GAME));
         TextView size = setting(list, "Repair game files", "", v -> confirmRepair());
-        setting(list, "Build log", "", v -> showLog("Build log", DeviceBuild.logFile(this)));
-        setting(list, "Game log", "", v -> showLog("Game log", GameActivity.logFile(this)));
+        setting(list, "Download build log", "", v -> downloadLog("Build log", DeviceBuild.logFile(this)));
+        setting(list, "Download game log", "", v -> downloadLog("Game log", GameActivity.logFile(this)));
         TextView about = Ff6Menu.text(this, "Repair deletes the downloaded mods and their extracted files, so the original "
                 + "game plays until you choose mods again. Your saves are kept.", 13, Ff6Menu.LABEL, false);
         about.setPadding(dp(8), dp(10), 0, 0);
@@ -1204,8 +1210,48 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         background(io, () -> {
             long bytes = treeSize(ModsPrep.root(this));
             runOnUiThread(() -> {
-                if (!isDestroyed()) size.setText(String.format(Locale.US, "%.1f MB of mods", bytes / 1048576.0));
+                if (!isDestroyed()) size.setText(megabytesOrGigabytes(bytes) + " of mods");
             });
+        });
+    }
+
+    /** A copy of a log in Download/FF6Recomp, where a file manager or a PC finds it for a bug report. */
+    private void downloadLog(String title, File file) {
+        if (!file.isFile() || file.length() == 0) {
+            report("The " + title.toLowerCase(Locale.US) + " is empty: nothing to download yet.", false);
+            return;
+        }
+        String name = "FF6Recomp " + title.toLowerCase(Locale.US) + " "
+                + new java.text.SimpleDateFormat("yyyy-MM-dd HHmmss", Locale.US).format(new Date()) + ".txt";
+        background(io, () -> {
+            String failure = null;
+            android.content.ContentResolver cr = getContentResolver();
+            Uri uri = null;
+            try {
+                android.content.ContentValues v = new android.content.ContentValues();
+                v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
+                v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "text/plain");
+                v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,
+                        android.os.Environment.DIRECTORY_DOWNLOADS + "/FF6Recomp");
+                v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
+                uri = cr.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                if (uri == null) throw new IOException("Android did not create the file.");
+                try (java.io.InputStream in = new java.io.FileInputStream(file);
+                     java.io.OutputStream out = cr.openOutputStream(uri)) {
+                    if (out == null) throw new IOException("Android did not open the file.");
+                    byte[] buf = new byte[1 << 16];
+                    for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+                }
+                v.clear();
+                v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0);
+                cr.update(uri, v, null, null);
+            } catch (IOException | RuntimeException error) {
+                failure = PlayJob.describe(error);
+                if (uri != null) try { cr.delete(uri, null, null); } catch (RuntimeException ignored) { }
+            }
+            String readFailure = failure;
+            runOnUiThread(() -> report(readFailure == null ? title + " saved to Download/FF6Recomp/" + name + "."
+                    : "Could not save the " + title.toLowerCase(Locale.US) + ". " + readFailure, readFailure != null));
         });
     }
 
@@ -1327,6 +1373,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         TextView heading = Ff6Menu.title(this, headings[setupStep], 26);
         heading.setPadding(0, dp(6), 0, dp(4));
         root.addView(heading);
+        setupHeading = heading;
 
         LinearLayout contents = column();
         ScrollView scroll = new ScrollView(this);
@@ -1412,12 +1459,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 if (highlightedPreset == null) highlightedPreset = !setupDone() && ModsPrep.loadSelection(this).isEmpty()
                         ? firstPreset() : currentPreset();
                 new PresetPicker(this, io, contents, highlightedPreset, !ModsPrep.loadSelection(this).isEmpty(),
-                        name -> highlightedPreset = name, this::pickCatalog);
-                skipButton = button("Skip customization");
-                skipButton.setOnClickListener(v -> {
-                    if (!debounce() && applyPreset()) goTo(READY);
-                });
-                footer.addView(skipButton, footer.getChildCount() - 1, spaced());
+                        name -> highlightedPreset = name);
                 break;
             case READY:
                 // what Play does, in the stages its progress shows (Mods, Build, Start)
@@ -1428,8 +1470,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 boolean built = DeviceBuild.hasLibrary(this);
                 checkItem(contents, "2", Ff6Menu.GOLD, built ? "Check the game build" : "Build the game",
                         built ? "Already built on this device: a few seconds."
-                        : "About 8 minutes, once. You can turn the screen off: a notification says when the game "
-                        + "is ready.");
+                        : "7 to 9 minutes, once. When it starts, choose Fast (screen on) or Screen off.");
                 checkItem(contents, "3", Ff6Menu.GOLD, "Start FINAL FANTASY VI", "Your saves stay in your game folder.");
                 long free = freeSpace();
                 if (!built && free < SETUP_BYTES) {
@@ -1437,13 +1478,6 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                             + " is free, and the first build needs about " + gigabytes(SETUP_BYTES)
                             + ". Free up some space first.").setTextColor(Ff6Menu.ERROR);
                 }
-                Button customize = button("Customize mods");
-                customize.setOnClickListener(v -> {
-                    if (!debounce()) openSetupMods();
-                });
-                LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, -2);
-                cp.topMargin = dp(10);
-                contents.addView(customize, cp);
                 break;
         }
         setContentView(frame);
@@ -1471,10 +1505,15 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     private void nextStep() {
         if (setupStep == GAME && gamePath != null) {
-            // asked here, while the folder is on the player's mind, not as a surprise at Play
+            // asked here, while the folder is on the player's mind, not as a surprise at Play; the
+            // step's note already says why, so the system page is the one thing left to do
             if (canAccessGame()) goTo(PRESET);
-            else askAccess("setup", null);
-        } else if (setupStep == PRESET && applyPreset()) openSetupMods();
+            else openAccessSettings("setup", null);
+        } else if (setupStep == PRESET && applyPreset()) {
+            // a preset is complete as it is; "Customize mods" goes through the groups one at a time
+            if (PresetPicker.OWN.equals(highlightedPreset)) openSetupMods();
+            else goTo(READY);
+        }
     }
 
     private String currentPreset() {
@@ -1506,13 +1545,6 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     private void pickGameFolder() {
         if (busy() || checkingGame) return;
         open(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQ_GAME_TREE, "This device has no folder picker.");
-    }
-
-    /** The Atma Weapon release ZIP or installer, for the mod previews (the catalog ships with the app). */
-    private void pickCatalog() {
-        if (busy()) return;
-        Intent open = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
-        open(open, REQ_CATALOG, "This device has no file picker.");
     }
 
     private void open(Intent intent, int request, String missing) {
@@ -1658,7 +1690,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             focusHome();
             return;
         }
-        if (importingCatalog || loadingSave) return;
+        if (loadingSave) return;
         if (welcome) super.onBackPressed();         // leaves the app; the welcome shows again next time
         else if (setupStep > GAME) goTo(setupStep - 1);
         else if (setupStep == GAME) goTo(HOME);
@@ -1710,13 +1742,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         super.onActivityResult(req, res, data);
         if (req == REQ_SETUP_MODS) {
             highlightedPreset = currentPreset();
-            if (res == RESULT_OK) {
-                goTo(READY);
-                if (!checkingGame && gamePath != null) play(null);
-                else getIntent().putExtra("autoplay", true);
-            } else {
-                render();
-            }
+            if (res == RESULT_OK) goTo(READY);      // customized: Play is the last step, on its own page
+            else render();
             return;
         }
         if (res != RESULT_OK) return;
@@ -1727,8 +1754,6 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             else getIntent().putExtra("autoplay", true).putExtra(GameActivity.EXTRA_AUTOLOAD, autoload);
         } else if (req == REQ_GAME_TREE && data != null && data.getData() != null) {
             verifyPickedFolder(data.getData());
-        } else if (req == REQ_CATALOG && data != null && data.getData() != null) {
-            importCatalog(data.getData());
         }
     }
 
@@ -1747,7 +1772,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                     failure = "Choose the game folder in internal storage.";
                 } else {
                     GameFiles.Result result = GameFiles.checkTree(getContentResolver(), uri);
-                    if (!result.ok()) failure = result.describe();
+                    if (!result.ok()) failure = result.advice();
                     else summary = "Game folder verified\n" + result.describe();
                 }
             } catch (RuntimeException error) {
@@ -1781,37 +1806,6 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 report("", false);
                 PlayJob.get().clear();
                 applyGameCheck(verifiedPath, verifiedSummary, false, false);
-            });
-        });
-    }
-
-    private void importCatalog(Uri uri) {
-        if (busy()) return;
-        importingCatalog = true;
-        updateState();
-        report("Importing the Atma Weapon file…", false);
-        background(work, () -> {
-            String message;
-            boolean failed = false;
-            try (InputStream input = getContentResolver().openInputStream(uri)) {
-                if (input == null) throw new IOException("The file could not be opened.");
-                message = AtmaCatalog.install(this, input, new AtmaPreviews(this),
-                        line -> runOnUiThread(() -> {
-                            if (!isDestroyed() && importingCatalog) report(line, false);
-                        }));
-            } catch (Exception error) {
-                message = "Could not import the file. " + PlayJob.describe(error);
-                failed = true;
-            }
-            String result = message;
-            boolean error = failed;
-            runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed()) return;
-                importingCatalog = false;
-                if (setupStep != HOME) render();
-                else if (page == PAGE_SETTINGS) showPage(PAGE_SETTINGS, false);
-                updateState();
-                report(result, error);
             });
         });
     }
@@ -1869,6 +1863,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         resumePending();
         startReady(startReadyAsked);
         startReadyAsked = false;
+        buildMode();                                // back during a build that has not been asked yet
     }
 
     @Override
@@ -1904,6 +1899,59 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             if (s.status != PlayJob.Status.IDLE || before.running()) focusHome();
             if (s.status == PlayJob.Status.IDLE && setupStep == HOME && page == PAGE_PARTY) refreshParty();
         }
+        buildMode();
+    }
+
+    /**
+     * A build that compiles (minutes of work) asks once how to run: Fast, every core with the
+     * screen kept on, or Screen off, slower, with the screen black until the system turns it off.
+     * BuildService turns the screen back on when a Screen off build is over.
+     */
+    private void buildMode() {
+        boolean building = job.running() && job.stage == PlayJob.BUILD;
+        Boolean fast = PlayJob.get().fastBuild();
+        if (building && Boolean.TRUE.equals(fast)) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (!building) {
+            if (darkScreen != null) darkScreen.dismiss();          // the screen "turns back on"
+            if (buildDialog != null && buildDialog.isShowing()) buildDialog.dismiss();
+            return;
+        }
+        if (job.compiling && fast == null && resumed && !isFinishing() && (buildDialog == null || !buildDialog.isShowing())) {
+            int cores = Runtime.getRuntime().availableProcessors();
+            buildDialog = Ff6Menu.show(Ff6Menu.dialog(this).setTitle("How should the game build?")
+                    .setMessage("Fast, about 7 minutes: uses all " + cores + " processor cores and keeps the screen on "
+                            + "until the game is ready. The fan may get loud.\n\nScreen off, about 9 minutes: turns the "
+                            + "screen off and builds more slowly. The screen turns back on when the game is ready.")
+                    .setPositiveButton("Fast", (d, w) -> PlayJob.get().chooseBuild(this, true))
+                    .setNegativeButton("Screen off", (d, w) -> {
+                        PlayJob.get().chooseBuild(this, false);
+                        darkScreen();
+                    })
+                    .setCancelable(false));
+        }
+    }
+
+    /** Screen off: black (an OLED's pixels off) at the lowest brightness, until the system's
+     *  timeout turns the screen off. A tap or Back shows the progress again. */
+    private void darkScreen() {
+        if (darkScreen != null || isFinishing()) return;
+        android.app.Dialog d = new android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+        View black = new View(this);
+        black.setBackgroundColor(0xFF000000);
+        black.setContentDescription("Screen off while the game builds. Tap to see the progress.");
+        black.setOnClickListener(v -> d.dismiss());
+        d.setContentView(black);
+        d.setOnDismissListener(x -> {
+            if (darkScreen == d) darkScreen = null;
+        });
+        if (d.getWindow() != null) {
+            WindowManager.LayoutParams lp = d.getWindow().getAttributes();
+            lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_OFF;
+            d.getWindow().setAttributes(lp);
+        }
+        darkScreen = d;
+        d.show();
     }
 
     /** "/storage/emulated/0/..." for a folder picked in internal storage, or null (SD cards: not yet). */
@@ -1990,22 +2038,25 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                         + "\"All files access\" for FF6Recomp, then come back: "
                         + ("play".equals(what) ? "Play carries on." : "setup".equals(what) ? "setup carries on."
                         : "the save loads."))
-                .setPositiveButton("Open settings", (d, w) -> {
-                    pendingAccess = what;
-                    pendingAutoload = autoload;
-                    try {
-                        startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                                Uri.parse("package:" + getPackageName())));
-                    } catch (ActivityNotFoundException error) {
-                        try {
-                            startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
-                        } catch (ActivityNotFoundException none) {
-                            pendingAccess = null;
-                            report("This device has no \"All files access\" setting.", true);
-                        }
-                    }
-                })
+                .setPositiveButton("Open settings", (d, w) -> openAccessSettings(what, autoload))
                 .setNegativeButton(android.R.string.cancel, null));
+    }
+
+    /** The system's "All files access" page for this app; what was asked carries on on return. */
+    private void openAccessSettings(String what, String autoload) {
+        pendingAccess = what;
+        pendingAutoload = autoload;
+        try {
+            startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    Uri.parse("package:" + getPackageName())));
+        } catch (ActivityNotFoundException error) {
+            try {
+                startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+            } catch (ActivityNotFoundException none) {
+                pendingAccess = null;
+                report("This device has no \"All files access\" setting.", true);
+            }
+        }
     }
 
     /** Back from the access settings: carry on with what was asked (once the folder is checked). */
@@ -2084,7 +2135,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 }
                 if (verified != null) {
                     if (!verified.ok()) {
-                        message = verified.describe();
+                        message = verified.advice();
                         path = null;
                     } else if (path == null) {
                         message = "Choose the game folder in internal storage.";
@@ -2187,6 +2238,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     @Override
     protected void onDestroy() {
         if (dialog != null) dialog.dismiss();
+        if (buildDialog != null) buildDialog.dismiss();
+        if (darkScreen != null) darkScreen.dismiss();
         ui.removeCallbacksAndMessages(null);
         io.shutdownNow();
         work.shutdown();                 // a save being loaded or an import finishes its write

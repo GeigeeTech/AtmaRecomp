@@ -1,10 +1,7 @@
 package com.ff6recomp;
 
-import android.content.ActivityNotFoundException;
-import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.drawable.GradientDrawable;
-import android.net.Uri;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
@@ -26,19 +23,19 @@ import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 
 /**
- * The setup's preset choice: the presets, "Create your own" and (with mods already chosen) "Keep
+ * The setup's preset choice: the presets, "Customize mods" and (with mods already chosen) "Keep
  * current choices" on the left; on the right, what the highlighted one changes, as a gallery of
  * original-versus-changed pictures (party sprites, portraits, title screen, font, ...), one
  * thing per page, and a line listing everything it changes.
  *
- * The pictures are Atma Weapon's own, from its 2026.2.2 release the player imports (AtmaPreviews);
- * none ship with the app. Until then the gallery's place says where to get that release and
- * imports it, and the list of changes still tells the presets apart.
+ * The download links ship with the app, so every preset works as it is. The pictures are Atma
+ * Weapon's own (they show the game's art, so none ship with the app): they appear once the player
+ * has imported its release in Settings (AtmaPreviews); until then the list of changes tells the
+ * presets apart, and setup never sends the player off to get anything.
  */
 final class PresetPicker {
-    static final String OWN = "Create your own", KEEP = "Keep current choices";
-    /** Where Atma Weapon is published (a free account downloads it). */
-    static final String RELEASE_PAGE = "https://www.nexusmods.com/finalfantasy6/mods/2?tab=files";
+    /** Start from the original game and choose the mods group by group (not "make your own mod"). */
+    static final String OWN = "Customize mods", KEEP = "Keep current choices";
     /** The pages first, most visible change first; other options follow in the preset's order. */
     private static final List<String> FIRST = Arrays.asList("spriteset", "sprsinterra", "portraitsdia", "portraitsbat",
             "titlescreen", "font", "uitext", "ultui", "battleback", "mobs", "wallp", "worldmaptex", "espersui",
@@ -56,8 +53,7 @@ final class PresetPicker {
     private final AtmaPresets presets;
     private final AtmaOrder order;
     private final Consumer<String> highlight;
-    private final Runnable importPictures;
-    private final LinearLayout root, pictures, nav, release;
+    private final LinearLayout root, pictures, nav;
     private final TextView pageTitle, counter, changes;
     private final Cell left, right;
     private final Button previous, next;
@@ -71,11 +67,10 @@ final class PresetPicker {
     private int shown, revision;
 
     PresetPicker(MainActivity activity, Executor io, LinearLayout parent, String current,
-                 boolean showKeep, Consumer<String> highlight, Runnable importPictures) {
+                 boolean showKeep, Consumer<String> highlight) {
         this.activity = activity;
         this.io = io;
         this.highlight = highlight;
-        this.importPictures = importPictures;
         previews = new AtmaPreviews(activity);
         presets = AtmaPresets.get(activity);
         order = AtmaOrder.get(activity);
@@ -124,25 +119,6 @@ final class PresetPicker {
         pp.topMargin = activity.dp(4);
         preview.addView(pictures, pp);
 
-        // before the release is imported: where the pictures come from, and the two ways to them
-        release = column();
-        release.setPadding(0, activity.dp(4), 0, activity.dp(4));
-        release.addView(Ff6Menu.text(activity, "The pictures of each preset come with the Atma Weapon 2026 release, "
-                + "from Nexus Mods (a free account downloads it). Download its ZIP on this device, then import it here. "
-                + "Presets work without pictures too.", 14, Ff6Menu.TEXT, false));
-        LinearLayout buttons = new LinearLayout(activity);
-        buttons.setGravity(Gravity.CENTER_VERTICAL);
-        Button get = Ff6Menu.button(activity, "Get it on Nexus Mods", v -> openRelease());
-        buttons.addView(get);
-        Button take = Ff6Menu.accent(Ff6Menu.button(activity, "Import the ZIP", v -> importPictures.run()));
-        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-2, -2);
-        tp.leftMargin = activity.dp(10);
-        buttons.addView(take, tp);
-        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, -2);
-        bp.topMargin = activity.dp(8);
-        release.addView(buttons, bp);
-        preview.addView(release);
-
         changes = Ff6Menu.text(activity, "", 13, Ff6Menu.LABEL, false);
         changes.setMaxLines(3);
         changes.setEllipsize(TextUtils.TruncateAt.END);
@@ -183,17 +159,15 @@ final class PresetPicker {
         boolean ready = previews.ready(), own = OWN.equals(name);
         pages = own ? Collections.emptyList() : pagesOf(set);
         shown = 0;
-        changes.setText(own ? "Starts from the original game. In the next step you choose each mod yourself, "
-                + (ready ? "with pictures of every choice." : "one by one.") : describe(set));
+        changes.setText(own ? "Starts from the original game. Next, you go through the mods one group at a time "
+                + "(party sprites, portraits, music, ...) and choose what to change." : describe(set));
         changes.setTextColor(own ? Ff6Menu.TEXT : Ff6Menu.LABEL);
-        changes.setMaxLines(own ? 4 : 3);
-        release.setVisibility(ready ? View.GONE : View.VISIBLE);
         boolean gallery = ready && !pages.isEmpty();
+        changes.setMaxLines(own || !gallery ? 6 : 3);
         pictures.setVisibility(gallery ? View.VISIBLE : View.GONE);
         nav.setVisibility(gallery && pages.size() > 1 ? View.VISIBLE : View.GONE);
-        if (own) pageTitle.setText("Create your own");
-        else if (!ready) pageTitle.setText("See each preset in pictures");
-        else if (pages.isEmpty()) pageTitle.setText(KEEP.equals(name) ? "Your choices have no pictures to compare" : name);
+        if (own) pageTitle.setText(OWN);
+        else if (!gallery) pageTitle.setText(KEEP.equals(name) ? "Your current mods" : name);
         show();
     }
 
@@ -309,15 +283,6 @@ final class PresetPicker {
         if (key.equals("spriteset")) return "Party sprites";
         if (option.section.equals("Party sprites") || option.section.startsWith("NPC")) return option.title + " sprite";
         return option.title;
-    }
-
-    private void openRelease() {
-        try {
-            activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(RELEASE_PAGE)));
-        } catch (ActivityNotFoundException error) {
-            changes.setText("No web browser here: open nexusmods.com/finalfantasy6/mods/2 on any device.");
-            changes.setTextColor(Ff6Menu.ERROR);
-        }
     }
 
     private Button small(String label, View.OnClickListener action) {
