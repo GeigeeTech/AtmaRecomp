@@ -1,4 +1,4 @@
-# FF6Recomp roadmap
+# AtmaRecomp roadmap
 
 Goal: FINAL FANTASY VI (Steam, 2015 PC release, app 382900) statically recompiled from its 32-bit
 x86 `FF6.exe` to native ARM64 Android, shipped as one APK whose entry point is an Atma Weapon-style

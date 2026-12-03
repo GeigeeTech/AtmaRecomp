@@ -136,7 +136,7 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[]) {
         setvbuf(stdout, NULL, _IOLBF, 0);
         setvbuf(stderr, NULL, _IONBF, 0);
     }
-    ff6_log("FF6Recomp game process starting");
+    ff6_log("AtmaRecomp game process starting");
     install_signal_handlers();
 
     pthread_attr_t attr;

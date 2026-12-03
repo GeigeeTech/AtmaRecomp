@@ -55,7 +55,7 @@ final class CompanionView extends View {
         void menu();
         void save(java.util.function.Consumer<String> note);
         void load(java.util.function.Consumer<String> note);
-        /** FF6_PANEL_* setting (src/hle/ff6_hle.h): 1 speed 1-3, 2 no random battles 0/1. */
+        /** FF6_PANEL_* setting or toggle (src/hle/ff6_hle.h). */
         void set(int what, int value);
         /** The touch battle menu (FF6_BATTLE_*, src/host/ff6_battle_menu.c); returns its request. */
         int battle(int op, int arg);
@@ -75,7 +75,7 @@ final class CompanionView extends View {
             SHOW_JOURNAL = 6, SHOW_FOES = 7, SHOW_BATTLE = 8;
     private static final String[] TABS = {"Overview", "Party", "Map", "Items", "Key items", "Extras"};
     private static final int CMD_MENU = 0, CMD_SAVE = 1, CMD_LOAD = 2, CMD_SPEED = 3, CMD_BATTLES = 4;
-    private static final String[] DECK = {"Menu", "Save", "Load", "Speed", "Battles"};
+    private static final String[] DECK = {"Menu", "Save", "Load", "Battle speed", "Battles"};
     private static final int SET_SPEED = 1, SET_NO_ENCOUNTERS = 2, SET_AUTO = 5, SET_SOUND = 6;
     /** The game's menu select sound (the native side plays 0x152, its item-used sound, after a use). */
     private static final int SOUND_SELECT = 0x164;
@@ -372,7 +372,7 @@ final class CompanionView extends View {
             boolean on = isOn(cmd);
             deckButton(c, r, on, pressedOn(r), u);
             String l = DECK[i];
-            if (cmd == CMD_SPEED && on) l = "Speed " + state.optInt("speed", 1) + "×";
+            if (cmd == CMD_SPEED && on) l = "Battle 4×";
             else if (cmd == CMD_BATTLES && on) l = "No battles";
             deckIcon(c, cmd, r.centerX(), r.top + 38 * u, on ? GOLD : TEXT, u);
             label(c, l, r.centerX(), r.bottom - 20 * u, fit(l, r.width() - 16 * u, 26 * u, bold), on ? GOLD : TEXT,
@@ -452,7 +452,7 @@ final class CompanionView extends View {
     }
 
     private boolean isOn(int cmd) {
-        if (cmd == CMD_SPEED) return state.optInt("speed", 1) > 1;
+        if (cmd == CMD_SPEED) return state.optInt("battleSpeed", 1) == 4;
         if (cmd == CMD_BATTLES) return state.optInt("noenc") == 1;
         return false;
     }
@@ -469,9 +469,9 @@ final class CompanionView extends View {
                 commands.load(this::note);
                 break;
             case CMD_SPEED: {
-                int next = state.optInt("speed", 1) >= 3 ? 1 : state.optInt("speed", 1) + 1;
-                commands.set(SET_SPEED, next);
-                note(next == 1 ? "Normal speed" : "Speed " + next + "×");
+                boolean enabled = !isOn(CMD_SPEED);
+                commands.set(SET_SPEED, 0);
+                note(enabled ? "4× during battles" : "Normal battle speed");
                 break;
             }
             case CMD_BATTLES: {
@@ -549,9 +549,9 @@ final class CompanionView extends View {
     }
 
     private void drawFace(Canvas c, RectF r, JSONObject o, float u) {
-        Bitmap b = session.art == null ? null : session.art.face(o.optInt("gfx", -1), this::postInvalidate);
-        if (b != null) {
-            c.drawBitmap(b, null, r, bitmapPaint);
+        CompanionArt.Portrait portrait = session.art == null ? null : session.art.face(o.optInt("gfx", -1), this::postInvalidate);
+        if (portrait != null) {
+            portrait.draw(c, r, bitmapPaint);
         } else {
             paint.setShader(new LinearGradient(0, r.top, 0, r.bottom, 0xFF3A4EA8, 0xFF141C58, Shader.TileMode.CLAMP));
             c.drawRoundRect(r, 8 * u, 8 * u, paint);
@@ -964,7 +964,7 @@ final class CompanionView extends View {
 
     private void drawExtras(Canvas c, RectF in, float u) {
         // the boosters, as on the deck
-        String[] names = {"High speed", "No battles"};
+        String[] names = {"Battle speed (R3)", "No battles"};
         int[] cmds = {CMD_SPEED, CMD_BATTLES};
         float bw = (in.width() - 14 * u) / 2, bh = 76 * u;
         for (int i = 0; i < names.length; i++) {
@@ -972,7 +972,7 @@ final class CompanionView extends View {
             RectF r = new RectF(in.left + i * (bw + 14 * u), in.top, in.left + i * (bw + 14 * u) + bw, in.top + bh);
             boolean on = isOn(cmd);
             deckButton(c, r, on, pressedOn(r), u);
-            String value = cmd == CMD_SPEED ? (on ? state.optInt("speed", 1) + "×" : "OFF") : on ? "ON" : "OFF";
+            String value = cmd == CMD_SPEED ? (on ? "4×" : "1×") : on ? "ON" : "OFF";
             text.setTypeface(regular);
             text.setTextSize(28 * u);
             float lw = text.measureText(names[i]);

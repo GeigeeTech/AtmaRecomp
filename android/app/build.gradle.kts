@@ -1,3 +1,5 @@
+import com.android.build.api.variant.impl.VariantOutputImpl
+
 plugins {
     id("com.android.application")
 }
@@ -55,6 +57,14 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        // AGP 8.13 exposes the filename on its single-output implementation.
+        val output = variant.outputs.single() as VariantOutputImpl
+        output.outputFileName.set("${rootProject.name}.apk")
     }
 }
 

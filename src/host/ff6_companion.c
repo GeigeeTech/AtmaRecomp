@@ -26,9 +26,8 @@
  * The PC item accessor at 0x004e4180 uses a 288-slot inventory with parallel item IDs and
  * quantities. The high bit of the quantity adds 256 to the item ID.
  *
- * The frame limiter (0x0045FEF0) waits out the period FF6's frame-rate mode picks from a table of
- * doubles at 0x0121ECF0 (1/120, 1/60, 1/30, 1/20, 1/15, 1/5); dividing those runs the whole game
- * faster, with the buffer swap no longer waiting for the display.
+ * The frame limiter (0x0045FEF0) picks its period from the table at 0x0121ECF0. The battle
+ * speed toggle divides those periods during combat and disables waiting for the display.
  * FF6_COMPANION=0 stops the snapshots.
  */
 #include <pthread.h>
@@ -62,6 +61,7 @@ static char g_snap[16384] = "{}";
 #define SAVE_REVISION 0x44u
 #define CONTINUE_AT 0x19AC0u
 #define CONTINUE_SIZE 0x6410u
+#define AUTOSAVE_INTERVAL 60u
 
 /* The field loop checks $59 before returning to its scene initializer. Mode 9 in $0200
  * enters the game's Continue path, including the normal map and renderer setup. */
@@ -90,9 +90,12 @@ static int g_load_read;
 static int g_center_field_camera;
 static int g_continue_prompt_open;
 static int g_confirmed_launcher_continue;
+static int g_field_ready;
+static unsigned g_last_autosave;
+static int g_background_save_pending;
 
 /* The panel's settings: requested on the UI thread, applied on the game thread. */
-static atomic_int g_want_speed = 1, g_want_noenc = 0, g_want_save = 0;
+static atomic_int g_fast_battle, g_want_noenc, g_want_save;
 static int g_speed = 1, g_noenc, g_done_save;
 static uint32_t g_save_revision;
 static const char *g_save_error = "";
@@ -173,10 +176,11 @@ static void build(unsigned frame) {
     }
     n += snprintf(s + n, cap - n, "{\"v\":3,\"ready\":%d,\"mode\":\"%s\",\"frame\":%u,\"map\":%u,"
                   "\"x\":%d,\"y\":%d,\"dir\":%d,\"gil\":%u,\"steps\":%u,\"time\":%u,"
-                  "\"speed\":%d,\"noenc\":%d,\"saveRequest\":%d,\"saveRevision\":%u,\"saveError\":\"%s\","
+                  "\"speed\":%d,\"battleSpeed\":%d,\"noenc\":%d,\"saveRequest\":%d,\"saveRevision\":%u,\"saveError\":\"%s\","
                   "\"loadRequest\":%d,\"loadError\":\"%s\",\"menu\":%d,\"cparty\":%u,\"chars\":[",
                   members > 0, battle ? "battle" : map <= 1 ? "world" : "field", frame,
-                  MEM16(SNES(0x82)) & 0x3FF, x, y, direction, gil, steps, seconds, g_speed, g_noenc,
+                  MEM16(SNES(0x82)) & 0x3FF, x, y, direction, gil, steps, seconds, g_speed,
+                  atomic_load(&g_fast_battle) ? 4 : 1, g_noenc,
                   g_done_save, g_save_revision, g_save_error, g_done_load, g_load_error, g_menu_open > 0,
                   MEM8(SNES(0x1A6D)));
     members = 0;
@@ -251,11 +255,16 @@ static void apply_speed(int s) {
     for (int i = 0; i < FRAME_MODES; i++) periods[i] = g_periods[i] / s;
     ff6_sdl_vsync(s == 1);
     g_speed = s;
-    ff6_log("companion: speed %dx", s);
+    ff6_log("battle speed: %dx", s);
+}
+
+void ff6_toggle_battle_speed(void) {
+    atomic_fetch_xor(&g_fast_battle, 1);
 }
 
 /* Runs before the field loop tests its restart flag, outside its update and draw calls. */
 static void field_check_restart(void) {
+    g_field_ready = 1;
     pthread_mutex_lock(&g_lock);
     if (g_want_load && !g_active_load && !in_battle() && ff6_companion_party_ready()) {
         g_active_load = g_want_load;
@@ -269,6 +278,7 @@ static void field_check_restart(void) {
 }
 
 static void field_init(void) {
+    g_field_ready = 0;
     if (g_active_load) {
         MEM8(LOAD_MODE) = CONTINUE_MODE;
         g_load_read = 0;
@@ -373,15 +383,64 @@ int ff6_companion_cancel_load(int request) {
     return pending;
 }
 
+static int quicksave(void) {
+    if (!MEM32(SAVE_CONTAINER_PTR)) return 0;
+    /* The game's Quicksave command copies the live play clock into saved RAM. */
+    memcpy(GPTR(SNES(0x1863)), GPTR(SNES(0x021B)), 3);
+    if (hle_call_guest(QUICKSAVE, 0, NULL) != 0) return 0;
+    g_save_revision = MEM32(MEM32(SAVE_CONTAINER_PTR) + SAVE_REVISION);
+    return 1;
+}
+
+static int autosave_ready(void) {
+    return g_field_ready && !MEM8(FIELD_RESTART_FLAG) && !g_active_load &&
+           !g_continue_prompt_open && !in_battle() && ff6_companion_party_ready();
+}
+
+static void autosave(unsigned seconds, const char *reason) {
+    g_last_autosave = seconds;
+    if (quicksave()) {
+        g_background_save_pending = 0;
+        ff6_log("autosave: %s (Continue revision %u)", reason, g_save_revision);
+    } else {
+        ff6_log("autosave: %s save failed", reason);
+    }
+}
+
+/* SDL delivers this on the game thread before its Android event pump suspends the game. */
+void ff6_autosave_background(void) {
+    unsigned seconds = ff6_companion_play_seconds();
+    if (seconds && autosave_ready()) {
+        autosave(seconds, "background");
+    } else if (seconds && g_field_ready) {
+        g_background_save_pending = 1;
+    }
+}
+
+static void autosave_frame(void) {
+    if (g_menu_open || !autosave_ready()) return;
+    unsigned seconds = ff6_companion_play_seconds();
+    if (!seconds) return;
+    if (!g_last_autosave || seconds < g_last_autosave) g_last_autosave = seconds;
+    if (g_background_save_pending) {
+        /* A background save deferred during a battle or transition can run when it is safe. */
+        g_background_save_pending = 0;
+        autosave(seconds, "after resume");
+    } else if (seconds - g_last_autosave >= AUTOSAVE_INTERVAL) {
+        autosave(seconds, "periodic");
+    }
+}
+
 /* Once per presented frame, on the game thread: the panel's settings, and a new snapshot ten
  * times a second at 60 fps. */
 void ff6_companion_frame(void) {
     static int off = -1;
     static unsigned frame;
     if (off < 0) { const char *e = getenv("FF6_COMPANION"); off = e && !strcmp(e, "0"); }
+    autosave_frame();
+    int speed = in_battle() && atomic_load(&g_fast_battle) ? 4 : 1;
+    if (speed != g_speed) apply_speed(speed);
     if (off) return;
-    int speed = atomic_load(&g_want_speed);
-    if (speed != g_speed && speed >= 1 && speed <= 4) apply_speed(speed);
     int noenc = atomic_load(&g_want_noenc);
     if (noenc != g_noenc) { g_noenc = noenc; ff6_log("companion: random battles %s", noenc ? "off" : "on"); }
     if (g_noenc && !in_battle()) MEM16(SNES(0x1F6E)) = 0;
@@ -394,15 +453,11 @@ void ff6_companion_frame(void) {
             g_save_error = "battle";
         } else if (!ff6_companion_party_ready() || !ff6_companion_play_seconds()) {
             g_save_error = "no game";
+        } else if (quicksave()) {
+            g_last_autosave = ff6_companion_play_seconds();
+            ff6_log("companion: quicksave submitted (revision %u)", g_save_revision);
         } else {
-            /* The in-game Quicksave command copies the live play clock into the saved RAM. */
-            memcpy(GPTR(SNES(0x1863)), GPTR(SNES(0x021B)), 3);
-            if (hle_call_guest(QUICKSAVE, 0, NULL) == 0) {
-                g_save_revision = MEM32(MEM32(SAVE_CONTAINER_PTR) + SAVE_REVISION);
-                ff6_log("companion: quicksave submitted (revision %u)", g_save_revision);
-            } else {
-                g_save_error = "write failed";
-            }
+            g_save_error = "write failed";
         }
         if (*g_save_error) ff6_log("companion: quicksave refused (%s)", g_save_error);
         build(frame);                           /* the panel learns at once */
@@ -413,7 +468,7 @@ void ff6_companion_frame(void) {
 
 /* The panel's settings (JNI, UI thread). */
 int ff6_companion_set(int what, int value) {
-    if (what == FF6_PANEL_SPEED) atomic_store(&g_want_speed, value);
+    if (what == FF6_PANEL_SPEED) ff6_toggle_battle_speed();
     else if (what == FF6_PANEL_NO_ENCOUNTERS) atomic_store(&g_want_noenc, value != 0);
     else if (what == FF6_PANEL_SAVE) return atomic_fetch_add(&g_want_save, 1) + 1;
     else if (what == FF6_PANEL_BATTLE) return ff6_battle_menu_request(value >> 16, (int)(value & 0xFFFF));

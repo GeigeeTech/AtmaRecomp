@@ -15,7 +15,6 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.StateListDrawable;
-import android.os.SystemClock;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -26,7 +25,7 @@ import java.util.Locale;
 
 /**
  * The launcher's look: Final Fantasy's menu windows made modern. Deep navy glass with a fine gold
- * frame, serif commands with the game's pointing glove, and the party drawn as the game's menu
+ * frame, serif commands with a gold selection cursor, and the party drawn as the game's menu
  * shows it. The Mods screens use the same pieces.
  */
 final class Ff6Menu {
@@ -195,54 +194,52 @@ final class Ff6Menu {
         return t;
     }
 
-    /** The game's pointing glove; it bobs while shown. */
-    static final class Glove extends View {
-        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** The selection cursor, drawn as a chevron with a dark outline for contrast. */
+    private static final class SelectionCursor extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path chevron = new Path();
         boolean shown;
 
-        Glove(Context c) {
+        SelectionCursor(Context c) {
             super(c);
+            chevron.moveTo(-4f, -7f);
+            chevron.lineTo(3f, 0f);
+            chevron.lineTo(-4f, 7f);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeJoin(Paint.Join.ROUND);
         }
 
         @Override protected void onDraw(Canvas c) {
             if (!shown) return;
-            float w = getWidth(), h = getHeight(), s = Math.min(w / 1.7f, h);
-            float bob = (float) Math.sin(SystemClock.uptimeMillis() / 160.0) * s * 0.08f;
-            float x = (w - 1.5f * s) / 2 + bob, y = (h - 0.7f * s) / 2;
-            Path glove = new Path();
-            glove.addRoundRect(new RectF(x, y, x + 0.75f * s, y + 0.7f * s), 0.22f * s, 0.22f * s, Path.Direction.CW);
-            glove.addRoundRect(new RectF(x + 0.55f * s, y + 0.06f * s, x + 1.5f * s, y + 0.3f * s), 0.12f * s, 0.12f * s, Path.Direction.CW);
-            p.setStyle(Paint.Style.FILL);
-            p.setColor(0xFFFFFFFF);
-            p.setShadowLayer(3, 1, 1, 0x90000000);
-            c.drawPath(glove, p);
-            p.clearShadowLayer();
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(Math.max(1.5f, s * 0.06f));
-            p.setColor(0xFF20243A);
-            c.drawPath(glove, p);
-            for (int i = 1; i <= 2; i++) {                // the folded fingers
-                float fy = y + 0.3f * s + i * 0.13f * s;
-                c.drawLine(x + 0.3f * s, fy, x + 0.72f * s, fy, p);
-            }
-            postInvalidateDelayed(40);
+            float scale = Math.min(getWidth() / 40f, getHeight() / 26f);
+            c.save();
+            c.translate(getWidth() / 2f, getHeight() / 2f);
+            c.scale(scale, scale);
+            paint.setStrokeWidth(5.5f);
+            paint.setColor(BACKDROP);
+            c.drawPath(chevron, paint);
+            paint.setStrokeWidth(3f);
+            paint.setColor(GOLD);
+            c.drawPath(chevron, paint);
+            c.restore();
         }
     }
 
-    /** A command row: the glove's place, then the label; a soft gold bar marks the chosen one. */
+    /** A command row with a cursor and a soft gold highlight for the current selection. */
     static final class Row extends LinearLayout {
-        final Glove glove;
+        private final SelectionCursor cursor;
         final TextView label;
         private boolean chosen;
-        /** Called when the controller's focus arrives here (the menu moves its glove). */
+        /** Called when the controller's focus arrives here. */
         Runnable onFocused;
 
         Row(Context c, String title, float sp, int color) {
             super(c);
             setGravity(Gravity.CENTER_VERTICAL);
             float d = density(c);
-            glove = new Glove(c);
-            addView(glove, new LayoutParams(Math.round(40 * d), Math.round(26 * d)));
+            cursor = new SelectionCursor(c);
+            addView(cursor, new LayoutParams(Math.round(40 * d), Math.round(26 * d)));
             label = text(c, title, sp, color, true);
             label.setTypeface(SERIF);
             label.setLetterSpacing(0.02f);
@@ -265,11 +262,11 @@ final class Ff6Menu {
             refresh();
         }
 
-        /** Touch: the glove marks what was chosen. Controller: it follows the focus. */
+        /** On touch screens the cursor marks the chosen row. On controllers it follows focus. */
         private void refresh() {
             boolean on = isInTouchMode() ? chosen : isFocused();
-            glove.shown = on;
-            glove.invalidate();
+            cursor.shown = on;
+            cursor.invalidate();
             if (on) {
                 float d = density(getContext());
                 GradientDrawable bar = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
@@ -344,8 +341,8 @@ final class Ff6Menu {
                 SaveStates.Member m = save.party.get(i);
                 float top = i * rowH, size = rowH - 18 * d;
                 RectF face = new RectF(8 * d, top + 9 * d, 8 * d + size, top + 9 * d + size);
-                Bitmap b = art == null ? null : art.face(m.gfx, this::postInvalidate);
-                if (b != null) c.drawBitmap(b, null, face, bmp);
+                CompanionArt.Portrait portrait = art == null ? null : art.face(m.gfx, this::postInvalidate);
+                if (portrait != null) portrait.draw(c, face, bmp);
                 else {
                     p.setShader(new LinearGradient(0, face.top, 0, face.bottom, 0xFF3A4EA8, 0xFF141C58, Shader.TileMode.CLAMP));
                     p.setStyle(Paint.Style.FILL);

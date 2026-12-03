@@ -228,7 +228,7 @@ final class ModsPrep {
         for (String a : plan.archives) overlays.add(extract(c, required(c, a), p));
 
         List<String> lines = new ArrayList<>();
-        lines.add("# FF6Recomp mod profile: overlays highest priority first");
+        lines.add("# AtmaRecomp mod profile: overlays highest priority first");
         for (int i = overlays.size() - 1; i >= 0; i--) lines.add("overlay " + overlays.get(i).getAbsolutePath());
         for (String f : plan.exe) lines.add("exe_patch " + required(c, f).getAbsolutePath());
         p.check();

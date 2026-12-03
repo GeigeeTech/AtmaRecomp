@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(ff6recomp C CXX)          # C++: SDL2's HIDAPI controller code
+project(AtmaRecomp C CXX)         # C++: SDL2's HIDAPI controller code
 
 get_filename_component(FF6_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../../../.." ABSOLUTE)
 
