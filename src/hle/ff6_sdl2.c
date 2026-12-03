@@ -339,10 +339,10 @@ static int keep_event(SDL_Event *e) {
  * (ff6_title_menu_seen):
  *   "c"    Continue (the menu's first item; a kept state was put in its slot), then A until
  *          the save is loaded (its question);
- *   "1"-"5" Load Game (two down), File n (n-1 right), then A until the save is loaded.
- * Loaded: the live play time is the save's (the title's opening scene has a party of its own,
- * so a party alone proves nothing). The title shows the menu at the first A. Gives up after 30
- * presses. */
+ *   "1"-"5" Load Game (two down), activate the first tab, move to File n, then confirm.
+ * Loaded: the confirmation has closed and the live play time is the save's. The Continue prompt
+ * already has the restored party and clock while it waits for Yes. The title shows the menu at
+ * the first A. Gives up after 30 presses. */
 static SDL_JoystickID g_pad = -1;       /* the first controller the game opened */
 static int autoload_event(SDL_Event *e) {
     static int on = -1, down, presses, step, file;
@@ -361,7 +361,12 @@ static int autoload_event(SDL_Event *e) {
                 script[length++] = SDL_CONTROLLER_BUTTON_DPAD_DOWN;
                 script[length++] = SDL_CONTROLLER_BUTTON_DPAD_DOWN;
                 script[length++] = SDL_CONTROLLER_BUTTON_A;             /* Load Game */
+                /* The menu can open without a focused tab, leaving its preview empty. */
+                script[length++] = SDL_CONTROLLER_BUTTON_DPAD_RIGHT;
+                script[length++] = SDL_CONTROLLER_BUTTON_DPAD_LEFT;
                 for (int i = 1; i < file; i++) script[length++] = SDL_CONTROLLER_BUTTON_DPAD_RIGHT;
+                script[length++] = SDL_CONTROLLER_BUTTON_DPAD_DOWN;     /* Yes, load this data */
+                script[length++] = SDL_CONTROLLER_BUTTON_A;
             }
             ff6_log("autoload: will load %s%.0d at the title", file ? "File " : "Continue", file);
         }
@@ -371,7 +376,7 @@ static int autoload_event(SDL_Event *e) {
     if (!on || frames == 0 || g_pad < 0 || !(step == 0 ? title : title & 2)) return 0;
     Uint32 now = SDL_GetTicks();
     long now_s = (long)ff6_companion_play_seconds();
-    if (!down && step >= length && ff6_companion_party_ready()
+    if (!down && step >= length && !ff6_continue_prompt_open() && ff6_companion_party_ready()
         && (expect < 0 || (now_s >= expect && now_s <= expect + 120))) {
         on = 0;
         ff6_log("autoload: the save is loaded (%d presses, play time %ld s)", presses, now_s);

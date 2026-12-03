@@ -73,6 +73,7 @@ int ff6_companion_cancel_load(int request);
 int ff6_companion_party_ready(void);          /* game thread: someone is in a party */
 unsigned ff6_companion_play_seconds(void);    /* game thread: the live play time */
 int ff6_title_menu_seen(void);                /* bit 0 title logo up, bit 1 its menu loaded (ff6_mods.c) */
+int ff6_continue_prompt_open(void);          /* game thread: stock quicksave confirmation */
 extern const win32hle_shim ff6_steam[];
 
 /* 64-bit and floating-point arguments (two dwords at A32(i), A32(i+1)). */

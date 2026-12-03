@@ -123,7 +123,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     private PlayJob.State job = new PlayJob.State();
     private int setupStep, page = PAGE_PARTY, gameChecks;
-    private boolean checkingGame, importingCatalog, loadingSave, resumed, invalidGame, statusError, startReadyAsked;
+    private boolean checkingGame, importingCatalog, loadingSave, repairing, resumed, invalidGame, statusError, startReadyAsked;
     private String gameMessage = "Checking the game folder…", statusMessage = "", setupMessage = "";
     private String highlightedPreset;
     /** The verified game folder as a file path the native game can open, or null. */
@@ -198,7 +198,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     /** Busy with something Play or the pages must wait for. */
     private boolean busy() {
-        return job.running() || importingCatalog || loadingSave;
+        return job.running() || importingCatalog || loadingSave || repairing;
     }
 
     /** True for a second press too soon after the last (a double tap or a bouncing button). */
@@ -627,7 +627,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             startReady(true);
             return;
         }
-        if (busy() || checkingGame && gamePath == null) return;
+        if (busy() || checkingGame) return;
         if (!setupDone()) {
             goTo(GAME);
             return;
@@ -650,9 +650,10 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         } else if (job.status == PlayJob.Status.READY) {
             title = "Start game";
             line = "Ready. Press to start.";
-        } else if (importingCatalog || loadingSave) {
+        } else if (importingCatalog || loadingSave || repairing) {
             title = "Play";
-            line = importingCatalog ? "Importing the Atma Weapon file…" : "Loading the save…";
+            line = repairing ? "Repairing game files…"
+                    : importingCatalog ? "Importing the Atma Weapon file…" : "Loading the save…";
             lit = false;
         } else if (!setupDone()) {
             title = "Set up";
@@ -955,7 +956,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     }
 
     private void loadAndPlay(SaveStates.Save s) {
-        if (busy()) return;
+        if (busy() || checkingGame) return;
         if (!setupDone()) {
             report("Finish the setup first.", true);
             return;
@@ -1246,17 +1247,25 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     private void repair() {
         if (busy()) return;
         PlayJob.get().clear();
+        repairing = true;
+        updateState();
         report("Repairing…", false);
         background(work, () -> {
             File root = ModsPrep.root(this);
-            for (String name : new String[] {"Mods", "Patches", "cache"}) ModsPrep.deleteTree(new File(root, name));
-            new File(root, "profile.txt").delete();
-            boolean ok = ModsPrep.saveSelection(this, Collections.emptySet());
+            boolean removed = true;
+            for (String name : new String[] {"Mods", "Patches", "cache", "profile.txt"}) {
+                File file = new File(root, name);
+                ModsPrep.deleteTree(file);
+                removed &= !file.exists();
+            }
+            boolean reset = ModsPrep.saveSelection(this, Collections.emptySet());
+            boolean ok = removed && reset;
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
+                repairing = false;
                 art = null;
                 report(ok ? "Mods removed. The original game is selected; your saves are kept."
-                        : "Mods removed, but the selection could not be reset.", !ok);
+                        : "Repair could not remove all mod files or reset the selection. Try again.", !ok);
                 refreshGame(false);
                 if (page == PAGE_FILES) showPage(PAGE_FILES, false);
                 if (filesRow != null) filesRow.requestFocus();
@@ -1495,7 +1504,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     }
 
     private void pickGameFolder() {
-        if (busy()) return;
+        if (busy() || checkingGame) return;
         open(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQ_GAME_TREE, "This device has no folder picker.");
     }
 
@@ -1703,7 +1712,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             highlightedPreset = currentPreset();
             if (res == RESULT_OK) {
                 goTo(READY);
-                if (gamePath != null) play(null);
+                if (!checkingGame && gamePath != null) play(null);
                 else getIntent().putExtra("autoplay", true);
             } else {
                 render();
@@ -1714,35 +1723,66 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         if (req == REQ_MODS_AND_PLAY) {
             String autoload = autoloadNext;
             autoloadNext = null;
-            if (gamePath != null) play(autoload);
-            else getIntent().putExtra("autoplay", true);
+            if (!checkingGame && gamePath != null) play(autoload);
+            else getIntent().putExtra("autoplay", true).putExtra(GameActivity.EXTRA_AUTOLOAD, autoload);
         } else if (req == REQ_GAME_TREE && data != null && data.getData() != null) {
-            Uri uri = data.getData();
+            verifyPickedFolder(data.getData());
+        } else if (req == REQ_CATALOG && data != null && data.getData() != null) {
+            importCatalog(data.getData());
+        }
+    }
+
+    /** Verify a candidate with the picker's grant before replacing the current game folder. */
+    private void verifyPickedFolder(Uri uri) {
+        int check = ++gameChecks;
+        checkingGame = true;
+        updateState();
+        report("Checking the selected folder…", false);
+        background(io, () -> {
+            String path = null, summary = null;
+            String failure = null;
             try {
-                getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                path = treeToPath(uri.toString());
+                if (path == null) {
+                    failure = "Choose the game folder in internal storage.";
+                } else {
+                    GameFiles.Result result = GameFiles.checkTree(getContentResolver(), uri);
+                    if (!result.ok()) failure = result.describe();
+                    else summary = "Game folder verified\n" + result.describe();
+                }
+            } catch (RuntimeException error) {
+                failure = "Could not read that folder. Choose the 2015 Steam game folder.";
+            }
+            String rejected = failure, verifiedPath = path, verifiedSummary = summary;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed() || check != gameChecks) return;
+                checkingGame = false;
+                if (rejected != null) {
+                    updateState();
+                    report(rejected, true);
+                    return;
+                }
+                try {
+                    getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                } catch (SecurityException error) {
+                    updateState();
+                    report("Could not keep access to that folder. Choose it again.", true);
+                    return;
+                }
                 String old = prefs.getString("game_tree", null);
+                prefs.edit().putString("game_tree", uri.toString()).apply();
                 if (old != null && !old.equals(uri.toString())) {
                     try {
                         getContentResolver().releasePersistableUriPermission(Uri.parse(old), Intent.FLAG_GRANT_READ_URI_PERMISSION);
                     } catch (SecurityException ignored) {
-                        // already gone
+                        // The previous grant is already gone.
                     }
                 }
-                prefs.edit().putString("game_tree", uri.toString()).apply();
                 report("", false);
-                names = null;
-                art = null;
-                latest = null;
-                latestRead = false;
                 PlayJob.get().clear();
-                refreshGame(false);
-                if (setupStep == HOME && page == PAGE_FILES) showPage(PAGE_FILES, false);
-            } catch (SecurityException error) {
-                report("Could not keep access to that folder. Choose a folder in internal storage.", true);
-            }
-        } else if (req == REQ_CATALOG && data != null && data.getData() != null) {
-            importCatalog(data.getData());
-        }
+                applyGameCheck(verifiedPath, verifiedSummary, false, false);
+            });
+        });
     }
 
     private void importCatalog(Uri uri) {
@@ -1877,9 +1917,9 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     /** Play: get the selected mods ready, build the game when needed, then start it. autoload:
      *  pick that save at the title (SaveStates.autoload). */
     private void play(String autoload) {
-        if (busy()) return;
+        if (busy() || checkingGame) return;
         if (gamePath == null) {
-            report(checkingGame ? "Still checking the game folder…" : gameMessage, !checkingGame);
+            report(gameMessage, true);
             return;
         }
         if (!canAccessGame()) {
@@ -2063,35 +2103,43 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             boolean invalid = badFolder;
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed() || check != gameChecks) return;
-                boolean changed = !Objects.equals(gamePath, checkedPath) || invalidGame != invalid;
-                checkingGame = false;
-                lastGameCheck = SystemClock.elapsedRealtime();
-                if (changed) {
-                    names = null;
-                    art = null;
-                    latest = null;
-                    latestRead = false;
-                }
-                gamePath = checkedPath;
-                gameMessage = checkedMessage;
-                invalidGame = invalid;
-                hadAccess = canAccessGame();
-                showGameStatus();
-                updateState();
-                applyWallpaper();
-                if (setupStep == HOME && pageHost != null && (changed || !quiet)) {
-                    if (page == PAGE_PARTY || page == PAGE_STATES) showPage(page, false);
-                } else if (setupStep == HOME && page == PAGE_PARTY && partyPanel != null) {
-                    refreshParty();
-                }
-                resumePending();
-                // Developer shortcut: `am start -n <package>/com.ff6recomp.MainActivity --ez autoplay true`
-                if (gamePath != null && getIntent().getBooleanExtra("autoplay", false)) {
-                    getIntent().removeExtra("autoplay");
-                    play(null);
-                }
+                applyGameCheck(checkedPath, checkedMessage, invalid, quiet);
             });
         });
+    }
+
+    private void applyGameCheck(String path, String message, boolean invalid, boolean quiet) {
+        boolean changed = !Objects.equals(gamePath, path) || invalidGame != invalid;
+        checkingGame = false;
+        lastGameCheck = SystemClock.elapsedRealtime();
+        if (changed) {
+            names = null;
+            if (art != null) art.close();
+            art = null;
+            latest = null;
+            latestRead = false;
+        }
+        gamePath = path;
+        gameMessage = message;
+        invalidGame = invalid;
+        hadAccess = canAccessGame();
+        showGameStatus();
+        updateState();
+        applyWallpaper();
+        if (setupStep == HOME && pageHost != null && (changed || !quiet)
+                && (page == PAGE_PARTY || page == PAGE_STATES || page == PAGE_FILES)) {
+            showPage(page, false);
+        } else if (setupStep == HOME && page == PAGE_PARTY && partyPanel != null) {
+            refreshParty();
+        }
+        resumePending();
+        // Developer shortcut: `am start -n <package>/com.ff6recomp.MainActivity --ez autoplay true`
+        if (getIntent().getBooleanExtra("autoplay", false)) {
+            getIntent().removeExtra("autoplay");
+            String autoload = getIntent().getStringExtra(GameActivity.EXTRA_AUTOLOAD);
+            getIntent().removeExtra(GameActivity.EXTRA_AUTOLOAD);
+            play(autoload);
+        }
     }
 
     private void showGameStatus() {

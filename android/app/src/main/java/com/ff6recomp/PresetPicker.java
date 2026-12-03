@@ -175,7 +175,7 @@ final class PresetPicker {
     private Map<String, String> choicesOf(String name) {
         if (KEEP.equals(name)) return order.current(ModsPrep.loadSelection(activity));
         Map<String, String> preset = presets.presets.get(name);
-        return preset == null ? Collections.emptyMap() : order.normalize(preset);
+        return preset == null ? Collections.emptyMap() : order.current(order.preset(preset));
     }
 
     private void refresh(String name) {

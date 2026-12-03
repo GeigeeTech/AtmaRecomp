@@ -96,18 +96,6 @@ final class AtmaOrder {
         return result;
     }
 
-    /** A preset's choices as the options list names them (grouped options, such as the Kefka
-     *  battle sprites, under their group with the value that picks them). */
-    Map<String, String> normalize(Map<String, String> choices) {
-        Map<String, String> result = new LinkedHashMap<>();
-        for (Map.Entry<String, String> choice : choices.entrySet()) {
-            String var = choice.getKey(), value = choice.getValue();
-            if (group(var).equals(var)) result.put(var, value);
-            else if (value.equalsIgnoreCase("YES")) result.put(group(var), value(var, value));
-        }
-        return result;
-    }
-
     /** The choice each option has in a selection of files (the largest one whose files are all in
      *  it, as the Mods screen shows it); options left at the original game are not listed. */
     Map<String, String> current(Set<String> selection) {
@@ -123,6 +111,10 @@ final class AtmaOrder {
                 }
             }
             if (best != null) result.put(o.key, best);
+        }
+        for (String file : selection) {
+            Item item = item(file);
+            if (item != null && item.var.startsWith("bgm_")) result.put(item.var, item.file);
         }
         return result;
     }
