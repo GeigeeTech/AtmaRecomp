@@ -1,19 +1,37 @@
 package com.ff6recomp;
 
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.AlertDialog;
+import android.app.NotificationManager;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
+import android.graphics.Bitmap;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.provider.DocumentsContract;
 import android.provider.Settings;
+import android.text.TextUtils;
+import android.util.Log;
 import android.view.Gravity;
+import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewParent;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -23,192 +41,552 @@ import android.widget.TextView;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InterruptedIOException;
 import java.text.DateFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 
 /**
- * The launcher, in FF6's menu look: the commands on the left (Play, Mods Options, Downloaded Mods,
- * Save States, Settings, Game Files) and on the right the party of the newest save, or the page a
- * command opened. Play stays grey until the short setup (game folder, preset, customize) is done.
- * Play prepares the selected mods, builds the game on this device when needed, and starts the
- * game process with the second-screen companion unless switched off.
+ * The launcher, in FF6's menu look made modern: one of the game's own menu wallpapers behind
+ * (LauncherBackdrop), Play as the gold command at the top left saying what it will do, the other
+ * commands under it (Mods Options, Downloaded Mods, Save States, Settings, Game Files), and on
+ * the right the party of the newest save or the page a command opened. Before the short setup
+ * (game folder, preset, customize) Play leads into it.
+ *
+ * Play's work (the mods, the build on this device, the start) is a PlayJob in BuildService: it
+ * carries on with the screen off or this screen closed, and its stages show on the right
+ * whenever it runs, failed, or has a game ready.
  */
-public final class MainActivity extends Activity {
-    private static final int REQ_GAME_TREE = 1, REQ_MODS_AND_PLAY = 2, REQ_CATALOG = 3, REQ_SETUP_MODS = 4;
+public final class MainActivity extends Activity implements PlayJob.Listener {
+    private static final int REQ_GAME_TREE = 1, REQ_MODS_AND_PLAY = 2, REQ_CATALOG = 3, REQ_SETUP_MODS = 4, REQ_NOTIFY = 5;
     private static final int HOME = -1, GAME = 0, PRESET = 1, READY = 2;
     private static final int PAGE_PARTY = 0, PAGE_STATES = 1, PAGE_SETTINGS = 2, PAGE_FILES = 3;
-    private static final String SETUP_COMPLETE = "setup_complete", SETUP_STEP = "setup_step";
-    static final String TOUCH_CONTROLS = "touch_controls";
+    static final String SETUP_COMPLETE = "setup_complete", SETUP_STEP = "setup_step";
+    static final String TOUCH_CONTROLS = "touch_controls", WALLPAPER = "wallpaper";
+    /** From the "Game ready" notification: start the game that is ready. */
+    static final String EXTRA_START_READY = "start_ready";
+    /** The older plain colors, still used by the screens that map them (ModsActivity, PresetPicker). */
     static final int BG = 0xFF101418, CARD = 0xFF1B2128, ACCENT = 0xFFE0B050, TEXT = 0xFFE8E8E8, DIM = 0xFF9AA4AE;
+    private static final int HERO_TEXT = 0xFF141A3C, HERO_LINE = 0xFF3B2A06, HERO_OFF = 0xFFC8CDE4, HERO_OFF_LINE = 0xFF9EA5C4;
+    /** A ready game starts by itself when the launcher comes back within this time. */
+    private static final long READY_AUTOSTART_MS = 10 * 60_000;
+    /** On return to the launcher, the game folder is checked again when the last check is older. */
+    private static final long RECHECK_GAME_MS = 60_000;
+    private static final int DONE_NOTIFICATION = 2;
 
-    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    /** The backdrop's wallpaper, kept across launcher screens; the random one is chosen once a run. */
+    private static Bitmap wallpaperBitmap;
+    private static String wallpaperKey;
+    private static int randomWallpaper = -1;
+
+    /** Reads (pages, checks, pictures) and writes (imports, repairs, loading saves) on their own threads. */
+    private final ExecutorService io = Executors.newSingleThreadExecutor(), work = Executors.newSingleThreadExecutor();
+    private final Handler ui = new Handler(Looper.getMainLooper());
     private SharedPreferences prefs;
-    private TextView gameStatus, modsStatus, setupStatus, status;
-    private Button playButton, nextButton, pickGame, backButton, skipButton, cancelButton;
-    private Ff6Menu.Row playRow;
+    private LauncherBackdrop backdrop;
+
+    // the main menu
+    private Ff6Menu.Row hero, modsRow, downloadedRow, statesRow, settingsRow, filesRow;
+    private LinearLayout heroCard;
+    private Boolean heroLit;
+    private TextView heroLine, banner, notifyValue;
     private final List<Ff6Menu.Row> rows = new ArrayList<>();
     private FrameLayout pageHost;
-    private InstallProgressView installProgress;
-    /** The bar's latest state while mods are being prepared, kept for a re-render. */
-    private ModInstall.Update progressState;
-    private String buildProgress;
-    private boolean preparing, checkingGame, importingCatalog;
-    private boolean resumed;
-    private Intent readyToLaunch;
-    /** The save to pick at the title once the game starts (SaveStates.autoload), or null. */
-    private String autoloadNext;
-    private volatile boolean cancelPreparation;
-    private int setupStep, page = PAGE_PARTY;
-    private String gameMessage = "Checking the game folder…", setupMessage = "", statusMessage = "";
+    private PlayProgressView progress;
+    private Ff6Menu.PartyPanel partyPanel;
+
+    // the setup
+    private TextView gameStatus, modsStatus, setupStatus;
+    private Button setupPlay, nextButton, pickGame, backButton, skipButton;
+    private View setupScroll, setupFooter;
+    private PlayProgressView setupProgress;
+
+    private PlayJob.State job = new PlayJob.State();
+    private int setupStep, page = PAGE_PARTY, gameChecks;
+    private boolean checkingGame, importingCatalog, loadingSave, resumed, invalidGame, statusError, startReadyAsked;
+    private String gameMessage = "Checking the game folder…", statusMessage = "", setupMessage = "";
     private String highlightedPreset;
-    private boolean invalidGame;
     /** The verified game folder as a file path the native game can open, or null. */
     private String gamePath;
+    /** What to carry on with once "All files access" is allowed: "play", "slot:N" or "file:PATH". */
+    private String pendingAccess, pendingAutoload;
+    /** The save to pick at the title after the Mods screen downloaded what Play needs. */
+    private String autoloadNext;
+    private long lastClick, lastGameCheck;
+    /** Whether the game folder was readable at the last look (names and portraits need it). */
+    private boolean hadAccess;
+    private AlertDialog dialog;
     private CompanionArt art;
     private CompanionData names;
+    private SaveStates.Save latest;
+    private boolean latestRead;
+    /** The Play command's line: the newest save and the mod setup. */
+    private String summary = "";
+    private Configuration shownConfig;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = getSharedPreferences("ff6recomp", MODE_PRIVATE);
         setupStep = Math.min(prefs.getInt(SETUP_STEP, HOME), READY);
-        highlightedPreset = state == null ? null : state.getString("highlighted_preset");
+        if (state != null) {
+            highlightedPreset = state.getString("highlighted_preset");
+            page = state.getInt("page", PAGE_PARTY);
+            pendingAccess = state.getString("pending_access");
+            pendingAutoload = state.getString("pending_autoload");
+            autoloadNext = state.getString("autoload_next");
+        }
+        startReadyAsked = getIntent().getBooleanExtra(EXTRA_START_READY, false);
+        getIntent().removeExtra(EXTRA_START_READY);
+        shownConfig = new Configuration(getResources().getConfiguration());
+        job = PlayJob.get().state();
         render();
-        refreshGame();
+        if (!job.running() && prefs.getBoolean(PlayJob.RUNNING_PREF, false)) {
+            prefs.edit().remove(PlayJob.RUNNING_PREF).apply();
+            report("Preparing stopped before it finished because Android closed the app. Press Play to carry on: "
+                    + "finished work is reused.", true);
+        }
+        refreshGame(false);
     }
 
     private boolean setupDone() {
         return prefs.getBoolean(SETUP_COMPLETE, GameActivity.logFile(this).isFile());
     }
 
+    /** Busy with something Play or the pages must wait for. */
+    private boolean busy() {
+        return job.running() || importingCatalog || loadingSave;
+    }
+
+    /** True for a second press too soon after the last (a double tap or a bouncing button). */
+    private boolean debounce() {
+        long now = SystemClock.uptimeMillis();
+        if (now - lastClick < 400) return true;
+        lastClick = now;
+        return false;
+    }
+
     private void render() {
-        gameStatus = modsStatus = setupStatus = status = null;
-        playButton = nextButton = pickGame = backButton = skipButton = cancelButton = null;
-        playRow = null;
-        rows.clear();
-        installProgress = null;
+        if (dialog != null) dialog.dismiss();
+        gameStatus = modsStatus = setupStatus = heroLine = banner = notifyValue = null;
+        setupPlay = nextButton = pickGame = backButton = skipButton = null;
+        setupScroll = setupFooter = null;
+        setupProgress = progress = null;
+        hero = modsRow = downloadedRow = statesRow = settingsRow = filesRow = null;
+        heroCard = null;
+        heroLit = null;
+        partyPanel = null;
         pageHost = null;
+        rows.clear();
         if (setupStep == HOME) renderHome();
         else renderSetup();
-        updateButtons();
+        updateState();
+        focusHome();
+    }
+
+    /** The screen's base: the backdrop, with the wallpaper as soon as it is known. */
+    private FrameLayout frame() {
+        FrameLayout frame = new FrameLayout(this);
+        frame.setBackgroundColor(Ff6Menu.BACKDROP);
+        backdrop = new LauncherBackdrop(this);
+        frame.addView(backdrop, new FrameLayout.LayoutParams(-1, -1));
+        applyWallpaper();
+        return frame;
     }
 
     // ---- the main menu ------------------------------------------------------------------------
 
     private void renderHome() {
+        FrameLayout frame = frame();
         LinearLayout root = new LinearLayout(this);
-        root.setBackgroundColor(Ff6Menu.BACKDROP);
-        root.setPadding(dp(14), dp(12), dp(14), dp(12));
+        root.setPadding(dp(20), dp(14), dp(20), dp(12));
+        frame.addView(root, new FrameLayout.LayoutParams(-1, -1));
 
-        LinearLayout menu = new LinearLayout(this);
-        menu.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout left = column();
+        root.addView(left, new LinearLayout.LayoutParams(0, -1, 0.36f));
+        TextView brand = Ff6Menu.title(this, "FINAL FANTASY VI", 17);
+        brand.setLetterSpacing(0.16f);
+        brand.setSingleLine(true);
+        brand.setEllipsize(TextUtils.TruncateAt.END);
+        brand.setPadding(dp(8), 0, 0, 0);
+        left.addView(brand);
+        TextView tag = Ff6Menu.text(this, "Recompiled for Android", 12, Ff6Menu.LABEL, false);
+        tag.setLetterSpacing(0.08f);
+        tag.setPadding(dp(8), 0, 0, 0);
+        left.addView(tag);
+
+        hero = heroRow();
+        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, -2);
+        hp.topMargin = dp(10);
+        left.addView(hero, hp);
+
+        // the commands share the window's height, their names sized to fit any screen
+        LinearLayout menu = column();
         menu.setBackground(Ff6Menu.window(this));
-        menu.setPadding(dp(8), dp(16), dp(10), dp(12));
-        root.addView(menu, new LinearLayout.LayoutParams(0, -1, 0.34f));
+        menu.setPadding(dp(4), dp(8), dp(8), dp(8));
+        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, 0, 1);
+        mp.topMargin = dp(10);
+        left.addView(menu, mp);
+        modsRow = row(menu, "Mods Options", () -> openMods(false, false));
+        downloadedRow = row(menu, "Downloaded Mods", () -> openMods(false, true));
+        statesRow = row(menu, "Save States", () -> showPage(PAGE_STATES, true));
+        settingsRow = row(menu, "Settings", () -> showPage(PAGE_SETTINGS, true));
+        filesRow = row(menu, "Game Files", () -> showPage(PAGE_FILES, true));
 
-        playRow = row(menu, "Play", 30, () -> {
-            if (playEnabled()) play(null);
-        });
-        row(menu, "Mods Options", 21, () -> openMods(false, false));
-        row(menu, "Downloaded Mods", 21, () -> openMods(false, true));
-        row(menu, "Save States", 21, () -> showPage(PAGE_STATES));
-        row(menu, "Settings", 21, () -> showPage(PAGE_SETTINGS));
-        row(menu, "Game Files", 21, () -> showPage(PAGE_FILES));
-        View spring = new View(this);
-        menu.addView(spring, new LinearLayout.LayoutParams(-1, 0, 1));
-        TextView build = Ff6Menu.text(this, "FF6 Recomp · " + BuildInfo.versionName(this), 12, Ff6Menu.LABEL, false);
-        build.setPadding(dp(14), 0, 0, 0);
-        menu.addView(build);
-
-        LinearLayout right = new LinearLayout(this);
-        right.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout right = column();
         right.setBackground(Ff6Menu.window(this));
-        right.setPadding(dp(16), dp(14), dp(16), dp(10));
-        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0, -1, 0.66f);
-        rp.leftMargin = dp(12);
+        right.setPadding(dp(18), dp(14), dp(18), dp(12));
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0, -1, 0.64f);
+        rp.leftMargin = dp(16);
         root.addView(right, rp);
         pageHost = new FrameLayout(this);
         right.addView(pageHost, new LinearLayout.LayoutParams(-1, 0, 1));
-        addInstallProgress(right);
-        status = Ff6Menu.text(this, statusMessage, 13, Ff6Menu.LABEL, false);
-        status.setMaxLines(3);
-        status.setVisibility(statusMessage.isEmpty() ? View.GONE : View.VISIBLE);
-        right.addView(status);
+        progress = new PlayProgressView(this, actions);
+        right.addView(progress, new LinearLayout.LayoutParams(-1, 0, 1));
+        banner = Ff6Menu.text(this, "", 14, Ff6Menu.TEXT, false);
+        banner.setMaxLines(4);
+        banner.setEllipsize(TextUtils.TruncateAt.END);
+        banner.setPadding(dp(12), dp(8), dp(12), dp(8));
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2);
+        bp.topMargin = dp(8);
+        right.addView(banner, bp);
+        showBanner();
+        if (hasGamepad()) right.addView(hints(), new LinearLayout.LayoutParams(-1, -2));
 
-        setContentView(root);
-        showPage(page);
-        (playEnabled() ? playRow : rows.get(Math.max(1, Math.min(page + 2, rows.size() - 1)))).requestFocus();
+        setContentView(frame);
+        showPage(page, false);
     }
 
-    private Ff6Menu.Row row(LinearLayout parent, String title, float sp, Runnable action) {
-        Ff6Menu.Row r = new Ff6Menu.Row(this, title, sp, title.equals("Play") ? Ff6Menu.GOLD : Ff6Menu.TEXT);
+    /** Play: a gold card with the glove beside it, saying what it will do. */
+    private Ff6Menu.Row heroRow() {
+        Ff6Menu.Row r = new Ff6Menu.Row(this, "Play", 28, HERO_TEXT);
+        r.removeView(r.label);
+        r.label.setShadowLayer(0, 0, 0, 0);
+        r.label.setSingleLine(true);
+        r.label.setEllipsize(TextUtils.TruncateAt.END);
+        heroCard = column();
+        heroCard.setPadding(dp(18), dp(8), dp(14), dp(10));
+        heroCard.addView(r.label, new LinearLayout.LayoutParams(-1, -2));
+        heroLine = Ff6Menu.text(this, "", 13, HERO_LINE, true);
+        heroLine.setShadowLayer(0, 0, 0, 0);
+        heroLine.setMaxLines(2);
+        heroLine.setEllipsize(TextUtils.TruncateAt.END);
+        heroCard.addView(heroLine);
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, -2, 1);
+        cp.leftMargin = dp(4);
+        r.addView(heroCard, cp);
+        r.setPadding(0, dp(2), dp(4), dp(2));
         r.setOnClickListener(v -> {
-            if (preparing) return;
+            if (debounce()) return;
+            choose(r);
+            onHero();
+        });
+        r.onFocused = () -> choose(r);
+        return r;
+    }
+
+    private Ff6Menu.Row row(LinearLayout parent, String title, Runnable action) {
+        Ff6Menu.Row r = new Ff6Menu.Row(this, title, 20, Ff6Menu.TEXT);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1);
+        lp.leftMargin = dp(6);
+        r.label.setLayoutParams(lp);
+        r.label.setGravity(Gravity.CENTER_VERTICAL);
+        r.label.setMaxLines(1);
+        r.label.setAutoSizeTextTypeUniformWithConfiguration(12, 20, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+        r.setPadding(0, dp(2), dp(10), dp(2));
+        r.setOnClickListener(v -> {
+            if (debounce() || busy()) return;
+            PlayJob.get().clear();                  // a failure or an unstarted game gives way
             choose(r);
             action.run();
         });
         r.onFocused = () -> choose(r);
-        parent.addView(r, new LinearLayout.LayoutParams(-1, -2));
+        parent.addView(r, new LinearLayout.LayoutParams(-1, 0, 1));
         rows.add(r);
         return r;
     }
 
+    /** The controller's buttons, as small gold keys. */
+    private View hints() {
+        LinearLayout h = new LinearLayout(this);
+        h.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+        h.setPadding(0, dp(6), 0, 0);
+        hint(h, "A", "Choose");
+        hint(h, "B", "Back");
+        hint(h, "START", "Play");
+        return h;
+    }
+
+    private void hint(LinearLayout h, String key, String what) {
+        TextView k = Ff6Menu.text(this, key, 10, HERO_TEXT, true);
+        k.setShadowLayer(0, 0, 0, 0);
+        GradientDrawable chip = new GradientDrawable();
+        chip.setColor(0xD8D8BC74);
+        chip.setCornerRadius(dp(8));
+        k.setBackground(chip);
+        k.setPadding(dp(6), dp(1), dp(6), dp(1));
+        h.addView(k);
+        TextView w = Ff6Menu.text(this, what, 12, Ff6Menu.LABEL, false);
+        w.setPadding(dp(5), 0, dp(12), 0);
+        w.setSingleLine(true);
+        h.addView(w);
+    }
+
+    private static boolean hasGamepad() {
+        for (int id : InputDevice.getDeviceIds()) {
+            InputDevice d = InputDevice.getDevice(id);
+            if (d != null && (d.getSources() & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD) return true;
+        }
+        return false;
+    }
+
     /** The glove points at one command: the one last chosen or reached with the controller. */
     private void choose(Ff6Menu.Row chosen) {
+        if (hero != null) hero.setChosen(hero == chosen);
         for (Ff6Menu.Row r : rows) r.setChosen(r == chosen);
     }
 
-    private boolean playEnabled() {
-        return setupDone() && gamePath != null && !checkingGame && !preparing && !importingCatalog;
+    private Ff6Menu.Row rowFor(int which) {
+        switch (which) {
+            case PAGE_STATES: return statesRow;
+            case PAGE_SETTINGS: return settingsRow;
+            case PAGE_FILES: return filesRow;
+            default: return hero;
+        }
     }
 
-    private void showPage(int which) {
+    /** Where the controller starts: the work's own button while it shows, otherwise Play. */
+    private void focusHome() {
+        if (progress != null && progress.getVisibility() == View.VISIBLE) progress.primary().requestFocus();
+        else if (setupProgress != null && setupProgress.getVisibility() == View.VISIBLE) setupProgress.primary().requestFocus();
+        else if (hero != null) hero.requestFocus();
+        else if (setupPlay != null && setupPlay.isEnabled()) setupPlay.requestFocus();
+        else if (nextButton != null && nextButton.isEnabled()) nextButton.requestFocus();
+        else if (pickGame != null) pickGame.requestFocus();
+    }
+
+    /** Play's card: what pressing it does now. */
+    private void onHero() {
+        if (job.running()) {
+            if (progress != null) progress.primary().requestFocus();
+            return;
+        }
+        if (job.status == PlayJob.Status.READY) {
+            startReady(true);
+            return;
+        }
+        if (busy() || checkingGame && gamePath == null) return;
+        if (!setupDone()) {
+            goTo(GAME);
+            return;
+        }
+        if (gamePath == null) {
+            report(gameMessage, true);
+            showPage(PAGE_FILES, true);
+            return;
+        }
+        play(null);
+    }
+
+    private void updateHero() {
+        if (hero == null) return;
+        String title, line;
+        boolean lit = true;
+        if (job.running()) {
+            title = job.canceling ? "Stopping…" : "Preparing…";
+            line = job.label + (job.percent >= 0 ? "  ·  " + job.percent + "%" : "");
+        } else if (job.status == PlayJob.Status.READY) {
+            title = "Start game";
+            line = "Ready. Press to start.";
+        } else if (importingCatalog || loadingSave) {
+            title = "Play";
+            line = importingCatalog ? "Importing the Atma Weapon file…" : "Loading the save…";
+            lit = false;
+        } else if (!setupDone()) {
+            title = "Set up";
+            line = "Choose your game folder and a mod preset to begin";
+        } else if (gamePath == null) {
+            title = "Play";
+            line = checkingGame ? "Checking the game folder…" : "Game folder needed: see Game Files";
+            lit = false;
+        } else {
+            title = "Play";
+            line = summary.isEmpty() ? "Start FINAL FANTASY VI" : summary;
+        }
+        hero.label.setText(title);
+        heroLine.setText(line);
+        if (heroLit == null || heroLit != lit) {
+            heroLit = lit;
+            hero.label.setTextColor(lit ? HERO_TEXT : HERO_OFF);
+            heroLine.setTextColor(lit ? HERO_LINE : HERO_OFF_LINE);
+            heroCard.setBackground(Ff6Menu.hero(this, lit));
+        }
+    }
+
+    /** The page or Play's stages, the commands' state and the setup's buttons, after any change. */
+    private void updateState() {
+        boolean active = job.status != PlayJob.Status.IDLE, idle = !busy();
+        if (progress != null) {
+            pageHost.setVisibility(active ? View.GONE : View.VISIBLE);
+            progress.setVisibility(active ? View.VISIBLE : View.GONE);
+            if (active) progress.show(job);
+        }
+        for (Ff6Menu.Row r : rows) {
+            r.setEnabled(idle);
+            r.setFocusable(idle);
+            r.label.setTextColor(idle ? Ff6Menu.TEXT : Ff6Menu.DISABLED);
+        }
+        updateHero();
+        if (setupProgress != null) {
+            setupProgress.setVisibility(active ? View.VISIBLE : View.GONE);
+            setupScroll.setVisibility(active ? View.GONE : View.VISIBLE);
+            setupFooter.setVisibility(active ? View.GONE : View.VISIBLE);
+            if (active) setupProgress.show(job);
+        }
+        if (nextButton != null) nextButton.setEnabled(idle && (setupStep != GAME || gamePath != null && !checkingGame));
+        if (setupPlay != null) setupPlay.setEnabled(idle && gamePath != null && !checkingGame);
+        if (pickGame != null) pickGame.setEnabled(idle && !checkingGame);
+        if (backButton != null) backButton.setEnabled(idle);
+        if (skipButton != null) skipButton.setEnabled(idle);
+    }
+
+    private void showPage(int which, boolean animate) {
         page = which;
         if (pageHost == null) return;
         pageHost.removeAllViews();
-        if (rows.size() == 6) choose(rows.get(which == PAGE_PARTY ? 0 : which + 2));
+        partyPanel = null;
+        notifyValue = null;
+        Ff6Menu.Row row = rowFor(which);
+        if (row != null) choose(row);
         switch (which) {
             case PAGE_STATES: pageStates(); break;
             case PAGE_SETTINGS: pageSettings(); break;
             case PAGE_FILES: pageFiles(); break;
             default: pageParty(); break;
         }
+        View shown = pageHost.getChildAt(0);
+        if (animate && shown != null) {
+            shown.setAlpha(0f);
+            shown.setTranslationX(dp(16));
+            shown.animate().alpha(1f).translationX(0).setDuration(220).start();
+        }
+    }
+
+    /** A page's title with a gold hairline under it, and a line of help. */
+    private void header(LinearLayout col, String title, String help) {
+        col.addView(Ff6Menu.title(this, title, 24));
+        View line = new View(this);
+        line.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[] {0xC0D8BC74, 0x00D8BC74}));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Math.max(1, dp(1)));
+        lp.topMargin = dp(4);
+        lp.bottomMargin = dp(6);
+        col.addView(line, lp);
+        if (help != null) {
+            TextView h = Ff6Menu.text(this, help, 14, Ff6Menu.LABEL, false);
+            h.setPadding(0, 0, 0, dp(8));
+            col.addView(h);
+        }
     }
 
     private void pageParty() {
         if (!setupDone()) {
             LinearLayout col = column();
-            col.addView(Ff6Menu.text(this, "Welcome", 26, Ff6Menu.GOLD, true));
-            col.addView(Ff6Menu.text(this, "Set up the game once: choose your Steam FINAL FANTASY VI folder, "
-                    + "then a mod preset. Play opens when that is done.", 17, Ff6Menu.TEXT, false));
-            Ff6Menu.Row start = new Ff6Menu.Row(this, "Start setup", 22, Ff6Menu.GOLD);
-            start.setOnClickListener(v -> goTo(GAME));
-            col.addView(start);
+            header(col, "Welcome", null);
+            col.addView(Ff6Menu.text(this, "Three short steps and the game is yours:", 17, Ff6Menu.TEXT, false));
+            String[] steps = {"Choose your Steam FINAL FANTASY VI folder (the 2015 release).",
+                    "Pick a mod preset, or play the original game.",
+                    "Press Play. The first start builds the game on this device, about 8 minutes, once."};
+            for (int i = 0; i < steps.length; i++) {
+                TextView t = Ff6Menu.text(this, (i + 1) + ".  " + steps[i], 15, Ff6Menu.LABEL, false);
+                t.setPadding(dp(8), dp(8), 0, 0);
+                col.addView(t);
+            }
+            Button start = Ff6Menu.button(this, "Start setup", v -> {
+                if (!debounce()) goTo(GAME);
+            });
+            Ff6Menu.accent(start);
+            LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-2, -2);
+            sp.topMargin = dp(20);
+            col.addView(start, sp);
             pageHost.addView(col);
-            start.requestFocus();
             return;
         }
         Ff6Menu.PartyPanel panel = new Ff6Menu.PartyPanel(this);
         pageHost.addView(panel, new FrameLayout.LayoutParams(-1, -1));
-        panel.show(null, null, null, gamePath == null ? "Choose your game folder in Game Files" : "Reading your saves…");
+        partyPanel = panel;
+        showParty();
+        refreshParty();
+    }
+
+    private void showParty() {
+        if (partyPanel == null) return;
+        String empty = gamePath == null ? (checkingGame ? "Checking the game folder…" : "Choose your game folder in Game Files")
+                : !canAccessGame() ? "Press Play and allow \"All files access\" to see your party here"
+                : !latestRead ? "Reading your saves…" : "No saved game yet: press Play to begin";
+        partyPanel.show(gamePath == null ? null : latest, art, names, empty);
+    }
+
+    /** The newest save (for the party and Play's line), the names and the portraits, read off the UI thread. */
+    private void refreshParty() {
         String game = gamePath;
         if (game == null) return;
-        io.execute(() -> {
-            if (names == null) names = CompanionData.load(game);
-            if (art == null) art = new CompanionArt(game, profilePath());
-            SaveStates.Save latest = SaveStates.latest(this, game);
+        CompanionData knownNames = names;
+        CompanionArt knownArt = art;
+        String profile = profilePath();
+        boolean access = canAccessGame();
+        background(io, () -> {
+            CompanionData n = knownNames;
+            CompanionArt a = knownArt;
+            SaveStates.Save newest = null;
+            String line = "";
+            try {
+                if (n == null) n = CompanionData.load(game);
+                if (a == null) a = new CompanionArt(game, profile);
+                newest = access ? SaveStates.latest(this, game) : null;
+                line = (!access ? "" : newest == null ? "New game\n"
+                        : "Last save: " + n.place(newest.map) + "  ·  " + newest.time() + "\n") + modsSummary();
+            } catch (RuntimeException error) {
+                Log.w("FF6Recomp", "Could not read the saves", error);
+            }
+            CompanionData readNames = n;
+            CompanionArt readArt = a;
+            SaveStates.Save read = newest;
+            String readLine = line;
             runOnUiThread(() -> {
-                if (isDestroyed()) return;
-                panel.show(latest, art, names, "No saved game yet: press Play to begin");
+                if (isDestroyed() || !game.equals(gamePath)) {
+                    if (readArt != null && readArt != art) readArt.close();
+                    return;
+                }
+                if (names == null) names = readNames;
+                if (art == null) art = readArt;
+                else if (readArt != art && readArt != null) readArt.close();
+                latest = read;
+                latestRead = true;
+                summary = readLine;
+                updateHero();
+                showParty();
             });
         });
+    }
+
+    /** The mod setup in a few words (off the UI thread: the presets are read from assets). */
+    private String modsSummary() {
+        Set<String> selected = ModsPrep.loadSelection(this);
+        if (selected.isEmpty()) return "Original game";
+        String preset = currentPreset();
+        int missing = missingMods(selected);
+        String base = PresetPicker.OWN.equals(preset) || PresetPicker.KEEP.equals(preset)
+                ? "Custom mods (" + selected.size() + (selected.size() == 1 ? " file)" : " files)") : preset + " preset";
+        return missing > 0 ? base + "  ·  " + missing + " to download" : base;
     }
 
     private String profilePath() {
@@ -216,11 +594,14 @@ public final class MainActivity extends Activity {
         return profile.isFile() && !ModsPrep.loadSelection(this).isEmpty() ? profile.getAbsolutePath() : null;
     }
 
+    private String place(SaveStates.Save s) {
+        return names == null ? "" : names.place(s.map);
+    }
+
     private void pageStates() {
         LinearLayout col = column();
-        col.addView(Ff6Menu.text(this, "Save States", 24, Ff6Menu.GOLD, true));
-        col.addView(Ff6Menu.text(this, "Load any of these. The second screen's Save button keeps new states here.",
-                14, Ff6Menu.LABEL, false));
+        header(col, "Save States", "Choose a save to load it. States kept by the second screen's Save button can be "
+                + "deleted here too.");
         LinearLayout list = column();
         ScrollView scroll = new ScrollView(this);
         scroll.addView(list);
@@ -230,191 +611,404 @@ public final class MainActivity extends Activity {
             list.addView(Ff6Menu.text(this, "Choose your game folder in Game Files first.", 16, Ff6Menu.TEXT, false));
             return;
         }
+        list.addView(Ff6Menu.text(this, "Reading your saves…", 15, Ff6Menu.LABEL, false));
         String game = gamePath;
-        io.execute(() -> {
-            if (names == null) names = CompanionData.load(game);
-            List<SaveStates.Save> all = new ArrayList<>(SaveStates.kept(this));
-            all.addAll(SaveStates.gameSaves(game));
+        CompanionData knownNames = names;
+        background(io, () -> {
+            List<SaveStates.Save> all = new ArrayList<>();
+            CompanionData n = knownNames;
+            String failure = null;
+            try {
+                if (n == null) n = CompanionData.load(game);
+                all.addAll(SaveStates.kept(this));
+                all.addAll(SaveStates.gameSaves(game));
+            } catch (RuntimeException error) {
+                failure = PlayJob.describe(error);
+            }
+            CompanionData readNames = n;
+            String readFailure = failure;
             runOnUiThread(() -> {
-                if (isDestroyed() || page != PAGE_STATES) return;
-                if (all.isEmpty()) list.addView(Ff6Menu.text(this, "No saves yet.", 16, Ff6Menu.TEXT, false));
+                if (isDestroyed() || page != PAGE_STATES || !list.isAttachedToWindow()) return;
+                if (names == null) names = readNames;
+                list.removeAllViews();
+                if (readFailure != null) {
+                    list.addView(Ff6Menu.text(this, "Could not read your saves. " + readFailure, 15, Ff6Menu.ERROR, false));
+                } else if (all.isEmpty()) {
+                    list.addView(Ff6Menu.text(this, "No saves yet. Save in the game, or with the second screen's Save "
+                            + "button while playing.", 15, Ff6Menu.TEXT, false));
+                }
                 for (SaveStates.Save s : all) list.addView(stateRow(s));
             });
         });
     }
 
     private View stateRow(SaveStates.Save s) {
-        String when = s.savedAt > 0 ? DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(new Date(s.savedAt * 1000)) : "";
-        String title = s.empty ? s.title + "  ·  Empty"
-                : s.title + "  ·  " + names.place(s.map);
+        String title = s.empty ? s.title + "  ·  Empty" : s.title + "  ·  " + place(s);
         Ff6Menu.Row r = new Ff6Menu.Row(this, title, 18, s.empty ? Ff6Menu.DISABLED : Ff6Menu.TEXT);
-        if (!s.empty) {
-            String lead = s.party.isEmpty() ? "" : s.party.get(0).name + " Lv " + s.party.get(0).level + "  ·  ";
-            TextView sub = Ff6Menu.text(this, lead + s.time() + "  ·  " + String.format(Locale.US, "%,d gil", s.gil)
-                    + (when.isEmpty() ? "" : "  ·  " + when), 13, Ff6Menu.LABEL, false);
-            sub.setPadding(dp(40), 0, 0, dp(6));
-            LinearLayout box = column();
-            box.addView(r);
-            box.addView(sub);
-            r.setOnClickListener(v -> confirmLoad(s));
-            if (s.file != null) r.setOnLongClickListener(v -> {
-                new AlertDialog.Builder(this).setTitle("Delete this save state?")
-                        .setMessage(names.place(s.map) + " · " + s.time())
-                        .setPositiveButton("Delete", (d, w) -> {
-                            s.file.delete();
-                            showPage(PAGE_STATES);
-                        })
-                        .setNegativeButton(android.R.string.cancel, null).show();
-                return true;
-            });
-            return box;
+        r.label.setSingleLine(true);
+        r.label.setEllipsize(TextUtils.TruncateAt.END);
+        if (s.empty) {
+            r.setFocusable(false);
+            r.setClickable(false);
+            return r;
         }
-        r.setFocusable(false);
-        return r;
+        String lead = s.party.isEmpty() ? "" : s.party.get(0).name + " Lv " + s.party.get(0).level + "  ·  ";
+        String when = when(s);
+        TextView sub = Ff6Menu.text(this, lead + s.time() + "  ·  " + String.format(Locale.US, "%,d gil", s.gil)
+                + (when.isEmpty() ? "" : "  ·  " + when), 13, Ff6Menu.LABEL, false);
+        sub.setSingleLine(true);
+        sub.setEllipsize(TextUtils.TruncateAt.END);
+        sub.setPadding(dp(46), 0, 0, dp(6));
+        LinearLayout box = column();
+        box.addView(r);
+        box.addView(sub);
+        r.setOnClickListener(v -> {
+            if (!debounce()) saveChoices(s);
+        });
+        return box;
     }
 
-    private void confirmLoad(SaveStates.Save s) {
-        if (!playEnabled()) {
-            report(setupDone() ? "The game folder is not ready yet." : "Finish the setup first.");
-            return;
-        }
-        new AlertDialog.Builder(this).setTitle("Load " + s.title + "?")
-                .setMessage(names.place(s.map) + "  ·  " + s.time()
-                        + (s.slot >= 0 ? "\n\nThe game starts and loads it."
-                        : "\n\nIt becomes the game's Continue save, and the game starts there."))
+    private static String when(SaveStates.Save s) {
+        return s.savedAt > 0 ? DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+                .format(new Date(s.savedAt * 1000)) : "";
+    }
+
+    /** A save's choices: load it, or delete it (a kept state). */
+    private void saveChoices(SaveStates.Save s) {
+        String lead = s.party.isEmpty() ? "" : s.party.get(0).name + " Lv " + s.party.get(0).level + "\n";
+        AlertDialog.Builder b = Ff6Menu.dialog(this)
+                .setTitle(s.title + "  ·  " + place(s))
+                .setMessage(lead + s.time() + "  ·  " + String.format(Locale.US, "%,d gil", s.gil)
+                        + (when(s).isEmpty() ? "" : "\nSaved " + when(s))
+                        + (s.slot >= 0 ? "\n\nLoad starts the game and loads this file."
+                        : "\n\nLoad makes this the game's Continue save (the old one is backed up) and starts the game there."))
                 .setPositiveButton("Load", (d, w) -> loadAndPlay(s))
-                .setNegativeButton(android.R.string.cancel, null).show();
+                .setNegativeButton(android.R.string.cancel, null);
+        if (s.file != null) b.setNeutralButton("Delete", (d, w) -> confirmDelete(s));
+        showDialog(b);
+    }
+
+    private void confirmDelete(SaveStates.Save s) {
+        showDialog(Ff6Menu.dialog(this).setTitle("Delete this save state?")
+                .setMessage(place(s) + "  ·  " + s.time() + (when(s).isEmpty() ? "" : "\nSaved " + when(s))
+                        + "\n\nThis cannot be undone.")
+                .setPositiveButton("Delete", (d, w) -> {
+                    boolean gone = s.file.delete() || !s.file.exists();
+                    report(gone ? "Save state deleted." : "Could not delete that save state.", !gone);
+                    if (page == PAGE_STATES) showPage(PAGE_STATES, false);
+                    if (statesRow != null) statesRow.requestFocus();
+                    latestRead = false;
+                    refreshParty();
+                })
+                .setNegativeButton(android.R.string.cancel, null));
     }
 
     private void loadAndPlay(SaveStates.Save s) {
+        if (busy()) return;
+        if (!setupDone()) {
+            report("Finish the setup first.", true);
+            return;
+        }
+        if (gamePath == null) {
+            report(gameMessage, true);
+            return;
+        }
         if (!canAccessGame()) {
-            play(null);                                     // asks for the file access first
+            askAccess(s.file != null ? "file:" + s.file.getAbsolutePath() : "slot:" + s.slot, null);
             return;
         }
         String game = gamePath;
-        report("Loading " + s.title + "…");
-        io.execute(() -> {
+        loadingSave = true;
+        updateState();
+        report("Loading " + s.title + "…", false);
+        background(work, () -> {
+            String failure = null;
             try {
                 SaveStates.loadIntoContinue(this, game, s);
-                runOnUiThread(() -> play(SaveStates.autoload(s)));
-            } catch (IOException e) {
-                runOnUiThread(() -> report("Could not load that save. " + e.getMessage()));
+            } catch (IOException | RuntimeException error) {
+                failure = PlayJob.describe(error);
             }
+            String readFailure = failure;
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                loadingSave = false;
+                updateState();
+                if (readFailure != null) report("Could not load that save. " + readFailure, true);
+                else play(SaveStates.autoload(s));
+            });
         });
     }
 
     private void pageSettings() {
         LinearLayout col = column();
-        col.addView(Ff6Menu.text(this, "Settings", 24, Ff6Menu.GOLD, true));
+        header(col, "Settings", null);
         ScrollView scroll = new ScrollView(this);
         LinearLayout list = column();
         scroll.addView(list);
         col.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         pageHost.addView(col);
 
-        boolean companion = prefs.getBoolean("companion", true);
-        setting(list, "Second-screen companion", companion ? "On" : "Off", () -> {
-            prefs.edit().putBoolean("companion", !prefs.getBoolean("companion", true)).apply();
-            showPage(PAGE_SETTINGS);
+        setting(list, "Second-screen companion", prefs.getBoolean("companion", true) ? "On" : "Off", v -> {
+            boolean on = !prefs.getBoolean("companion", true);
+            prefs.edit().putBoolean("companion", on).apply();
+            v.setText(on ? "On" : "Off");
         });
         setting(list, "Aspect ratio", aspectRatio().label, this::chooseAspectRatio);
-        String touch = prefs.getString(TOUCH_CONTROLS, "auto");
-        setting(list, "Touch controls", "1".equals(touch) ? "Always" : "0".equals(touch) ? "Never" : "Without a controller", () -> {
+        setting(list, "Touch controls", touchLabel(prefs.getString(TOUCH_CONTROLS, "auto")), v -> {
+            String touch = prefs.getString(TOUCH_CONTROLS, "auto");
             String next = "auto".equals(touch) ? "1" : "1".equals(touch) ? "0" : "auto";
             prefs.edit().putString(TOUCH_CONTROLS, next).apply();
-            showPage(PAGE_SETTINGS);
+            v.setText(touchLabel(next));
         });
-        setting(list, "Mod previews", new AtmaPreviews(this).ready() ? "Ready" : "Import the Atma Weapon release", this::pickCatalog);
-        setting(list, "Restore default settings", "", () -> {
-            prefs.edit().remove("companion").remove(GameActivity.ASPECT_RATIO).remove(TOUCH_CONTROLS).apply();
-            report("Settings are back to their defaults.");
-            showPage(PAGE_SETTINGS);
-        });
+        setting(list, "Menu wallpaper", wallpaperLabel(), this::chooseWallpaper);
+        setting(list, "Mod previews", new AtmaPreviews(this).ready() ? "Ready" : "Import the Atma Weapon release",
+                v -> pickCatalog());
+        notifyValue = setting(list, "Notifications", notificationsOn() ? "On" : "Off", v -> notificationSettings());
+        setting(list, "Restore default settings", "", v -> confirmDefaults());
         String core;
         try {
             core = NativeCore.buildInfo();
         } catch (Throwable t) {
             core = "native core failed to load: " + t;
         }
-        TextView about = Ff6Menu.text(this, "Build " + BuildInfo.versionName(this) + "\n" + core, 12, Ff6Menu.LABEL, false);
+        TextView about = Ff6Menu.text(this, "FF6 Recomp " + BuildInfo.versionName(this) + "\n" + core, 12, Ff6Menu.LABEL, false);
         about.setPadding(dp(8), dp(16), 0, 0);
         list.addView(about);
     }
 
-    private void setting(LinearLayout list, String title, String value, Runnable action) {
-        Ff6Menu.Row r = new Ff6Menu.Row(this, title, 19, Ff6Menu.TEXT);
-        TextView v = Ff6Menu.text(this, value, 16, Ff6Menu.LABEL, true);
-        v.setGravity(Gravity.END);
-        r.addView(v, new LinearLayout.LayoutParams(-2, -2));
-        r.setOnClickListener(x -> action.run());
-        list.addView(r, new LinearLayout.LayoutParams(-1, -2));
+    private static String touchLabel(String touch) {
+        return "1".equals(touch) ? "Always" : "0".equals(touch) ? "Never" : "Without a controller";
     }
 
-    private void chooseAspectRatio() {
+    /** A setting: its name, its value on the right; choosing it changes the value in place. */
+    private TextView setting(LinearLayout list, String title, String value, Consumer<TextView> action) {
+        Ff6Menu.Row r = new Ff6Menu.Row(this, title, 18, Ff6Menu.TEXT);
+        r.label.setSingleLine(true);
+        r.label.setEllipsize(TextUtils.TruncateAt.END);
+        TextView v = Ff6Menu.text(this, value, 15, Ff6Menu.LABEL, true);
+        v.setGravity(Gravity.END);
+        v.setSingleLine(true);
+        v.setEllipsize(TextUtils.TruncateAt.END);
+        v.setMaxWidth(dp(280));
+        r.addView(v, new LinearLayout.LayoutParams(-2, -2));
+        r.setOnClickListener(x -> {
+            if (!debounce() && !busy()) action.accept(v);
+        });
+        list.addView(r, new LinearLayout.LayoutParams(-1, -2));
+        return v;
+    }
+
+    private void chooseAspectRatio(TextView value) {
         GameActivity.AspectRatio[] ratios = GameActivity.AspectRatio.values();
         String[] labels = new String[ratios.length];
         for (int i = 0; i < ratios.length; i++) labels[i] = ratios[i].label;
-        new AlertDialog.Builder(this)
+        showDialog(Ff6Menu.dialog(this)
                 .setTitle("Aspect ratio")
-                .setSingleChoiceItems(labels, aspectRatio().ordinal(), (dialog, which) -> {
+                .setSingleChoiceItems(labels, aspectRatio().ordinal(), (d, which) -> {
                     prefs.edit().putString(GameActivity.ASPECT_RATIO, ratios[which].name()).apply();
-                    dialog.dismiss();
-                    showPage(PAGE_SETTINGS);
+                    value.setText(ratios[which].label);
+                    d.dismiss();
                 })
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
+                .setNegativeButton(android.R.string.cancel, null));
+    }
+
+    private String wallpaperLabel() {
+        String w = prefs.getString(WALLPAPER, "random");
+        return "random".equals(w) ? "Random" : "off".equals(w) ? "None" : "Wallpaper " + (wallpaperIndex(w) + 1);
+    }
+
+    private static int wallpaperIndex(String choice) {
+        try {
+            return Math.max(0, Math.min(LauncherWallpaper.COUNT - 1, Integer.parseInt(choice)));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    private void chooseWallpaper(TextView value) {
+        String[] labels = new String[LauncherWallpaper.COUNT + 2];
+        String[] values = new String[labels.length];
+        labels[0] = "Random";
+        values[0] = "random";
+        for (int i = 0; i < LauncherWallpaper.COUNT; i++) {
+            labels[i + 1] = "Wallpaper " + (i + 1);
+            values[i + 1] = String.valueOf(i);
+        }
+        labels[labels.length - 1] = "None";
+        values[values.length - 1] = "off";
+        String now = prefs.getString(WALLPAPER, "random");
+        int checked = 0;
+        for (int i = 0; i < values.length; i++) if (values[i].equals(now)) checked = i;
+        showDialog(Ff6Menu.dialog(this)
+                .setTitle("Menu wallpaper")
+                .setSingleChoiceItems(labels, checked, (d, which) -> {
+                    prefs.edit().putString(WALLPAPER, values[which]).apply();
+                    if ("random".equals(values[which])) randomWallpaper = new Random().nextInt(LauncherWallpaper.COUNT);
+                    value.setText(wallpaperLabel());
+                    applyWallpaper();
+                    d.dismiss();
+                })
+                .setNegativeButton(android.R.string.cancel, null));
+    }
+
+    /** The game's own menu wallpaper behind the launcher (read from main.obb, never shipped). */
+    private void applyWallpaper() {
+        if (backdrop == null) return;
+        String choice = prefs.getString(WALLPAPER, "random");
+        if ("off".equals(choice) || gamePath == null) {
+            backdrop.setWallpaper(null);
+            return;
+        }
+        if (randomWallpaper < 0) randomWallpaper = new Random().nextInt(LauncherWallpaper.COUNT);
+        int index = "random".equals(choice) ? randomWallpaper : wallpaperIndex(choice);
+        String profile = profilePath(), game = gamePath;
+        String key = index + "|" + game + "|" + profile + "|" + (profile == null ? 0 : new File(profile).lastModified());
+        if (key.equals(wallpaperKey) && wallpaperBitmap != null) {
+            backdrop.setWallpaper(wallpaperBitmap);
+            return;
+        }
+        background(io, () -> {
+            Bitmap b = LauncherWallpaper.load(this, game, profile, index);
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                if (b != null) {
+                    wallpaperKey = key;
+                    wallpaperBitmap = b;
+                }
+                if (backdrop != null) backdrop.setWallpaper(b);
+            });
+        });
+    }
+
+    private boolean notificationsOn() {
+        boolean allowed = Build.VERSION.SDK_INT < 33
+                || checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED;
+        return allowed && getSystemService(NotificationManager.class).areNotificationsEnabled();
+    }
+
+    /** Build progress and "Game ready" need notifications: ask once, then the system's page. */
+    private void notificationSettings() {
+        if (Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("asked_notifications", false)
+                && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+            askNotifications();
+            return;
+        }
+        try {
+            startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+        } catch (ActivityNotFoundException error) {
+            report("This device has no notification settings page for apps.", true);
+        }
+    }
+
+    private void askNotifications() {
+        if (Build.VERSION.SDK_INT < 33 || prefs.getBoolean("asked_notifications", false)
+                || checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED) return;
+        prefs.edit().putBoolean("asked_notifications", true).apply();
+        requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIFY);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(req, permissions, results);
+        if (notifyValue != null) notifyValue.setText(notificationsOn() ? "On" : "Off");
+    }
+
+    private void confirmDefaults() {
+        showDialog(Ff6Menu.dialog(this).setTitle("Restore default settings?")
+                .setMessage("The companion, aspect ratio, touch controls and menu wallpaper go back to their defaults. "
+                        + "Your mods and saves are not touched.")
+                .setPositiveButton("Restore", (d, w) -> {
+                    prefs.edit().remove("companion").remove(GameActivity.ASPECT_RATIO).remove(TOUCH_CONTROLS)
+                            .remove(WALLPAPER).apply();
+                    applyWallpaper();
+                    report("Settings are back to their defaults.", false);
+                    showPage(PAGE_SETTINGS, false);
+                    if (settingsRow != null) settingsRow.requestFocus();
+                })
+                .setNegativeButton(android.R.string.cancel, null));
     }
 
     private void pageFiles() {
         LinearLayout col = column();
-        col.addView(Ff6Menu.text(this, "Game Files", 24, Ff6Menu.GOLD, true));
-        gameStatus = Ff6Menu.text(this, gameMessage, 16, invalidGame ? 0xFFFF8A80 : Ff6Menu.TEXT, false);
-        col.addView(gameStatus);
-        setting(col, "Choose game folder", "", this::pickGameFolder);
-        setting(col, "Run setup again", "", () -> goTo(GAME));
-        TextView mods = Ff6Menu.text(this, "", 14, Ff6Menu.LABEL, false);
-        setting(col, "Repair game files", "", this::confirmRepair);
-        col.addView(mods);
-        TextView lastRun = Ff6Menu.text(this, "", 11, Ff6Menu.LABEL, false);
-        lastRun.setTypeface(Typeface.MONOSPACE);
+        header(col, "Game Files", null);
         ScrollView scroll = new ScrollView(this);
-        scroll.addView(lastRun);
+        LinearLayout list = column();
+        scroll.addView(list);
         col.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         pageHost.addView(col);
-        io.execute(() -> {
+        gameStatus = Ff6Menu.text(this, gameMessage, 15, invalidGame ? Ff6Menu.ERROR : Ff6Menu.TEXT, false);
+        gameStatus.setPadding(dp(8), 0, 0, dp(8));
+        list.addView(gameStatus);
+        setting(list, "Choose game folder", gamePath == null ? "Not set" : new File(gamePath).getName(), v -> pickGameFolder());
+        setting(list, "Run setup again", "", v -> goTo(GAME));
+        TextView size = setting(list, "Repair game files", "", v -> confirmRepair());
+        setting(list, "Build log", "", v -> showLog("Build log", DeviceBuild.logFile(this)));
+        setting(list, "Game log", "", v -> showLog("Game log", GameActivity.logFile(this)));
+        TextView about = Ff6Menu.text(this, "Repair deletes the downloaded mods and their extracted files, so the original "
+                + "game plays until you choose mods again. Your saves are kept.", 13, Ff6Menu.LABEL, false);
+        about.setPadding(dp(8), dp(10), 0, 0);
+        list.addView(about);
+        background(io, () -> {
             long bytes = treeSize(ModsPrep.root(this));
-            String log = lastRunText();
             runOnUiThread(() -> {
-                mods.setText(String.format(Locale.US, "Repair deletes the downloaded mods and their extracted files "
-                        + "(%.1f MB) and plays the original game again. Your saves are kept.", bytes / 1048576.0));
-                lastRun.setText(log);
+                if (!isDestroyed()) size.setText(String.format(Locale.US, "%.1f MB of mods", bytes / 1048576.0));
+            });
+        });
+    }
+
+    /** A log's end in a scrolling dialog, with Copy for a bug report. */
+    private void showLog(String title, File file) {
+        background(io, () -> {
+            String text = file.isFile() ? GameActivity.tail(file, 24 * 1024).trim() : "";
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                TextView t = Ff6Menu.text(this, text.isEmpty() ? "Nothing here yet." : text, 11, Ff6Menu.TEXT, false);
+                t.setTypeface(Typeface.MONOSPACE);
+                t.setShadowLayer(0, 0, 0, 0);
+                t.setTextIsSelectable(true);
+                t.setPadding(dp(18), dp(8), dp(18), dp(8));
+                ScrollView sv = new ScrollView(this);
+                sv.addView(t);
+                sv.post(() -> sv.fullScroll(View.FOCUS_DOWN));
+                AlertDialog.Builder b = Ff6Menu.dialog(this).setTitle(title).setView(sv)
+                        .setPositiveButton("Close", null);
+                if (!text.isEmpty()) b.setNeutralButton("Copy", (d, w) -> {
+                    getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText(title, text));
+                    report(title + " copied.", false);
+                });
+                showDialog(b);
             });
         });
     }
 
     private void confirmRepair() {
-        new AlertDialog.Builder(this).setTitle("Repair game files?")
+        showDialog(Ff6Menu.dialog(this).setTitle("Repair game files?")
                 .setMessage("Every downloaded mod and its extracted files are deleted, and the game runs without mods "
                         + "until you choose some again. Your saves are not touched.")
                 .setPositiveButton("Repair", (d, w) -> repair())
-                .setNegativeButton(android.R.string.cancel, null).show();
+                .setNegativeButton(android.R.string.cancel, null));
     }
 
     /** Mods never change the game folder (they are overlays in app storage): removing them, the
      *  selection and the profile is the repair. The game folder is checked again. */
     private void repair() {
-        report("Repairing…");
-        io.execute(() -> {
+        if (busy()) return;
+        PlayJob.get().clear();
+        report("Repairing…", false);
+        background(work, () -> {
             File root = ModsPrep.root(this);
             for (String name : new String[] {"Mods", "Patches", "cache"}) ModsPrep.deleteTree(new File(root, name));
             new File(root, "profile.txt").delete();
-            boolean ok = ModsPrep.saveSelection(this, java.util.Collections.emptySet());
+            boolean ok = ModsPrep.saveSelection(this, Collections.emptySet());
             runOnUiThread(() -> {
+                if (isDestroyed()) return;
                 art = null;
                 report(ok ? "Mods removed. The original game is selected; your saves are kept."
-                        : "Mods removed, but the selection could not be reset.");
-                refreshGame();
-                if (page == PAGE_FILES) showPage(PAGE_FILES);
+                        : "Mods removed, but the selection could not be reset.", !ok);
+                refreshGame(false);
+                if (page == PAGE_FILES) showPage(PAGE_FILES, false);
+                if (filesRow != null) filesRow.requestFocus();
             });
         });
     }
@@ -427,12 +1021,13 @@ public final class MainActivity extends Activity {
         return n;
     }
 
-    private String lastRunText() {
-        File log = GameActivity.logFile(this);
-        File build = DeviceBuild.logFile(this);
-        String buildText = build.isFile() ? "Last build\n" + GameActivity.tail(build, 4096).trim() : "";
-        String runText = log.isFile() ? "Last run\n" + GameActivity.tail(log, 4096).trim() : "";
-        return (buildText + "\n\n" + runText).trim();
+    /** Work off the UI thread; quietly dropped once the screen is gone. */
+    private static void background(ExecutorService executor, Runnable task) {
+        try {
+            executor.execute(task);
+        } catch (java.util.concurrent.RejectedExecutionException closed) {
+            // the launcher closed
+        }
     }
 
     private LinearLayout column() {
@@ -444,58 +1039,98 @@ public final class MainActivity extends Activity {
     // ---- first-run setup ----------------------------------------------------------------------
 
     private void renderSetup() {
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
+        FrameLayout frame = frame();
+        LinearLayout root = column();
         root.setBackground(Ff6Menu.window(this));
-        root.setPadding(dp(24), dp(14), dp(24), dp(10));
+        root.setPadding(dp(26), dp(16), dp(26), dp(12));
+        FrameLayout.LayoutParams wp = new FrameLayout.LayoutParams(-1, -1);
+        wp.setMargins(dp(36), dp(16), dp(36), dp(16));
+        frame.addView(root, wp);
+
+        LinearLayout steps = new LinearLayout(this);
+        steps.setGravity(Gravity.CENTER_VERTICAL);
+        String[] names = {"Game folder", "Preset", "Play"};
+        for (int i = 0; i < names.length; i++) {
+            if (i > 0) {
+                View line = new View(this);
+                line.setBackgroundColor(i <= setupStep ? Ff6Menu.GOLD : 0x50D8BC74);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(28), Math.max(1, dp(2)));
+                lp.setMargins(dp(8), 0, dp(8), 0);
+                steps.addView(line, lp);
+            }
+            TextView t = Ff6Menu.text(this, (i < setupStep ? "✓ " : (i + 1) + "  ") + names[i], 13,
+                    i == setupStep ? Ff6Menu.GOLD : i < setupStep ? Ff6Menu.TEXT : Ff6Menu.DISABLED, i == setupStep);
+            steps.addView(t);
+        }
+        root.addView(steps);
         String[] headings = {"Choose your game folder", "Choose a preset", "Ready to play"};
-        TextView heading = Ff6Menu.text(this, headings[setupStep], 25, Ff6Menu.GOLD, true);
+        TextView heading = Ff6Menu.title(this, headings[setupStep], 26);
+        heading.setPadding(0, dp(6), 0, dp(4));
         root.addView(heading);
 
-        LinearLayout contents = new LinearLayout(this);
-        contents.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout contents = column();
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.addView(contents);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
-        setupStatus = text(setupMessage, 13, TEXT);
+        setupScroll = scroll;
+        setupProgress = new PlayProgressView(this, actions);
+        root.addView(setupProgress, new LinearLayout.LayoutParams(-1, 0, 1));
+        setupStatus = text(setupMessage, 14, Ff6Menu.TEXT);
         setupStatus.setMaxLines(4);
+        setupStatus.setEllipsize(TextUtils.TruncateAt.END);
         setupStatus.setVisibility(setupMessage.isEmpty() ? View.GONE : View.VISIBLE);
         root.addView(setupStatus);
 
         LinearLayout footer = new LinearLayout(this);
         footer.setGravity(Gravity.CENTER_VERTICAL);
+        setupFooter = footer;
         if (setupStep > GAME) {
             backButton = button("Back");
-            backButton.setOnClickListener(v -> goTo(setupStep - 1));
+            backButton.setOnClickListener(v -> {
+                if (!debounce()) goTo(setupStep - 1);
+            });
+            footer.addView(backButton);
+        } else {
+            backButton = button("Cancel");
+            backButton.setOnClickListener(v -> {
+                if (!debounce()) goTo(HOME);
+            });
             footer.addView(backButton);
         }
-        TextView step = text("Step " + (setupStep + 1) + " of 3", 13, Ff6Menu.LABEL);
-        step.setGravity(Gravity.CENTER);
-        footer.addView(step, new LinearLayout.LayoutParams(0, -2, 1));
+        footer.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
         if (setupStep < READY) {
             nextButton = button("Next");
-            nextButton.setOnClickListener(v -> nextStep());
-            footer.addView(nextButton);
+            Ff6Menu.accent(nextButton);
+            nextButton.setOnClickListener(v -> {
+                if (!debounce()) nextStep();
+            });
+            footer.addView(nextButton, spaced());
         } else {
-            playButton = button("Play");
-            playButton.setOnClickListener(v -> play(null));
-            footer.addView(playButton);
-            cancelButton = button("Cancel");
-            cancelButton.setOnClickListener(v -> cancelPreparation());
-            footer.addView(cancelButton);
+            setupPlay = button("Play");
+            Ff6Menu.accent(setupPlay);
+            setupPlay.setOnClickListener(v -> {
+                if (!debounce()) play(null);
+            });
+            footer.addView(setupPlay, spaced());
         }
-        addInstallProgress(root);
-        root.addView(footer);
+        LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(-1, -2);
+        fp.topMargin = dp(8);
+        root.addView(footer, fp);
 
         switch (setupStep) {
             case GAME:
-                contents.addView(text("Copy the 2015 Steam Final Fantasy 6 folder to the device, then select it here.", 16, TEXT));
-                gameStatus = text(gameMessage, 15, invalidGame ? 0xFFFF8A80 : Ff6Menu.LABEL);
+                contents.addView(text("Copy the 2015 Steam FINAL FANTASY VI folder to this device (for example to "
+                        + "Games/FF6 in internal storage), then choose it here.", 16, Ff6Menu.TEXT));
+                gameStatus = text(gameMessage, 15, invalidGame ? Ff6Menu.ERROR : Ff6Menu.LABEL);
                 contents.addView(gameStatus);
                 pickGame = button("Choose game folder");
-                pickGame.setOnClickListener(v -> pickGameFolder());
-                contents.addView(pickGame);
+                pickGame.setOnClickListener(v -> {
+                    if (!debounce()) pickGameFolder();
+                });
+                LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-2, -2);
+                pp.topMargin = dp(10);
+                contents.addView(pickGame, pp);
                 break;
             case PRESET:
                 if (highlightedPreset == null) highlightedPreset = currentPreset();
@@ -503,33 +1138,33 @@ public final class MainActivity extends Activity {
                         name -> highlightedPreset = name, this::pickCatalog);
                 skipButton = button("Skip customization");
                 skipButton.setOnClickListener(v -> {
-                    if (applyPreset()) goTo(READY);
+                    if (!debounce() && applyPreset()) goTo(READY);
                 });
-                footer.addView(skipButton, footer.getChildCount() - 1);
+                footer.addView(skipButton, footer.getChildCount() - 1, spaced());
                 break;
             case READY:
-                modsStatus = text("", 16, TEXT);
+                modsStatus = text("", 16, Ff6Menu.TEXT);
                 contents.addView(modsStatus);
                 refreshMods();
+                contents.addView(text(DeviceBuild.hasLibrary(this) ? "Play gets your mods ready and starts the game."
+                        : "Play gets your mods ready, then builds the game on this device: about 8 minutes, once. "
+                        + "You can turn the screen off meanwhile.", 15, Ff6Menu.LABEL));
                 Button customize = button("Customize mods");
-                customize.setOnClickListener(v -> openSetupMods());
-                contents.addView(customize);
+                customize.setOnClickListener(v -> {
+                    if (!debounce()) openSetupMods();
+                });
+                LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, -2);
+                cp.topMargin = dp(10);
+                contents.addView(customize, cp);
                 break;
         }
-        FrameLayout frame = new FrameLayout(this);
-        frame.setBackgroundColor(Ff6Menu.BACKDROP);
-        frame.setPadding(dp(14), dp(12), dp(14), dp(12));
-        frame.addView(root);
         setContentView(frame);
     }
 
-    private void addInstallProgress(LinearLayout parent) {
-        installProgress = new InstallProgressView(this);
-        parent.addView(installProgress, new LinearLayout.LayoutParams(-1, -2));
-        if (!preparing) return;
-        if (buildProgress != null) installProgress.busy(buildProgress);
-        else if (progressState != null) installProgress.show(progressState);
-        else installProgress.busy("Checking selected mods…");
+    private LinearLayout.LayoutParams spaced() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.leftMargin = dp(10);
+        return lp;
     }
 
     private GameActivity.AspectRatio aspectRatio() {
@@ -537,7 +1172,8 @@ public final class MainActivity extends Activity {
     }
 
     private void goTo(int step) {
-        if (preparing || importingCatalog) return;
+        if (busy()) return;
+        PlayJob.get().clear();
         setupStep = step;
         setupMessage = "";
         if (step == HOME) prefs.edit().remove(SETUP_STEP).apply();
@@ -563,102 +1199,210 @@ public final class MainActivity extends Activity {
     private boolean applyPreset() {
         if (PresetPicker.KEEP.equals(highlightedPreset)) return true;
         var values = AtmaPresets.get(this).presets.get(highlightedPreset);
-        Set<String> selection = values == null ? java.util.Collections.emptySet() : AtmaOrder.get(this).preset(values);
+        Set<String> selection = values == null ? Collections.emptySet() : AtmaOrder.get(this).preset(values);
         if (!selection.equals(ModsPrep.loadSelection(this)) && !ModsPrep.saveSelection(this, selection)) {
-            report("Could not save your mod choices. Check available storage.");
+            report("Could not save your mod choices. Check available storage.", true);
             return false;
         }
         return true;
     }
 
     private void pickGameFolder() {
-        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQ_GAME_TREE);
+        if (busy()) return;
+        open(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQ_GAME_TREE, "This device has no folder picker.");
     }
 
     /** The Atma Weapon release ZIP or installer, for the mod previews (the catalog ships with the app). */
     private void pickCatalog() {
-        if (importingCatalog) return;
+        if (busy()) return;
         Intent open = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
-        startActivityForResult(open, REQ_CATALOG);
+        open(open, REQ_CATALOG, "This device has no file picker.");
+    }
+
+    private void open(Intent intent, int request, String missing) {
+        try {
+            startActivityForResult(intent, request);
+        } catch (ActivityNotFoundException error) {
+            report(missing, true);
+        }
     }
 
     private void openSetupMods() {
-        if (preparing) return;
-        Intent open = new Intent(this, ModsActivity.class).putExtra(ModsActivity.EXTRA_SETUP, true);
-        startActivityForResult(open, REQ_SETUP_MODS);
+        if (busy()) return;
+        startActivityForResult(new Intent(this, ModsActivity.class).putExtra(ModsActivity.EXTRA_SETUP, true), REQ_SETUP_MODS);
     }
 
-    private void updateButtons() {
-        boolean idle = !preparing && !importingCatalog;
-        if (nextButton != null) nextButton.setEnabled(idle && (setupStep != GAME || gamePath != null && !checkingGame));
-        if (playButton != null) playButton.setEnabled(idle && gamePath != null && !checkingGame);
-        if (pickGame != null) pickGame.setEnabled(idle && !checkingGame);
-        if (backButton != null) backButton.setEnabled(idle);
-        if (skipButton != null) skipButton.setEnabled(idle);
-        if (cancelButton != null) {
-            playButton.setVisibility(preparing ? View.GONE : View.VISIBLE);
-            cancelButton.setVisibility(preparing ? View.VISIBLE : View.GONE);
-            cancelButton.setEnabled(!cancelPreparation);
-        }
-        if (playRow != null) {
-            boolean on = playEnabled();
-            playRow.label.setTextColor(on ? Ff6Menu.GOLD : Ff6Menu.DISABLED);
-            playRow.setEnabled(on);
-            playRow.setFocusable(on);
-        }
-    }
-
-    private void report(String message) {
+    /** A message under the page (or the setup); errors stay, the rest fades after a while. */
+    private void report(String message, boolean error) {
         if (setupStep == HOME) {
             statusMessage = message;
-            if (status != null) {
-                status.setText(message);
-                status.setVisibility(message.isEmpty() ? View.GONE : View.VISIBLE);
-            }
+            statusError = error;
+            showBanner();
         } else {
             setupMessage = message;
             if (setupStatus != null) {
                 setupStatus.setText(message);
+                setupStatus.setTextColor(error ? Ff6Menu.ERROR : Ff6Menu.TEXT);
                 setupStatus.setVisibility(message.isEmpty() ? View.GONE : View.VISIBLE);
             }
         }
+        if (!error && !message.isEmpty()) ui.postDelayed(() -> {
+            if (message.equals(setupStep == HOME ? statusMessage : setupMessage)) report("", false);
+        }, 8000);
     }
 
-    /** A controller works the menus: A chooses, B goes back. */
+    private void showBanner() {
+        if (banner == null) return;
+        banner.setText(statusMessage);
+        banner.setVisibility(statusMessage.isEmpty() ? View.GONE : View.VISIBLE);
+        GradientDrawable b = new GradientDrawable();
+        b.setColor(statusError ? 0x40FF5A50 : 0x26F2CF6E);
+        b.setStroke(Math.max(1, dp(1)), statusError ? 0x90FF8A80 : 0x60D8BC74);
+        b.setCornerRadius(dp(8));
+        banner.setBackground(b);
+    }
+
+    /** One dialog at a time: a new one replaces any still showing (no stacks from fast taps). */
+    private void showDialog(AlertDialog.Builder b) {
+        if (isFinishing() || isDestroyed()) return;
+        if (dialog != null && dialog.isShowing()) dialog.dismiss();
+        dialog = Ff6Menu.show(b);
+    }
+
+    private void confirmStop() {
+        if (!job.running() || job.canceling) return;
+        showDialog(Ff6Menu.dialog(this).setTitle("Stop preparing the game?")
+                .setMessage(job.stage == PlayJob.BUILD
+                        ? "The build stops now. Steps that already finished are kept, so the next Play does not "
+                        + "repeat them."
+                        : "Downloads and extraction stop now. Finished files are kept.")
+                .setPositiveButton("Stop", (d, w) -> PlayJob.get().cancel())
+                .setNegativeButton("Keep going", null));
+    }
+
+    private final PlayProgressView.Actions actions = new PlayProgressView.Actions() {
+        @Override public void stop() {
+            confirmStop();
+        }
+
+        @Override public void retry() {
+            if (debounce()) return;
+            PlayJob.Request last = PlayJob.get().lastRequest();
+            PlayJob.get().clear();
+            play(last == null ? null : last.autoload());
+        }
+
+        @Override public void log() {
+            showLog("Build log", DeviceBuild.logFile(MainActivity.this));
+        }
+
+        @Override public void start() {
+            if (!debounce()) startReady(true);
+        }
+
+        @Override public void dismiss() {
+            PlayJob.get().clear();
+            focusHome();
+        }
+    };
+
+    // ---- the controller ------------------------------------------------------------------------
+
+    private boolean inside(View parent, View child) {
+        for (ViewParent p = child == null ? null : child.getParent(); p != null; p = p.getParent()) {
+            if (p == parent) return true;
+        }
+        return false;
+    }
+
+    /** A controller works the menus: A chooses, B goes back, Start plays; left and right move
+     *  between the commands and the page. */
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         int key = e.getKeyCode();
-        if (key == KeyEvent.KEYCODE_BUTTON_A || key == KeyEvent.KEYCODE_BUTTON_B) {
-            if (e.getAction() == KeyEvent.ACTION_UP) {
+        View focus = getCurrentFocus();
+        if (key == KeyEvent.KEYCODE_BUTTON_A || key == KeyEvent.KEYCODE_BUTTON_B || key == KeyEvent.KEYCODE_BUTTON_START) {
+            if (e.getAction() == KeyEvent.ACTION_UP && e.getRepeatCount() == 0) {
                 if (key == KeyEvent.KEYCODE_BUTTON_B) onBackPressed();
-                else {
-                    View focus = getCurrentFocus();
-                    if (focus != null && focus.isEnabled()) focus.performClick();
-                }
+                else if (key == KeyEvent.KEYCODE_BUTTON_START) {
+                    if (hero != null) hero.performClick();
+                    else if (setupPlay != null && setupPlay.isEnabled()) setupPlay.performClick();
+                } else if (focus != null && focus.isEnabled()) focus.performClick();
             }
             return true;
+        }
+        if (e.getAction() == KeyEvent.ACTION_DOWN && pageHost != null && focus != null) {
+            View side = pageHost.getVisibility() == View.VISIBLE ? pageHost : progress;
+            if (key == KeyEvent.KEYCODE_DPAD_LEFT && inside(side, focus)) {
+                View next = focus.focusSearch(View.FOCUS_LEFT);
+                if (next == null || !inside(side, next)) {
+                    Ff6Menu.Row row = job.status == PlayJob.Status.IDLE ? rowFor(page) : hero;
+                    if (row != null && row.isFocusable()) row.requestFocus();
+                    else hero.requestFocus();
+                    return true;
+                }
+            }
+            if (key == KeyEvent.KEYCODE_DPAD_RIGHT && !inside(side, focus)) {
+                if (side == progress && progress.primary().requestFocus()) return true;
+                if (side == pageHost && pageHost.requestFocus(View.FOCUS_DOWN)) return true;
+            }
         }
         return super.dispatchKeyEvent(e);
     }
 
     @Override public void onBackPressed() {
-        if (preparing && setupStep != HOME) cancelPreparation();
-        if (preparing) {
-            cancelPreparation();
+        if (job.running()) {
+            confirmStop();
             return;
         }
-        if (importingCatalog) return;
+        if (job.status != PlayJob.Status.IDLE) {
+            PlayJob.get().clear();
+            focusHome();
+            return;
+        }
+        if (importingCatalog || loadingSave) return;
         if (setupStep > GAME) goTo(setupStep - 1);
         else if (setupStep == GAME) goTo(HOME);
-        else if (page != PAGE_PARTY) {
-            showPage(PAGE_PARTY);
-            rows.get(page == PAGE_PARTY ? 0 : 0).requestFocus();
+        else if (pageHost != null && inside(pageHost, getCurrentFocus())) {
+            Ff6Menu.Row row = rowFor(page);
+            if (row != null) row.requestFocus();
+        } else if (page != PAGE_PARTY) {
+            Ff6Menu.Row row = rowFor(page);
+            showPage(PAGE_PARTY, true);
+            if (row != null) {
+                row.requestFocus();
+                choose(row);
+            }
         } else super.onBackPressed();
     }
 
+    // ---- the activity ---------------------------------------------------------------------------
+
     @Override protected void onSaveInstanceState(Bundle state) {
         state.putString("highlighted_preset", highlightedPreset);
+        state.putInt("page", page);
+        state.putString("pending_access", pendingAccess);
+        state.putString("pending_autoload", pendingAutoload);
+        state.putString("autoload_next", autoloadNext);
         super.onSaveInstanceState(state);
+    }
+
+    /** Moving to another screen or density: lay out again. A controller plugged in changes nothing. */
+    @Override public void onConfigurationChanged(Configuration config) {
+        super.onConfigurationChanged(config);
+        int diff = config.diff(shownConfig);
+        shownConfig = new Configuration(config);
+        if ((diff & (ActivityInfo.CONFIG_SCREEN_SIZE | ActivityInfo.CONFIG_SMALLEST_SCREEN_SIZE
+                | ActivityInfo.CONFIG_SCREEN_LAYOUT | ActivityInfo.CONFIG_DENSITY | ActivityInfo.CONFIG_UI_MODE)) != 0) {
+            render();
+        }
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (intent.getBooleanExtra(EXTRA_START_READY, false)) startReadyAsked = true;
+        intent.removeExtra(EXTRA_START_READY);
+        if (intent.getBooleanExtra("autoplay", false)) getIntent().putExtra("autoplay", true);
     }
 
     @Override
@@ -677,19 +1421,33 @@ public final class MainActivity extends Activity {
         }
         if (res != RESULT_OK) return;
         if (req == REQ_MODS_AND_PLAY) {
-            if (gamePath != null) play(autoloadNext);
+            String autoload = autoloadNext;
+            autoloadNext = null;
+            if (gamePath != null) play(autoload);
             else getIntent().putExtra("autoplay", true);
         } else if (req == REQ_GAME_TREE && data != null && data.getData() != null) {
             Uri uri = data.getData();
             try {
                 getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                String old = prefs.getString("game_tree", null);
+                if (old != null && !old.equals(uri.toString())) {
+                    try {
+                        getContentResolver().releasePersistableUriPermission(Uri.parse(old), Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    } catch (SecurityException ignored) {
+                        // already gone
+                    }
+                }
                 prefs.edit().putString("game_tree", uri.toString()).apply();
-                report("");
+                report("", false);
                 names = null;
                 art = null;
-                refreshGame();
+                latest = null;
+                latestRead = false;
+                PlayJob.get().clear();
+                refreshGame(false);
+                if (setupStep == HOME && page == PAGE_FILES) showPage(PAGE_FILES, false);
             } catch (SecurityException error) {
-                report("Could not keep access to that folder. Choose a folder in internal storage.");
+                report("Could not keep access to that folder. Choose a folder in internal storage.", true);
             }
         } else if (req == REQ_CATALOG && data != null && data.getData() != null) {
             importCatalog(data.getData());
@@ -697,177 +1455,260 @@ public final class MainActivity extends Activity {
     }
 
     private void importCatalog(Uri uri) {
+        if (busy()) return;
         importingCatalog = true;
-        updateButtons();
-        report("Importing the Atma Weapon file…");
-        io.execute(() -> {
+        updateState();
+        report("Importing the Atma Weapon file…", false);
+        background(work, () -> {
             String message;
+            boolean failed = false;
             try (InputStream input = getContentResolver().openInputStream(uri)) {
+                if (input == null) throw new IOException("The file could not be opened.");
                 message = AtmaCatalog.install(this, input, new AtmaPreviews(this),
                         line -> runOnUiThread(() -> {
-                            if (!isDestroyed() && importingCatalog) report(line);
+                            if (!isDestroyed() && importingCatalog) report(line, false);
                         }));
             } catch (Exception error) {
-                message = "Could not import the file. " + error.getMessage();
+                message = "Could not import the file. " + PlayJob.describe(error);
+                failed = true;
             }
             String result = message;
+            boolean error = failed;
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 importingCatalog = false;
-                report(result);
-                render();
+                if (setupStep != HOME) render();
+                else if (page == PAGE_SETTINGS) showPage(PAGE_SETTINGS, false);
+                updateState();
+                report(result, error);
             });
         });
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        PlayJob.get().listen(this);
+    }
+
+    @Override protected void onStop() {
+        PlayJob.get().unlisten(this);
+        super.onStop();
+    }
+
+    /** A game's menu: the whole screen, the system bars a swipe away. */
+    private void immersive() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            android.view.WindowInsetsController bars = getWindow().getInsetsController();
+            if (bars == null) return;
+            bars.hide(android.view.WindowInsets.Type.systemBars());
+            bars.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                    | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+        }
+    }
+
+    @Override public void onWindowFocusChanged(boolean focus) {
+        super.onWindowFocusChanged(focus);
+        if (focus) immersive();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         resumed = true;
+        immersive();
+        PlayJob.get().launcherVisible(true);
+        getSystemService(NotificationManager.class).cancel(DONE_NOTIFICATION);
         refreshMods();
-        if (setupStep == HOME && !preparing && page == PAGE_PARTY && pageHost != null) showPage(PAGE_PARTY);
-        if (readyToLaunch != null) launchGame(readyToLaunch);
+        if (notifyValue != null) notifyValue.setText(notificationsOn() ? "On" : "Off");
+        boolean access = canAccessGame();
+        if (access != hadAccess) {                  // read without access, the names and art were empty
+            hadAccess = access;
+            names = null;
+            art = null;
+            latestRead = false;
+        }
+        if (!checkingGame && SystemClock.elapsedRealtime() - lastGameCheck > RECHECK_GAME_MS) refreshGame(true);
+        else if (setupStep == HOME && page == PAGE_PARTY && partyPanel != null) refreshParty();
+        applyWallpaper();
+        resumePending();
+        startReady(startReadyAsked);
+        startReadyAsked = false;
     }
 
     @Override
     protected void onPause() {
         resumed = false;
+        PlayJob.get().launcherVisible(false);
         super.onPause();
     }
 
-    /** "primary:Games/FF6" (a folder picked in internal storage) -> /storage/emulated/0/Games/FF6. */
+    // ---- Play -----------------------------------------------------------------------------------
+
+    @Override
+    public void changed(PlayJob.State s) {
+        PlayJob.State before = job;
+        job = s;
+        if (s.status == PlayJob.Status.IDLE) {
+            String note = PlayJob.get().takeNote();
+            if (note != null) report(note, false);
+        }
+        if (s.status == PlayJob.Status.READY && setupStep != HOME && setupDone()) {
+            setupStep = HOME;                       // Play ended the setup
+            highlightedPreset = null;
+            render();
+        } else {
+            updateState();
+        }
+        if (s.status != before.status) {
+            if (s.status == PlayJob.Status.READY) {
+                art = null;                         // a new profile: the portraits may change
+                latestRead = false;
+                startReady(false);
+            }
+            if (s.status != PlayJob.Status.IDLE || before.running()) focusHome();
+            if (s.status == PlayJob.Status.IDLE && setupStep == HOME && page == PAGE_PARTY) refreshParty();
+        }
+    }
+
+    /** "/storage/emulated/0/..." for a folder picked in internal storage, or null (SD cards: not yet). */
     static String treeToPath(String tree) {
         if (tree == null) return null;
         String doc = DocumentsContract.getTreeDocumentId(Uri.parse(tree));
-        if (!doc.startsWith("primary:")) return null;          // SD cards: not yet
+        if (!doc.startsWith("primary:")) return null;
         return Environment.getExternalStorageDirectory().getAbsolutePath() + "/" + doc.substring(8);
     }
 
-    /** Play: prepare the selected mods, then start the game. autoload: pick Continue at the title
-     *  (a save state was just put there). */
+    /** Play: get the selected mods ready, build the game when needed, then start it. autoload:
+     *  pick that save at the title (SaveStates.autoload). */
     private void play(String autoload) {
-        if (gamePath == null || preparing) return;
+        if (busy()) return;
+        if (gamePath == null) {
+            report(checkingGame ? "Still checking the game folder…" : gameMessage, !checkingGame);
+            return;
+        }
         if (!canAccessGame()) {
-            report("The game reads its files straight from " + gamePath
-                    + ". Allow \"All files access\" for FF6Recomp on the next screen, then press Play again.");
-            startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                    Uri.parse("package:" + getPackageName())));
+            askAccess("play", autoload);
             return;
         }
         Set<String> selected = ModsPrep.loadSelection(this);
-        boolean needsDownload = missingMods(selected) > 0;
-        if (setupStep == HOME && needsDownload) {
+        if (setupStep == HOME && missingMods(selected) > 0) {
             autoloadNext = autoload;
             openMods(true, false);
             return;
         }
-        String game = gamePath;
-        // Play comes from the visible launcher. The service can hold the CPU after the screen locks.
-        try {
-            startService(new Intent(this, BuildService.class));
-        } catch (IllegalStateException error) {
-            report("Open the launcher to start preparing the game.");
+        report("", false);
+        if (!PlayJob.get().start(this, new PlayJob.Request(gamePath, selected, autoload, setupStep != HOME))) {
+            report("Could not start preparing the game. Try again with the launcher open.", true);
             return;
         }
-        preparing = true;
-        cancelPreparation = false;
-        progressState = null;
-        buildProgress = null;
-        updateButtons();
-        report("");
-        if (installProgress != null) installProgress.busy("Checking selected mods…");
-        ModsPrep.Progress cancellation = new ModsPrep.Progress() {
-            @Override public void step(String message) {
-                // ModInstall reports through the progress bar.
-            }
+        askNotifications();
+    }
 
-            @Override public void check() throws IOException {
-                ModsPrep.Progress.super.check();
-                if (cancelPreparation) throw new InterruptedIOException("Canceled.");
+    /** Starts the ready game: when asked (the Start button or the notification), or by itself
+     *  when the launcher is on screen soon after the game got ready. */
+    private void startReady(boolean asked) {
+        if (job.status != PlayJob.Status.READY || !resumed) return;
+        if (!getSystemService(PowerManager.class).isInteractive()) return;
+        if (!asked && SystemClock.elapsedRealtime() - job.finished > READY_AUTOSTART_MS) return;
+        Intent game = PlayJob.get().takeLaunch();
+        if (game == null) return;
+        String profile = game.getStringExtra(GameActivity.EXTRA_MODS_PROFILE);
+        report(profile == null || profile.isEmpty() ? "Starting the original game…" : "Starting with your mods…", false);
+        Runnable go = () -> {
+            try {
+                startActivity(game);
+            } catch (RuntimeException error) {
+                report("Could not start the game. " + PlayJob.describe(error), true);
             }
         };
-        io.execute(() -> {
-            File profile;
-            File library;
-            boolean building = false;
-            try {
-                profile = ModInstall.run(this, new File(game), selected, cancellation, update -> runOnUiThread(() -> {
-                    if (isDestroyed() || !preparing || cancelPreparation) return;
-                    progressState = update;
-                    if (installProgress != null) installProgress.show(update);
-                }));
-                building = true;
-                library = DeviceBuild.prepare(this, new File(game), profile, cancellation, message -> runOnUiThread(() -> {
-                    if (isDestroyed() || !preparing || cancelPreparation) return;
-                    buildProgress = message;
-                    if (installProgress != null) installProgress.busy(message);
-                }));
-                cancellation.check();
-            } catch (Exception e) {
-                String failure = building ? "Could not build the game. " : "Could not prepare the selected mods.\n";
-                runOnUiThread(() -> {
-                    if (isFinishing() || isDestroyed()) return;
-                    finishPreparing();
-                    report(cancelPreparation ? "Canceled. Completed work will be reused." : failure + e.getMessage());
-                });
-                return;
+        if (endStaleGame()) ui.postDelayed(go, 700);
+        else go.run();
+    }
+
+    /** The game's process still alive with the launcher in front (its window already closed):
+     *  ended, so the new game does not start inside it. */
+    private boolean endStaleGame() {
+        List<ActivityManager.RunningAppProcessInfo> processes = getSystemService(ActivityManager.class).getRunningAppProcesses();
+        if (processes == null) return false;
+        boolean ended = false;
+        for (ActivityManager.RunningAppProcessInfo p : processes) {
+            if ((getPackageName() + ":game").equals(p.processName)) {
+                android.os.Process.killProcess(p.pid);
+                ended = true;
             }
-            runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed()) return;
-                finishPreparing();
-                if (cancelPreparation) {
-                    report("Canceled. Completed downloads are still on this device.");
-                    return;
-                }
-                if (setupStep != HOME) {
-                    prefs.edit().putBoolean(SETUP_COMPLETE, true).remove(SETUP_STEP).apply();
-                    setupStep = HOME;
-                    highlightedPreset = null;
-                    render();
-                }
-                art = null;                       // a new profile: the portraits may change
-                report(profile == null ? "Starting original game…" : "Starting with your mod setup…");
-                String touch = prefs.getString(TOUCH_CONTROLS, "auto");
-                launchGame(new Intent(this, GameActivity.class)
-                        .putExtra(GameActivity.EXTRA_GAME_DIR, game)
-                        .putExtra(GameActivity.EXTRA_GAME_LIBRARY, library.getAbsolutePath())
-                        .putExtra(GameActivity.EXTRA_MODS_PROFILE, profile == null ? "" : profile.getAbsolutePath())
-                        .putExtra(GameActivity.ASPECT_RATIO, aspectRatio().name())
-                        .putExtra(GameActivity.EXTRA_TOUCH_CONTROLS, "auto".equals(touch) ? null : touch)
-                        .putExtra(GameActivity.EXTRA_AUTOLOAD, autoload)
-                        .putExtra(GameActivity.EXTRA_COMPANION, prefs.getBoolean("companion", true)));
-            });
-        });
-    }
-
-    private void launchGame(Intent game) {
-        if (resumed && getSystemService(PowerManager.class).isInteractive()) {
-            readyToLaunch = null;
-            startActivity(game);
-        } else {
-            readyToLaunch = game;
-            report("Game ready");
         }
-    }
-
-    private void finishPreparing() {
-        preparing = false;
-        progressState = null;
-        buildProgress = null;
-        stopService(new Intent(this, BuildService.class));
-        if (installProgress != null) installProgress.hide();
-        updateButtons();
-    }
-
-    private void cancelPreparation() {
-        cancelPreparation = true;
-        updateButtons();
-        report("Canceling…");
+        return ended;
     }
 
     private boolean canAccessGame() {
-        return gamePath != null && (Environment.isExternalStorageManager()
-                || gamePath.startsWith(getExternalFilesDir(null).getAbsolutePath() + File.separator));
+        if (gamePath == null) return false;
+        if (Environment.isExternalStorageManager()) return true;
+        File own = getExternalFilesDir(null);
+        return own != null && gamePath.startsWith(own.getAbsolutePath() + File.separator);
+    }
+
+    /** "All files access", explained first; what was asked carries on when the player comes back. */
+    private void askAccess(String what, String autoload) {
+        showDialog(Ff6Menu.dialog(this).setTitle("Allow access to the game folder")
+                .setMessage("The game reads its files straight from " + gamePath + ". On the next screen, turn on "
+                        + "\"All files access\" for FF6Recomp, then come back: "
+                        + ("play".equals(what) ? "Play carries on." : "the save loads."))
+                .setPositiveButton("Open settings", (d, w) -> {
+                    pendingAccess = what;
+                    pendingAutoload = autoload;
+                    try {
+                        startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                Uri.parse("package:" + getPackageName())));
+                    } catch (ActivityNotFoundException error) {
+                        try {
+                            startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+                        } catch (ActivityNotFoundException none) {
+                            pendingAccess = null;
+                            report("This device has no \"All files access\" setting.", true);
+                        }
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null));
+    }
+
+    /** Back from the access settings: carry on with what was asked (once the folder is checked). */
+    private void resumePending() {
+        if (pendingAccess == null || checkingGame) return;
+        String what = pendingAccess, autoload = pendingAutoload;
+        pendingAccess = pendingAutoload = null;
+        if (!canAccessGame()) {
+            report("FF6Recomp still cannot read " + (gamePath == null ? "the game folder" : gamePath)
+                    + ". Allow \"All files access\" to play from there.", true);
+            return;
+        }
+        if ("play".equals(what)) {
+            play(autoload);
+            return;
+        }
+        String game = gamePath;
+        background(io, () -> {
+            SaveStates.Save found = null;
+            try {
+                List<SaveStates.Save> all = new ArrayList<>(SaveStates.kept(this));
+                all.addAll(SaveStates.gameSaves(game));
+                for (SaveStates.Save s : all) {
+                    if (what.startsWith("file:") ? s.file != null && what.substring(5).equals(s.file.getAbsolutePath())
+                            : s.file == null && what.equals("slot:" + s.slot)) found = s;
+                }
+            } catch (RuntimeException ignored) {
+                // reported below
+            }
+            SaveStates.Save save = found;
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                if (save == null || save.empty) report("That save is gone. Choose another in Save States.", true);
+                else loadAndPlay(save);
+            });
+        });
     }
 
     private void openMods(boolean play, boolean downloaded) {
@@ -878,14 +1719,19 @@ public final class MainActivity extends Activity {
         else startActivity(intent);
     }
 
-    private void refreshGame() {
+    /** Checks the game folder off the UI thread. quiet: keep showing the last result meanwhile
+     *  (the check on return to the launcher). */
+    private void refreshGame(boolean quiet) {
+        int check = ++gameChecks;
         checkingGame = true;
-        gamePath = null;
-        gameMessage = "Checking the game folder…";
-        invalidGame = false;
-        showGameStatus();
-        updateButtons();
-        io.execute(() -> {
+        if (!quiet) {
+            gamePath = null;
+            gameMessage = "Checking the game folder…";
+            invalidGame = false;
+            showGameStatus();
+            updateState();
+        }
+        background(io, () -> {
             File dev = new File(getExternalFilesDir(null), "game");
             String tree = prefs.getString("game_tree", null);
             String path = null, message = "No game folder selected.";
@@ -911,22 +1757,38 @@ public final class MainActivity extends Activity {
                     badFolder = path == null;
                 }
             } catch (RuntimeException error) {
-                message = "Could not read that folder. Choose the Steam game folder again.";
+                message = "Could not read that folder (it may have been moved, or access was removed). "
+                        + "Choose the Steam game folder again.";
                 path = null;
                 badFolder = true;
             }
             String checkedPath = path, checkedMessage = message;
             boolean invalid = badFolder;
             runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed()) return;
+                if (isFinishing() || isDestroyed() || check != gameChecks) return;
+                boolean changed = !Objects.equals(gamePath, checkedPath) || invalidGame != invalid;
                 checkingGame = false;
+                lastGameCheck = SystemClock.elapsedRealtime();
+                if (changed) {
+                    names = null;
+                    art = null;
+                    latest = null;
+                    latestRead = false;
+                }
                 gamePath = checkedPath;
                 gameMessage = checkedMessage;
                 invalidGame = invalid;
+                hadAccess = canAccessGame();
                 showGameStatus();
-                updateButtons();
-                if (setupStep == HOME && pageHost != null && (page == PAGE_PARTY || page == PAGE_STATES)) showPage(page);
-                // Developer shortcut: `am start -n com.ff6recomp/.MainActivity --ez autoplay true`
+                updateState();
+                applyWallpaper();
+                if (setupStep == HOME && pageHost != null && (changed || !quiet)) {
+                    if (page == PAGE_PARTY || page == PAGE_STATES) showPage(page, false);
+                } else if (setupStep == HOME && page == PAGE_PARTY && partyPanel != null) {
+                    refreshParty();
+                }
+                resumePending();
+                // Developer shortcut: `am start -n <package>/com.ff6recomp.MainActivity --ez autoplay true`
                 if (gamePath != null && getIntent().getBooleanExtra("autoplay", false)) {
                     getIntent().removeExtra("autoplay");
                     play(null);
@@ -938,7 +1800,7 @@ public final class MainActivity extends Activity {
     private void showGameStatus() {
         if (gameStatus != null) {
             gameStatus.setText(gameMessage);
-            gameStatus.setTextColor(invalidGame ? 0xFFFF8A80 : Ff6Menu.TEXT);
+            gameStatus.setTextColor(invalidGame ? Ff6Menu.ERROR : setupStep == HOME ? Ff6Menu.TEXT : Ff6Menu.LABEL);
         }
     }
 
@@ -947,7 +1809,7 @@ public final class MainActivity extends Activity {
         Set<String> selected = ModsPrep.loadSelection(this);
         if (!selected.isEmpty()) {
             int missing = missingMods(selected);
-            modsStatus.setText(selected.size() + " files selected · " + (missing == 0 ? "ready to apply" : missing + " to install"));
+            modsStatus.setText(selected.size() + " files selected · " + (missing == 0 ? "ready to apply" : missing + " to download"));
         } else {
             modsStatus.setText("Original game selected");
         }
@@ -959,7 +1821,8 @@ public final class MainActivity extends Activity {
         return missing;
     }
 
-    // ---- small view helpers ------------------------------------------------------------------
+    // ---- small view helpers (PresetPicker uses these too) --------------------------------------
+
     TextView text(String s, int sp, int color) {
         TextView t = Ff6Menu.text(this, s, sp, color, false);
         t.setPadding(0, dp(4), 0, dp(4));
@@ -967,11 +1830,7 @@ public final class MainActivity extends Activity {
     }
 
     Button button(String s) {
-        Button b = new Button(this);
-        b.setText(s);
-        b.setAllCaps(false);
-        b.setGravity(Gravity.CENTER);
-        return b;
+        return Ff6Menu.button(this, s, null);
     }
 
     int dp(int v) {
@@ -980,8 +1839,10 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (dialog != null) dialog.dismiss();
+        ui.removeCallbacksAndMessages(null);
         io.shutdownNow();
-        if (preparing) stopService(new Intent(this, BuildService.class));
+        work.shutdown();                 // a save being loaded or an import finishes its write
         if (art != null) art.close();
         super.onDestroy();
     }

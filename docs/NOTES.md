@@ -494,3 +494,62 @@ the party member, then the game's item sound when the item is used.
   group's cursor at `+8`.
 - **The menu dispatcher** `0x004DDED0` runs while any menu is open; it is hooked at
   `0x0046C57B` (`ff6_companion_menu_open`).
+
+## 2026-12-02 M4: launcher redesign and hardening; Play runs as a job
+
+**Look** (`Ff6Menu`, `LauncherBackdrop`, `LauncherWallpaper`):
+- **Windows:** translucent navy-to-midnight windows with a gold frame and serif gold titles.
+- **Backdrop:** one of the game's six menu wallpapers, read from the mod overlay or main.obb
+  (`Flb/Ui/Common/Common_Bg_Wallpaper_{a-f}.flb.gz`, ARGB at 0x60, cropped 24,212 1000x508). It
+  is cached as JPEG in cacheDir and pans slowly under a shade, a vignette and drifting motes. It
+  stays still when animations are off. Settings has Menu wallpaper: Random, 1-6 or None.
+- **Home:** a gold Play card with the last save and the mods, then five menu rows that share the
+  window's height (labels auto-size), and a page window on the right. The controller hints show
+  only when a gamepad is attached. The launcher is immersive.
+- **Dialogs:** the `Ff6Dialog` theme (`res/values/themes.xml`, gold accent) on a solid window,
+  with a serif gold title and a gold positive button.
+
+**Play as a job:**
+- `PlayJob` (a singleton with a worker thread) does mods, then the build, then hands back the
+  launch intent. Its state survives the activity, rotation and screen-off. `BuildService` keeps
+  the process in the foreground with a 90-min wake lock while the job runs.
+- **Notifications:** a progress notification with a Stop action. "Game ready, tap to start" (or
+  the failure) is posted only when the launcher is not visible. The launcher starts a ready game
+  on return if it is under 10 minutes old.
+- **Progress:** `DeviceBuild.step()` maps `work/progress` and `build.log` to a label, a detail
+  and a percent. The weights come from a full build: FF6 lift 2-59%, msvcp 59-69%, ftgl 69-72%,
+  compile 72-99%, link 99%.
+  - The FF6 lift is measured by `[*] n/m lifted` lines, one per 4 MB chunk, 80 in a full lift,
+    because function counts are far from linear in time.
+- **ETA:** the stage's own pace after 15 s, or else the last full build's time
+  (`full_build_ms`) minus elapsed.
+- **Guards:**
+  - Stop asks first.
+  - A first build checks for 1.5 GB free, less what `device-build` already holds.
+  - A missing FF6.exe is reported before any work starts.
+  - A failure shows what happened, with Retry and View log. Finished steps are kept, so Retry
+    does not repeat them.
+  - If the process died mid-build, the next launch says so (the `play_running` pref).
+
+**Hardening** (MainActivity):
+- Menu rows disable while a job runs, a catalog imports or a save loads.
+- Taps are debounced at 400 ms, and a new dialog replaces the open one.
+- Reads and writes run on two executors that are shut down in onDestroy.
+- The game folder is re-checked on resume after 60 s, and a stale `:game` process is ended before
+  a start.
+- The state is kept across process recreation (page, preset, pending access or load).
+- Config changes re-render only on a size, density or uiMode change.
+- **Controller:** A/B/START, left and right between the menu and the page, and B backs out of
+  each level.
+- **Device notes:**
+  - Send `KEYCODE_WAKEUP` before injected keys. A key that lands just as the screen times out
+    ANR'd the activity ("no focused window").
+  - The first tap after a wake is swallowed.
+  - Custom-background focusables need `setDefaultFocusHighlightEnabled(false)`.
+
+**Tested on the AYN Thor:**
+- Home, Mods, Save States (load and delete), Settings, Game Files with the log, and setup steps.
+- A forced FF6 relift with Stop.
+- A screen-off rebuild (179 s, with cached objects): the ready notification appeared, and the
+  game auto-started on wake.
+- After a killed process, the next launch reported it.

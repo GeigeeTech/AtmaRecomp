@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The launcher's dialogs: radio buttons, checks and the scroll edge in the menu gold. -->
+    <style name="Ff6Dialog" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#FFF2CF6E</item>
+        <item name="android:colorControlActivated">#FFF2CF6E</item>
+    </style>
+</resources>
