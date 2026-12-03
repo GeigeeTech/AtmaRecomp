@@ -26,6 +26,7 @@ import android.os.SystemClock;
 import android.provider.DocumentsContract;
 import android.provider.Settings;
 import android.text.TextUtils;
+import android.text.format.Formatter;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.InputDevice;
@@ -70,6 +71,13 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     private static final int HOME = -1, GAME = 0, PRESET = 1, READY = 2;
     private static final int PAGE_PARTY = 0, PAGE_STATES = 1, PAGE_SETTINGS = 2, PAGE_FILES = 3;
     static final String SETUP_COMPLETE = "setup_complete", SETUP_STEP = "setup_step";
+    /** Set once the welcome page is behind the player, or at the first look for anyone who used
+     *  the app before it existed (an update): the welcome is for a fresh install only. */
+    static final String WELCOMED = "welcomed";
+    /** Developer: show the welcome page anyway (`am start ... --ez welcome true`); nothing is reset. */
+    private static final String EXTRA_WELCOME = "welcome";
+    /** Free storage setup asks for: the first build (DeviceBuild.FIRST_BUILD_BYTES) and room for mods. */
+    private static final long SETUP_BYTES = DeviceBuild.FIRST_BUILD_BYTES + (512L << 20);
     static final String TOUCH_CONTROLS = "touch_controls", WALLPAPER = "wallpaper";
     /** From the "Game ready" notification: start the game that is ready. */
     static final String EXTRA_START_READY = "start_ready";
@@ -103,8 +111,12 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     private PlayProgressView progress;
     private Ff6Menu.PartyPanel partyPanel;
 
+    // the welcome page (a fresh install's first screen)
+    private boolean welcome;
+    private Ff6Menu.Row welcomeBegin;
+
     // the setup
-    private TextView gameStatus, modsStatus, setupStatus;
+    private TextView gameStatus, modsStatus, setupStatus, accessNote;
     private Button setupPlay, nextButton, pickGame, backButton, skipButton;
     private View setupScroll, setupFooter;
     private PlayProgressView setupProgress;
@@ -137,6 +149,10 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         super.onCreate(state);
         prefs = getSharedPreferences("ff6recomp", MODE_PRIVATE);
         setupStep = Math.min(prefs.getInt(SETUP_STEP, HOME), READY);
+        // before anything below writes a setting: firstRun() reads an empty store as a fresh install
+        welcome = state != null ? state.getBoolean("welcome", false)
+                : getIntent().getBooleanExtra(EXTRA_WELCOME, false) || firstRun();
+        getIntent().removeExtra(EXTRA_WELCOME);
         if (state != null) {
             highlightedPreset = state.getString("highlighted_preset");
             page = state.getInt("page", PAGE_PARTY);
@@ -161,6 +177,25 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         return prefs.getBoolean(SETUP_COMPLETE, GameActivity.logFile(this).isFile());
     }
 
+    /**
+     * A fresh install: no setting saved, nothing set up, chosen, downloaded, built or played. Any
+     * trace of earlier use (an update keeps the app's data) marks the player as welcomed, once,
+     * so they never see the welcome page, even if they clear their mods or builds later.
+     */
+    private boolean firstRun() {
+        if (prefs.getBoolean(WELCOMED, false)) return false;
+        File own = getExternalFilesDir(null);
+        File[] mods = new File(ModsPrep.root(this), "Mods").listFiles();
+        boolean used = !prefs.getAll().isEmpty()
+                || !getSharedPreferences("ff6companion", MODE_PRIVATE).getAll().isEmpty()
+                || DeviceBuild.workDir(this).exists() || DeviceBuild.logFile(this).exists()
+                || mods != null && mods.length > 0
+                || own != null && (new File(own, "logs/game.log").exists() || new File(own, "states").exists()
+                        || new File(own, "game/FF6.exe").exists());
+        if (used) prefs.edit().putBoolean(WELCOMED, true).apply();
+        return !used;
+    }
+
     /** Busy with something Play or the pages must wait for. */
     private boolean busy() {
         return job.running() || importingCatalog || loadingSave;
@@ -176,17 +211,18 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     private void render() {
         if (dialog != null) dialog.dismiss();
-        gameStatus = modsStatus = setupStatus = heroLine = banner = notifyValue = null;
+        gameStatus = modsStatus = setupStatus = accessNote = heroLine = banner = notifyValue = null;
         setupPlay = nextButton = pickGame = backButton = skipButton = null;
         setupScroll = setupFooter = null;
         setupProgress = progress = null;
-        hero = modsRow = downloadedRow = statesRow = settingsRow = filesRow = null;
+        hero = modsRow = downloadedRow = statesRow = settingsRow = filesRow = welcomeBegin = null;
         heroCard = null;
         heroLit = null;
         partyPanel = null;
         pageHost = null;
         rows.clear();
-        if (setupStep == HOME) renderHome();
+        if (welcome) renderWelcome();
+        else if (setupStep == HOME) renderHome();
         else renderSetup();
         updateState();
         focusHome();
@@ -200,6 +236,203 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         frame.addView(backdrop, new FrameLayout.LayoutParams(-1, -1));
         applyWallpaper();
         return frame;
+    }
+
+    // ---- the welcome page (a fresh install's first screen) ------------------------------------
+
+    /**
+     * What this is, what it needs (the player's own Steam copy, free storage, one long first
+     * build) and one way in: Begin, into the setup's three steps. Look around first opens the main
+     * menu instead (Play then leads into the setup). Seen once: either way marks the player welcomed.
+     */
+    private void renderWelcome() {
+        FrameLayout frame = frame();
+        LinearLayout root = new LinearLayout(this);
+        root.setPadding(dp(28), dp(16), dp(24), dp(16));
+        frame.addView(root, new FrameLayout.LayoutParams(-1, -1));
+
+        // left: the greeting and the way in, centered when the screen has room
+        LinearLayout left = column();
+        left.setGravity(Gravity.CENTER_VERTICAL);
+        left.setPadding(0, 0, dp(4), 0);
+        root.addView(scroller(left), new LinearLayout.LayoutParams(0, -1, 0.46f));
+        TextView hello = Ff6Menu.text(this, "WELCOME TO", 13, Ff6Menu.LABEL, true);
+        hello.setLetterSpacing(0.3f);
+        hello.setPadding(dp(4), 0, 0, 0);
+        left.addView(hello);
+        TextView brand = Ff6Menu.title(this, "FINAL FANTASY VI", 32);
+        brand.setLetterSpacing(0.12f);
+        brand.setMaxLines(1);
+        brand.setAutoSizeTextTypeUniformWithConfiguration(16, 32, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+        brand.setPadding(dp(4), 0, 0, 0);
+        left.addView(brand, new LinearLayout.LayoutParams(-1, dp(48)));
+        TextView tag = Ff6Menu.text(this, "Recompiled for Android", 15, Ff6Menu.LABEL, false);
+        tag.setLetterSpacing(0.08f);
+        tag.setPadding(dp(4), 0, 0, 0);
+        left.addView(tag);
+        left.addView(hairline(), hairlineParams());
+        TextView pitch = Ff6Menu.text(this, "Your own copy of the 2015 Steam release, rebuilt to run natively on this "
+                + "device. Play it as it shipped, or with the Atma Weapon mods.", 16, Ff6Menu.TEXT, false);
+        pitch.setLineSpacing(0, 1.12f);
+        pitch.setPadding(dp(4), 0, 0, 0);
+        left.addView(pitch);
+
+        Ff6Menu.Row begin = goldRow("Begin", "Three short steps, then the first build");
+        begin.setOnClickListener(v -> {
+            if (!debounce()) leaveWelcome(true);
+        });
+        begin.setChosen(true);                     // the glove points at the way in
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2);
+        bp.topMargin = dp(16);
+        left.addView(begin, bp);
+        welcomeBegin = begin;
+        Ff6Menu.Row later = new Ff6Menu.Row(this, "Look around first", 17, Ff6Menu.TEXT);
+        later.setOnClickListener(v -> {
+            if (!debounce()) leaveWelcome(false);
+        });
+        later.onFocused = () -> begin.setChosen(false);
+        begin.onFocused = () -> begin.setChosen(true);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(4);
+        left.addView(later, lp);
+
+        // right: what it takes, before the player commits to it
+        LinearLayout right = column();
+        right.setBackground(Ff6Menu.window(this));
+        right.setPadding(dp(22), dp(14), dp(22), dp(12));
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0, -1, 0.54f);
+        rp.leftMargin = dp(20);
+        root.addView(right, rp);
+        LinearLayout list = column();
+        right.addView(scroller(list), new LinearLayout.LayoutParams(-1, 0, 1));
+        header(list, "What you need", null);
+        checkItem(list, "1", Ff6Menu.GOLD, "Your copy of the game",
+                "The FINAL FANTASY VI folder from Steam on your PC: the 2015 release, not the Pixel Remaster.");
+        long free = freeSpace();
+        TextView space = checkItem(list, "2", Ff6Menu.GOLD, "About " + gigabytes(SETUP_BYTES) + " of free space",
+                free >= SETUP_BYTES ? "✓  " + Formatter.formatShortFileSize(this, free) + " free on this device."
+                        : "Only " + Formatter.formatShortFileSize(this, free) + " free on this device: free up some "
+                        + "space before the first build.");
+        space.setTextColor(free >= SETUP_BYTES ? Ff6Menu.HP : Ff6Menu.ERROR);
+        checkItem(list, "3", Ff6Menu.GOLD, "About 10 minutes, once",
+                "The first start builds the game on this device. After that it starts in seconds. You can turn "
+                + "the screen off meanwhile.");
+        Button help = button("How do I copy the game?");
+        help.setOnClickListener(v -> {
+            if (!debounce()) copyHelp();
+        });
+        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-2, -2);
+        hp.topMargin = dp(8);
+        list.addView(help, hp);
+        list.addView(new View(this), new LinearLayout.LayoutParams(-1, 0, 1));    // the note sits at the bottom
+        TextView fine = Ff6Menu.text(this, "FF6Recomp contains no game data: everything is built from your own copy.",
+                12, Ff6Menu.DISABLED, false);
+        fine.setPadding(0, dp(10), 0, 0);
+        list.addView(fine);
+
+        reveal(left, 0);
+        reveal(list, 160);
+        right.setAlpha(0f);
+        right.animate().alpha(1f).setStartDelay(80).setDuration(420).start();
+        setContentView(frame);
+    }
+
+    /** Off the welcome page: into the setup, or to the main menu. Either way, it is not shown again. */
+    private void leaveWelcome(boolean setup) {
+        if (busy()) return;
+        prefs.edit().putBoolean(WELCOMED, true).apply();
+        welcome = false;
+        if (setup) goTo(GAME);
+        else render();
+    }
+
+    /** How the game folder gets from the PC to this device, step by step. */
+    private void copyHelp() {
+        showDialog(Ff6Menu.dialog(this).setTitle("Copying the game to this device")
+                .setMessage("FF6Recomp builds the game from the files of your own Steam copy of FINAL FANTASY VI "
+                        + "(the 2015 release).\n\n"
+                        + "1.  In Steam on your PC, right-click FINAL FANTASY VI, then choose Manage › Browse local "
+                        + "files.\n\n"
+                        + "2.  Connect this device to the PC with a USB cable and allow File transfer on the device.\n\n"
+                        + "3.  Copy that whole folder (the one with FF6.exe in it) to this device's internal storage, "
+                        + "for example into a folder named Games.\n\n"
+                        + "Then choose that folder in setup. A folder on an SD card does not work yet.")
+                .setPositiveButton("Got it", null));
+    }
+
+    /** A checklist line: a small badge (a number or a mark), a serif title, and a line under it
+     *  (returned, to update). Without a title the line is the item, in white. */
+    private TextView checkItem(LinearLayout parent, String badge, int color, String title, String detail) {
+        LinearLayout row = new LinearLayout(this);
+        row.setPadding(0, dp(6), 0, dp(6));
+        TextView mark = Ff6Menu.text(this, badge, 13, color, true);
+        mark.setShadowLayer(0, 0, 0, 0);
+        mark.setGravity(Gravity.CENTER);
+        mark.setIncludeFontPadding(false);
+        GradientDrawable ring = new GradientDrawable();
+        ring.setShape(GradientDrawable.OVAL);
+        ring.setColor(0x28000000 | color & 0xFFFFFF);
+        ring.setStroke(Math.max(1, Math.round(1.5f * getResources().getDisplayMetrics().density)), color);
+        mark.setBackground(ring);
+        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(dp(24), dp(24));
+        mp.topMargin = dp(1);
+        row.addView(mark, mp);
+        LinearLayout col = column();
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, -2, 1);
+        cp.leftMargin = dp(12);
+        row.addView(col, cp);
+        if (title != null) {
+            TextView t = Ff6Menu.text(this, title, 17, Ff6Menu.TEXT, true);
+            t.setTypeface(Ff6Menu.SERIF);
+            col.addView(t);
+        }
+        TextView d = Ff6Menu.text(this, detail, title == null ? 15 : 14, title == null ? Ff6Menu.TEXT : Ff6Menu.LABEL, false);
+        d.setLineSpacing(0, 1.08f);
+        col.addView(d);
+        parent.addView(row);
+        return d;
+    }
+
+    /** Content that scrolls only when the screen is too small for it, centered otherwise. */
+    private ScrollView scroller(View content) {
+        ScrollView s = new ScrollView(this);
+        s.setFillViewport(true);
+        s.setVerticalScrollBarEnabled(false);
+        s.addView(content);
+        return s;
+    }
+
+    private View hairline() {
+        View line = new View(this);
+        line.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[] {0xC0D8BC74, 0x00D8BC74}));
+        return line;
+    }
+
+    private LinearLayout.LayoutParams hairlineParams() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Math.max(1, dp(1)));
+        lp.topMargin = dp(10);
+        lp.bottomMargin = dp(10);
+        return lp;
+    }
+
+    /** A column's lines come in one after another (instant when the system's animations are off). */
+    private void reveal(LinearLayout group, int delay) {
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View v = group.getChildAt(i);
+            v.setAlpha(0f);
+            v.setTranslationY(dp(12));
+            v.animate().alpha(1f).translationY(0).setStartDelay(delay + i * 60L).setDuration(360).start();
+        }
+    }
+
+    /** Free storage where the build goes (the app's own; mods share it on nearly every device). */
+    private long freeSpace() {
+        return getFilesDir().getUsableSpace();
+    }
+
+    private static String gigabytes(long bytes) {
+        return Math.round(bytes / 1e9) + " GB";            // the same units as Formatter's "23 GB free"
     }
 
     // ---- the main menu ------------------------------------------------------------------------
@@ -265,25 +498,35 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         showPage(page, false);
     }
 
-    /** Play: a gold card with the glove beside it, saying what it will do. */
-    private Ff6Menu.Row heroRow() {
-        Ff6Menu.Row r = new Ff6Menu.Row(this, "Play", 28, HERO_TEXT);
+    /** A gold card with the glove beside it (Play, and Begin on the welcome page): its title,
+     *  and a line under it saying what it will do. The card is the row's child 1, the line the card's. */
+    private Ff6Menu.Row goldRow(String title, String line) {
+        Ff6Menu.Row r = new Ff6Menu.Row(this, title, 28, HERO_TEXT);
         r.removeView(r.label);
         r.label.setShadowLayer(0, 0, 0, 0);
         r.label.setSingleLine(true);
         r.label.setEllipsize(TextUtils.TruncateAt.END);
-        heroCard = column();
-        heroCard.setPadding(dp(18), dp(8), dp(14), dp(10));
-        heroCard.addView(r.label, new LinearLayout.LayoutParams(-1, -2));
-        heroLine = Ff6Menu.text(this, "", 13, HERO_LINE, true);
-        heroLine.setShadowLayer(0, 0, 0, 0);
-        heroLine.setMaxLines(2);
-        heroLine.setEllipsize(TextUtils.TruncateAt.END);
-        heroCard.addView(heroLine);
+        LinearLayout card = column();
+        card.setPadding(dp(18), dp(8), dp(14), dp(10));
+        card.setBackground(Ff6Menu.hero(this, true));
+        card.addView(r.label, new LinearLayout.LayoutParams(-1, -2));
+        TextView under = Ff6Menu.text(this, line, 13, HERO_LINE, true);
+        under.setShadowLayer(0, 0, 0, 0);
+        under.setMaxLines(2);
+        under.setEllipsize(TextUtils.TruncateAt.END);
+        card.addView(under);
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, -2, 1);
         cp.leftMargin = dp(4);
-        r.addView(heroCard, cp);
+        r.addView(card, cp);
         r.setPadding(0, dp(2), dp(4), dp(2));
+        return r;
+    }
+
+    /** Play: the gold card, saying what it will do. */
+    private Ff6Menu.Row heroRow() {
+        Ff6Menu.Row r = goldRow("Play", "");
+        heroCard = (LinearLayout) r.getChildAt(1);
+        heroLine = (TextView) heroCard.getChildAt(1);
         r.setOnClickListener(v -> {
             if (debounce()) return;
             choose(r);
@@ -365,7 +608,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     /** Where the controller starts: the work's own button while it shows, otherwise Play. */
     private void focusHome() {
-        if (progress != null && progress.getVisibility() == View.VISIBLE) progress.primary().requestFocus();
+        if (welcomeBegin != null) welcomeBegin.requestFocus();
+        else if (progress != null && progress.getVisibility() == View.VISIBLE) progress.primary().requestFocus();
         else if (setupProgress != null && setupProgress.getVisibility() == View.VISIBLE) setupProgress.primary().requestFocus();
         else if (hero != null) hero.requestFocus();
         else if (setupPlay != null && setupPlay.isEnabled()) setupPlay.requestFocus();
@@ -451,9 +695,18 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             setupFooter.setVisibility(active ? View.GONE : View.VISIBLE);
             if (active) setupProgress.show(job);
         }
-        if (nextButton != null) nextButton.setEnabled(idle && (setupStep != GAME || gamePath != null && !checkingGame));
+        boolean needAccess = setupStep == GAME && gamePath != null && !checkingGame && !canAccessGame();
+        if (nextButton != null) {
+            nextButton.setEnabled(idle && (setupStep != GAME || gamePath != null && !checkingGame));
+            nextButton.setText(needAccess ? "Allow access" : "Next");
+        }
+        if (accessNote != null) accessNote.setVisibility(needAccess ? View.VISIBLE : View.GONE);
         if (setupPlay != null) setupPlay.setEnabled(idle && gamePath != null && !checkingGame);
-        if (pickGame != null) pickGame.setEnabled(idle && !checkingGame);
+        if (pickGame != null) {
+            pickGame.setEnabled(idle && !checkingGame);
+            if (gamePath == null) Ff6Menu.accent(pickGame);         // the step's one thing to do
+            else Ff6Menu.plain(pickGame);
+        }
         if (backButton != null) backButton.setEnabled(idle);
         if (skipButton != null) skipButton.setEnabled(idle);
     }
@@ -483,9 +736,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     /** A page's title with a gold hairline under it, and a line of help. */
     private void header(LinearLayout col, String title, String help) {
         col.addView(Ff6Menu.title(this, title, 24));
-        View line = new View(this);
-        line.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[] {0xC0D8BC74, 0x00D8BC74}));
+        View line = hairline();
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Math.max(1, dp(1)));
         lp.topMargin = dp(4);
         lp.bottomMargin = dp(6);
@@ -500,11 +751,11 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     private void pageParty() {
         if (!setupDone()) {
             LinearLayout col = column();
-            header(col, "Welcome", null);
+            header(col, "Set up the game", null);
             col.addView(Ff6Menu.text(this, "Three short steps and the game is yours:", 17, Ff6Menu.TEXT, false));
             String[] steps = {"Choose your Steam FINAL FANTASY VI folder (the 2015 release).",
                     "Pick a mod preset, or play the original game.",
-                    "Press Play. The first start builds the game on this device, about 8 minutes, once."};
+                    "Press Play. The first start builds the game on this device, about 10 minutes, once."};
             for (int i = 0; i < steps.length; i++) {
                 TextView t = Ff6Menu.text(this, (i + 1) + ".  " + steps[i], 15, Ff6Menu.LABEL, false);
                 t.setPadding(dp(8), dp(8), 0, 0);
@@ -1120,20 +1371,37 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
         switch (setupStep) {
             case GAME:
-                contents.addView(text("Copy the 2015 Steam FINAL FANTASY VI folder to this device (for example to "
-                        + "Games/FF6 in internal storage), then choose it here.", 16, Ff6Menu.TEXT));
-                gameStatus = text(gameMessage, 15, invalidGame ? Ff6Menu.ERROR : Ff6Menu.LABEL);
-                contents.addView(gameStatus);
+                String[] how = {"On your PC, in Steam: right-click FINAL FANTASY VI › Manage › Browse local files.",
+                        "Copy that whole folder to this device's internal storage, for example into Games.",
+                        "Press Choose game folder, open the folder you copied, then Use this folder › Allow."};
+                for (int i = 0; i < how.length; i++) checkItem(contents, String.valueOf(i + 1), Ff6Menu.GOLD, null, how[i]);
+                LinearLayout pick = new LinearLayout(this);
+                pick.setGravity(Gravity.CENTER_VERTICAL);
                 pickGame = button("Choose game folder");
                 pickGame.setOnClickListener(v -> {
                     if (!debounce()) pickGameFolder();
                 });
+                pick.addView(pickGame);
+                Button help = button("Help copying");
+                help.setOnClickListener(v -> {
+                    if (!debounce()) copyHelp();
+                });
+                pick.addView(help, spaced());
                 LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-2, -2);
-                pp.topMargin = dp(10);
-                contents.addView(pickGame, pp);
+                pp.topMargin = dp(8);
+                contents.addView(pick, pp);
+                gameStatus = text("", 15, Ff6Menu.LABEL);
+                gameStatus.setPadding(0, dp(8), 0, 0);
+                contents.addView(gameStatus);
+                showGameStatus();
+                accessNote = text("One more thing: the game reads its files straight from that folder, so Android asks "
+                        + "you to allow \"All files access\" for FF6Recomp. Press Allow access.", 15, Ff6Menu.GOLD);
+                contents.addView(accessNote);
                 break;
             case PRESET:
-                if (highlightedPreset == null) highlightedPreset = currentPreset();
+                // a first setup with nothing chosen yet opens on a preset, so its pictures show first
+                if (highlightedPreset == null) highlightedPreset = !setupDone() && ModsPrep.loadSelection(this).isEmpty()
+                        ? firstPreset() : currentPreset();
                 new PresetPicker(this, io, contents, highlightedPreset, !ModsPrep.loadSelection(this).isEmpty(),
                         name -> highlightedPreset = name, this::pickCatalog);
                 skipButton = button("Skip customization");
@@ -1143,12 +1411,23 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 footer.addView(skipButton, footer.getChildCount() - 1, spaced());
                 break;
             case READY:
-                modsStatus = text("", 16, Ff6Menu.TEXT);
-                contents.addView(modsStatus);
+                // what Play does, in the stages its progress shows (Mods, Build, Start)
+                TextView press = text("Press Play and FF6Recomp will:", 16, Ff6Menu.TEXT);
+                contents.addView(press);
+                modsStatus = checkItem(contents, "1", Ff6Menu.GOLD, "Get your mods ready", "");
                 refreshMods();
-                contents.addView(text(DeviceBuild.hasLibrary(this) ? "Play gets your mods ready and starts the game."
-                        : "Play gets your mods ready, then builds the game on this device: about 8 minutes, once. "
-                        + "You can turn the screen off meanwhile.", 15, Ff6Menu.LABEL));
+                boolean built = DeviceBuild.hasLibrary(this);
+                checkItem(contents, "2", Ff6Menu.GOLD, built ? "Check the game build" : "Build the game",
+                        built ? "Already built on this device: a few seconds."
+                        : "About 8 minutes, once. You can turn the screen off: a notification says when the game "
+                        + "is ready.");
+                checkItem(contents, "3", Ff6Menu.GOLD, "Start FINAL FANTASY VI", "Your saves stay in your game folder.");
+                long free = freeSpace();
+                if (!built && free < SETUP_BYTES) {
+                    checkItem(contents, "!", Ff6Menu.ERROR, "Low on space", "Only " + Formatter.formatShortFileSize(this, free)
+                            + " is free, and the first build needs about " + gigabytes(SETUP_BYTES)
+                            + ". Free up some space first.").setTextColor(Ff6Menu.ERROR);
+                }
                 Button customize = button("Customize mods");
                 customize.setOnClickListener(v -> {
                     if (!debounce()) openSetupMods();
@@ -1182,8 +1461,11 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     }
 
     private void nextStep() {
-        if (setupStep == GAME && gamePath != null) goTo(PRESET);
-        else if (setupStep == PRESET && applyPreset()) openSetupMods();
+        if (setupStep == GAME && gamePath != null) {
+            // asked here, while the folder is on the player's mind, not as a surprise at Play
+            if (canAccessGame()) goTo(PRESET);
+            else askAccess("setup", null);
+        } else if (setupStep == PRESET && applyPreset()) openSetupMods();
     }
 
     private String currentPreset() {
@@ -1194,6 +1476,11 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             if (saved.equals(order.preset(entry.getValue()))) return entry.getKey();
         }
         return PresetPicker.KEEP;
+    }
+
+    private String firstPreset() {
+        var names = AtmaPresets.get(this).presets.keySet();
+        return names.isEmpty() ? PresetPicker.OWN : names.iterator().next();
     }
 
     private boolean applyPreset() {
@@ -1325,9 +1612,11 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             if (e.getAction() == KeyEvent.ACTION_UP && e.getRepeatCount() == 0) {
                 if (key == KeyEvent.KEYCODE_BUTTON_B) onBackPressed();
                 else if (key == KeyEvent.KEYCODE_BUTTON_START) {
-                    if (hero != null) hero.performClick();
+                    if (welcomeBegin != null) welcomeBegin.performClick();
+                    else if (hero != null) hero.performClick();
                     else if (setupPlay != null && setupPlay.isEnabled()) setupPlay.performClick();
                 } else if (focus != null && focus.isEnabled()) focus.performClick();
+                else if (focus == null && welcomeBegin != null) welcomeBegin.performClick();  // where the glove points
             }
             return true;
         }
@@ -1361,7 +1650,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             return;
         }
         if (importingCatalog || loadingSave) return;
-        if (setupStep > GAME) goTo(setupStep - 1);
+        if (welcome) super.onBackPressed();         // leaves the app; the welcome shows again next time
+        else if (setupStep > GAME) goTo(setupStep - 1);
         else if (setupStep == GAME) goTo(HOME);
         else if (pageHost != null && inside(pageHost, getCurrentFocus())) {
             Ff6Menu.Row row = rowFor(page);
@@ -1380,6 +1670,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     @Override protected void onSaveInstanceState(Bundle state) {
         state.putString("highlighted_preset", highlightedPreset);
+        state.putBoolean("welcome", welcome);
         state.putInt("page", page);
         state.putString("pending_access", pendingAccess);
         state.putString("pending_autoload", pendingAutoload);
@@ -1531,6 +1822,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             art = null;
             latestRead = false;
         }
+        updateState();                              // "All files access" may have changed meanwhile
         if (!checkingGame && SystemClock.elapsedRealtime() - lastGameCheck > RECHECK_GAME_MS) refreshGame(true);
         else if (setupStep == HOME && page == PAGE_PARTY && partyPanel != null) refreshParty();
         applyWallpaper();
@@ -1656,7 +1948,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         showDialog(Ff6Menu.dialog(this).setTitle("Allow access to the game folder")
                 .setMessage("The game reads its files straight from " + gamePath + ". On the next screen, turn on "
                         + "\"All files access\" for FF6Recomp, then come back: "
-                        + ("play".equals(what) ? "Play carries on." : "the save loads."))
+                        + ("play".equals(what) ? "Play carries on." : "setup".equals(what) ? "setup carries on."
+                        : "the save loads."))
                 .setPositiveButton("Open settings", (d, w) -> {
                     pendingAccess = what;
                     pendingAutoload = autoload;
@@ -1687,6 +1980,10 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         }
         if ("play".equals(what)) {
             play(autoload);
+            return;
+        }
+        if ("setup".equals(what)) {
+            if (setupStep == GAME && !busy()) goTo(PRESET);
             return;
         }
         String game = gamePath;
@@ -1799,8 +2096,9 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     private void showGameStatus() {
         if (gameStatus != null) {
-            gameStatus.setText(gameMessage);
-            gameStatus.setTextColor(invalidGame ? Ff6Menu.ERROR : setupStep == HOME ? Ff6Menu.TEXT : Ff6Menu.LABEL);
+            boolean setup = setupStep != HOME, verified = setup && gamePath != null && !checkingGame;
+            gameStatus.setText(verified ? "✓  " + gameMessage : gameMessage);
+            gameStatus.setTextColor(invalidGame ? Ff6Menu.ERROR : verified ? Ff6Menu.HP : setup ? Ff6Menu.LABEL : Ff6Menu.TEXT);
         }
     }
 
@@ -1809,9 +2107,10 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         Set<String> selected = ModsPrep.loadSelection(this);
         if (!selected.isEmpty()) {
             int missing = missingMods(selected);
-            modsStatus.setText(selected.size() + " files selected · " + (missing == 0 ? "ready to apply" : missing + " to download"));
+            modsStatus.setText(selected.size() + (selected.size() == 1 ? " file" : " files") + " chosen  ·  "
+                    + (missing == 0 ? "all downloaded" : missing + " to download first"));
         } else {
-            modsStatus.setText("Original game selected");
+            modsStatus.setText("None chosen: the original game, as it shipped.");
         }
     }
 
