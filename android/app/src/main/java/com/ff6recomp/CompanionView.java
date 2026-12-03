@@ -40,8 +40,8 @@ import java.util.Map;
  * boosters and the collections the game keeps: espers, Bushido, Blitzes, Lores, Rages, Dances).
  *
  * The game thread writes a JSON snapshot ten times a second (src/host/ff6_companion.c); this view
- * polls it on the UI thread and redraws when it changes. FF6's menu look: blue windows with a
- * light frame, white text, cyan labels, gold for what is selected or on. Portraits come from the
+ * polls it on the UI thread and redraws when it changes. It shares the launcher's navy panels,
+ * gold frames and serif headings. Portraits come from the
  * player's own game files (CompanionArt).
  */
 final class CompanionView extends View {
@@ -73,19 +73,19 @@ final class CompanionView extends View {
 
     static final int TAB_AUTO = 0, TAB_PARTY = 1, TAB_MAP = 2, TAB_ITEMS = 3, TAB_KEYS = 4, TAB_EXTRAS = 5,
             SHOW_JOURNAL = 6, SHOW_FOES = 7, SHOW_BATTLE = 8;
-    private static final String[] TABS = {"Auto", "Party", "Map", "Items", "Key items", "Extras"};
+    private static final String[] TABS = {"Overview", "Party", "Map", "Items", "Key items", "Extras"};
     private static final int CMD_MENU = 0, CMD_SAVE = 1, CMD_LOAD = 2, CMD_SPEED = 3, CMD_BATTLES = 4;
     private static final String[] DECK = {"Menu", "Save", "Load", "Speed", "Battles"};
     private static final int SET_SPEED = 1, SET_NO_ENCOUNTERS = 2, SET_AUTO = 5, SET_SOUND = 6;
     /** The game's menu select sound (the native side plays 0x152, its item-used sound, after a use). */
     private static final int SOUND_SELECT = 0x164;
 
-    // FF6's menu windows
-    private static final int WIN_TOP = 0xFF2E4398, WIN_BOTTOM = 0xFF0F1850, FRAME = 0xFFD6DBF2,
-            FRAME_DARK = 0xFF46508C, LABEL = 0xFF7FD3FF, TEXT = 0xFFFFFFFF, DIM = 0xFF9AA2C8,
-            GOLD = 0xFFF2CF6E, GOLD_A = 0xFFEACB6E, GOLD_B = 0xFFB98E2E, GOLD_INK = 0xFF2B1D02,
-            HP_BAR = 0xFF66E08A, HP_LOW = 0xFFFFB347, HP_CRIT = 0xFFFF6B6B, MP_BAR = 0xFF6AB8FF,
-            BAR_BACK = 0xFF0A0F2E, PRESSED = 0xFF5A70D8, ROW_LINE = 0xFF344A80;
+    private static final int WIN_TOP = Ff6Menu.WIN_TOP, WIN_BOTTOM = Ff6Menu.WIN_BOTTOM,
+            FRAME = Ff6Menu.FRAME, FRAME_DARK = Ff6Menu.FRAME_DARK, LABEL = Ff6Menu.LABEL,
+            TEXT = Ff6Menu.TEXT, DIM = 0xFFB1B9D5, GOLD = Ff6Menu.GOLD,
+            GOLD_A = 0xFFEACB6E, GOLD_B = 0xFFB98E2E, GOLD_INK = 0xFF2B1D02,
+            HP_BAR = Ff6Menu.HP, HP_LOW = 0xFFFFB347, HP_CRIT = Ff6Menu.ERROR, MP_BAR = Ff6Menu.MP,
+            BAR_BACK = Ff6Menu.BACKDROP, PRESSED = 0xE82C3C8C, ROW_LINE = 0xFF344263;
 
     private final SnapshotSource snapshots;
     private final Session session;
@@ -94,8 +94,7 @@ final class CompanionView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint bitmapPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
-    private final Typeface regular = Typeface.create("sans-serif", Typeface.NORMAL);
-    private final Typeface bold = Typeface.create("sans-serif", Typeface.BOLD);
+    private final Typeface regular = Ff6Menu.SANS, bold = Ff6Menu.SANS_BOLD, title = Ff6Menu.SERIF;
     private final List<Hit> hits = new ArrayList<>();
     private final ScaleGestureDetector pinch;
     private final int touchSlop;
@@ -306,9 +305,11 @@ final class CompanionView extends View {
         hits.clear();
         mapRect.setEmpty();
         listRect.setEmpty();
-        c.drawColor(Color.BLACK);
+        c.drawColor(Ff6Menu.BACKDROP);
         if (!ready()) {
-            label(c, "The party appears here once a game is loaded", w / 2, h / 2, 30 * u, DIM, Paint.Align.CENTER, regular);
+            label(c, "Companion", w / 2, h / 2 - 18 * u, 46 * u, GOLD, Paint.Align.CENTER, title);
+            label(c, "Start or load a game to see your party.", w / 2, h / 2 + 35 * u,
+                    26 * u, DIM, Paint.Align.CENTER, regular);
             return;
         }
         boolean battle = battle();
@@ -316,13 +317,17 @@ final class CompanionView extends View {
         // header: where, play time, gil, the journal book
         RectF head = new RectF(pad, pad, w - pad, pad + 96 * u);
         window(c, head, u, false);
-        RectF book = new RectF(head.right - 88 * u, head.top + 18 * u, head.right - 24 * u, head.bottom - 18 * u);
-        drawBook(c, book, pressedOn(book), u);
-        hits.add(new Hit(new RectF(book.left - 12 * u, head.top, head.right, head.bottom), () -> show(SHOW_JOURNAL), true));
+        RectF journal = new RectF(head.right - 116 * u, head.top + 10 * u, head.right - 10 * u, head.bottom - 10 * u);
+        deckButton(c, journal, session.tab == SHOW_JOURNAL, pressedOn(journal), u);
+        RectF book = new RectF(journal.centerX() - 20 * u, journal.top + 8 * u,
+                journal.centerX() + 20 * u, journal.top + 42 * u);
+        drawBook(c, book, pressedOn(journal), u);
+        label(c, "Journal", journal.centerX(), journal.bottom - 10 * u, 20 * u, TEXT, Paint.Align.CENTER, bold);
+        hits.add(new Hit(journal, () -> show(SHOW_JOURNAL), true));
         String gil = String.format(Locale.US, "%,d G", state.optLong("gil"));
         long t = state.optLong("time");
         String time = String.format(Locale.US, "%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60);
-        float right = book.left - 34 * u;
+        float right = journal.left - 20 * u;
         text.setTypeface(regular);
         text.setTextSize(32 * u);
         float gilW = Math.max(text.measureText(gil), 120 * u);
@@ -332,8 +337,9 @@ final class CompanionView extends View {
         label(c, "Time", tx, head.top + 36 * u, 22 * u, LABEL, Paint.Align.LEFT, regular);
         label(c, time, tx, head.top + 76 * u, 32 * u, TEXT, Paint.Align.LEFT, regular);
         String where = battle ? "Battle" : session.data.place(state.optInt("map"));
-        label(c, ellipsize(where, tx - head.left - 60 * u, 38 * u, bold), head.left + 22 * u, head.centerY() + 13 * u,
-                38 * u, TEXT, Paint.Align.LEFT, bold);
+        float whereWidth = tx - head.left - 42 * u;
+        label(c, ellipsize(where, whereWidth, 38 * u, title), head.left + 22 * u, head.centerY() + 13 * u,
+                38 * u, GOLD, Paint.Align.LEFT, title);
 
         // tabs and the party's «
         float tabTop = head.bottom + gap, tabH = 64 * u, hideW = 70 * u;
@@ -343,7 +349,8 @@ final class CompanionView extends View {
             RectF r = new RectF(pad + i * (tw + 8 * u), tabTop, pad + i * (tw + 8 * u) + tw, tabTop + tabH);
             boolean sel = session.tab == i;
             tabShape(c, r, sel, pressedOn(r), u);
-            label(c, TABS[i], r.centerX(), r.centerY() + 10 * u, fit(TABS[i], r.width() - 14 * u, 27 * u, sel ? bold : regular),
+            String name = i == TAB_AUTO && battle ? "Battle" : TABS[i];
+            label(c, name, r.centerX(), r.centerY() + 10 * u, fit(name, r.width() - 14 * u, 27 * u, sel ? bold : regular),
                     sel ? GOLD_INK : TEXT, Paint.Align.CENTER, sel ? bold : regular);
             hits.add(new Hit(r, () -> show(tab), true));
         }
@@ -375,7 +382,7 @@ final class CompanionView extends View {
 
         // body: the party column and the panel
         float top = tabTop + tabH + gap, bottom = deckTop - gap;
-        float colW = partyHidden ? 0 : 410 * u;
+        float colW = partyHidden ? 0 : Math.min(410 * u, (w - 2 * pad - gap) * 0.36f);
         if (!partyHidden) drawPartyColumn(c, new RectF(pad, top, pad + colW, bottom), u);
         RectF panel = new RectF(pad + (partyHidden ? 0 : colW + gap), top, w - pad, bottom);
         window(c, panel, u, false);
@@ -494,12 +501,11 @@ final class CompanionView extends View {
     private void drawPartyColumn(Canvas c, RectF col, float u) {
         List<JSONObject> list = members();
         float gap = 10 * u, cardH = (col.height() - 3 * gap) / 4;
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < Math.min(list.size(), 4); i++) {
             RectF r = new RectF(col.left, col.top + i * (cardH + gap), col.right, col.top + i * (cardH + gap) + cardH);
-            JSONObject o = i < list.size() ? list.get(i) : null;
-            boolean sel = o != null && session.tab == TAB_PARTY && session.member == o.optInt("i");
+            JSONObject o = list.get(i);
+            boolean sel = session.tab == TAB_PARTY && session.member == o.optInt("i");
             window(c, r, u, pressedOn(r) || sel);
-            if (o == null) continue;
             drawCard(c, r, o, u);
             int id = o.optInt("i");
             hits.add(new Hit(r, () -> {
@@ -1128,10 +1134,10 @@ final class CompanionView extends View {
         c.drawRoundRect(r, rad, rad, paint);
         paint.setShader(null);
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(4 * u);
+        paint.setStrokeWidth((lit ? 3 : 2) * u);
         paint.setColor(FRAME);
         c.drawRoundRect(r, rad, rad, paint);
-        paint.setStrokeWidth(1.6f * u);
+        paint.setStrokeWidth(u);
         paint.setColor(FRAME_DARK);
         RectF in = new RectF(r.left + 5 * u, r.top + 5 * u, r.right - 5 * u, r.bottom - 5 * u);
         c.drawRoundRect(in, rad * 0.7f, rad * 0.7f, paint);
@@ -1146,7 +1152,7 @@ final class CompanionView extends View {
         c.drawRoundRect(r, rad, rad, paint);
         paint.setShader(null);
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(3 * u);
+        paint.setStrokeWidth(2 * u);
         paint.setColor(selected ? 0xFFF8E6A8 : FRAME);
         c.drawRoundRect(r, rad, rad, paint);
         paint.setStyle(Paint.Style.FILL);
@@ -1160,7 +1166,7 @@ final class CompanionView extends View {
         c.drawRoundRect(r, rad, rad, paint);
         paint.setShader(null);
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth((on ? 4 : 3) * u);
+        paint.setStrokeWidth((on ? 3 : 2) * u);
         paint.setColor(on ? GOLD : FRAME);
         c.drawRoundRect(r, rad, rad, paint);
         paint.setStyle(Paint.Style.FILL);
@@ -1245,8 +1251,10 @@ final class CompanionView extends View {
         text.setTypeface(face);
         text.setTextSize(size);
         text.setTextAlign(align);
-        text.setColor(0xB0000000);
-        c.drawText(s, x + size * 0.06f, y + size * 0.06f, text);     // FF6's text shadow
+        if (color != GOLD_INK) {
+            text.setColor(0x90000000);
+            c.drawText(s, x + size * 0.04f, y + size * 0.04f, text);
+        }
         text.setColor(color);
         c.drawText(s, x, y, text);
     }

@@ -70,7 +70,8 @@ launches reuse the result. A newly selected executable code patch can trigger a 
 
 1. Install the APK on an arm64 Android device (Android 10 or later).
 2. On the first launch, copy your Steam `Final Fantasy 6` folder to the device and use **Choose
-   game folder**. Use the Steam folder with `FF6.exe`, `main.obb`, `msvcp120.dll`, and `ftgl.dll`.
+   game folder**. Copy the whole Steam folder, including `FF6.exe`, `main.obb`, `msvcp120.dll`,
+   `ftgl.dll`, and the loose `obb/font/` files.
    The supported `FF6.exe` has SHA-1 `235bc6bf...`.
    Developer shortcut: `adb push` the folder to `/sdcard/Android/data/com.ff6recomp/files/game`.
 3. The launcher includes an Atma Weapon catalog. Import a `URLs.ini` to replace it or import

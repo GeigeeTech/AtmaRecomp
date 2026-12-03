@@ -88,6 +88,8 @@ static unsigned char g_load_slot[CONTINUE_SIZE];     /* game thread only */
 static const char *g_load_error = "";
 static int g_load_read;
 static int g_center_field_camera;
+static int g_continue_prompt_open;
+static int g_confirmed_launcher_continue;
 
 /* The panel's settings: requested on the UI thread, applied on the game thread. */
 static atomic_int g_want_speed = 1, g_want_noenc = 0, g_want_save = 0;
@@ -273,13 +275,14 @@ static void field_init(void) {
         g_center_field_camera = 0;
     }
     recomp_lookup(0x00827680u)();
+    /* A Continue slot can carry the entrance scroll state. Rebuild the scroll range around
+     * the restored party whether the quicksave came from the launcher or companion. */
+    if (g_confirmed_launcher_continue || (g_active_load && g_load_read)) {
+        MEM8(SAME_MAP_RELOAD) = 0;
+        g_center_field_camera = (MEM16(SAVED_MAP) & 0x1ffu) >= 3;
+    }
+    g_confirmed_launcher_continue = 0;
     if (g_active_load) {
-        /* The menu-return path sets $58 to reuse the current map. Clear it after restoring a
-         * save so the next field load rebuilds the scroll range from the restored party position. */
-        if (g_load_read) {
-            MEM8(SAME_MAP_RELOAD) = 0;
-            g_center_field_camera = (MEM16(SAVED_MAP) & 0x1ffu) >= 3;
-        }
         g_done_load = g_active_load;
         g_active_load = 0;
         g_load_error = g_load_read ? "" : "restore failed";
@@ -311,8 +314,14 @@ static void continue_prompt(void) {
         MEM8(CONTINUE_SELECTION) = 0;
         RET(0, 0);
     }
+    g_continue_prompt_open = 1;
     recomp_lookup(0x004EA2B0u)();
+    g_continue_prompt_open = 0;
+    const char *autoload = getenv("FF6_AUTOLOAD");
+    g_confirmed_launcher_continue = autoload && *autoload == 'c' && MEM8(CONTINUE_SELECTION) == 0;
 }
+
+int ff6_continue_prompt_open(void) { return g_continue_prompt_open; }
 
 static uint8_t camera_tile(uint16_t pixels, uint32_t bounds) {
     uint8_t tile = pixels >> 4;
