@@ -35,6 +35,10 @@ import java.nio.charset.StandardCharsets;
  * logs that the chosen save is loaded (src/hle/ff6_sdl2.c), so its title and Load Game presses
  * are not seen. When the game stops (an unimplemented import, a fault) the process ends and the
  * launcher shows the last lines of the log.
+ *
+ * Autosave (src/host/ff6_companion.c) writes its own slot to the Save States folder; a small
+ * "Saved" notice shows in the corner after each one. An autoload of "a" starts from that slot
+ * through the title's Continue without replacing the player's quicksave.
  */
 public final class GameActivity extends SDLActivity {
     static final String EXTRA_GAME_DIR = "game_dir";
@@ -42,14 +46,29 @@ public final class GameActivity extends SDLActivity {
     static final String EXTRA_MODS_PROFILE = "mods_profile";
     static final String EXTRA_COMPANION = "companion";
     static final String ASPECT_RATIO = "aspect_ratio";
-    /** Pick a save at the title (FF6_AUTOLOAD, src/hle/ff6_sdl2.c). */
+    /** Pick a save at the title (FF6_AUTOLOAD, src/hle/ff6_sdl2.c); "a" is the autosave. */
     static final String EXTRA_AUTOLOAD = "autoload";
+    /** The launcher's autosave setting (FF6_AUTOSAVE): on unless false. */
+    static final String EXTRA_AUTOSAVE = "autosave";
+    /** The launcher's random-battle rate (FF6_ENCOUNTERS): percent of the game's own, 100 by default. */
+    static final String EXTRA_ENCOUNTERS = "encounters";
     /** The launcher's touch-controls setting: "1" always, "0" never, absent without a controller. */
     static final String EXTRA_TOUCH_CONTROLS = "touch_controls";
     private static final String FIRST_FRAME = "first frame presented";
     private static final String[] AUTOLOAD_ENDED = {"autoload: the save is loaded", "autoload: no game after"};
     /** The cover goes this long after the first frame even if the autoload never says it ended. */
     private static final long AUTOLOAD_COVER_MS = 45_000;
+    /** With no input for this long the game stops holding the screens on, so the system's own
+     *  timeout can turn them off (the game autosaves on its way to the background): a game left
+     *  running, or one a build started with nobody there. Any input holds them again. */
+    private static final long IDLE_SCREEN_MS = 3 * 60_000;
+    /** IDLE_SCREEN_MS, or FF6_IDLE_SCREEN_S seconds (tests). */
+    private long idleScreenMs = IDLE_SCREEN_MS;
+    /** What the last input was, for the log when the screens are kept on longer. */
+    private String lastInputKind = "start";
+    private long lastInput = SystemClock.uptimeMillis();
+    private boolean screenHeld = true;
+    private final Runnable idleScreen = this::checkIdle;
 
     enum AspectRatio {
         ORIGINAL("Original (3:2)", 3, 2),
@@ -74,7 +93,8 @@ public final class GameActivity extends SDLActivity {
     }
 
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private TextView cover;
+    private TextView cover, savedNotice;
+    private int autosavesSeen;
     private boolean coverUntilLoaded;
     private long firstFrameAt;
     private File logFile;
@@ -85,6 +105,7 @@ public final class GameActivity extends SDLActivity {
     private static native int nativeCompanionSet(int what, int value);
     private static native int nativeCompanionLoad(byte[] slot);
     private static native boolean nativeCompanionCancelLoad(int request);
+    private static native int nativeAutosaves();
     private static final int PANEL_SAVE = 3, PANEL_BATTLE = 4;
     /** The touch controller's bit for Y (TouchControls, src/hle/ff6_sdl2.c): FF6's menu button. */
     private static final int TOUCH_Y = 1 << 7;
@@ -180,6 +201,7 @@ public final class GameActivity extends SDLActivity {
                 switch (state.optString("saveError")) {
                     case "battle": return "Can't save during a battle";
                     case "no game": return "Enter the game before saving";
+                    case "busy": return "Can't save right now: wait until you can move";
                     case "write failed": return "Could not write the quicksave. Try again.";
                     default: revision = state.optLong("saveRevision", -1);
                 }
@@ -290,12 +312,20 @@ public final class GameActivity extends SDLActivity {
             // Use the original camera projection if the setting cannot be passed to the game.
         }
         String autoload = getIntent().getStringExtra(EXTRA_AUTOLOAD);
-        if (autoload != null) {
-            try {
-                android.system.Os.setenv("FF6_AUTOLOAD", autoload, true);
-            } catch (android.system.ErrnoException ignored) {
-                // the title waits for the player instead
+        try {
+            android.system.Os.setenv("FF6_STATES_DIR", SaveStates.dir(this).getAbsolutePath(), true);
+            if (android.system.Os.getenv("FF6_AUTOSAVE") == null)
+                android.system.Os.setenv("FF6_AUTOSAVE", getIntent().getBooleanExtra(EXTRA_AUTOSAVE, true) ? "1" : "0", true);
+            if (android.system.Os.getenv("FF6_ENCOUNTERS") == null)
+                android.system.Os.setenv("FF6_ENCOUNTERS", String.valueOf(getIntent().getIntExtra(EXTRA_ENCOUNTERS, 100)), true);
+            if (autoload != null && autoload.startsWith("a")) {
+                // the autosave, read by the title's Continue in place of the player's quicksave
+                android.system.Os.setenv("FF6_CONTINUE_FILE", SaveStates.autosaveFile(this).getAbsolutePath(), true);
+                autoload = "c" + autoload.substring(1);
             }
+            if (autoload != null) android.system.Os.setenv("FF6_AUTOLOAD", autoload, true);
+        } catch (android.system.ErrnoException ignored) {
+            // the title waits for the player instead, and autosave stays off
         }
         logFile = logFile(this);
         logFile.delete();                               // the poll must not show the last run's log
@@ -306,12 +336,21 @@ public final class GameActivity extends SDLActivity {
         surfacePosition.addRule(RelativeLayout.CENTER_IN_PARENT);
         mSurface.setLayoutParams(surfacePosition);
         setWindowStyle(true);
-        // a game: the screen stays on while it runs (otherwise Android's timeout pauses it)
+        // a game: the screen stays on while someone plays (holdScreen, IDLE_SCREEN_MS)
+        String idle = android.system.Os.getenv("FF6_IDLE_SCREEN_S");
+        if (idle != null) {
+            try {
+                idleScreenMs = Math.max(5, Long.parseLong(idle.trim())) * 1000;
+            } catch (NumberFormatException ignored) {
+                // keep the default
+            }
+        }
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         String touch = android.system.Os.getenv("FF6_TOUCH_CONTROLS");
         controls = new TouchControls(this, GameActivity::nativeTouchButtons,
-                touch != null ? touch : getIntent().getStringExtra(EXTRA_TOUCH_CONTROLS));
+                touch != null ? touch : getIntent().getStringExtra(EXTRA_TOUCH_CONTROLS),
+                aspect == AspectRatio.FILL ? 0 : aspect.width / (float) aspect.height);
         mLayout.addView(controls, new ViewGroup.LayoutParams(-1, -1));
 
         // the second screen (AYN Thor): on unless the launcher's setting or FF6_COMPANION=0 says not
@@ -328,7 +367,39 @@ public final class GameActivity extends SDLActivity {
         cover.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         cover.setGravity(android.view.Gravity.CENTER);
         mLayout.addView(cover, new ViewGroup.LayoutParams(-1, -1));
+
+        float density = getResources().getDisplayMetrics().density;
+        savedNotice = new TextView(this);
+        savedNotice.setText("Saved");
+        savedNotice.setTextColor(0xFFF2CF6E);
+        savedNotice.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        savedNotice.setTypeface(android.graphics.Typeface.create("serif", android.graphics.Typeface.BOLD));
+        savedNotice.setCompoundDrawablePadding(Math.round(6 * density));
+        android.graphics.drawable.GradientDrawable pill = new android.graphics.drawable.GradientDrawable();
+        pill.setColor(0xC0101830);
+        pill.setStroke(Math.max(1, Math.round(density)), 0x80F2CF6E);
+        pill.setCornerRadius(14 * density);
+        savedNotice.setBackground(pill);
+        savedNotice.setPadding(Math.round(14 * density), Math.round(5 * density), Math.round(14 * density), Math.round(5 * density));
+        savedNotice.setAlpha(0);
+        RelativeLayout.LayoutParams np = new RelativeLayout.LayoutParams(-2, -2);
+        np.addRule(RelativeLayout.ALIGN_PARENT_TOP);
+        np.addRule(RelativeLayout.ALIGN_PARENT_END);
+        np.topMargin = np.rightMargin = Math.round(16 * density);
+        mLayout.addView(savedNotice, np);
         ui.post(this::poll);
+    }
+
+    /** The corner notice after each autosave (none for the save made when the game leaves the screen). */
+    private void watchAutosaves() {
+        int count = nativeAutosaves();
+        if (count != autosavesSeen) {
+            autosavesSeen = count;
+            savedNotice.animate().cancel();
+            savedNotice.animate().alpha(1).setStartDelay(0).setDuration(200).withEndAction(() ->
+                    savedNotice.animate().alpha(0).setStartDelay(1600).setDuration(400)).start();
+        }
+        ui.postDelayed(this::watchAutosaves, 500);
     }
 
     /** The cover goes when the game logs its first frame, or with a save chosen, when it is loaded. */
@@ -340,6 +411,8 @@ public final class GameActivity extends SDLActivity {
         for (String ended : AUTOLOAD_ENDED) ready |= firstFrameAt != 0 && log.contains(ended);
         if (ready) {
             cover.setVisibility(View.GONE);
+            autosavesSeen = nativeAutosaves();
+            watchAutosaves();
             return;
         }
         ui.postDelayed(this::poll, 300);
@@ -352,9 +425,75 @@ public final class GameActivity extends SDLActivity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        lastInput = SystemClock.uptimeMillis();     // back in front: someone is there
+        holdScreen(true);
+        ui.removeCallbacks(idleScreen);
+        ui.postDelayed(idleScreen, idleScreenMs);
+    }
+
+    @Override
     protected void onPause() {
+        ui.removeCallbacks(idleScreen);
         if (controls != null) controls.releaseAll();
         super.onPause();
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+        lastInputKind = "key " + e.getKeyCode() + " from " + e.getDeviceId();
+        return super.dispatchKeyEvent(e);
+    }
+
+    @Override
+    public boolean dispatchGenericMotionEvent(android.view.MotionEvent e) {
+        lastInputKind = "motion " + Integer.toHexString(e.getSource()) + " from " + e.getDeviceId();
+        return super.dispatchGenericMotionEvent(e);
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        lastInputKind = "touch";
+        return super.dispatchTouchEvent(e);
+    }
+
+    /** A touch on the companion (Companion.Panel). */
+    void companionTouched() {
+        lastInputKind = "companion";
+        onUserInteraction();
+    }
+
+    /** Any key, stick or touch on the game's screen, and touches on the companion. */
+    @Override
+    public void onUserInteraction() {
+        super.onUserInteraction();
+        lastInput = SystemClock.uptimeMillis();
+        if (!screenHeld) {
+            holdScreen(true);
+            ui.removeCallbacks(idleScreen);
+            ui.postDelayed(idleScreen, idleScreenMs);
+        }
+    }
+
+    private void checkIdle() {
+        long idle = SystemClock.uptimeMillis() - lastInput;
+        if (idle < idleScreenMs) {
+            android.util.Log.d(BuildInfo.LOG_TAG, "Screens kept on: input " + idle / 1000 + " s ago (" + lastInputKind + ")");
+            ui.postDelayed(idleScreen, idleScreenMs - idle);
+            return;
+        }
+        if (screenHeld) android.util.Log.i(BuildInfo.LOG_TAG, "No input for " + idleScreenMs / 1000 + " s: the screens may turn off");
+        holdScreen(false);
+        ui.postDelayed(idleScreen, 60_000);         // again now and then: SDL sets the flag too
+    }
+
+    /** Both screens kept on (a game: Android's timeout would pause it), or left to that timeout. */
+    private void holdScreen(boolean on) {
+        screenHeld = on;
+        if (on) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (companion != null) companion.keepScreenOn(on);
     }
 
     /** The companion leaves the second screen while the game is in the background. */

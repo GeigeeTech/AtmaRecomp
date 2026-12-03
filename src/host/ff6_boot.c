@@ -59,7 +59,7 @@ void ff6_log(const char *fmt, ...) {
     fprintf(stderr, "[ff6] %s\n", line);
     fflush(stderr);
 #ifdef __ANDROID__
-    __android_log_print(ANDROID_LOG_INFO, "FF6Recomp", "%s", line);
+    __android_log_print(ANDROID_LOG_INFO, "AtmaRecomp", "%s", line);
 #endif
 }
 

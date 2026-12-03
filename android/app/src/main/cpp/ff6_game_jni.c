@@ -45,7 +45,7 @@ JNIEXPORT jbyteArray JNICALL Java_com_ff6recomp_GameActivity_nativeCompanionStat
     return a;
 }
 
-/* The companion's commands (Speed, No battles, Save), applied on the next game frame. */
+/* The companion's commands (battle speed, random battles, Save), applied on the next game frame. */
 JNIEXPORT jint JNICALL Java_com_ff6recomp_GameActivity_nativeCompanionSet(
         JNIEnv *env, jclass clazz, jint what, jint value) {
     (void)env;
@@ -69,6 +69,13 @@ JNIEXPORT jboolean JNICALL Java_com_ff6recomp_GameActivity_nativeCompanionCancel
     (void)env;
     (void)clazz;
     return ff6_companion_cancel_load(request) ? JNI_TRUE : JNI_FALSE;
+}
+
+/* How many autosaves the game has written: the game screen's "Saved" notice. */
+JNIEXPORT jint JNICALL Java_com_ff6recomp_GameActivity_nativeAutosaves(JNIEnv *env, jclass clazz) {
+    (void)env;
+    (void)clazz;
+    return ff6_companion_autosaves();
 }
 
 static char g_game_dir[1024], g_mods_profile[1024];
@@ -96,7 +103,7 @@ static void on_fatal(int sig, siginfo_t *si, void *uc) {
         for (int i = 0; i < 24; i++) dprintf(2, "%s%08X", i % 8 ? " " : "\n    ", sp[i]);
         dprintf(2, "\n");
     }
-    __android_log_print(ANDROID_LOG_ERROR, "FF6Recomp", "STOP: %s in lifted func 0x%08X", signame(sig), g_cur_func);
+    __android_log_print(ANDROID_LOG_ERROR, "AtmaRecomp", "STOP: %s in lifted func 0x%08X", signame(sig), g_cur_func);
     _exit(sig == SIGABRT ? 93 : 94);
 }
 
@@ -123,7 +130,7 @@ static void *game_thread(void *arg) {
 /* SDL_main: SDLActivity looks it up by name in the last library it loads (this one). */
 __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[]) {
     if (argc < 3) {
-        __android_log_print(ANDROID_LOG_ERROR, "FF6Recomp", "SDL_main: expected the game folder and the log path");
+        __android_log_print(ANDROID_LOG_ERROR, "AtmaRecomp", "SDL_main: expected the game folder and the log path");
         return 1;
     }
     snprintf(g_game_dir, sizeof g_game_dir, "%s", argv[1]);

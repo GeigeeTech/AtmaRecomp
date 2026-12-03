@@ -122,7 +122,7 @@ The build uses no Steam game files on the PC.
 python tools\prepare_device_kit.py
 cd android
 .\gradlew.bat assembleDebug
-adb install -r app\build\outputs\apk\debug\AtmaRecomp.apk
+adb install -r app\build\outputs\apk\debug\AtmaRecomp-debug.apk
 ```
 
 The kit takes LLVM, Python, Capstone, and the Android sysroot from the pinned, checksum-verified

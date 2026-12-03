@@ -163,8 +163,24 @@ static void g_Materialfv(void)  { glMaterialfv(E(0), E(1), P(2)); RET(0, 3); }
 /* ---- matrices ------------------------------------------------------------------------------- */
 static void g_MatrixMode(void)   { glMatrixMode(E(0)); RET(0, 1); }
 static void g_LoadIdentity(void) { glLoadIdentity(); RET(0, 0); }
-static void g_LoadMatrixf(void)  { glLoadMatrixf(P(0)); RET(0, 1); }
-static void g_MultMatrixf(void)  { glMultMatrixf(P(0)); RET(0, 1); }
+/* The world map's perspective comes as a matrix made for the 3:2 viewport. On the wider viewport,
+ * narrow its x scale by the same ratio: the vertical view and the proportions stay, and the sides
+ * show more of the map instead of stretching it. */
+static const GLfloat *wide_perspective(const GLfloat *m, GLfloat *copy) {
+    if (g_camera_margin <= 0 || m[3] != 0 || m[7] != 0 || m[11] != -1 || m[15] != 0) return m;
+    GLint mode;
+    glGetIntegerv(GL_MATRIX_MODE, &mode);
+    if (mode != GL_PROJECTION) return m;
+    memcpy(copy, m, 16 * sizeof *copy);
+    const GLfloat ratio = (GLfloat)(480.0 / (480.0 + 2.0 * g_camera_margin));
+    copy[0] *= ratio;
+    copy[4] *= ratio;
+    copy[8] *= ratio;
+    copy[12] *= ratio;
+    return copy;
+}
+static void g_LoadMatrixf(void)  { GLfloat m[16]; glLoadMatrixf(wide_perspective(P(0), m)); RET(0, 1); }
+static void g_MultMatrixf(void)  { GLfloat m[16]; glMultMatrixf(wide_perspective(P(0), m)); RET(0, 1); }
 static void g_PushMatrix(void)   { glPushMatrix(); RET(0, 0); }
 static void g_PopMatrix(void)    { glPopMatrix(); RET(0, 0); }
 static void g_Ortho(void) {
@@ -184,11 +200,84 @@ static void g_Translatef(void)   { glTranslatef(F(0), F(1), F(2)); RET(0, 3); }
 /* ---- client arrays -------------------------------------------------------------------------- */
 static void g_EnableClientState(void)  { glEnableClientState(E(0)); RET(0, 1); }
 static void g_DisableClientState(void) { glDisableClientState(E(0)); RET(0, 1); }
-static void g_VertexPointer(void)   { glVertexPointer(I(0), E(1), I(2), P(3)); RET(0, 4); }
+/* The game's vertex array, for widen_overlay. */
+static struct { GLint size; GLenum type; GLsizei stride; void *data; } g_vertices;
+static void g_VertexPointer(void) {
+    g_vertices.size = I(0);
+    g_vertices.type = E(1);
+    g_vertices.stride = I(2);
+    g_vertices.data = A32(3) ? P(3) : NULL;
+    glVertexPointer(I(0), E(1), I(2), P(3));
+    RET(0, 4);
+}
 static void g_ColorPointer(void)    { glColorPointer(I(0), E(1), I(2), P(3)); RET(0, 4); }
 static void g_TexCoordPointer(void) { glTexCoordPointer(I(0), E(1), I(2), P(3)); RET(0, 4); }
 static void g_NormalPointer(void)   { glNormalPointer(E(0), I(1), P(2)); RET(0, 3); }
-static void g_DrawArrays(void)      { glDrawArrays(E(0), I(1), I(2)); RET(0, 3); }
+/* Widescreen: a quad over the whole stock 480x320 field view, drawn in screen space, is the
+ * screen's fade (or another full-screen overlay). Stretch it over the wide view so the sides fade
+ * with the middle. Its vertices are changed in place for the draw and put back after it, since gl4es
+ * reads client arrays during the call. FF6_WIDE_OVERLAYS=0 leaves them as they are;
+ * FF6_LOG_OVERLAYS=1 logs the first wide quads that do not qualify. */
+static int near(float v, float target) { return fabsf(v - target) <= 1.0f; }
+
+static int widen_overlay(GLint first, GLsizei count, float *saved) {
+    static int on = -1, log_misses;
+    if (on < 0) {
+        const char *setting = getenv("FF6_WIDE_OVERLAYS"), *log = getenv("FF6_LOG_OVERLAYS");
+        on = !(setting && !strcmp(setting, "0"));
+        log_misses = log && !strcmp(log, "1") ? 8 : 0;
+    }
+    if (!on || g_camera_margin <= 0 || count < 3 || count > 6 || first < 0 || !g_vertices.data ||
+        g_vertices.type != GL_FLOAT || g_vertices.size < 2) return 0;
+    const GLsizei stride = g_vertices.stride ? g_vertices.stride : g_vertices.size * (GLsizei)sizeof(float);
+    char *base = (char *)g_vertices.data + (size_t)first * stride;
+    float min_x = 1e9f, max_x = -1e9f, min_y = 1e9f, max_y = -1e9f;
+    int corners = 1;                                          /* only the screen's corners */
+    for (GLsizei i = 0; i < count; i++) {
+        const float *v = (const float *)(base + (size_t)i * stride);
+        if (!(near(v[0], 0) || near(v[0], 480)) || !(near(v[1], 0) || near(v[1], 320))) corners = 0;
+        min_x = fminf(min_x, v[0]); max_x = fmaxf(max_x, v[0]);
+        min_y = fminf(min_y, v[1]); max_y = fmaxf(max_y, v[1]);
+    }
+    if (!corners || !near(min_x, 0) || !near(max_x, 480) || !near(min_y, 0) || !near(max_y, 320)) {
+        if (log_misses > 0 && max_x - min_x >= 400) {
+            log_misses--;
+            ff6_log("widescreen: wide quad not widened: x %.1f..%.1f y %.1f..%.1f (%d vertices)",
+                    min_x, max_x, min_y, max_y, (int)count);
+        }
+        return 0;
+    }
+    GLfloat m[16];
+    glGetFloatv(GL_PROJECTION_MATRIX, m);                    /* the widened field projection */
+    const double span = 480.0 + 2.0 * g_camera_margin;
+    if (fabs(m[0] - 2.0 / span) > 0.00001 || fabs(m[12] + 480.0 / span) > 0.00001) return 0;
+    glGetFloatv(GL_MODELVIEW_MATRIX, m);                     /* in screen space */
+    static const GLfloat identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    for (int i = 0; i < 16; i++) if (fabsf(m[i] - identity[i]) > 0.0001f) return 0;
+    static int logged;
+    if (!logged++) ff6_log("widescreen: full-screen overlays cover the wide view");
+    for (GLsizei i = 0; i < count; i++) {
+        float *v = (float *)(base + (size_t)i * stride);
+        saved[i] = v[0];
+        v[0] = v[0] < 240 ? v[0] - (float)g_camera_margin : v[0] + (float)g_camera_margin;
+    }
+    return 1;
+}
+
+static void g_DrawArrays(void) {
+    GLenum mode = E(0);
+    GLint first = I(1);
+    GLsizei count = I(2);
+    float saved[6];
+    int widened = widen_overlay(first, count, saved);
+    glDrawArrays(mode, first, count);
+    if (widened) {
+        const GLsizei stride = g_vertices.stride ? g_vertices.stride : g_vertices.size * (GLsizei)sizeof(float);
+        char *base = (char *)g_vertices.data + (size_t)first * stride;
+        for (GLsizei i = 0; i < count; i++) ((float *)(base + (size_t)i * stride))[0] = saved[i];
+    }
+    RET(0, 3);
+}
 
 /* ---- immediate mode and display lists (ftgl.dll) -------------------------------------------- */
 static void g_Begin(void)       { glBegin(E(0)); RET(0, 1); }

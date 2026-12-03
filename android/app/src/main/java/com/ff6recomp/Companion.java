@@ -36,6 +36,7 @@ final class Companion implements DisplayManager.DisplayListener {
     private final CompanionView.Session session = new CompanionView.Session();
     private Panel panel;
     private boolean started;
+    private boolean keepOn = true;
 
     Companion(Activity activity, CompanionView.SnapshotSource snapshots, CompanionView.Commands commands) {
         this.activity = activity;
@@ -91,6 +92,15 @@ final class Companion implements DisplayManager.DisplayListener {
         }
     }
 
+    /** GameActivity's idle rule: the panel holds the second screen on only while the game does. */
+    void keepScreenOn(boolean on) {
+        keepOn = on;
+        Window w = panel == null ? null : panel.getWindow();
+        if (w == null) return;
+        if (on) w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else w.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
     private void dismiss() {
         if (panel == null) return;
         panel.view.stop();
@@ -115,7 +125,7 @@ final class Companion implements DisplayManager.DisplayListener {
             super.onCreate(state);
             Window w = getWindow();
             w.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                    | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    | (keepOn ? WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON : 0));
             setContentView(view);
             hideBars(w);
             preferFastestMode(w);
@@ -151,6 +161,13 @@ final class Companion implements DisplayManager.DisplayListener {
                 lp.preferredDisplayModeId = best.getModeId();
                 w.setAttributes(lp);
             }
+        }
+
+        /** A touch here is someone playing too (GameActivity.onUserInteraction). */
+        @Override
+        public boolean dispatchTouchEvent(MotionEvent e) {
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN && activity instanceof GameActivity) ((GameActivity) activity).companionTouched();
+            return super.dispatchTouchEvent(e);
         }
 
         // The window is not focusable; anything that still arrives belongs to the game.

@@ -57,12 +57,12 @@ public final class BuildService extends Service implements PlayJob.Listener {
                 foreground = true;
             } catch (RuntimeException error) {
                 // Android refused (the app went to the background first): the work still runs
-                Log.w("FF6Recomp", "Could not show the build notification", error);
+                Log.w(BuildInfo.LOG_TAG, "Could not show the build notification", error);
             }
         }
         if (wakeLock == null) {
             wakeLock = getSystemService(PowerManager.class).newWakeLock(
-                    PowerManager.PARTIAL_WAKE_LOCK, "FF6Recomp:GameBuild");
+                    PowerManager.PARTIAL_WAKE_LOCK, "AtmaRecomp:GameBuild");
             wakeLock.acquire(WAKE_LIMIT_MS);
         }
         if (!listening) {
@@ -84,25 +84,14 @@ public final class BuildService extends Service implements PlayJob.Listener {
             notifications.notify(ONGOING, progress(s));
             return;
         }
-        // a build left to run with the screen off turns it back on when it is over
-        if (s.compiled && s.status != PlayJob.Status.IDLE && !Boolean.TRUE.equals(PlayJob.get().fastBuild())) wakeScreen();
-        if (!PlayJob.get().launcherVisible()) {
+        // A Screen off build leaves the screen as it is (nobody may be there): it says it is over
+        // here, even under the launcher's black cover, and the game waits for Start.
+        if (!PlayJob.get().launcherVisible() || Boolean.FALSE.equals(PlayJob.get().fastBuild())) {
             if (s.status == PlayJob.Status.READY) notifications.notify(DONE, done("FINAL FANTASY VI is ready",
                     "Tap to start the game.", true));
             else if (s.status == PlayJob.Status.FAILED) notifications.notify(DONE, done(s.error, s.reason, false));
         }
         stopSelf();
-    }
-
-    /** Turns the screen on for a few seconds (then the usual timeout): the launcher, if it was in
-     *  front, comes back and says the game is ready. A lock screen stays locked. */
-    @SuppressWarnings("deprecation")       // the alternative, setTurnScreenOn, needs an activity starting
-    private void wakeScreen() {
-        PowerManager power = getSystemService(PowerManager.class);
-        if (power.isInteractive()) return;
-        PowerManager.WakeLock screen = power.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK
-                | PowerManager.ACQUIRE_CAUSES_WAKEUP | PowerManager.ON_AFTER_RELEASE, "FF6Recomp:GameReady");
-        screen.acquire(5000);
     }
 
     private PendingIntent openLauncher(boolean start) {

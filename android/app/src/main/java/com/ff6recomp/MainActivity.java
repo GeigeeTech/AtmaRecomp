@@ -125,6 +125,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     private PlayJob.State job = new PlayJob.State();
     private int setupStep, page = PAGE_PARTY, gameChecks;
     private boolean checkingGame, loadingSave, repairing, resumed, invalidGame, statusError, startReadyAsked;
+    private Runnable afterCheck;        // afterGameCheck: the press to run when the check ends
     private String gameMessage = "Checking the game folder…", statusMessage = "", setupMessage = "";
     private String highlightedPreset;
     /** The verified game folder as a file path the native game can open, or null. */
@@ -203,6 +204,15 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     /** Busy with something Play or the pages must wait for. */
     private boolean busy() {
         return job.running() || loadingSave || repairing;
+    }
+
+    /** A press made while the game folder is checked (about a second on return to the launcher)
+     *  runs when the check ends, instead of doing nothing. True when it was put off. */
+    private boolean afterGameCheck(Runnable action) {
+        if (!checkingGame) return false;
+        afterCheck = action;
+        report("Checking the game folder…", false);
+        return true;
     }
 
     /** True for a second press too soon after the last (a double tap or a bouncing button). */
@@ -638,7 +648,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             startReady(true);
             return;
         }
-        if (busy() || checkingGame) return;
+        if (busy() || afterGameCheck(this::onHero)) return;
         if (!setupDone()) {
             goTo(GAME);
             return;
@@ -817,7 +827,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 line = (!access ? "" : newest == null ? "New game\n"
                         : "Last save: " + n.place(newest.map) + "  ·  " + newest.time() + "\n") + modsSummary();
             } catch (RuntimeException error) {
-                Log.w("FF6Recomp", "Could not read the saves", error);
+                Log.w(BuildInfo.LOG_TAG, "Could not read the saves", error);
             }
             CompanionData readNames = n;
             CompanionArt readArt = a;
@@ -882,6 +892,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             String failure = null;
             try {
                 if (n == null) n = CompanionData.load(game);
+                SaveStates.Save auto = SaveStates.autosave(this);
+                if (auto != null) all.add(auto);
                 all.addAll(SaveStates.kept(this));
                 all.addAll(SaveStates.gameSaves(game));
             } catch (RuntimeException error) {
@@ -964,7 +976,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     }
 
     private void loadAndPlay(SaveStates.Save s) {
-        if (busy() || checkingGame) return;
+        if (busy() || afterGameCheck(() -> loadAndPlay(s))) return;
         if (!setupDone()) {
             report("Finish the setup first.", true);
             return;
@@ -982,19 +994,19 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         updateState();
         report("Loading " + s.title + "…", false);
         background(work, () -> {
-            String failure = null;
+            String failure = null, autoload = null;
             try {
-                SaveStates.loadIntoContinue(this, game, s);
+                autoload = SaveStates.prepare(this, game, s);
             } catch (IOException | RuntimeException error) {
                 failure = PlayJob.describe(error);
             }
-            String readFailure = failure;
+            String readFailure = failure, chosen = autoload;
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
                 loadingSave = false;
                 updateState();
                 if (readFailure != null) report("Could not load that save. " + readFailure, true);
-                else play(SaveStates.autoload(s));
+                else play(chosen);
             });
         });
     }
@@ -1012,6 +1024,16 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             boolean on = !prefs.getBoolean("companion", true);
             prefs.edit().putBoolean("companion", on).apply();
             v.setText(on ? "On" : "Off");
+        });
+        setting(list, "Autosave", prefs.getBoolean(GameActivity.EXTRA_AUTOSAVE, true) ? "Every minute" : "Off", v -> {
+            boolean on = !prefs.getBoolean(GameActivity.EXTRA_AUTOSAVE, true);
+            prefs.edit().putBoolean(GameActivity.EXTRA_AUTOSAVE, on).apply();
+            v.setText(on ? "Every minute" : "Off");
+        });
+        setting(list, "Random battles", encountersLabel(prefs.getInt(GameActivity.EXTRA_ENCOUNTERS, 100)), v -> {
+            int next = nextEncounters(prefs.getInt(GameActivity.EXTRA_ENCOUNTERS, 100));
+            prefs.edit().putInt(GameActivity.EXTRA_ENCOUNTERS, next).apply();
+            v.setText(encountersLabel(next));
         });
         setting(list, "Aspect ratio", aspectRatio().label, this::chooseAspectRatio);
         setting(list, "Touch controls", touchLabel(prefs.getString(TOUCH_CONTROLS, "auto")), v -> {
@@ -1033,6 +1055,16 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 12, Ff6Menu.LABEL, false);
         about.setPadding(dp(8), dp(16), 0, 0);
         list.addView(about);
+    }
+
+    /** Random battles in percent of the game's own: Normal, Half, None, Double, then Normal. The
+     *  companion changes them for one session (src/host/ff6_companion.c, encounters_frame). */
+    static int nextEncounters(int rate) {
+        return rate == 100 ? 50 : rate == 50 ? 0 : rate == 0 ? 200 : 100;
+    }
+
+    static String encountersLabel(int rate) {
+        return rate == 0 ? "None" : rate == 50 ? "Half" : rate == 200 ? "Double" : "Normal";
     }
 
     private static String touchLabel(String touch) {
@@ -1175,10 +1207,11 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     private void confirmDefaults() {
         showDialog(Ff6Menu.dialog(this).setTitle("Restore default settings?")
-                .setMessage("The companion, aspect ratio, touch controls and menu wallpaper go back to their defaults. "
+                .setMessage("The companion, autosave, random battles, aspect ratio, touch controls and menu wallpaper go back to their defaults. "
                         + "Your mods and saves are not touched.")
                 .setPositiveButton("Restore", (d, w) -> {
-                    prefs.edit().remove("companion").remove(GameActivity.ASPECT_RATIO).remove(TOUCH_CONTROLS)
+                    prefs.edit().remove("companion").remove(GameActivity.EXTRA_AUTOSAVE).remove(GameActivity.EXTRA_ENCOUNTERS)
+                            .remove(GameActivity.ASPECT_RATIO).remove(TOUCH_CONTROLS)
                             .remove(WALLPAPER).apply();
                     applyWallpaper();
                     report("Settings are back to their defaults.", false);
@@ -1545,7 +1578,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     }
 
     private void pickGameFolder() {
-        if (busy() || checkingGame) return;
+        if (busy() || afterGameCheck(this::pickGameFolder)) return;
         open(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQ_GAME_TREE, "This device has no folder picker.");
     }
 
@@ -1785,6 +1818,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 if (isFinishing() || isDestroyed() || check != gameChecks) return;
                 checkingGame = false;
                 if (rejected != null) {
+                    afterCheck = null;
                     updateState();
                     report(rejected, true);
                     return;
@@ -1792,6 +1826,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 try {
                     getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 } catch (SecurityException error) {
+                    afterCheck = null;
                     updateState();
                     report("Could not keep access to that folder. Choose it again.", true);
                     return;
@@ -1863,6 +1898,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         else if (setupStep == HOME && page == PAGE_PARTY && partyPanel != null) refreshParty();
         applyWallpaper();
         resumePending();
+        // woken after a Screen off build: the ready launcher, not the black cover
+        if (darkScreen != null && job.status == PlayJob.Status.READY) darkScreen.dismiss();
         startReady(startReadyAsked);
         startReadyAsked = false;
         buildMode();                                // back during a build that has not been asked yet
@@ -1907,7 +1944,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     /**
      * A build that compiles (minutes of work) asks once how to run: Fast, every core with the
      * screen kept on, or Screen off, slower, with the screen black until the system turns it off.
-     * BuildService turns the screen back on when a Screen off build is over.
+     * A Screen off build ends without lighting the screen or starting the game: the black cover
+     * stays until a tap, and the game waits for Start (startReady).
      */
     private void buildMode() {
         boolean building = job.running() && job.stage == PlayJob.BUILD;
@@ -1915,7 +1953,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         if (building && Boolean.TRUE.equals(fast)) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (!building) {
-            if (darkScreen != null) darkScreen.dismiss();          // the screen "turns back on"
+            if (darkScreen != null && !job.running() && job.status != PlayJob.Status.READY) darkScreen.dismiss();
             if (buildDialog != null && buildDialog.isShowing()) buildDialog.dismiss();
             return;
         }
@@ -1924,7 +1962,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             buildDialog = Ff6Menu.show(Ff6Menu.dialog(this).setTitle("How should the game build?")
                     .setMessage("Fast, about 7 minutes: uses all " + cores + " processor cores and keeps the screen on "
                             + "until the game is ready. The fan may get loud.\n\nScreen off, about 9 minutes: turns the "
-                            + "screen off and builds more slowly. The screen turns back on when the game is ready.")
+                            + "screen off and builds more slowly. The game then waits for you: press Start when you are back.")
                     .setPositiveButton("Fast", (d, w) -> PlayJob.get().chooseBuild(this, true))
                     .setNegativeButton("Screen off", (d, w) -> {
                         PlayJob.get().chooseBuild(this, false);
@@ -1967,7 +2005,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     /** Play: get the selected mods ready, build the game when needed, then start it. autoload:
      *  pick that save at the title (SaveStates.autoload). */
     private void play(String autoload) {
-        if (busy() || checkingGame) return;
+        if (busy() || afterGameCheck(() -> play(autoload))) return;
         if (gamePath == null) {
             report(gameMessage, true);
             return;
@@ -1991,11 +2029,13 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     }
 
     /** Starts the ready game: when asked (the Start button or the notification), or by itself
-     *  when the launcher is on screen soon after the game got ready. */
+     *  when the launcher is on screen soon after the game got ready, unless it built with the
+     *  screen off (nobody may be there to play). */
     private void startReady(boolean asked) {
         if (job.status != PlayJob.Status.READY || !resumed) return;
         if (!getSystemService(PowerManager.class).isInteractive()) return;
-        if (!asked && SystemClock.elapsedRealtime() - job.finished > READY_AUTOSTART_MS) return;
+        if (!asked && (SystemClock.elapsedRealtime() - job.finished > READY_AUTOSTART_MS
+                || Boolean.FALSE.equals(PlayJob.get().fastBuild()))) return;
         Intent game = PlayJob.get().takeLaunch();
         if (game == null) return;
         String profile = game.getStringExtra(GameActivity.EXTRA_MODS_PROFILE);
@@ -2085,6 +2125,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             try {
                 List<SaveStates.Save> all = new ArrayList<>(SaveStates.kept(this));
                 all.addAll(SaveStates.gameSaves(game));
+                SaveStates.Save auto = SaveStates.autosave(this);
+                if (auto != null) all.add(auto);
                 for (SaveStates.Save s : all) {
                     if (what.startsWith("file:") ? s.file != null && what.substring(5).equals(s.file.getAbsolutePath())
                             : s.file == null && what.equals("slot:" + s.slot)) found = s;
@@ -2186,6 +2228,12 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             refreshParty();
         }
         resumePending();
+        Runnable pressed = afterCheck;
+        afterCheck = null;
+        if (pressed != null) {
+            report("", false);                      // afterGameCheck's "Checking the game folder…"
+            pressed.run();
+        }
         // Developer shortcut: `am start -n <package>/com.ff6recomp.MainActivity --ez autoplay true`
         if (getIntent().getBooleanExtra("autoplay", false)) {
             getIntent().removeExtra("autoplay");

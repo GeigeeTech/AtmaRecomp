@@ -25,10 +25,13 @@ import java.util.zip.CRC32;
  * The container has its own CRC32 covering 0x10 to the end with the CRC field at 0x60 zeroed.
  * FF6.exe checks these in 0x004EDF00 (File), 0x004EDF60 (Continue) and the container reader.
  * A kept state is a copy of Continue, which the launcher can restore before starting the game.
+ * The autosave (src/host/ff6_companion.c) is one more copy of that kind, which the game replaces
+ * while it runs; it loads through the title's Continue without touching the player's quicksave.
  */
 final class SaveStates {
     private static final int FILE_SIZE = 0x5210, SLOTS_AT = 0x70, CONTAINER_SIZE = 0x23F50;
     private static final int CONTINUE = 5, CONTINUE_SIZE = 0x6410;
+    private static final String AUTOSAVE = "autosave.ff6slot";
     private static final int TIMES_AT = 0x23F10, REVISION_AT = 0x44, CONTAINER_CRC_AT = 0x60;
     private static final int RAM = 0x10, NAMES = 0x1214, NAMES_CONTINUE = 0x2414, NAME_LEN = 27;
     private static final String[] ACTORS = {"Terra", "Locke", "Cyan", "Shadow", "Edgar", "Sabin", "Celes",
@@ -157,11 +160,13 @@ final class SaveStates {
         }
     }
 
-    /** The save the main menu shows: the newest non-empty one, game or kept. */
+    /** The save the main menu shows: the newest non-empty one, game, kept or the autosave. */
     static Save latest(Context ctx, String gameDir) {
         Save best = null;
         List<Save> all = new ArrayList<>(gameSaves(gameDir));
         all.addAll(kept(ctx));
+        Save auto = autosave(ctx);
+        if (auto != null) all.add(auto);
         for (Save s : all) if (!s.empty && (best == null || s.savedAt > best.savedAt)) best = s;
         return best;
     }
@@ -172,6 +177,38 @@ final class SaveStates {
         File d = new File(ctx.getExternalFilesDir(null), "states");
         d.mkdirs();
         return d;
+    }
+
+    static File autosaveFile(Context ctx) {
+        return new File(dir(ctx), AUTOSAVE);
+    }
+
+    /** The game's autosave, or null when there is none. */
+    static Save autosave(Context ctx) {
+        File f = autosaveFile(ctx);
+        if (f.length() != CONTINUE_SIZE) return null;
+        try {
+            Save save = new Save("Autosave", -1, f, Files.readAllBytes(f.toPath()), f.lastModified() / 1000);
+            return save.empty ? null : save;
+        } catch (IOException | SecurityException e) {
+            return null;
+        }
+    }
+
+    static boolean isAutosave(Save save) {
+        return save.file != null && AUTOSAVE.equals(save.file.getName());
+    }
+
+    /** Get a save ready to start and return its autoload (FF6_AUTOLOAD). The autosave goes
+     *  through the title's Continue as "a" while the player's quicksave stays in its slot; with
+     *  no quicksave there, the autosave is put in that slot like a kept state. */
+    static String prepare(Context ctx, String gameDir, Save save) throws IOException {
+        if (isAutosave(save)) {
+            byte[] c = readContainer(gameDir);
+            if (c != null && !gameSave(c, CONTINUE).empty) return "a:" + save.seconds;
+        }
+        loadIntoContinue(ctx, gameDir, save);
+        return autoload(save);
     }
 
     static List<Save> kept(Context ctx) {

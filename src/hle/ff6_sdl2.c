@@ -429,8 +429,12 @@ static int autoload_event(SDL_Event *e) {
 /* Presses the companion asks for (ff6_pad_press, game thread): each one is a button down on the
  * game's first controller, then up 50 ms later, delivered by the game's own SDL_PollEvent as the
  * autoload's are. The real pad keeps working alongside. */
-static int pad_queue[8], pad_head, pad_tail, pad_down = -1;
+static int pad_queue[8], pad_head, pad_tail, pad_down = -1, pad_speed = 1;
 static Uint32 pad_next;
+
+void ff6_pad_speed(int s) {
+    pad_speed = s < 1 ? 1 : s;
+}
 
 void ff6_pad_press(int button) {
     if ((pad_tail + 1) % 8 == pad_head) return;                     /* full: the caller re-measures */
@@ -457,10 +461,10 @@ static int pad_event(SDL_Event *e) {
     if (down) {
         pad_head = (pad_head + 1) % 8;
         pad_down = button;
-        pad_next = now + 50;
+        pad_next = now + 50 / pad_speed;                            /* at 4x: 12 ms, three game frames */
     } else {
         pad_down = -1;
-        pad_next = now + 60;                                        /* the game sees the release */
+        pad_next = now + 60 / pad_speed;                            /* the game sees the release */
     }
     return 1;
 }
