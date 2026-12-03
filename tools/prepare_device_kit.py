@@ -89,11 +89,12 @@ def package(apk, output, archives):
             if not name.endswith("/") and name.startswith(("clang/", "sysroot/", "py/", "lift/site/")):
                 key = compile_key if name.startswith(("clang/", "sysroot/")) else lift_key
                 add(name, upstream.read(name), key)
+        # build_on_device.py drives the build but is in neither key: editing it rebuilds nothing.
+        # Its compiler options name the objects folder, and its LIFT_FORMAT goes into each module's
+        # lift stamp, so only a change to those redoes the compile or the lift.
         for name in LIFT_SCRIPTS:
             data = (ROOT / "tools" / name).read_bytes()
-            add("lift/tools/" + name, data, compile_key if name == "build_on_device.py" else lift_key)
-            if name == "build_on_device.py":
-                lift_key.update(data)
+            add("lift/tools/" + name, data, None if name == "build_on_device.py" else lift_key)
         for subdir, files in PCRECOMP_TOOLS.items():
             for name in files:
                 source = pcrecomp / "tools" / subdir / name

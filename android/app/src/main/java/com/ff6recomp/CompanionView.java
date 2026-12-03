@@ -63,7 +63,7 @@ final class CompanionView extends View {
 
     // FF6_BATTLE_* requests and the SDL controller buttons the pad row presses
     private static final int BM_PAD = 1, BM_COMMAND = 2, BM_ITEM = 3, BM_TARGET = 5, BM_FIELD_ITEM = 6;
-    private static final int PAD_A = 0, PAD_B = 1, PAD_UP = 11, PAD_DOWN = 12, PAD_LEFT = 13, PAD_RIGHT = 14;
+    private static final int PAD_A = 0, PAD_B = 1;
     private static final int MODE_COMMANDS = 3, MODE_LIST = 1, MODE_TARGETS = 5, CMD_ITEMS = 1;
 
     private static final String[] NAMES = {"Terra", "Locke", "Cyan", "Shadow", "Edgar", "Sabin", "Celes",
@@ -76,7 +76,10 @@ final class CompanionView extends View {
     private static final String[] TABS = {"Overview", "Party", "Map", "Items", "Key items", "Extras"};
     private static final int CMD_MENU = 0, CMD_SAVE = 1, CMD_LOAD = 2, CMD_SPEED = 3, CMD_BATTLES = 4;
     private static final String[] DECK = {"Menu", "Save", "Load", "Battle speed", "Battles"};
-    private static final int SET_SPEED = 1, SET_NO_ENCOUNTERS = 2, SET_AUTO = 5, SET_SOUND = 6;
+    private static final int SET_SPEED = 1, SET_ENCOUNTERS = 2, SET_AUTO = 5, SET_SOUND = 6;
+    /** Random battles in percent of the game's own (FF6_PANEL_ENCOUNTERS), as Extras lists them. */
+    private static final int[] RATES = {0, 50, 100, 200};
+    private static final String[] RATE_NAMES = {"None", "Half", "Normal", "Double"};
     /** The game's menu select sound (the native side plays 0x152, its item-used sound, after a use). */
     private static final int SOUND_SELECT = 0x164;
 
@@ -373,7 +376,7 @@ final class CompanionView extends View {
             deckButton(c, r, on, pressedOn(r), u);
             String l = DECK[i];
             if (cmd == CMD_SPEED && on) l = "Battle 4×";
-            else if (cmd == CMD_BATTLES && on) l = "No battles";
+            else if (cmd == CMD_BATTLES && on) l = encounters() == 0 ? "No battles" : encounters() == 50 ? "Battles ½" : "Battles 2×";
             deckIcon(c, cmd, r.centerX(), r.top + 38 * u, on ? GOLD : TEXT, u);
             label(c, l, r.centerX(), r.bottom - 20 * u, fit(l, r.width() - 16 * u, 26 * u, bold), on ? GOLD : TEXT,
                     Paint.Align.CENTER, bold);
@@ -453,8 +456,20 @@ final class CompanionView extends View {
 
     private boolean isOn(int cmd) {
         if (cmd == CMD_SPEED) return state.optInt("battleSpeed", 1) == 4;
-        if (cmd == CMD_BATTLES) return state.optInt("noenc") == 1;
+        if (cmd == CMD_BATTLES) return encounters() != 100;
         return false;
+    }
+
+    private int encounters() {
+        return state.optInt("encounters", 100);
+    }
+
+    /** For this session; the launcher's Random battles setting is the rate each game starts with. */
+    private void setEncounters(int rate) {
+        if (rate == encounters()) return;
+        commands.set(SET_ENCOUNTERS, rate);
+        note(rate == 0 ? "No random battles" : rate == 50 ? "Half as many random battles"
+                : rate == 200 ? "Twice as many random battles" : "Normal random battles");
     }
 
     private void command(int cmd) {
@@ -474,12 +489,9 @@ final class CompanionView extends View {
                 note(enabled ? "4× during battles" : "Normal battle speed");
                 break;
             }
-            case CMD_BATTLES: {
-                boolean off = state.optInt("noenc") != 1;
-                commands.set(SET_NO_ENCOUNTERS, off ? 1 : 0);
-                note(off ? "No random battles" : "Random battles on");
+            case CMD_BATTLES:
+                setEncounters(MainActivity.nextEncounters(encounters()));
                 break;
-            }
         }
     }
 
@@ -682,7 +694,7 @@ final class CompanionView extends View {
         JSONObject who = memberInSlot(slot);
         String turn = slot < 0 ? "Waiting for a turn…" : (who == null ? "Slot " + (slot + 1) : memberName(who)) + "'s turn";
         label(c, turn, in.left, y + 34 * u, 34 * u, slot < 0 ? DIM : GOLD, Paint.Align.LEFT, bold);
-        // Auto: each turn played from the party's condition (native side: heal, revive, attack)
+        // Auto: every turn the basic attack at 4x, and on through the victory messages (native side)
         boolean auto = state.optInt("auto") == 1;
         RectF autoButton = new RectF(in.right - 250 * u, y - 4 * u, in.right, y + 50 * u);
         deckButton(c, autoButton, auto, pressedOn(autoButton), u);
@@ -690,10 +702,10 @@ final class CompanionView extends View {
                 auto ? GOLD : TEXT, Paint.Align.CENTER, bold);
         hits.add(new Hit(autoButton, () -> {
             commands.set(SET_AUTO, auto ? 0 : 1);
-            note(auto ? "Auto off: your turns again" : "Auto: heals, revives, then attacks");
+            note(auto ? "Auto off: your turns again" : "Auto: attacks at 4× to the end of each battle");
         }, true));
         y += 58 * u;
-        // the pad row, for anything the buttons above do not cover
+        // OK and Back, for anything the buttons above do not cover (the controller moves the hand)
         float padH = 78 * u;
         RectF padRow = new RectF(in.left, in.bottom - padH, in.right, in.bottom);
         drawPadRow(c, padRow, u);
@@ -705,7 +717,7 @@ final class CompanionView extends View {
         } else if (mode == MODE_LIST && bm.optInt("chosen") == CMD_ITEMS) {
             drawBattleItems(c, menu, bm, u);
         } else if (mode == MODE_LIST) {
-            empty(c, menu, "Choose on the game screen: arrows, then OK", u);
+            empty(c, menu, "Choose on the game screen with the controller, then OK", u);
         } else if (mode == MODE_TARGETS) {
             drawTargets(c, menu, bm, u);
         } else {
@@ -750,20 +762,14 @@ final class CompanionView extends View {
         float gap = 12 * u, y = r.top;
         label(c, "Choose who", r.left, y + 30 * u, 28 * u, TEXT, Paint.Align.LEFT, regular);
         y += 48 * u;
-        float bottomRow = 96 * u;
         int cols = 2, rows = Math.max(1, (names.size() + 1) / 2);
-        float bw = (r.width() - gap) / cols, bh = Math.min(96 * u, (r.bottom - bottomRow - gap - y - (rows - 1) * gap) / rows);
+        float bw = (r.width() - gap) / cols, bh = Math.min(96 * u, (r.bottom - y - (rows - 1) * gap) / rows);
         for (int k = 0; k < names.size(); k++) {
             int place = k;
             float x = r.left + (k % cols) * (bw + gap), by = y + (k / cols) * (bh + gap);
             bigButton(c, new RectF(x, by, x + bw, by + bh), names.get(k), place == cur, u, () -> battle(BM_TARGET, place));
         }
-        if (names.isEmpty()) label(c, "▲ ▼ moves the hand on the game screen", r.left, y + 30 * u, 26 * u, DIM, Paint.Align.LEFT, regular);
-        float okW = (r.width() - gap) / 2;
-        RectF ok = new RectF(r.left, r.bottom - bottomRow, r.left + okW, r.bottom);
-        RectF back = new RectF(ok.right + gap, ok.top, r.right, r.bottom);
-        bigButton(c, ok, "OK", false, u, () -> battle(BM_PAD, PAD_A));
-        bigButton(c, back, "Back", false, u, () -> battle(BM_PAD, PAD_B));
+        if (names.isEmpty()) label(c, "Move the hand with the controller, then OK", r.left, y + 30 * u, 26 * u, DIM, Paint.Align.LEFT, regular);
     }
 
     /** The target list's names, by place: the game puts the targets at the front of the command
@@ -897,9 +903,10 @@ final class CompanionView extends View {
         return listed == usable.size() && listed != all.size() ? usable : all;
     }
 
+    /** OK and Back under the battle menu. The arrows are gone: the controller moves the hand. */
     private void drawPadRow(Canvas c, RectF r, float u) {
-        String[] labels = {"◀", "▲", "▼", "▶", "OK", "Back"};
-        int[] buttons = {PAD_LEFT, PAD_UP, PAD_DOWN, PAD_RIGHT, PAD_A, PAD_B};
+        String[] labels = {"OK", "Back"};
+        int[] buttons = {PAD_A, PAD_B};
         float gap = 10 * u, bw = (r.width() - gap * (labels.length - 1)) / labels.length;
         for (int i = 0; i < labels.length; i++) {
             RectF b = new RectF(r.left + i * (bw + gap), r.top, r.left + i * (bw + gap) + bw, r.bottom);
@@ -946,6 +953,24 @@ final class CompanionView extends View {
         contentH = ((items.length() + cols - 1) / cols) * rh;
     }
 
+    /** A setting's name on the left and its choices on the right, the chosen one lit. */
+    private void optionRow(Canvas c, RectF in, float top, float h, String name, String[] options, int chosen,
+                           java.util.function.IntConsumer pick, float u) {
+        float nameW = Math.min(250 * u, in.width() * 0.34f), gap = 10 * u;
+        label(c, name, in.left, top + h / 2 + 10 * u, fit(name, nameW - 14 * u, 28 * u, regular), TEXT,
+                Paint.Align.LEFT, regular);
+        float x0 = in.left + nameW, ow = (in.right - x0 - (options.length - 1) * gap) / options.length;
+        for (int i = 0; i < options.length; i++) {
+            int choice = i;
+            RectF r = new RectF(x0 + i * (ow + gap), top, x0 + i * (ow + gap) + ow, top + h);
+            boolean on = i == chosen;
+            deckButton(c, r, on, pressedOn(r), u);
+            label(c, options[i], r.centerX(), r.centerY() + 9 * u, fit(options[i], r.width() - 12 * u, 26 * u, bold),
+                    on ? GOLD : TEXT, Paint.Align.CENTER, bold);
+            hits.add(new Hit(r, () -> pick.accept(choice), true));
+        }
+    }
+
     private void drawKeys(Canvas c, RectF in, float u) {
         JSONArray keys = state.optJSONArray("keys");
         if (keys == null || keys.length() == 0) {
@@ -963,26 +988,14 @@ final class CompanionView extends View {
     }
 
     private void drawExtras(Canvas c, RectF in, float u) {
-        // the boosters, as on the deck
-        String[] names = {"Battle speed (R3)", "No battles"};
-        int[] cmds = {CMD_SPEED, CMD_BATTLES};
-        float bw = (in.width() - 14 * u) / 2, bh = 76 * u;
-        for (int i = 0; i < names.length; i++) {
-            int cmd = cmds[i];
-            RectF r = new RectF(in.left + i * (bw + 14 * u), in.top, in.left + i * (bw + 14 * u) + bw, in.top + bh);
-            boolean on = isOn(cmd);
-            deckButton(c, r, on, pressedOn(r), u);
-            String value = cmd == CMD_SPEED ? (on ? "4×" : "1×") : on ? "ON" : "OFF";
-            text.setTypeface(regular);
-            text.setTextSize(28 * u);
-            float lw = text.measureText(names[i]);
-            text.setTypeface(bold);
-            text.setTextSize(24 * u);
-            float sw = text.measureText(value), lx = r.centerX() - (lw + 14 * u + sw) / 2;
-            label(c, names[i], lx, r.centerY() + 10 * u, 28 * u, on ? GOLD : TEXT, Paint.Align.LEFT, regular);
-            label(c, value, lx + lw + 14 * u, r.centerY() + 9 * u, 24 * u, on ? GOLD : TEXT, Paint.Align.LEFT, bold);
-            hits.add(new Hit(r, () -> command(cmd), true));
-        }
+        // the deck's two boosters, every choice in view
+        float bh = 72 * u, second = in.top + bh + 14 * u;
+        boolean fast = isOn(CMD_SPEED);
+        optionRow(c, in, in.top, bh, "Battle speed (R3)", new String[]{"1×", "4×"}, fast ? 1 : 0,
+                i -> { if ((i == 1) != isOn(CMD_SPEED)) command(CMD_SPEED); }, u);
+        int rate = 2;
+        for (int i = 0; i < RATES.length; i++) if (RATES[i] == encounters()) rate = i;
+        optionRow(c, in, second, bh, "Random battles", RATE_NAMES, rate, i -> setEncounters(RATES[i]), u);
 
         // what the game keeps track of
         JSONObject k = state.optJSONObject("counters");
@@ -995,7 +1008,7 @@ final class CompanionView extends View {
                 {"Rages (Gau)", k == null ? "-" : String.valueOf(k.optInt("rages"))},
                 {"Dances (Mog)", k == null ? "-" : k.optInt("dances") + " / 8"},
         };
-        float y = in.top + bh + 24 * u, rh = Math.min(54 * u, (in.bottom - y) / rows.length);
+        float y = second + bh + 24 * u, rh = Math.min(54 * u, (in.bottom - y) / rows.length);
         for (int i = 0; i < rows.length; i++) {
             float ry = y + i * rh, fs = Math.min(28 * u, rh * 0.55f);
             label(c, rows[i][0], in.left, ry + rh / 2 + fs * 0.36f, fs, LABEL, Paint.Align.LEFT, regular);

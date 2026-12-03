@@ -1,8 +1,9 @@
-import com.android.build.api.variant.impl.VariantOutputImpl
-
 plugins {
     id("com.android.application")
 }
+
+// The APK is named after the app: AtmaRecomp-debug.apk, AtmaRecomp-release.apk.
+base.archivesName.set(rootProject.name)
 
 val desktopLift = providers.gradleProperty("ff6DesktopLift").isPresent
 val deviceKit = file("../../build/device-kit")
@@ -57,14 +58,6 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-    }
-}
-
-androidComponents {
-    onVariants { variant ->
-        // AGP 8.13 exposes the filename on its single-output implementation.
-        val output = variant.outputs.single() as VariantOutputImpl
-        output.outputFileName.set("${rootProject.name}.apk")
     }
 }
 

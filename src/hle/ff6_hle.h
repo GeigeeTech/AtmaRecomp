@@ -37,6 +37,8 @@ void ff6_sdl_vsync(int on);
  * through the game's own event polling; ff6_pad_idle() once it has been released. */
 void ff6_pad_press(int button);
 int ff6_pad_idle(void);
+/* Game thread: the game's speed (the battle speed); a press and its release last 1/s as long. */
+void ff6_pad_speed(int s);
 extern const win32hle_shim ff6_opengl32[];
 extern const win32hle_shim ff6_ole32[];
 uint32_t ff6_xaudio2_create(uint32_t *out);
@@ -50,17 +52,21 @@ void ff6_debug_frame(void);                 /* once per presented frame (FF6_MEM
 void ff6_companion_install(void);            /* in-game Continue hook */
 void ff6_gl_install_widescreen(void);
 void ff6_autosave_background(void);
+int ff6_companion_autosaves(void);            /* autosaves written so far (any thread) */
 void ff6_toggle_battle_speed(void);
+void ff6_companion_auto_speed(int on);        /* UI thread: Auto's 4x on, or the speed from before it */
 void ff6_companion_frame(void);             /* once per presented frame: the companion snapshot */
 int ff6_companion_state(char *out, int cap);  /* the latest snapshot (JSON), any thread */
 /* The companion panel's settings, from the UI thread; applied on the game thread. */
-enum { FF6_PANEL_SPEED = 1, FF6_PANEL_NO_ENCOUNTERS = 2, FF6_PANEL_SAVE = 3, FF6_PANEL_BATTLE = 4, FF6_PANEL_AUTO = 5,
+enum { FF6_PANEL_SPEED = 1, FF6_PANEL_ENCOUNTERS = 2, FF6_PANEL_SAVE = 3, FF6_PANEL_BATTLE = 4, FF6_PANEL_AUTO = 5,
        FF6_PANEL_SOUND = 6 };
+/* FF6_PANEL_ENCOUNTERS' value: random battles in percent of the game's own (0, 50, 100, 200);
+ * FF6_ENCOUNTERS sets it at start. */
 /* The touch battle menu (src/host/ff6_battle_menu.c). FF6_PANEL_BATTLE's value is
  * op << 16 | arg: PAD an SDL_GameControllerButton, COMMAND a place in the command list, ITEM an
  * item ID (Items, then that item, stopping at its target), LIST a place in the open list,
  * TARGET a place in the target list, FIELD_ITEM an item ID | party place << 12 (the game's own
- * Items menu, outside battles). AUTO is Auto's own turn (FF6_PANEL_AUTO switches it). */
+ * Items menu, outside battles). AUTO is unused (Auto presses on its own: ff6_battle_menu.c). */
 enum { FF6_BATTLE_PAD = 1, FF6_BATTLE_COMMAND = 2, FF6_BATTLE_ITEM = 3, FF6_BATTLE_LIST = 4, FF6_BATTLE_TARGET = 5,
        FF6_FIELD_ITEM = 6, FF6_BATTLE_AUTO = 7 };
 int ff6_battle_menu_request(int op, int arg);

@@ -613,3 +613,86 @@ with Back does not: the page shows again on the next start.
   pictures). The changes line still tells the presets apart.
 - **Default choice:** a first setup with no mods chosen opens on the first preset (Remastered), so
   its pictures show first. "Create your own" is still the way to the original game.
+
+## 2026-12-03 M4: widescreen, autosave and battle speed; review fixes
+
+Codex added widescreen, autosave and the R3 battle speed in 3b9f310. A review the same day found
+gaps in each. This entry describes the features as they are after the fixes.
+
+**Widescreen** (`src/hle/ff6_opengl32.c`; launcher Settings > Aspect ratio > Widescreen (16:9),
+which sets `FF6_WIDESCREEN=1`):
+- **When:** on the field and the world map, once play time runs. Battles, menus and the Continue
+  prompt stay 3:2.
+- **Viewport:** the scene renderer's (0x0045F030) full-height viewport takes the whole window when
+  the window is wider than 3:2.
+- **Field projection:** the 480x320 `glOrtho` grows by the same margin on both sides, so the camera
+  center and the pixel scale stay.
+- **Tiles:** the tile renderer (0x00449430, called at 0x0044ACCB, 0x0044ADF4 and 0x0044AF08)
+  submits only 16 columns. It is called again for the columns left and right of them, scissored
+  to the new areas.
+- **HUD:** the HUD reuses the field projection, so it is put back when the HUD switches viewports.
+- **World map:** its perspective arrives as a matrix (`glLoadMatrixf`/`glMultMatrixf`; the game
+  imports no `glFrustum`). On the wide viewport, its x row is scaled by 480/(480+2*margin): the
+  vertical view and the proportions stay, and the sides show more of the map.
+
+**Autosave** (`src/host/ff6_companion.c`, `SaveStates.java`, `GameActivity.java`):
+- **What was wrong:** Codex's version wrote the Continue slot through Quicksave every 60 s. It
+  also saved in the opening and in events, and it overwrote a quicksave the player made on
+  purpose. It had no setting and no notice.
+- **When it saves:** only on frames where the game itself would let the player open the menu,
+  so the same rule as the game's Quicksave. Two hooks mark those frames:
+  - Field: CheckMenu `sub_008285B0` (called by the field loop at 0x006F6041) reaches 0x0082931E
+    only after its checks pass: $59, $56, $84, $4A, $055E, the map checks, the event PC ($E5/$E7),
+    $1EB8 and the $0803 object.
+  - World map: `sub_006DFD00` reaches 0x006E07D8 when $E5, $E3 and $E9 allow it.
+  - `menu_allowed()` is true for two frames after either. It also must not be in a menu, a battle,
+    a reload, or the Continue prompt, and the party must exist.
+- **Triggers:** every 60 s of play, and on Home (`SDL_APP_WILLENTERBACKGROUND`, on the game
+  thread, written at once). If the game cannot save at that moment, it saves at the next frame
+  where it can.
+- **Where:** its own file, `files/states/autosave.ff6slot` (Continue-sized), so the game's
+  Continue slot and the five files are never changed by it.
+- **How:**
+  1. Copy the save container.
+  2. Hook the container write at 0x004EF73B (`sub_004E2E30`) so it returns success without
+     writing.
+  3. Call Quicksave.
+  4. Copy out the new Continue slot.
+  5. Put back the container and the save manager's next-copy index ([0x01438B98+0x10]).
+  6. A thread writes the file: a temporary file, fsync, then rename.
+- **Loading it:** the Save States page lists "Autosave".
+  - If the container's Continue slot is empty, the autosave is written into it, as for the
+    kept states.
+  - Otherwise the game starts with `FF6_CONTINUE_FILE` and `FF6_AUTOLOAD=c...`.
+    `continue_read` puts the autosave into the in-memory Continue slot. The original comes back
+    once the game is loaded, or when the Continue prompt is declined. Continue on disk does not
+    change.
+- **Setting:** Settings > Autosave (Every minute / Off), `FF6_AUTOSAVE=0` for the game alone.
+- **Notice:** the game screen shows "Saved" at the top right for about two seconds after each
+  autosave (`nativeAutosaves`, polled every 500 ms). A save on Home shows none.
+- **Companion:** the companion's Save follows the same rule: "Can't save right now: wait until
+  you can move".
+
+**Battle speed:** R3 in a battle toggles 4x speed; the companion's Speed toggles the same thing.
+It stays on for later battles but applies only in battle. The matching R3 release is consumed,
+even if the battle ended between press and release.
+
+**Review fixes:**
+- **Rename:**
+  - Log tags are now `AtmaRecomp` (`BuildInfo.LOG_TAG`, the native tags), and so are the
+    wake-lock tags.
+  - The APK is named by `base.archivesName` (the root project's name): `AtmaRecomp-debug.apk`.
+    This replaces AGP's internal `VariantOutputImpl`.
+  - The package id stays `com.ff6recomp`, so installs and saves carry over.
+- **Build cache:**
+  - `build_on_device.py` is no longer part of `compile.version` or `lift.version`, so editing it
+    rebuilds nothing.
+  - Its `LIFT_FORMAT` and `CHUNK_BYTES` are part of each module's lift stamp.
+  - `COMPILE_OPTIONS` already name the objects folder.
+  - The first build after this update is a full one.
+- **Lifter completion:** the lift loop checks every lifter once more after the last one exits.
+  Before, a lifter that stopped between two checks could leave a stale `lift_stats.json` to be
+  read and the module stamped as lifted.
+- **Launcher:** a press of Play, Load or Choose game folder during the folder re-check (about a
+  second on return to the launcher) shows "Checking the game folder…" and runs when the check
+  ends. Before, it did nothing.

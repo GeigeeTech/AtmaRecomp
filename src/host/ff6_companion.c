@@ -18,7 +18,8 @@
  *                $1D4C Dances (bits: known)
  *   $1EBA-$1EBC  key items (bits, in the order of the game's key item names; not yet checked
  *                against a save that has any)
- *   $1F6E        the random-encounter counter: steps add to it and a battle resets it
+ *   $1F6E        the random-encounter counter: steps add to it and a battle resets it. A
+ *                battle starts when a random byte is below its high byte (encounters_frame)
  *   battle RAM   filled with 0xFF outside battle. $3A76 is the number of party members fighting;
  *                entities 0-3 are the party (by battle slot), 4-9 the monsters: $33A8 monster
  *                ID, $3BF4 HP, $3C08 MP, $3C1C max HP, $3C30 max MP (16-bit each)
@@ -35,6 +36,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 #include "recomp_types.h"
 #include "ff6_boot.h"
 #include "ff6_hle.h"
@@ -63,6 +65,28 @@ static char g_snap[16384] = "{}";
 #define CONTINUE_SIZE 0x6410u
 #define AUTOSAVE_INTERVAL 60u
 
+/* Autosave keeps its own slot, so the player's Continue quicksave survives it. It runs the game's
+ * quicksave with the container write (0x004E2E30, called by the commit at 0x004EF73B) skipped,
+ * copies the Continue slot it built, and puts the container back as it was. The save manager
+ * (0x01438B98) holds the live container at +0 and, at +0x10, which of the two container copies
+ * the next write replaces. The Continue slot's Unix time is at +0x23F38 in the container.
+ * The slot goes to FF6_STATES_DIR/autosave.ff6slot, the launcher's Save States folder
+ * (SaveStates.java). FF6_AUTOSAVE=0 turns autosave off. */
+#define SAVE_MANAGER 0x01438B98u
+#define SAVE_NEXT_COPY (SAVE_MANAGER + 0x10u)
+#define CONTAINER_SIZE 0x23F50u
+#define CONTINUE_TIME 0x23F38u
+#define SAVE_WRITE 0x004EF73Bu
+#define AUTOSAVE_FILE "autosave.ff6slot"
+
+/* When autosave may run: where the game itself would let the player open the main menu, which
+ * is also where its stock Quicksave can happen. The field's menu check (0x008285B0) and the
+ * world map's controller (0x006DFD00) reach these calls only after every condition but the
+ * button has passed: no event running, no fade or map load, menus not disabled, and the party
+ * standing still under the player's control. */
+#define MENU_OK_FIELD 0x0082931Eu
+#define MENU_OK_WORLD 0x006E07D8u
+
 /* The field loop checks $59 before returning to its scene initializer. Mode 9 in $0200
  * enters the game's Continue path, including the normal map and renderer setup. */
 #define FIELD_RESTART_FLAG SNES(0x0059)
@@ -89,14 +113,22 @@ static const char *g_load_error = "";
 static int g_load_read;
 static int g_center_field_camera;
 static int g_continue_prompt_open;
-static int g_confirmed_launcher_continue;
-static int g_field_ready;
 static unsigned g_last_autosave;
 static int g_background_save_pending;
+static unsigned g_frames;                  /* presented frames (game thread) */
+static unsigned g_menu_ok_at;              /* g_frames + 1 when the game last allowed its menu */
+static int g_capture_save;                 /* 1 during an autosave's quicksave, 2 once captured */
+static atomic_int g_autosaves;             /* autosaves written, for the launcher's notice */
+
+/* Launching from the autosave (FF6_CONTINUE_FILE): the title's Continue reads this slot instead
+ * of the container's. It stays in the container's Continue slot until the game has finished
+ * loading, then the player's own quicksave goes back. */
+static unsigned char g_launch_slot[CONTINUE_SIZE], g_launch_original[CONTINUE_SIZE];
+static int g_launch_ready, g_launch_swapped, g_launch_answered;
 
 /* The panel's settings: requested on the UI thread, applied on the game thread. */
-static atomic_int g_fast_battle, g_want_noenc, g_want_save;
-static int g_speed = 1, g_noenc, g_done_save;
+static atomic_int g_fast_battle, g_want_encounters = 100, g_want_save;
+static int g_speed = 1, g_encounters = 100, g_done_save;
 static uint32_t g_save_revision;
 static const char *g_save_error = "";
 static double g_periods[FRAME_MODES];
@@ -176,11 +208,11 @@ static void build(unsigned frame) {
     }
     n += snprintf(s + n, cap - n, "{\"v\":3,\"ready\":%d,\"mode\":\"%s\",\"frame\":%u,\"map\":%u,"
                   "\"x\":%d,\"y\":%d,\"dir\":%d,\"gil\":%u,\"steps\":%u,\"time\":%u,"
-                  "\"speed\":%d,\"battleSpeed\":%d,\"noenc\":%d,\"saveRequest\":%d,\"saveRevision\":%u,\"saveError\":\"%s\","
+                  "\"speed\":%d,\"battleSpeed\":%d,\"encounters\":%d,\"saveRequest\":%d,\"saveRevision\":%u,\"saveError\":\"%s\","
                   "\"loadRequest\":%d,\"loadError\":\"%s\",\"menu\":%d,\"cparty\":%u,\"chars\":[",
                   members > 0, battle ? "battle" : map <= 1 ? "world" : "field", frame,
                   MEM16(SNES(0x82)) & 0x3FF, x, y, direction, gil, steps, seconds, g_speed,
-                  atomic_load(&g_fast_battle) ? 4 : 1, g_noenc,
+                  atomic_load(&g_fast_battle) ? 4 : 1, g_encounters,
                   g_done_save, g_save_revision, g_save_error, g_done_load, g_load_error, g_menu_open > 0,
                   MEM8(SNES(0x1A6D)));
     members = 0;
@@ -254,6 +286,7 @@ static void apply_speed(int s) {
     }
     for (int i = 0; i < FRAME_MODES; i++) periods[i] = g_periods[i] / s;
     ff6_sdl_vsync(s == 1);
+    ff6_pad_speed(s);                           /* the companion's presses keep up */
     g_speed = s;
     ff6_log("battle speed: %dx", s);
 }
@@ -262,9 +295,20 @@ void ff6_toggle_battle_speed(void) {
     atomic_fetch_xor(&g_fast_battle, 1);
 }
 
+/* Auto plays at 4x; switched off, the battle speed is what it was before (UI thread). */
+void ff6_companion_auto_speed(int on) {
+    static int before = -1;
+    if (on) {
+        if (before < 0) before = atomic_load(&g_fast_battle);
+        atomic_store(&g_fast_battle, 1);
+    } else if (before >= 0) {
+        atomic_store(&g_fast_battle, before);
+        before = -1;
+    }
+}
+
 /* Runs before the field loop tests its restart flag, outside its update and draw calls. */
 static void field_check_restart(void) {
-    g_field_ready = 1;
     pthread_mutex_lock(&g_lock);
     if (g_want_load && !g_active_load && !in_battle() && ff6_companion_party_ready()) {
         g_active_load = g_want_load;
@@ -277,8 +321,14 @@ static void field_check_restart(void) {
     recomp_lookup(0x00439C50u)();
 }
 
+/* After a Continue restore: the map's next scroll initialization starts at the party
+ * (field_scroll_init). Not on the world maps (0-2), whose camera follows the party anyway. */
+static void center_after_continue(void) {
+    MEM8(SAME_MAP_RELOAD) = 0;
+    g_center_field_camera = (MEM16(SAVED_MAP) & 0x1ffu) >= 3;
+}
+
 static void field_init(void) {
-    g_field_ready = 0;
     if (g_active_load) {
         MEM8(LOAD_MODE) = CONTINUE_MODE;
         g_load_read = 0;
@@ -286,12 +336,8 @@ static void field_init(void) {
     }
     recomp_lookup(0x00827680u)();
     /* A Continue slot can carry the entrance scroll state. Rebuild the scroll range around
-     * the restored party whether the quicksave came from the launcher or companion. */
-    if (g_confirmed_launcher_continue || (g_active_load && g_load_read)) {
-        MEM8(SAME_MAP_RELOAD) = 0;
-        g_center_field_camera = (MEM16(SAVED_MAP) & 0x1ffu) >= 3;
-    }
-    g_confirmed_launcher_continue = 0;
+     * the restored party (the title's Continue does the same in continue_prompt). */
+    if (g_active_load && g_load_read) center_after_continue();
     if (g_active_load) {
         g_done_load = g_active_load;
         g_active_load = 0;
@@ -300,9 +346,41 @@ static void field_init(void) {
     }
 }
 
+/* Put the player's own quicksave back in the container's Continue slot after a launch from the
+ * autosave, before anything can save. */
+static void launch_restore(const char *why) {
+    if (!g_launch_swapped) return;
+    if (MEM32(SAVE_CONTAINER_PTR))
+        memcpy(GPTR(MEM32(SAVE_CONTAINER_PTR) + CONTINUE_AT), g_launch_original, CONTINUE_SIZE);
+    g_launch_swapped = g_launch_answered = 0;
+    ff6_log("autosave: Continue holds the player's quicksave again (%s)", why);
+}
+
+/* FF6_CONTINUE_FILE: a Continue slot for the title's Continue to read instead of the game's. */
+static void launch_slot_load(void) {
+    const char *path = getenv("FF6_CONTINUE_FILE");
+    if (!path || !*path) return;
+    FILE *f = fopen(path, "rb");
+    size_t n = f ? fread(g_launch_slot, 1, CONTINUE_SIZE, f) : 0;
+    int extra = f && fgetc(f) != EOF;
+    if (f) fclose(f);
+    g_launch_ready = n == CONTINUE_SIZE && !extra;
+    ff6_log("autosave: %s %s", g_launch_ready ? "the title's Continue will read" : "could not read", path);
+}
+
 /* The game's Continue reader copies its state synchronously. Substitute the kept state for
  * that read only, so the slot in the game's save container keeps its original contents. */
 static void continue_read(void) {
+    if (!g_active_load && g_launch_ready && MEM32(SAVE_CONTAINER_PTR)) {
+        void *slot = GPTR(MEM32(SAVE_CONTAINER_PTR) + CONTINUE_AT);
+        memcpy(g_launch_original, slot, CONTINUE_SIZE);
+        memcpy(slot, g_launch_slot, CONTINUE_SIZE);
+        g_launch_ready = 0;
+        g_launch_swapped = 1;
+        recomp_lookup(0x004E4510u)();
+        ff6_log("autosave: the title's Continue reads the autosave (guest result 0x%08X)", g_eax);
+        return;
+    }
     if (!g_active_load) {
         recomp_lookup(0x004E4510u)();
         return;
@@ -327,8 +405,14 @@ static void continue_prompt(void) {
     g_continue_prompt_open = 1;
     recomp_lookup(0x004EA2B0u)();
     g_continue_prompt_open = 0;
-    const char *autoload = getenv("FF6_AUTOLOAD");
-    g_confirmed_launcher_continue = autoload && *autoload == 'c' && MEM8(CONTINUE_SELECTION) == 0;
+    /* Yes at the title's Continue, by hand or by the launcher. The title reaches the scene
+     * initializer through another call than FIELD_INIT, so field_init never sees this load. The
+     * slot has been read by now; the map's first scroll is still to come. */
+    if (MEM8(CONTINUE_SELECTION) == 0) center_after_continue();
+    if (g_launch_swapped) {
+        if (MEM8(CONTINUE_SELECTION) == 0) g_launch_answered = 1;
+        else launch_restore("the Continue prompt was declined");
+    }
 }
 
 int ff6_continue_prompt_open(void) { return g_continue_prompt_open; }
@@ -356,13 +440,48 @@ static void field_scroll_init(void) {
     recomp_lookup(0x008040D0u)();
 }
 
+/* The game's menu checks passed this frame (everything but the button): see MENU_OK_FIELD. */
+static void menu_ok_field(void) {
+    g_menu_ok_at = g_frames + 1;
+    recomp_lookup(0x005C5F10u)();
+}
+
+static void menu_ok_world(void) {
+    g_menu_ok_at = g_frames + 1;
+    recomp_lookup(0x005BEA80u)();
+}
+
+/* The menu was allowed this frame or the one before. */
+static int menu_allowed(void) {
+    return g_menu_ok_at && g_frames + 1 - g_menu_ok_at <= 2;
+}
+
+/* The commit's container write (cdecl: container, size, copy; 0 = written). An autosave keeps
+ * the slot it built and skips the write. */
+static void save_write(void) {
+    if (g_capture_save) {
+        g_capture_save = 2;
+        RET(0, 0);
+    }
+    recomp_lookup(0x004E2E30u)();
+}
+
 void ff6_companion_install(void) {
+    const char *rate = getenv("FF6_ENCOUNTERS");
+    if (rate && *rate) {
+        int r = atoi(rate);
+        atomic_store(&g_want_encounters, r < 0 ? 0 : r > 400 ? 400 : r);
+    }
     ff6_callsite_install(FIELD_CHECK_RESTART, field_check_restart);
     ff6_callsite_install(FIELD_INIT, field_init);
     ff6_callsite_install(CONTINUE_READ, continue_read);
     ff6_callsite_install(CONTINUE_PROMPT, continue_prompt);
     ff6_callsite_install(FIELD_SCROLL_INIT, field_scroll_init);
     ff6_callsite_install(MENU_SESSION, menu_session);
+    ff6_callsite_install(MENU_OK_FIELD, menu_ok_field);
+    ff6_callsite_install(MENU_OK_WORLD, menu_ok_world);
+    ff6_callsite_install(SAVE_WRITE, save_write);
+    launch_slot_load();
 }
 
 int ff6_companion_load(const unsigned char *data, int size) {
@@ -392,43 +511,152 @@ static int quicksave(void) {
     return 1;
 }
 
-static int autosave_ready(void) {
-    return g_field_ready && !MEM8(FIELD_RESTART_FLAG) && !g_active_load &&
-           !g_continue_prompt_open && !in_battle() && ff6_companion_party_ready();
+/* Where the player could save with the game's own Quicksave: see MENU_OK_FIELD. */
+static int can_save_now(void) {
+    return menu_allowed() && !g_menu_open && !MEM8(FIELD_RESTART_FLAG) && !g_active_load &&
+           !g_launch_swapped && !g_continue_prompt_open && !in_battle() && ff6_companion_party_ready();
 }
 
-static void autosave(unsigned seconds, const char *reason) {
+static int autosave_on(void) {
+    static int on = -1;
+    if (on < 0) {
+        const char *setting = getenv("FF6_AUTOSAVE"), *dir = getenv("FF6_STATES_DIR");
+        on = !(setting && !strcmp(setting, "0")) && dir && *dir;
+        ff6_log("autosave: %s", on ? "on, every minute of play and when the game leaves the screen" : "off");
+    }
+    return on;
+}
+
+static int autosave_ready(void) {
+    return autosave_on() && can_save_now();
+}
+
+typedef struct { unsigned char slot[CONTINUE_SIZE]; unsigned seq; int notify; } autosave_job;
+static pthread_mutex_t g_write_lock = PTHREAD_MUTEX_INITIALIZER;
+static unsigned g_autosave_seq, g_written_seq;
+
+/* Replace the autosave file with a finished copy, so a crash leaves the previous one. */
+static int write_autosave(const autosave_job *job) {
+    const char *dir = getenv("FF6_STATES_DIR");
+    char path[1024], temp[1100];
+    snprintf(path, sizeof path, "%s/" AUTOSAVE_FILE, dir);
+    snprintf(temp, sizeof temp, "%s.tmp", path);
+    pthread_mutex_lock(&g_write_lock);
+    int ok = 1;
+    if (job->seq > g_written_seq) {             /* a newer autosave may have been written first */
+        FILE *f = fopen(temp, "wb");
+        ok = f && fwrite(job->slot, 1, CONTINUE_SIZE, f) == CONTINUE_SIZE && fflush(f) == 0 &&
+             fsync(fileno(f)) == 0;
+        if (f && fclose(f) != 0) ok = 0;
+        if (ok) ok = rename(temp, path) == 0;
+        if (ok) g_written_seq = job->seq;
+        else unlink(temp);
+    }
+    pthread_mutex_unlock(&g_write_lock);
+    if (!ok) ff6_log("autosave: could not write %s", path);
+    else if (job->notify) atomic_fetch_add(&g_autosaves, 1);
+    return ok;
+}
+
+static void *write_autosave_thread(void *arg) {
+    write_autosave(arg);
+    free(arg);
+    return NULL;
+}
+
+/* The game's quicksave, captured into job->slot instead of the container's Continue slot. */
+static int capture_autosave(autosave_job *job) {
+    uint32_t container = MEM32(SAVE_MANAGER);
+    if (!container) return 0;
+    static unsigned char before[CONTAINER_SIZE];
+    memcpy(before, GPTR(container), CONTAINER_SIZE);
+    uint32_t next_copy = MEM32(SAVE_NEXT_COPY);
+    /* The game's Quicksave command copies the live play clock into saved RAM. */
+    memcpy(GPTR(SNES(0x1863)), GPTR(SNES(0x021B)), 3);
+    g_capture_save = 1;
+    uint32_t result = hle_call_guest(QUICKSAVE, 0, NULL);
+    int captured = g_capture_save == 2 && result == 0;
+    g_capture_save = 0;
+    if (captured) memcpy(job->slot, GPTR(container + CONTINUE_AT), CONTINUE_SIZE);
+    memcpy(GPTR(container), before, CONTAINER_SIZE);
+    MEM32(SAVE_NEXT_COPY) = next_copy;
+    return captured;
+}
+
+/* background: write now, before Android can stop the process; otherwise write off the game
+ * thread and tell the launcher's notice. */
+static void autosave(unsigned seconds, const char *reason, int background) {
     g_last_autosave = seconds;
-    if (quicksave()) {
-        g_background_save_pending = 0;
-        ff6_log("autosave: %s (Continue revision %u)", reason, g_save_revision);
-    } else {
+    autosave_job *job = malloc(sizeof *job);
+    if (!job || !capture_autosave(job)) {
+        free(job);
         ff6_log("autosave: %s save failed", reason);
+        return;
+    }
+    g_background_save_pending = 0;
+    job->seq = ++g_autosave_seq;
+    job->notify = !background;
+    ff6_log("autosave: %s (play time %u s)", reason, seconds);
+    pthread_t thread;
+    if (background || pthread_create(&thread, NULL, write_autosave_thread, job) != 0) {
+        write_autosave(job);
+        free(job);
+    } else {
+        pthread_detach(thread);
     }
 }
 
-/* SDL delivers this on the game thread before its Android event pump suspends the game. */
+/* SDL delivers this on the game thread before its Android event pump suspends the game. A
+ * scene, battle or menu defers the save until the player has control again. */
 void ff6_autosave_background(void) {
     unsigned seconds = ff6_companion_play_seconds();
-    if (seconds && autosave_ready()) {
-        autosave(seconds, "background");
-    } else if (seconds && g_field_ready) {
-        g_background_save_pending = 1;
-    }
+    if (!seconds || !autosave_on()) return;
+    if (autosave_ready()) autosave(seconds, "background", 1);
+    else if (ff6_companion_party_ready()) g_background_save_pending = 1;
 }
 
+int ff6_companion_autosaves(void) { return atomic_load(&g_autosaves); }
+
 static void autosave_frame(void) {
-    if (g_menu_open || !autosave_ready()) return;
+    if (!autosave_ready()) return;
     unsigned seconds = ff6_companion_play_seconds();
     if (!seconds) return;
     if (!g_last_autosave || seconds < g_last_autosave) g_last_autosave = seconds;
     if (g_background_save_pending) {
         /* A background save deferred during a battle or transition can run when it is safe. */
         g_background_save_pending = 0;
-        autosave(seconds, "after resume");
+        autosave(seconds, "after resume", 0);
     } else if (seconds - g_last_autosave >= AUTOSAVE_INTERVAL) {
-        autosave(seconds, "periodic");
+        autosave(seconds, "periodic", 0);
     }
+}
+
+/* Random battles at g_encounters percent of the game's. Each step raises the danger counter
+ * and a battle starts when a random byte is below its high byte, so battles per step follow the
+ * square root of the rise: the rise is scaled by the square of the rate (a quarter for half as
+ * many battles, four times for twice as many). Fights the game starts itself are unaffected. */
+static void encounters_frame(void) {
+    static unsigned last, carry;
+    int want = atomic_load(&g_want_encounters);
+    if (want != g_encounters) {
+        g_encounters = want;
+        ff6_log("companion: random battles at %d%%", want);
+    }
+    if (in_battle()) {
+        last = carry = 0;
+        return;
+    }
+    unsigned now = MEM16(SNES(0x1F6E)), set = now;
+    if (g_encounters == 0) {
+        set = 0;
+    } else if (g_encounters != 100 && now > last && now - last <= 0x800) {   /* steps, not a load */
+        unsigned rise = (now - last) * (unsigned)(g_encounters * g_encounters) + carry;
+        carry = rise % 10000;
+        set = last + rise / 10000;
+        if (set > 0xFFFF) set = 0xFFFF;
+    }
+    if (set != now) MEM16(SNES(0x1F6E)) = (uint16_t)set;
+    last = set;
 }
 
 /* Once per presented frame, on the game thread: the panel's settings, and a new snapshot ten
@@ -437,13 +665,13 @@ void ff6_companion_frame(void) {
     static int off = -1;
     static unsigned frame;
     if (off < 0) { const char *e = getenv("FF6_COMPANION"); off = e && !strcmp(e, "0"); }
+    g_frames++;
+    if (g_launch_answered && menu_allowed()) launch_restore("the game is loaded");
     autosave_frame();
     int speed = in_battle() && atomic_load(&g_fast_battle) ? 4 : 1;
     if (speed != g_speed) apply_speed(speed);
+    encounters_frame();                         /* the launcher's setting, with or without the panel */
     if (off) return;
-    int noenc = atomic_load(&g_want_noenc);
-    if (noenc != g_noenc) { g_noenc = noenc; ff6_log("companion: random battles %s", noenc ? "off" : "on"); }
-    if (g_noenc && !in_battle()) MEM16(SNES(0x1F6E)) = 0;
     ff6_battle_menu_frame();
     int save = atomic_load(&g_want_save);
     if (save != g_done_save) {                  /* between frames: the state is consistent */
@@ -453,8 +681,9 @@ void ff6_companion_frame(void) {
             g_save_error = "battle";
         } else if (!ff6_companion_party_ready() || !ff6_companion_play_seconds()) {
             g_save_error = "no game";
+        } else if (!can_save_now()) {
+            g_save_error = "busy";               /* a scene, menu or transition: as the game's own Quicksave */
         } else if (quicksave()) {
-            g_last_autosave = ff6_companion_play_seconds();
             ff6_log("companion: quicksave submitted (revision %u)", g_save_revision);
         } else {
             g_save_error = "write failed";
@@ -469,7 +698,7 @@ void ff6_companion_frame(void) {
 /* The panel's settings (JNI, UI thread). */
 int ff6_companion_set(int what, int value) {
     if (what == FF6_PANEL_SPEED) ff6_toggle_battle_speed();
-    else if (what == FF6_PANEL_NO_ENCOUNTERS) atomic_store(&g_want_noenc, value != 0);
+    else if (what == FF6_PANEL_ENCOUNTERS) atomic_store(&g_want_encounters, value < 0 ? 0 : value > 400 ? 400 : value);
     else if (what == FF6_PANEL_SAVE) return atomic_fetch_add(&g_want_save, 1) + 1;
     else if (what == FF6_PANEL_BATTLE) return ff6_battle_menu_request(value >> 16, (int)(value & 0xFFFF));
     else if (what == FF6_PANEL_AUTO) return ff6_battle_auto(value);

@@ -30,7 +30,7 @@ A0, and each piece of the game core links into `libff6recomp.so` as it lands.
 | M3 ✅ | Playable | Input (controller + touch), XAudio2 on AAudio, saves; new game through the Narshe mission with sound |
 | M4 | Mods | Atma Weapon presets, option groups, music, catalog downloads, and mod loading before Play. The second-screen companion is in progress. |
 | M5 | Launcher APK | Import the Steam folder and lift and build the game on the device |
-| M6 | Polish | Save states, frame rate, controller mapping, achievements stand-in |
+| M6 | Polish | Save states, autosave, widescreen, battle speed, random-battle rates, touch controls; frame rate, controller mapping, achievements stand-in |
 
 ## M0: lift
 - [x] Toolkit: pcrecomp @ 35548b8 + FF7Recomp's 21 patches (`tools/setup.ps1`).
@@ -149,3 +149,24 @@ volume stay with the game (`Companion.java`, `CompanionView.java`).
 - [x] APK inspection confirms it carries no precompiled game library or Steam game files.
 - [x] Build from the Steam folder through Play on the AYN Thor, verify that work continues with
       both displays off, reach the title menu, and relaunch with the cached game library.
+
+## M6: polish (in progress)
+
+- [x] Save states: the companion's Save and Load, and the launcher's Save States page.
+- [x] Autosave every minute of play, only where the game would let the player open its menu,
+      into its own file (the Continue slot and the five files are untouched). Settings >
+      Autosave, and a "Saved" notice (2026-12-03).
+- [x] Widescreen (16:9) on the field and the world map; battles and menus stay 3:2. Full-screen
+      fades cover the sides too.
+  - [ ] Still to check on the device: the world map, sprites in the side areas, map edges.
+- [x] Battle speed 4x: R3 in a battle, or the companion's button at any time. The play clock
+      runs 4x with it.
+- [x] Random battles: None, Half, Normal or Double (Settings > Random battles; the companion
+      changes it for the session).
+- [x] The camera starts on the party after the title's Continue.
+- [x] Touch controls in the game's window style: one sliding D-pad, face buttons labelled
+      with what they do, the small buttons beside the picture when there is room.
+- [x] Screens: a game with no input for 3 minutes lets the system turn them off. A Screen off
+      build no longer wakes the screen or starts the game by itself.
+- [ ] The companion's Auto in a Magitek battle ("could not reach the command", 2026-12-03).
+- [ ] Frame rate, controller mapping, achievements stand-in.

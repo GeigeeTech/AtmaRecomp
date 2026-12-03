@@ -35,6 +35,9 @@ COMPILE_OPTIONS = ("--target=aarch64-none-linux-android29", "-DRECOMP_FLAT_MEMOR
 # Each module's C files end about every CHUNK_BYTES (run_lift.py file_plan), the unit lifted and
 # compiled at once: small enough that the Thor's slower cores do not hold up the end of the build.
 CHUNK_BYTES = 3 << 20
+# The kit leaves this script out of its cache keys (tools/prepare_device_kit.py). Raise LIFT_FORMAT
+# when a change here alters the lifted C, e.g. the lifter's arguments or the ftgl.dll rebase.
+LIFT_FORMAT = "1"
 RUN_LIFT = Path(__file__).with_name("run_lift.py")
 children = set()
 lift_servers = set()
@@ -217,7 +220,7 @@ def lift(game, cfg, work, variants, version, native, slots, report, on_source):
         for name, (prefix, sha1) in MODULES.items():
             exe = game / name
             patches = variants if not prefix else ()
-            module_key = key(version, sha1, *(p.stem for p in patches))
+            module_key = key(version, LIFT_FORMAT, str(CHUNK_BYTES), sha1, *(p.stem for p in patches))
             directory = work / (prefix or "ff6")
             directory.mkdir(exist_ok=True)
             gen = directory / "gen"
@@ -240,19 +243,25 @@ def lift(game, cfg, work, variants, version, native, slots, report, on_source):
             what = "FF6.exe" if any(server.name == "FF6.exe" for server in servers) else \
                 " and ".join(server.name for server in servers)
             report(f"Translating {what}…")
+
+            def check():
+                for server in servers:
+                    if server.error or server.exited and not server.finished:
+                        raise RuntimeError(f"Could not lift {server.name}: {server.error or 'the lifter stopped'}."
+                                           " See the build log.")
+
             while not all(server.exited for server in servers):
                 changed.wait(1)
                 changed.clear()
                 if stopping.is_set():
                     raise InterruptedError("Build canceled")
-                for server in servers:
-                    if server.error or server.exited and not server.finished:
-                        raise RuntimeError(f"Could not lift {server.name}: {server.error or 'the lifter stopped'}."
-                                           " See the build log.")
+                check()
                 slots.pump()   # the launcher may have raised the limit
                 if all(server.total is not None for server in servers):
                     total = sum(server.total for server in servers)
                     report(f"Translating {what} ({total - sum(server.left for server in servers)}/{total})")
+            # The last lifter can stop between two checks: never stamp a module it did not finish.
+            check()
     except BaseException:
         terminate(None, None)
         raise

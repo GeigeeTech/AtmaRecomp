@@ -19,7 +19,7 @@
 #define MAP_FIXED_NOREPLACE 0x100000
 #endif
 
-#define TAG "FF6Recomp"
+#define TAG "AtmaRecomp"
 
 JNIEXPORT jstring JNICALL
 Java_com_ff6recomp_NativeCore_buildInfo(JNIEnv *env, jclass cls) {

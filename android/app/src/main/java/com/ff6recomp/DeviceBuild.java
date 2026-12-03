@@ -70,7 +70,7 @@ final class DeviceBuild {
             Files.move(temp, dir.toPath().resolve("jobs"), StandardCopyOption.REPLACE_EXISTING,
                     StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException error) {
-            Log.w("FF6Recomp", "Could not set how many compiles the build runs", error);
+            Log.w(BuildInfo.LOG_TAG, "Could not set how many compiles the build runs", error);
         }
     }
 
@@ -175,7 +175,7 @@ final class DeviceBuild {
         try (Stream<Path> entries = Files.list(kit.getParent())) {
             old = entries.filter(entry -> !entry.equals(kit)).collect(Collectors.toList());
         } catch (IOException error) {
-            Log.w("FF6Recomp", "Could not list the build kits", error);
+            Log.w(BuildInfo.LOG_TAG, "Could not list the build kits", error);
             return;
         }
         if (!old.isEmpty()) progress.accept(step("Removing old build kits…"));
@@ -183,7 +183,7 @@ final class DeviceBuild {
             try {
                 deleteTree(entry);
             } catch (IOException error) {
-                Log.w("FF6Recomp", "Could not remove the old build kit " + entry.getFileName(), error);
+                Log.w(BuildInfo.LOG_TAG, "Could not remove the old build kit " + entry.getFileName(), error);
             }
         }
     }

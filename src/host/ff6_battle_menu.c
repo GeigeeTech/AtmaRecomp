@@ -4,7 +4,7 @@
  *     its objects and driven by presses on the game's first controller (ff6_pad_press). A tap is
  *     never a command of its own: the cursor is measured after every press, as FF7Recomp's
  *     battle_menu.cpp does, so the real pad and the companion can be mixed at any point;
- *   - Auto: each turn played from the party's condition (revive, heal, else attack);
+ *   - Auto: every turn the basic attack, at 4x, through to the end of the battle;
  *   - Items from the field: the game's own item use, without opening its menu;
  *   - the game's sound effects for the panel (select, item used).
  *
@@ -142,21 +142,15 @@ static struct {
 } act;
 
 static atomic_int g_auto;
-static int g_auto_failures;
 
 static void finish(const char *note) {
     if (*note) ff6_log("battle menu: %s", note);
-    if (act.id < 0) {                                               /* Auto's own turn */
-        g_auto_failures = *note ? g_auto_failures + 1 : 0;
-        if (g_auto_failures >= 3) { atomic_store(&g_auto, 0); ff6_log("battle menu: auto off after 3 failed turns"); }
-    } else {
-        char copy[sizeof g_note];
-        snprintf(copy, sizeof copy, "%s", note);                    /* note may be g_note itself */
-        pthread_mutex_lock(&g_lock);
-        g_done = act.id;
-        snprintf(g_note, sizeof g_note, "%s", copy);
-        pthread_mutex_unlock(&g_lock);
-    }
+    char copy[sizeof g_note];
+    snprintf(copy, sizeof copy, "%s", note);                        /* note may be g_note itself */
+    pthread_mutex_lock(&g_lock);
+    g_done = act.id;
+    snprintf(g_note, sizeof g_note, "%s", copy);
+    pthread_mutex_unlock(&g_lock);
     memset(&act, 0, sizeof act);
 }
 
@@ -229,7 +223,6 @@ static int to_commands(const bm_view *v) {
 }
 
 static void run_field_item(void);
-static void run_auto(const bm_view *v);
 
 static void run(void) {
     if (!act.id) {
@@ -252,12 +245,11 @@ static void run(void) {
     }
     if (act.op == FF6_FIELD_ITEM) { run_field_item(); return; }
     bm_view v;
-    if (!bm_read(&v)) { finish(act.op == FF6_BATTLE_AUTO ? "" : "Not in a battle"); return; }
+    if (!bm_read(&v)) { finish("Not in a battle"); return; }
     if (v.slot < 0) {                                              /* wait for a turn */
-        if (act.op == FF6_BATTLE_AUTO || act.frames > 60 * 3) finish(act.op == FF6_BATTLE_AUTO ? "" : "Wait for a character's turn");
+        if (act.frames > 60 * 3) finish("Wait for a character's turn");
         return;
     }
-    if (act.op == FF6_BATTLE_AUTO) { run_auto(&v); return; }
     int r;
     switch (act.op) {
     case FF6_BATTLE_COMMAND:                                       /* cursor index in the commands */
@@ -367,11 +359,6 @@ static int item_place(int id) {
     return -1;
 }
 
-static int item_count(int id) {
-    int place = item_place(id);
-    return place < 0 ? 0 : MEM8(ITEM_COUNTS + place) & 0x7F;
-}
-
 /* The game's sound effects (0x004E0EF0, cdecl(id)): 0x164 its menus' select, 0x152 an item used
  * (both as the Items menus play them, 0x0048E344 and 0x0048E376). */
 #define SOUND_PLAY 0x004E0EF0u
@@ -433,172 +420,72 @@ static void run_field_item(void) {
     finish("Used");
 }
 
-/* ---- Auto: each turn played from the party's condition --------------------------------------
- * The plan, in order: a fallen ally and a Phoenix Down: revive; an ally under 40% HP: the
- * smallest healing item that covers what is missing (or, with Magitek and no item, Healing
- * Force, the fourth beam of a four-beam Magitek list); otherwise Attack (Magitek's first beam
- * when there is no Attack), else Defend. The enemy is not considered; a default target is
- * taken. Party numbers come from the battle RAM ($3BF4 HP, $3C1C max HP by battle slot). */
+/* ---- Auto: the basic action, at 4x -----------------------------------------------------------
+ * On a character's turn: Fight (else the first command), then confirm whatever it opens: the
+ * first entry of a list (Magitek's first beam) and the default target, the first enemy. Between
+ * turns and after the last enemy falls, confirm keeps going, through the victory messages, until
+ * the battle is over. A party that has fallen gets no presses (the game over screen). Auto plays
+ * at 4x (ff6_companion_auto_speed) and its presses follow the speed (ff6_pad_speed), each sent
+ * as soon as the last one is released. It stays on for later battles until switched off. */
 #define CMD_ATTACK 0x00
-#define CMD_DEFEND 0x15
-#define CMD_MAGITEK 0x1D
-#define ITEM_PHOENIX_DOWN 0xF0
 
-static int g_auto_wait, g_auto_no_items, g_auto_stuck;
-static uint8_t g_auto_used[0x200];               /* items Auto used this battle (the battle keeps its own count) */
+static int g_auto_slot = -1, g_auto_presses, g_auto_moves, g_auto_skip;
 
-static struct { int command, item, target, magitek_heal; } plan;
-
-static int has_item(int id) { return id >= 0 && id < 0x200 && item_count(id) > g_auto_used[id]; }
-
-/* The healing item to use for `missing` HP: the smallest that covers it, else the largest held. */
-static int heal_item(int missing) {
-    static const int ids[] = {0xE8, 0xE9, 0xEA, 0xEE};          /* Potion 50, Hi-Potion 250, X-Potion, Elixir */
-    static const int heals[] = {50, 250, 9999, 9999};
-    int best = -1;
-    for (int i = 0; i < 4; i++) {
-        if (!has_item(ids[i])) continue;
-        if (heals[i] >= missing) return ids[i];
-        best = ids[i];
-    }
-    return best;
-}
-
-/* Attack (Magitek's first beam when there is no Attack), else Defend, else any command. */
-static void plan_attack(const bm_view *v) {
-    plan.item = plan.target = -1;
-    plan.magitek_heal = 0;
-    plan.command = command_index(v, CMD_ATTACK);
-    if (plan.command < 0) plan.command = command_index(v, CMD_MAGITEK);
-    if (plan.command < 0) plan.command = command_index(v, CMD_DEFEND);
-    for (int i = 0; plan.command < 0 && i < v->commands; i++) if (v->command[i] != 0xFF) plan.command = i;
-}
-
-static int auto_plan(const bm_view *v) {
-    memset(&plan, 0, sizeof plan);
-    plan.item = plan.target = -1;
-    int place = 0, fallen = -1, low = -1, low_pct = 101, low_missing = 0;
+/* Anyone in the party still standing ($3BF4 HP, $3C1C max HP by battle slot). */
+static int party_standing(void) {
     for (int slot = 0; slot < 4; slot++) {
         unsigned mhp = MEM16(SNES(0x3C1C) + 2 * slot), hp = MEM16(SNES(0x3BF4) + 2 * slot);
-        if (mhp == 0xFFFF || mhp == 0) continue;                   /* nobody there */
-        if (hp == 0 && fallen < 0) fallen = place;
-        int pct = (int)(hp * 100 / mhp);
-        if (hp > 0 && pct < 40 && pct < low_pct) { low = place; low_pct = pct; low_missing = (int)(mhp - hp); }
-        place++;
+        if (mhp != 0xFFFF && mhp && hp) return 1;
     }
-    int items = g_auto_no_items ? -1 : command_index(v, CMD_ITEMS);
-    if (items >= 0 && fallen >= 0 && has_item(ITEM_PHOENIX_DOWN)) {
-        plan.command = items; plan.item = ITEM_PHOENIX_DOWN; plan.target = fallen;
-        return 1;
-    }
-    if (low >= 0) {
-        int item = items >= 0 ? heal_item(low_missing) : -1;
-        if (item >= 0) { plan.command = items; plan.item = item; plan.target = low; return 1; }
-        int magitek = command_index(v, CMD_MAGITEK);
-        if (magitek >= 0) { plan.command = magitek; plan.magitek_heal = 1; return 1; }
-    }
-    plan_attack(v);
-    return plan.command >= 0;
+    return 0;
 }
 
-/* An item could not be used: no more items this battle; back out and attack this turn. */
-static void auto_item_failed(const bm_view *v, const char *why) {
-    ff6_log("battle menu: auto: %s (item %d, list of %d)", why, plan.item, v->list);
-    g_auto_no_items = 1;
-    press(BTN_B, 10);
-    plan_attack(v);
-    if (plan.command < 0) { finish("Auto: no command to fall back on"); return; }
-    act.stage = 0;
-    act.tries = 0;
-}
-
-/* FF6_BATTLE_AUTO: the plan above, one turn. */
-static void run_auto(const bm_view *v) {
-    int r;
-    switch (act.stage) {
-    case 0:                                                         /* the command (after any Back) */
-        if (v->mode == MODE_LIST || v->mode == MODE_TARGETS) {
-            if (++act.tries % 12 == 0) press(BTN_B, 10);
-            if (act.tries > 60) finish("");
-            return;
-        }
-        if (v->mode != MODE_COMMANDS) { if (++act.tries > 40) finish(""); return; }
-        r = step_line(v->cursor, plan.command);
-        if (r < 0) { finish("Auto: could not reach the command"); return; }
-        if (r == 0) { press(BTN_A, 8); act.stage = 1; act.tries = 0; act.last = v->slot; }
-        return;
-    case 1:                                                         /* what it opened */
-        if (v->mode == MODE_LIST) {
-            act.stage = 2; act.tries = 0; act.cols = 0; act.last = -1; act.last_button = -1;
-            act.target = plan.item >= 0 ? item_index(plan.item, v->list) : plan.magitek_heal && v->list == 4 ? 3 : 0;
-            if (act.target < 0) auto_item_failed(v, "item not placed in the list");
-            return;
-        }
-        if (v->mode == MODE_TARGETS) { act.stage = 4; act.tries = 0; return; }
-        if (++act.tries > 40) finish("");                           /* done without a choice (Defend) */
-        return;
-    case 2:                                                         /* the list entry */
-        if (v->mode != MODE_LIST) { finish(""); return; }
-        r = step_grid(v->list_cursor, act.target);
-        if (r < 0) { if (plan.item >= 0) auto_item_failed(v, "could not reach the item"); else { press(BTN_B, 8); finish(""); } return; }
-        if (r == 0) { press(BTN_A, 8); act.stage = 3; act.tries = 0; }
-        return;
-    case 3:                                                         /* the entry was taken */
-        if (v->mode == MODE_TARGETS) {
-            if (plan.item >= 0 && v->picked != plan.item) { press(BTN_B, 8); auto_item_failed(v, "another item was picked"); return; }
-            act.stage = 4; act.tries = 0;
-            return;
-        }
-        if (++act.tries > 40) { if (plan.item >= 0) auto_item_failed(v, "the item was not taken"); else { press(BTN_B, 8); finish(""); } }
-        return;
-    case 4:                                                         /* the target */
-        if (v->mode != MODE_TARGETS) { finish(""); return; }
-        if (plan.target >= 0) {
-            r = step_line(v->cursor, plan.target);
-            if (r < 0) { press(BTN_A, 8); act.stage = 5; return; }
-            if (r > 0) return;
-        }
-        press(BTN_A, 8);
-        if (plan.item >= 0 && plan.item < 0x200) g_auto_used[plan.item]++;
-        act.stage = 5;
-        act.tries = 0;
-        return;
-    case 5:
-        if (v->mode != MODE_TARGETS || ++act.tries > 40) finish("");
-        return;
-    }
+/* The command Auto wants: Fight, else the first; after a turn that went nowhere, the next. */
+static int auto_command(const bm_view *v) {
+    int order[16], n = 0, attack = command_index(v, CMD_ATTACK);
+    if (attack >= 0) order[n++] = attack;
+    for (int i = 0; i < v->commands; i++) if (v->command[i] != 0xFF && i != attack) order[n++] = i;
+    return n ? order[g_auto_skip % n] : -1;
 }
 
 static void auto_turn(void) {
-    if (!atomic_load(&g_auto) || act.id) { g_auto_wait = g_auto_stuck = 0; return; }
-    if (!ff6_companion_in_battle()) {                               /* a new battle: items again */
-        g_auto_no_items = 0;
-        memset(g_auto_used, 0, sizeof g_auto_used);
-    }
+    if (!atomic_load(&g_auto) || act.id) return;
+    if (!ff6_companion_in_battle()) { g_auto_slot = -1; return; }
     pthread_mutex_lock(&g_lock);
     int pending = g_want_id;
     pthread_mutex_unlock(&g_lock);
+    if (pending || !ff6_pad_idle() || !party_standing()) return;
     bm_view v;
-    if (pending || !bm_read(&v) || v.slot < 0 || !ff6_pad_idle()) { g_auto_wait = g_auto_stuck = 0; return; }
-    if (v.mode == MODE_LIST || v.mode == MODE_TARGETS) {            /* left in a window: back out */
-        if (++g_auto_stuck >= 90) { g_auto_stuck = 0; ff6_pad_press(BTN_B); }
-        g_auto_wait = 0;
+    if (!bm_read(&v) || v.slot < 0 || !v.mode) {                   /* between turns, or the closing messages */
+        g_auto_slot = -1;
+        ff6_pad_press(BTN_A);
         return;
     }
-    g_auto_stuck = 0;
-    if (v.mode != MODE_COMMANDS) { g_auto_wait = 0; return; }
-    if (++g_auto_wait < 15) return;                                /* the turn's menu settles */
-    g_auto_wait = 0;
-    if (!auto_plan(&v)) return;
-    act.id = -1;                                                    /* not a panel request */
-    act.op = FF6_BATTLE_AUTO;
-    act.last = -1;
+    if (v.slot != g_auto_slot) {                                    /* a new turn */
+        g_auto_slot = v.slot;
+        g_auto_presses = g_auto_moves = g_auto_skip = 0;
+    }
+    if (++g_auto_presses > 20) {                                    /* nothing came of it: back out, next command */
+        g_auto_presses = g_auto_moves = 0;
+        g_auto_skip++;
+        ff6_pad_press(BTN_B);
+        return;
+    }
+    if (v.mode == MODE_COMMANDS) {
+        int want = auto_command(&v);
+        if (want >= 0 && v.cursor != want && g_auto_moves < 8) {    /* a cursor read wrong: not forever */
+            g_auto_moves++;
+            ff6_pad_press(want > v.cursor ? BTN_DOWN : BTN_UP);
+            return;
+        }
+    }
+    ff6_pad_press(BTN_A);
 }
 
 int ff6_battle_auto(int on) {
     atomic_store(&g_auto, on != 0);
-    g_auto_failures = 0;
-    ff6_log("battle menu: auto %s", on ? "on" : "off");
+    ff6_companion_auto_speed(on != 0);
+    ff6_log("battle menu: auto %s", on ? "on (4x)" : "off");
     return 0;
 }
 

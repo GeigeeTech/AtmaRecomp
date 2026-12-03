@@ -156,7 +156,7 @@ final class PlayJob {
         try {
             app.startService(new Intent(app, BuildService.class));
         } catch (IllegalStateException | SecurityException error) {
-            Log.w("FF6Recomp", "Could not start the build service", error);
+            Log.w(BuildInfo.LOG_TAG, "Could not start the build service", error);
             return false;
         }
         cancel = false;
@@ -315,6 +315,8 @@ final class PlayJob {
                             prefs.getString(GameActivity.ASPECT_RATIO, null)).name())
                     .putExtra(GameActivity.EXTRA_TOUCH_CONTROLS, "auto".equals(touch) ? null : touch)
                     .putExtra(GameActivity.EXTRA_AUTOLOAD, r.autoload())
+                    .putExtra(GameActivity.EXTRA_AUTOSAVE, prefs.getBoolean(GameActivity.EXTRA_AUTOSAVE, true))
+                    .putExtra(GameActivity.EXTRA_ENCOUNTERS, prefs.getInt(GameActivity.EXTRA_ENCOUNTERS, 100))
                     .putExtra(GameActivity.EXTRA_COMPANION, prefs.getBoolean("companion", true));
             w.status = Status.READY;
             w.stage = START;
@@ -327,7 +329,7 @@ final class PlayJob {
                 w.status = Status.IDLE;
                 main.post(() -> note = "Stopped. Steps that finished are kept, so the next Play does not repeat them.");
             } else {
-                Log.w("FF6Recomp", "Play failed", e);
+                Log.w(BuildInfo.LOG_TAG, "Play failed", e);
                 w.status = Status.FAILED;
                 w.buildFailed = building;
                 w.error = building ? "Could not build the game" : "Could not get the mods ready";
