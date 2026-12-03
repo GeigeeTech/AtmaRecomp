@@ -32,9 +32,9 @@ import java.util.Map;
 /**
  * The second screen (AYN Thor's bottom screen), laid out like FF7Recomp's and FF9Recomp's panels:
  * a header (where, play time, gil, the journal book), a row of tabs, the party on the left
- * (hideable with «) beside the tab's panel, and the command deck: Menu, Save, Load, Speed, Battles.
+ * (hideable with «) beside the tab's panel, and the command deck: Menu, Save, Load, Speed, Battles, Auto.
  *
- * Tabs: Auto (in battle the touch battle menu, with Auto: On to play each turn; the map on the
+ * Tabs: Overview (the touch battle menu in combat; the map on the
  * world map; items in fields: tap one, then who gets it, and the game uses it), Party (a member's
  * stats, gear and esper), Map (the route walked this session), Items, Key items and Extras (the
  * boosters and the collections the game keeps: espers, Bushido, Blitzes, Lores, Rages, Dances).
@@ -74,8 +74,9 @@ final class CompanionView extends View {
     static final int TAB_AUTO = 0, TAB_PARTY = 1, TAB_MAP = 2, TAB_ITEMS = 3, TAB_KEYS = 4, TAB_EXTRAS = 5,
             SHOW_JOURNAL = 6, SHOW_FOES = 7, SHOW_BATTLE = 8;
     private static final String[] TABS = {"Overview", "Party", "Map", "Items", "Key items", "Extras"};
-    private static final int CMD_MENU = 0, CMD_SAVE = 1, CMD_LOAD = 2, CMD_SPEED = 3, CMD_BATTLES = 4;
-    private static final String[] DECK = {"Menu", "Save", "Load", "Battle speed", "Battles"};
+    private static final int CMD_MENU = 0, CMD_SAVE = 1, CMD_LOAD = 2, CMD_SPEED = 3, CMD_BATTLES = 4,
+            CMD_AUTO = 5;
+    private static final String[] DECK = {"Menu", "Save", "Load", "Battle speed", "Battles", "Auto"};
     private static final int SET_SPEED = 1, SET_ENCOUNTERS = 2, SET_AUTO = 5, SET_SOUND = 6;
     /** Random battles in percent of the game's own (FF6_PANEL_ENCOUNTERS), as Extras lists them. */
     private static final int[] RATES = {0, 50, 100, 200};
@@ -377,6 +378,7 @@ final class CompanionView extends View {
             String l = DECK[i];
             if (cmd == CMD_SPEED && on) l = "Battle 4×";
             else if (cmd == CMD_BATTLES && on) l = encounters() == 0 ? "No battles" : encounters() == 50 ? "Battles ½" : "Battles 2×";
+            else if (cmd == CMD_AUTO) l = on ? "Auto: On" : "Auto: Off";
             deckIcon(c, cmd, r.centerX(), r.top + 38 * u, on ? GOLD : TEXT, u);
             label(c, l, r.centerX(), r.bottom - 20 * u, fit(l, r.width() - 16 * u, 26 * u, bold), on ? GOLD : TEXT,
                     Paint.Align.CENTER, bold);
@@ -457,6 +459,7 @@ final class CompanionView extends View {
     private boolean isOn(int cmd) {
         if (cmd == CMD_SPEED) return state.optInt("battleSpeed", 1) == 4;
         if (cmd == CMD_BATTLES) return encounters() != 100;
+        if (cmd == CMD_AUTO) return state.optInt("auto") == 1;
         return false;
     }
 
@@ -491,6 +494,9 @@ final class CompanionView extends View {
             }
             case CMD_BATTLES:
                 setEncounters(MainActivity.nextEncounters(encounters()));
+                break;
+            case CMD_AUTO:
+                commands.set(SET_AUTO, 0);
                 break;
         }
     }
@@ -694,16 +700,6 @@ final class CompanionView extends View {
         JSONObject who = memberInSlot(slot);
         String turn = slot < 0 ? "Waiting for a turn…" : (who == null ? "Slot " + (slot + 1) : memberName(who)) + "'s turn";
         label(c, turn, in.left, y + 34 * u, 34 * u, slot < 0 ? DIM : GOLD, Paint.Align.LEFT, bold);
-        // Auto: every turn the basic attack at 4x, and on through the victory messages (native side)
-        boolean auto = state.optInt("auto") == 1;
-        RectF autoButton = new RectF(in.right - 250 * u, y - 4 * u, in.right, y + 50 * u);
-        deckButton(c, autoButton, auto, pressedOn(autoButton), u);
-        label(c, auto ? "Auto: On" : "Auto: Off", autoButton.centerX(), autoButton.centerY() + 10 * u, 28 * u,
-                auto ? GOLD : TEXT, Paint.Align.CENTER, bold);
-        hits.add(new Hit(autoButton, () -> {
-            commands.set(SET_AUTO, auto ? 0 : 1);
-            note(auto ? "Auto off: your turns again" : "Auto: attacks at 4× to the end of each battle");
-        }, true));
         y += 58 * u;
         // OK and Back, for anything the buttons above do not cover (the controller moves the hand)
         float padH = 78 * u;
@@ -1185,7 +1181,7 @@ final class CompanionView extends View {
         paint.setStyle(Paint.Style.FILL);
     }
 
-    /** Small line icons for the deck: Menu, Save, Load, Speed, Battles. */
+    /** Small line icons for the command deck. */
     private void deckIcon(Canvas c, int cmd, float cx, float cy, int color, float u) {
         paint.setShader(null);
         paint.setColor(color);
@@ -1237,6 +1233,17 @@ final class CompanionView extends View {
                 p.lineTo(cx, cy + s);
                 p.lineTo(cx - s * 0.75f, cy + s * 0.3f);
                 p.lineTo(cx - s * 0.9f, cy - s * 0.6f);
+                p.close();
+                c.drawPath(p, paint);
+                break;
+            }
+            case CMD_AUTO: {
+                c.drawCircle(cx, cy, s, paint);
+                paint.setStyle(Paint.Style.FILL);
+                Path p = new Path();
+                p.moveTo(cx - s * 0.28f, cy - s * 0.5f);
+                p.lineTo(cx + s * 0.55f, cy);
+                p.lineTo(cx - s * 0.28f, cy + s * 0.5f);
                 p.close();
                 c.drawPath(p, paint);
                 break;

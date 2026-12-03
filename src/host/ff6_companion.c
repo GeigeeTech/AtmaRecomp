@@ -208,11 +208,12 @@ static void build(unsigned frame) {
     }
     n += snprintf(s + n, cap - n, "{\"v\":3,\"ready\":%d,\"mode\":\"%s\",\"frame\":%u,\"map\":%u,"
                   "\"x\":%d,\"y\":%d,\"dir\":%d,\"gil\":%u,\"steps\":%u,\"time\":%u,"
-                  "\"speed\":%d,\"battleSpeed\":%d,\"encounters\":%d,\"saveRequest\":%d,\"saveRevision\":%u,\"saveError\":\"%s\","
+                  "\"speed\":%d,\"battleSpeed\":%d,\"auto\":%d,\"encounters\":%d,"
+                  "\"saveRequest\":%d,\"saveRevision\":%u,\"saveError\":\"%s\","
                   "\"loadRequest\":%d,\"loadError\":\"%s\",\"menu\":%d,\"cparty\":%u,\"chars\":[",
                   members > 0, battle ? "battle" : map <= 1 ? "world" : "field", frame,
                   MEM16(SNES(0x82)) & 0x3FF, x, y, direction, gil, steps, seconds, g_speed,
-                  atomic_load(&g_fast_battle) ? 4 : 1, g_encounters,
+                  atomic_load(&g_fast_battle) ? 4 : 1, ff6_battle_auto_enabled(), g_encounters,
                   g_done_save, g_save_revision, g_save_error, g_done_load, g_load_error, g_menu_open > 0,
                   MEM8(SNES(0x1A6D)));
     members = 0;
@@ -293,18 +294,6 @@ static void apply_speed(int s) {
 
 void ff6_toggle_battle_speed(void) {
     atomic_fetch_xor(&g_fast_battle, 1);
-}
-
-/* Auto plays at 4x; switched off, the battle speed is what it was before (UI thread). */
-void ff6_companion_auto_speed(int on) {
-    static int before = -1;
-    if (on) {
-        if (before < 0) before = atomic_load(&g_fast_battle);
-        atomic_store(&g_fast_battle, 1);
-    } else if (before >= 0) {
-        atomic_store(&g_fast_battle, before);
-        before = -1;
-    }
 }
 
 /* Runs before the field loop tests its restart flag, outside its update and draw calls. */
@@ -668,7 +657,7 @@ void ff6_companion_frame(void) {
     g_frames++;
     if (g_launch_answered && menu_allowed()) launch_restore("the game is loaded");
     autosave_frame();
-    int speed = in_battle() && atomic_load(&g_fast_battle) ? 4 : 1;
+    int speed = in_battle() && (atomic_load(&g_fast_battle) || ff6_battle_auto_enabled()) ? 4 : 1;
     if (speed != g_speed) apply_speed(speed);
     encounters_frame();                         /* the launcher's setting, with or without the panel */
     if (off) return;
@@ -701,7 +690,7 @@ int ff6_companion_set(int what, int value) {
     else if (what == FF6_PANEL_ENCOUNTERS) atomic_store(&g_want_encounters, value < 0 ? 0 : value > 400 ? 400 : value);
     else if (what == FF6_PANEL_SAVE) return atomic_fetch_add(&g_want_save, 1) + 1;
     else if (what == FF6_PANEL_BATTLE) return ff6_battle_menu_request(value >> 16, (int)(value & 0xFFFF));
-    else if (what == FF6_PANEL_AUTO) return ff6_battle_auto(value);
+    else if (what == FF6_PANEL_AUTO) ff6_battle_auto_toggle();
     else if (what == FF6_PANEL_SOUND) return ff6_battle_sound(value);
     return 0;
 }

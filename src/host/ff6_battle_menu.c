@@ -4,7 +4,7 @@
  *     its objects and driven by presses on the game's first controller (ff6_pad_press). A tap is
  *     never a command of its own: the cursor is measured after every press, as FF7Recomp's
  *     battle_menu.cpp does, so the real pad and the companion can be mixed at any point;
- *   - Auto: every turn the basic attack, at 4x, through to the end of the battle;
+ *   - Auto: the game's auto-battle switch, shared with the companion and boosted to 4x;
  *   - Items from the field: the game's own item use, without opening its menu;
  *   - the game's sound effects for the panel (select, item used).
  *
@@ -35,6 +35,7 @@
 #include "recomp_types.h"
 #include "ff6_boot.h"
 #include "ff6_hle.h"
+#include "ff6_mods.h"
 #include "guest_alloc.h"
 
 #define BATTLE_UI 0x01CA3F90u
@@ -47,6 +48,10 @@
 #define VT_PALETTE 0x01256BB8u
 #define VT_WINDOW_LIST 0x01259270u
 #define VT_ACTION_WINDOW 0x01256870u
+#define VT_AUTO_BUTTON 0x01256C50u
+#define VT_AUTO_MODEL 0x01256C58u
+#define VT_AUTO_CONTROL 0x01257284u
+#define VT_AUTO_TAP 0x0125726Cu
 #define ITEM_IDS 0x014927CCu
 #define ITEM_COUNTS 0x014928ECu
 #define ITEM_SLOTS 0x120
@@ -142,6 +147,7 @@ static struct {
 } act;
 
 static atomic_int g_auto;
+static int g_syncing_auto;                   /* game thread only */
 
 static void finish(const char *note) {
     if (*note) ff6_log("battle menu: %s", note);
@@ -420,16 +426,73 @@ static void run_field_item(void) {
     finish("Used");
 }
 
-/* ---- Auto: the basic action, at 4x -----------------------------------------------------------
- * On a character's turn: Fight (else the first command), then confirm whatever it opens: the
- * first entry of a list (Magitek's first beam) and the default target, the first enemy. Between
- * turns and after the last enemy falls, confirm keeps going, through the victory messages, until
- * the battle is over. A party that has fallen gets no presses (the game over screen). Auto plays
- * at 4x (ff6_companion_auto_speed) and its presses follow the speed (ff6_pad_speed), each sent
- * as soon as the last one is released. It stays on for later battles until switched off. */
-#define CMD_ATTACK 0x00
+/* ---- Auto-battle --------------------------------------------------------------------------- */
+#define AUTO_GET 0x004ECFE0u
+#define AUTO_SET 0x004ECFF0u
+#define AUTO_TAP 0x0057B790u
 
-static int g_auto_slot = -1, g_auto_presses, g_auto_moves, g_auto_skip;
+int ff6_battle_auto_enabled(void) {
+    return atomic_load(&g_auto);
+}
+
+void ff6_battle_auto_toggle(void) {
+    int previous = atomic_fetch_xor(&g_auto, 1);
+    ff6_log("auto-battle: %s (companion)", previous ? "off" : "on");
+}
+
+/* The stock tap handler calls the setter after it updates the button graphic. */
+static void auto_from_game_button(void) {
+    int enabled = A32(0) != 0;
+    recomp_lookup(AUTO_SET)();
+    if (!g_syncing_auto && atomic_exchange(&g_auto, enabled) != enabled)
+        ff6_log("auto-battle: %s (game button)", enabled ? "on" : "off");
+}
+
+/* Apply the shared selection before the next battle initializes its button graphic. */
+static void auto_at_battle_start(void) {
+    uint32_t enabled = (uint32_t)ff6_battle_auto_enabled();
+    hle_call_guest(AUTO_SET, 1, &enabled);
+    recomp_lookup(AUTO_GET)();
+}
+
+/* This check controls a stock automatic clear of both the setting and button graphic. */
+static void auto_reset_check(void) {
+    recomp_lookup(0x0058B040u)();
+    if (ff6_battle_auto_enabled()) g_eax &= ~0xFFu;
+}
+
+/* The game can discard its recorded actions during a battle. Keep the player's Auto setting. */
+static void auto_clear_actions(void) {
+    MEM32(g_esp + 4) = (uint32_t)ff6_battle_auto_enabled();
+    recomp_lookup(AUTO_SET)();
+}
+
+void ff6_battle_auto_install(void) {
+    ff6_callsite_install(0x0057B7D9u, auto_from_game_button);
+    ff6_callsite_install(0x00570E5Cu, auto_at_battle_start);
+    ff6_callsite_install(0x00586164u, auto_reset_check);
+    ff6_callsite_install(0x0058824Au, auto_clear_actions);
+}
+
+/* Drive the real button so the game updates its flag, icon and pending battle actions together. */
+static void sync_auto_button(int enabled) {
+    uint32_t root = MEM32(BATTLE_UI);
+    uint32_t cmd = heap(root, 0x28) ? object(MEM32(root), VT_BATTLE_COMMAND) : 0;
+    uint32_t btl = cmd ? object(MEM32(cmd + 8), VT_BATTLE_MODEL) : 0;
+    uint32_t button = btl ? object(MEM32(btl + 0x38), VT_AUTO_BUTTON) : 0;
+    uint32_t model = button ? object(MEM32(button + 8), VT_AUTO_MODEL) : 0;
+    if (!model || (MEM8(model + 8) != 0) == enabled) return;
+    uint32_t control = object(MEM32(button + 0x10), VT_AUTO_CONTROL);
+    if (!control || MEM32(control + 8) != VT_AUTO_TAP) return;
+
+    uint32_t saved_ecx = g_ecx;
+    uint32_t unused_event_arg = 0;
+    g_syncing_auto = 1;
+    g_ecx = control + 8;
+    hle_call_guest(AUTO_TAP, 1, &unused_event_arg);
+    g_ecx = saved_ecx;
+    g_syncing_auto = 0;
+}
 
 /* Anyone in the party still standing ($3BF4 HP, $3C1C max HP by battle slot). */
 static int party_standing(void) {
@@ -440,53 +503,31 @@ static int party_standing(void) {
     return 0;
 }
 
-/* The command Auto wants: Fight, else the first; after a turn that went nowhere, the next. */
-static int auto_command(const bm_view *v) {
-    int order[16], n = 0, attack = command_index(v, CMD_ATTACK);
-    if (attack >= 0) order[n++] = attack;
-    for (int i = 0; i < v->commands; i++) if (v->command[i] != 0xFF && i != attack) order[n++] = i;
-    return n ? order[g_auto_skip % n] : -1;
+static int foes_defeated(void) {
+    int found = 0;
+    for (int slot = 4; slot < 10; ++slot) {
+        if (MEM16(SNES(0x33A8) + 2 * slot) == 0xFFFF ||
+            MEM16(SNES(0x3C1C) + 2 * slot) == 0xFFFF) continue;
+        if (MEM16(SNES(0x3BF4) + 2 * slot)) return 0;
+        found = 1;
+    }
+    return found;
 }
 
 static void auto_turn(void) {
-    if (!atomic_load(&g_auto) || act.id) return;
-    if (!ff6_companion_in_battle()) { g_auto_slot = -1; return; }
+    if (!ff6_companion_in_battle()) return;
+    int enabled = ff6_battle_auto_enabled();
+    sync_auto_button(enabled);
+    if (!enabled || act.id) return;
     pthread_mutex_lock(&g_lock);
     int pending = g_want_id;
     pthread_mutex_unlock(&g_lock);
     if (pending || !ff6_pad_idle() || !party_standing()) return;
-    bm_view v;
-    if (!bm_read(&v) || v.slot < 0 || !v.mode) {                   /* between turns, or the closing messages */
-        g_auto_slot = -1;
-        ff6_pad_press(BTN_A);
-        return;
-    }
-    if (v.slot != g_auto_slot) {                                    /* a new turn */
-        g_auto_slot = v.slot;
-        g_auto_presses = g_auto_moves = g_auto_skip = 0;
-    }
-    if (++g_auto_presses > 20) {                                    /* nothing came of it: back out, next command */
-        g_auto_presses = g_auto_moves = 0;
-        g_auto_skip++;
-        ff6_pad_press(BTN_B);
-        return;
-    }
-    if (v.mode == MODE_COMMANDS) {
-        int want = auto_command(&v);
-        if (want >= 0 && v.cursor != want && g_auto_moves < 8) {    /* a cursor read wrong: not forever */
-            g_auto_moves++;
-            ff6_pad_press(want > v.cursor ? BTN_DOWN : BTN_UP);
-            return;
-        }
-    }
-    ff6_pad_press(BTN_A);
-}
 
-int ff6_battle_auto(int on) {
-    atomic_store(&g_auto, on != 0);
-    ff6_companion_auto_speed(on != 0);
-    ff6_log("battle menu: auto %s", on ? "on (4x)" : "off");
-    return 0;
+    /* The game can leave a command menu active under the victory message. */
+    bm_view v;
+    if (foes_defeated() || !bm_read(&v) || v.slot < 0 || !v.mode)
+        ff6_pad_press(BTN_A);
 }
 
 /* Game thread, once per frame. */
@@ -520,8 +561,8 @@ int ff6_battle_menu_json(char *s, int cap) {
     char note[sizeof g_note];
     snprintf(note, sizeof note, "%s", g_note);
     pthread_mutex_unlock(&g_lock);
-    n += snprintf(s + n, cap - n, ",\"bmDone\":%d,\"bmBusy\":%d,\"bmNote\":\"%s\",\"auto\":%d", done,
-                  act.id > 0 || pending ? 1 : 0, note, atomic_load(&g_auto));
+    n += snprintf(s + n, cap - n, ",\"bmDone\":%d,\"bmBusy\":%d,\"bmNote\":\"%s\"", done,
+                  act.id > 0 || pending ? 1 : 0, note);
     if (!bm_read(&v)) return n + snprintf(s + n, cap - n, ",\"bm\":null");
     n += snprintf(s + n, cap - n, ",\"bm\":{\"slot\":%d,\"char\":%d,\"mode\":%d,\"cur\":%d,"
                   "\"list\":%d,\"lcur\":%d,\"chosen\":%d,\"cmds\":[", v.slot, v.character, v.mode, v.cursor,
