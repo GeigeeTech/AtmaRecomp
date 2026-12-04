@@ -37,7 +37,8 @@ import java.nio.charset.StandardCharsets;
  * launcher shows the last lines of the log.
  *
  * Autosave (src/host/ff6_companion.c) writes its own slot to the Save States folder; a small
- * "Saved" notice shows in the corner after each one. An autoload of "a" starts from that slot
+ * "Saved" notice shows in the corner after each one, and the same notice names the battle speed
+ * when it changes (R3 or the companion). An autoload of "a" starts from that slot
  * through the title's Continue without replacing the player's quicksave.
  */
 public final class GameActivity extends SDLActivity {
@@ -93,8 +94,8 @@ public final class GameActivity extends SDLActivity {
     }
 
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private TextView cover, savedNotice;
-    private int autosavesSeen;
+    private TextView cover, notice;
+    private int autosavesSeen, speedSeen;
     private boolean coverUntilLoaded;
     private long firstFrameAt;
     private File logFile;
@@ -106,6 +107,7 @@ public final class GameActivity extends SDLActivity {
     private static native int nativeCompanionLoad(byte[] slot);
     private static native boolean nativeCompanionCancelLoad(int request);
     private static native int nativeAutosaves();
+    private static native int nativeBattleSpeed();
     private static final int PANEL_SAVE = 3, PANEL_BATTLE = 4;
     /** The touch controller's bit for Y (TouchControls, src/hle/ff6_sdl2.c): FF6's menu button. */
     private static final int TOUCH_Y = 1 << 7;
@@ -369,37 +371,47 @@ public final class GameActivity extends SDLActivity {
         mLayout.addView(cover, new ViewGroup.LayoutParams(-1, -1));
 
         float density = getResources().getDisplayMetrics().density;
-        savedNotice = new TextView(this);
-        savedNotice.setText("Saved");
-        savedNotice.setTextColor(0xFFF2CF6E);
-        savedNotice.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        savedNotice.setTypeface(android.graphics.Typeface.create("serif", android.graphics.Typeface.BOLD));
-        savedNotice.setCompoundDrawablePadding(Math.round(6 * density));
+        notice = new TextView(this);
+        notice.setTextColor(0xFFF2CF6E);
+        notice.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        notice.setTypeface(android.graphics.Typeface.create("serif", android.graphics.Typeface.BOLD));
+        notice.setCompoundDrawablePadding(Math.round(6 * density));
         android.graphics.drawable.GradientDrawable pill = new android.graphics.drawable.GradientDrawable();
         pill.setColor(0xC0101830);
         pill.setStroke(Math.max(1, Math.round(density)), 0x80F2CF6E);
         pill.setCornerRadius(14 * density);
-        savedNotice.setBackground(pill);
-        savedNotice.setPadding(Math.round(14 * density), Math.round(5 * density), Math.round(14 * density), Math.round(5 * density));
-        savedNotice.setAlpha(0);
+        notice.setBackground(pill);
+        notice.setPadding(Math.round(14 * density), Math.round(5 * density), Math.round(14 * density), Math.round(5 * density));
+        notice.setAlpha(0);
         RelativeLayout.LayoutParams np = new RelativeLayout.LayoutParams(-2, -2);
         np.addRule(RelativeLayout.ALIGN_PARENT_TOP);
         np.addRule(RelativeLayout.ALIGN_PARENT_END);
         np.topMargin = np.rightMargin = Math.round(16 * density);
-        mLayout.addView(savedNotice, np);
+        mLayout.addView(notice, np);
         ui.post(this::poll);
     }
 
-    /** The corner notice after each autosave (none for the save made when the game leaves the screen). */
-    private void watchAutosaves() {
+    /** The corner notice: "Saved" after each autosave (none for the save made when the game leaves
+     *  the screen), and the battle speed when it changes. */
+    private void watchNotices() {
         int count = nativeAutosaves();
         if (count != autosavesSeen) {
             autosavesSeen = count;
-            savedNotice.animate().cancel();
-            savedNotice.animate().alpha(1).setStartDelay(0).setDuration(200).withEndAction(() ->
-                    savedNotice.animate().alpha(0).setStartDelay(1600).setDuration(400)).start();
+            showNotice("Saved");
         }
-        ui.postDelayed(this::watchAutosaves, 500);
+        int speed = nativeBattleSpeed();
+        if ((speed & 0xFF) != speedSeen) {
+            speedSeen = speed & 0xFF;
+            showNotice("Battle speed " + speedSeen + "×" + ((speed & 0x100) != 0 ? " · Auto plays at 4×" : ""));
+        }
+        ui.postDelayed(this::watchNotices, 250);
+    }
+
+    private void showNotice(String text) {
+        notice.setText(text);
+        notice.animate().cancel();
+        notice.animate().alpha(1).setStartDelay(0).setDuration(200).withEndAction(() ->
+                notice.animate().alpha(0).setStartDelay(1600).setDuration(400)).start();
     }
 
     /** The cover goes when the game logs its first frame, or with a save chosen, when it is loaded. */
@@ -412,7 +424,8 @@ public final class GameActivity extends SDLActivity {
         if (ready) {
             cover.setVisibility(View.GONE);
             autosavesSeen = nativeAutosaves();
-            watchAutosaves();
+            speedSeen = nativeBattleSpeed() & 0xFF;
+            watchNotices();
             return;
         }
         ui.postDelayed(this::poll, 300);

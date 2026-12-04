@@ -53,13 +53,15 @@ void ff6_companion_install(void);            /* in-game Continue hook */
 void ff6_gl_install_widescreen(void);
 void ff6_autosave_background(void);
 int ff6_companion_autosaves(void);            /* autosaves written so far (any thread) */
-void ff6_toggle_battle_speed(void);
+int ff6_battle_speed(void);                    /* the chosen battle speed, 1-4 (any thread) */
+void ff6_set_battle_speed(int s);              /* 1-4, or 0 for the next one after 4x: 1x (R3, the panel) */
 void ff6_companion_frame(void);             /* once per presented frame: the companion snapshot */
 int ff6_companion_state(char *out, int cap);  /* the latest snapshot (JSON), any thread */
 /* The companion panel's settings, from the UI thread; applied on the game thread. */
 enum { FF6_PANEL_SPEED = 1, FF6_PANEL_ENCOUNTERS = 2, FF6_PANEL_SAVE = 3, FF6_PANEL_BATTLE = 4, FF6_PANEL_AUTO = 5,
        FF6_PANEL_SOUND = 6 };
-/* FF6_PANEL_ENCOUNTERS' value: random battles in percent of the game's own (0, 50, 100, 200);
+/* FF6_PANEL_SPEED's value: a battle speed (1-4), or 0 for the next one.
+ * FF6_PANEL_ENCOUNTERS' value: random battles in percent of the game's own (0, 50, 100, 200);
  * FF6_ENCOUNTERS sets it at start. */
 /* The touch battle menu (src/host/ff6_battle_menu.c). FF6_PANEL_BATTLE's value is
  * op << 16 | arg: PAD an SDL_GameControllerButton, COMMAND a place in the command list, ITEM an

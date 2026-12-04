@@ -9,7 +9,7 @@ FINAL FANTASY VI (PC, the 2015 Steam release) statically recompiled from its 32-
 > `FF6.exe`; nothing derived from the game is published here.
 > Not affiliated with or endorsed by Square Enix. FINAL FANTASY is a trademark of Square Enix.
 
-<p align="center"><img src="docs/images/second-screen.jpg" width="620" alt="The AYN Thor's bottom screen while AtmaRecomp runs: gil and steps, the party with levels, HP and MP bars and their Magitek status, and a deck of buttons: Menu, Hint, Start, Touch pad, L, R, Cancel, Confirm"></p>
+<p align="center"><img src="docs/images/second-screen.jpg" width="620" alt="The AYN Thor's bottom screen while AtmaRecomp runs, in the Narshe Mines: a header with the place, play time, gil and the journal; tabs for Overview, Party, Map, Items, Key items and Extras; the party with portraits, levels and HP and MP bars; one member's stats and equipment; and a row of buttons: Menu, Save, Load, Battle speed, No battles, Auto: Off"></p>
 
 ## Made with AI
 
@@ -35,17 +35,26 @@ and I would rather you know before you install it.
 
 - The game running natively: no emulation, no Wine. The Windows libraries it calls (SDL2,
   OpenGL 1.x, XAudio2, the VS2013 C/C++ runtime, Steam) are answered by native Android code.
-- Sound through AAudio, the device's controller (A confirms, B cancels, Y opens the menu,
-  X shows the hint), and on-screen touch controls for devices without one.
+- Sound through AAudio and the device's controller: A confirms, B cancels, Y opens the menu,
+  X shows the hint. In a battle, X switches Auto Battle and R3 steps the battle speed: 1×, 2×,
+  3×, 4×, then back to 1×. A notice in the corner shows the new speed.
+- On-screen touch controls in the game's window style for devices without a controller.
 - Saves: the five numbered files, Quicksave and Continue, kept in `userdata/` next to your game
   files (Steam Cloud is a local folder).
+- Save states from the second screen.
+- An autosave every minute of play, only where the game would let you open its menu. It goes
+  into its own file, so your Continue slot and numbered files are never touched.
+- Widescreen (16:9) on the field and the world map. Battles and menus keep the game's 3:2.
+- Random battles at None, Half, Normal or Double the game's rate.
 - A pre-game mod launcher with Atma Weapon's presets, gameplay and graphics options, and
   arrangements for the game's 75 songs. Import the catalog once and install your selection on Android.
 - Atma Weapon's mods applied without changing your game folder, including `.7z` and `.zip` archives
   layered in the installer's order, code patches to `FF6.exe` (Defilter, Sane UI, sprint shoes and more),
   and its ROM patches (Nightmare, difficulty, Celes restoration).
+- Auto battle: the game's own Auto Battle, switched with X in a battle or from the second
+  screen. It stays on from battle to battle until you turn it off, and plays battles at 4×.
 - On a dual-screen device, a second screen with the party live: levels, HP and MP, status, gil
-  and steps, and a deck of buttons (Menu, Hint, Start, L, R, Cancel, Confirm, touch pad).
+  and steps, and a deck of buttons (Menu, Save, Load, Battle speed, Battles, Auto).
 
 ## Status
 
@@ -56,8 +65,8 @@ and I would rather you know before you install it.
 | M2 Display | ✅ the title screen renders (gl4es on GLES) |
 | M3 Playable | ✅ new game into the Narshe mines with sound, saves and the Thor's controller |
 | M4 Mods | Atma Weapon launcher, downloads and mod loading implemented. Companion features in progress. |
-| M5 Launcher | On-device build from the Steam folder |
-| M6 Polish | to do: save states, frame rate, controller mapping, achievements |
+| M5 Launcher | ✅ the game builds on the device from your Steam folder |
+| M6 Polish | Save states, autosave, widescreen, battle speed, random-battle rates, touch controls and Auto battle done. To do: frame rate, controller mapping, achievements |
 
 [docs/ROADMAP.md](docs/ROADMAP.md) has each milestone's checks; [docs/NOTES.md](docs/NOTES.md)
 is the engineering log.
@@ -69,32 +78,64 @@ and `ftgl.dll` from your selected Steam folder and compiles them on the Android 
 launches reuse the result. A newly selected executable code patch can trigger a rebuild.
 
 1. Install the APK on an arm64 Android device (Android 10 or later).
-2. On the first launch, copy your Steam `Final Fantasy 6` folder to the device and use **Choose
-   game folder**. Copy the whole Steam folder, including `FF6.exe`, `main.obb`, `msvcp120.dll`,
-   `ftgl.dll`, and the loose `obb/font/` files.
+2. Copy your whole Steam `Final Fantasy 6` folder to the device. That includes `FF6.exe`,
+   `main.obb`, `msvcp120.dll`, `ftgl.dll`, and the loose `obb/font/` files.
    The supported `FF6.exe` has SHA-1 `235bc6bf...`.
    Developer shortcut: `adb push` the folder to `/sdcard/Android/data/com.ff6recomp/files/game`.
-3. The launcher includes an Atma Weapon catalog. Import a `URLs.ini` to replace it or import
-   the 2026.2.2 release ZIP to see its preview pictures.
-4. Choose a preset and compare its sprites with the original. Press **Next** to customize or
-   **Skip customization** to go straight to the Play page. **Play** prepares the selected mods
-   and builds the game the first time. This took about eight minutes on the AYN Thor. You can
-   turn off both displays during the build. The game opens when you return to the launcher.
-   Canceled builds reuse completed work when you press **Play** again. **Game Files** shows
-   the latest build and game logs.
+3. The first launch walks you through setup in three steps:
+   - **Game folder:** choose the folder you copied.
+   - **Preset:** pick one of Atma Weapon's presets, or **Customize mods** to go through the
+     option groups one at a time. The catalog and its preview pictures come with the app.
+   - **Play:** see what Play will do.
+4. Press **Play**. It downloads the mods you chose that are not on the device yet, then builds
+   the game. The build happens once and takes 7 to 9 minutes on the AYN Thor. When it starts,
+   choose how it runs:
+   - **Fast** (about 7 minutes) uses every processor core and keeps the screen on.
+   - **Screen off** (about 9 minutes) is slower and keeps the screen off. When it finishes, the
+     game waits for you to press **Start**.
+
+   A canceled build reuses the work already done when you press **Play** again. Later launches
+   take a few seconds.
+
+While you play, the game shows **Saved** in the corner after each autosave. With no input for
+three minutes, the screens are allowed to turn off.
+
+## Launcher
+
+- **Mods Options** and **Downloaded Mods:** see [Mods](#mods).
+- **Save States:** start the game from any save: the game's own saves, the autosave, or a save
+  state from the second screen. Save states can be deleted here.
+- **Settings:**
+  - **Second-screen companion:** On or Off.
+  - **Autosave:** Every minute or Off.
+  - **Random battles:** None, Half, Normal or Double.
+  - **Aspect ratio:** Original (3:2), Widescreen (16:9) or Fill screen (stretch).
+  - **Touch controls:** Without a controller, Always or Never.
+  - **Menu wallpaper**, **Notifications**, and **Restore default settings**.
+- **Game Files:**
+  - **Choose game folder**, **Run setup again** and **Repair game files**.
+  - **Download build log** and **Download game log**.
 
 ## Mods
 
-1. Open **Manage mods → Catalog → Import file** and choose the [Atma Weapon 2026 ZIP](https://www.nexusmods.com/finalfantasy6/mods/2?tab=files)
-   for download links and preview images. You can also import `URLs.ini` for just the links or
-   the Atma Weapon 2026.2.2 installer for just the images.
-2. Choose **Remastered**, **Classic (SNES)**, or **Create your own**. You can change sprites, portraits,
-   textures, interface, gameplay options, and each song's arrangement. Choices such as Celes Scene
-   Restoration include every required patch. Highlight a visual option to compare it with the
-   original Steam version. **Use selection** saves the highlighted choice.
-3. Choose **Install selection**. The launcher downloads missing files from the catalog and reuses
-   files already on the device. **Add mod file** imports a local archive or patch. If you press **Play**
-   with missing files, **Install and play** completes setup before the game starts.
+The app ships with the [Atma Weapon 2026](https://www.nexusmods.com/finalfantasy6/mods/2?tab=files)
+catalog (its download links) and the 2026.2.2 preview pictures, so there is nothing to import.
+
+1. Open **Mods Options**. Its tabs follow the installer:
+   - **Presets:** Remastered or Classic (SNES).
+   - **Mod groups:** sprites, portraits, textures, interface and gameplay options.
+   - **Music:** each song's arrangement.
+   - **Other mods.**
+
+   Choices such as Celes Scene Restoration include every required patch. Highlight a visual
+   option to compare it with the original Steam version. **Use selection** saves the
+   highlighted choice.
+2. Choose **Install selection**. The launcher downloads missing files from the catalog and
+   reuses files already on the device.
+   - **To download** lists what is still missing.
+   - **Add mod file** imports a local archive or patch.
+   - **Install and play** finishes the setup, then starts the game.
+3. **Downloaded Mods** shows only the files on the device. **Delete mods** removes them.
 
 Archives are unpacked once and loaded in Atma Weapon's order. The launcher patches a copy of the
 ROM from `main.obb`, and the game applies executable patches to its mapped image. Windows-specific
@@ -103,14 +144,37 @@ utilities, launcher tweaks, and ReShade require the PC installer.
 ## Second screen
 
 On the AYN Thor (and other devices with a second display) the bottom screen shows the companion
-while the game runs. The four tabs sit below the selected view. The controller stays with the
-game while you touch the companion. Turn it off with **Second screen** under **Play**.
+while the game runs. The controller stays with the game while you touch the companion. Turn the
+companion off with **Settings → Second-screen companion**.
 
-- **Map** follows your position and heading on the route you have explored this session.
+The companion has four parts:
+- **Header:** where you are, play time, gil, and the journal book.
+- **Party:** down the left side with HP and MP. **«** hides it.
+- **Tabs:** six pages beside the party.
+- **Deck:** a row of buttons along the bottom.
+
+The tabs:
+- **Overview** changes with where you are:
+  - **In a battle:** the battle menu by touch: commands, lists, targets, and OK and Back.
+  - **On the world map:** the map.
+  - **In towns and dungeons:** your items. Tap one, then who gets it, and the game uses it.
+- **Party:** tap a member to see their stats, equipment and Esper.
+- **Map:** follows your position and heading on the route you have explored this session.
   Drag to pan, pinch to zoom, and tap **Recenter** to follow the party again.
-- **Party** shows HP, MP, and status. Tap a member to see their stats, equipment, and Esper.
-- **Item** shows your inventory quantities and gil.
-- **Journal** lists places visited this session. Tap a place to revisit its route on the map.
+- **Items** and **Key items.**
+- **Extras:** battle speed (1× to 4×), random battles, and the collections the game keeps: Espers,
+  Bushido, Blitzes, Lores, Rages and Dances.
+
+The journal book lists places visited this session. Tap a place to see its route on the map.
+
+The deck:
+- **Menu** opens the game's menu.
+- **Save** keeps a save state. It works only where the game would let you open its menu.
+- **Load** returns to the latest save state.
+- **Battle speed** steps the battle speed (1×, 2×, 3×, 4×), like R3, and shows the current one.
+- **Battles** cycles the random-battle rate for this session.
+- **Auto** turns the game's Auto Battle on or off, in or out of battle. It always matches the
+  game's own Auto Battle button.
 
 ## Building
 
@@ -135,7 +199,9 @@ The desktop-lift APK contains code generated from your copy of the game and is f
 
 - Only the current Steam `FF6.exe` (SHA-1 above) is supported.
 - Tested on the AYN Thor only.
-- The companion map shows your explored route. Floor plans and a dedicated battle view are pending.
+- Widescreen has been checked on town and dungeon maps. The world map, map edges and sprites at
+  the sides are still being checked.
+- The companion map shows your explored route. Floor plans are pending.
 - Achievements are not available.
 
 ## Credits and licenses

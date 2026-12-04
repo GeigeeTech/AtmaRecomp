@@ -376,7 +376,7 @@ final class CompanionView extends View {
             boolean on = isOn(cmd);
             deckButton(c, r, on, pressedOn(r), u);
             String l = DECK[i];
-            if (cmd == CMD_SPEED && on) l = "Battle 4×";
+            if (cmd == CMD_SPEED && on) l = "Battle " + battleSpeed() + "×";
             else if (cmd == CMD_BATTLES && on) l = encounters() == 0 ? "No battles" : encounters() == 50 ? "Battles ½" : "Battles 2×";
             else if (cmd == CMD_AUTO) l = on ? "Auto: On" : "Auto: Off";
             deckIcon(c, cmd, r.centerX(), r.top + 38 * u, on ? GOLD : TEXT, u);
@@ -456,8 +456,17 @@ final class CompanionView extends View {
         invalidate();
     }
 
+    /** The battle speed the player chose, 1× to 4× (Auto plays at 4× whatever it is). */
+    private int battleSpeed() {
+        return Math.max(1, Math.min(4, state.optInt("battleSpeed", 1)));
+    }
+
+    private void speedNote(int speed) {
+        note(speed == 1 ? "Normal battle speed" : speed + "× during battles");
+    }
+
     private boolean isOn(int cmd) {
-        if (cmd == CMD_SPEED) return state.optInt("battleSpeed", 1) == 4;
+        if (cmd == CMD_SPEED) return battleSpeed() > 1;
         if (cmd == CMD_BATTLES) return encounters() != 100;
         if (cmd == CMD_AUTO) return state.optInt("auto") == 1;
         return false;
@@ -486,12 +495,10 @@ final class CompanionView extends View {
             case CMD_LOAD:
                 commands.load(this::note);
                 break;
-            case CMD_SPEED: {
-                boolean enabled = !isOn(CMD_SPEED);
+            case CMD_SPEED:                     // the next speed, as R3 steps it: 1×, 2×, 3×, 4×, 1×
                 commands.set(SET_SPEED, 0);
-                note(enabled ? "4× during battles" : "Normal battle speed");
+                speedNote(battleSpeed() % 4 + 1);
                 break;
-            }
             case CMD_BATTLES:
                 setEncounters(MainActivity.nextEncounters(encounters()));
                 break;
@@ -986,9 +993,11 @@ final class CompanionView extends View {
     private void drawExtras(Canvas c, RectF in, float u) {
         // the deck's two boosters, every choice in view
         float bh = 72 * u, second = in.top + bh + 14 * u;
-        boolean fast = isOn(CMD_SPEED);
-        optionRow(c, in, in.top, bh, "Battle speed (R3)", new String[]{"1×", "4×"}, fast ? 1 : 0,
-                i -> { if ((i == 1) != isOn(CMD_SPEED)) command(CMD_SPEED); }, u);
+        optionRow(c, in, in.top, bh, "Battle speed (R3)", new String[]{"1×", "2×", "3×", "4×"}, battleSpeed() - 1,
+                i -> {
+                    commands.set(SET_SPEED, i + 1);
+                    speedNote(i + 1);
+                }, u);
         int rate = 2;
         for (int i = 0; i < RATES.length; i++) if (RATES[i] == encounters()) rate = i;
         optionRow(c, in, second, bh, "Random battles", RATE_NAMES, rate, i -> setEncounters(RATES[i]), u);
