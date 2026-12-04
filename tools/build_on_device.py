@@ -297,15 +297,23 @@ def build_objects(kit, native, game, work, variants, report):
     base = [native / "libllvm.so", "clang", f"--sysroot={kit / 'sysroot'}", f"-resource-dir={kit / 'clang'}",
             f"-I{kit / 'include'}", "-include", kit / "include/portable_guest.h", *COMPILE_OPTIONS]
     slots = Slots(work)
+    # Lifted files wait here, and each free slot compiles the largest of them. Taken in the order
+    # the lifter finished them, msvcp120's largest files (estimated at a third of their real C)
+    # once came last and kept four cores busy for 18 s after the rest had finished.
+    waiting, waiting_lock = [], Lock()
 
-    def compile_one(source, obj):
+    def compile_largest():
         slots.take()
-        tmp = obj.with_suffix(f".{os.getpid()}.tmp")
         try:
-            run([*base, f"-I{source.parent}", "-c", source, "-o", tmp])
-            tmp.replace(obj)
+            with waiting_lock:
+                _, source, obj = heapq.heappop(waiting)
+            tmp = obj.with_suffix(f".{os.getpid()}.tmp")
+            try:
+                run([*base, f"-I{source.parent}", "-c", source, "-o", tmp])
+                tmp.replace(obj)
+            finally:
+                tmp.unlink(missing_ok=True)
         finally:
-            tmp.unlink(missing_ok=True)
             slots.give()
 
     jobs = {}
@@ -315,8 +323,12 @@ def build_objects(kit, native, game, work, variants, report):
             if source in jobs or stopping.is_set():
                 return
             obj = objects / (source.stem + ".o")
-            jobs[source] = (executor.submit(compile_one, source, obj)
-                            if not obj.is_file() or obj.stat().st_mtime_ns < source.stat().st_mtime_ns else None)
+            if obj.is_file() and obj.stat().st_mtime_ns >= source.stat().st_mtime_ns:
+                jobs[source] = None
+                return
+            with waiting_lock:
+                heapq.heappush(waiting, (-source.stat().st_size, source, obj))
+            jobs[source] = executor.submit(compile_largest)
 
         try:
             # The lifter publishes complete C files after writing the module's declarations.

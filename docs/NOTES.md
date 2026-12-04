@@ -93,7 +93,8 @@ with `libndk_translation`, so arm64 apps run translated):
   recomp_0029/0032/0039) are the remaining large bodies.
 - Still to do: 34 large bodies are still lifted separately because their entries split a block at
   their own address (block lists differ by one split). Grouping by covered address range, with a
-  merged block partition, would fold most of them into the existing regions.
+  merged block partition, would fold most of them into the existing regions. (Done 2026-12-03:
+  see "the first build in about 4 minutes".)
 
 **M1: first boot on the AYN Thor.**
 - APK structure: launcher (main process, libff6recomp.so) plus GameActivity in its own `:game`
@@ -799,3 +800,153 @@ Battle speed was on/off (1x or 4x). It is now a level from 1x to 4x (`src/host/f
 3. Auto on gave 4x. R3 under Auto chose 2x without changing the 4x, and the notice read
    "Battle speed 2× · Auto plays at 4×".
 4. Auto finished the battle and the speed went back to 1x in the field.
+
+## 2026-12-03 M5: the first build in about 4 minutes (duplicate bodies folded)
+
+**Why the first build was slow:** the amount of work, not the scheduling. A first build on the
+Thor (screen off, all 8 cores) took 440.6 s: 115 s translating, 324 s compiling, 1 s linking. The
+cores were busy until the end (42 files finished in the last 30 s).
+- 19 of FF6.exe's 129 device files were each one copy of the 0x005DC9C6 interpreter (99,000
+  lines, 5.4 MB of C). One compiles in 37.5 s on a Thor mid core with the screen off, against
+  8.6 s for an ordinary 2.8 MB file: about a third of the compile, and about a fifth of the
+  translation.
+- The 77-entry region already held most of the interpreter's entries. 18 more each had a copy:
+  - 11 start a block in the middle of a region block (the region runs straight through their
+    address), or add blocks before it (sub_005DC6C0's prologue).
+  - 7 start in the middle of an instruction: false starts (below).
+- **Clocks:** with the screen off the Thor caps its cores at about 73% of their maximum (1.56,
+  2.05 and 2.09 GHz against 2.02, 2.80 and 3.19), and core_ctl parks a mid core and the prime
+  core while they are idle.
+
+**False starts** (`tools/ff6_exclusions.py`, `config/exclude.txt`):
+- **Rule:** a "start" entry is excluded when both hold:
+  - it begins inside an instruction of every catalogued block around it;
+  - nothing reaches it: no call, no jump or fall-through from another function, no stored
+    pointer, and no relocated pointer in code.
+- **Why they exist:** the prologue scan matched operand bytes. They decode as junk (`int 1`,
+  `retf`, `mov word ptr [eax-0x35], cs`) until they fall back into the real instruction stream.
+- **Found:** 42, 7 of them interpreter copies. The 6,417 alias exclusions are unchanged.
+- **Not pointers:** 0x005E06F4 and 0x005E93E5 appear as immediates at 0x0042AFCE, but without
+  relocations. They are constants (16 bytes then loaded into xmm0); FF6.exe relocates every real
+  pointer in its code (596,370 relocations).
+
+**Overlapping bodies lifted once** (`tools/run_lift.py`, `find_regions` and `Partition`):
+- **Grouping:** bodies of 64 blocks or more join a group when they share at least 90% of the
+  smaller one's code. Groups are found in address order, against each group's union.
+- **Taking in a member** (largest first), only if all of these hold:
+  - its blocks and the group's can all be cut at every block start and end in the group, at
+    instruction boundaries;
+  - no cut comes after an `ftst` (its flags do not reach the runtime copy);
+  - the union stays within 1.25x the largest member.
+  A member that does not fit keeps a body of its own.
+- **Lifting:** the region is lifted from the cut blocks, with the members' jump targets combined.
+- **Why cutting is safe:** lift32 lays blocks out in address order, so the first part falls
+  through into the second. A block start reads the flags from `_flag_a`/`_flag_b`/`_flag_k`,
+  which every flag setter writes. A jump from one member's code into another's becomes a `goto`
+  instead of `RECOMP_ITAIL`; the locals carry over, which is closer to x86.
+- **Result:**
+  - FF6.exe: 70 regions with 384 entries (from 22 and 202).
+  - The interpreter region holds 88 entries in one 1,167-block body (5.44 MB of C).
+  - msvcp120: 3 regions. ftgl: 4.
+
+**Compile order** (`tools/build_on_device.py`): each free slot compiles the largest lifted file
+waiting. Taken in the order the lifter finished them, msvcp120's largest files (estimated at a
+third of their real C) once finished 18 s after the rest.
+
+**Measured** on the Thor (screen off, 8 cores, from an idle start, into scratch folders):
+
+| | Before | After |
+|---|---|---|
+| First build | 440.6 s | 246.3 s |
+| Translating | 115 s | 89 s |
+| Compiling | 324 s | 156 s |
+| Files compiled | 150 | 108 |
+| FF6.exe C | 364 MB, 7.15M lines | 246 MB, 4.85M lines |
+| Objects | 445 MB | 308 MB |
+| libff6game.so | 158 MB | 113 MB |
+
+- 0 lift failures and 0 region entries without a label.
+- Unimplemented instruction sites went down by 8: junk decodes of the false starts.
+- With 4 cores (what Screen off uses), the new first build took 301.5 s: 80 s translating, 220 s
+  compiling. Translating was faster than on 8 cores (89 s): the last lift workers to finish ran on
+  the slow cores.
+- **Launcher text:** the setup pages, the build dialog and the README now say 4 to 5 minutes:
+  about 4 with Fast, about 5 with Screen off. They said 7 to 9.
+- **Progress bar:** translating now ends at 30% of the bar, not 20% (`DeviceBuild.TRANSLATED`). It
+  took 36% of the 8-core build and 27% of the 4-core one.
+
+**Tested** on the Thor:
+- Installed in place. The benchmark's build was reused, so Play only relinked (0.7 s).
+- On a copy of the save:
+  1. Continue in Narshe Mines.
+  2. A battle at 2x, then Auto at 4x to the win.
+  3. Back in the field, then the menu.
+- No stop or unimplemented site in the log.
+
+## 2026-12-03 M4: main menu hardening pass (welcome page to Game Files)
+
+A full pass over the launcher: the welcome page, the three setup steps, and every main menu option
+(Play, Mods Options, Downloaded Mods, Save States, Settings, Game Files). The code was read first,
+then each option was used on the Thor.
+
+**Fixed:**
+- **Play's line went stale.** "Custom mods (2 files)" stayed after Repair, and after a mod change
+  made while Settings, Save States or Game Files was open. Only the Party page refreshed it. Now it
+  is refreshed after each folder check, on return to the launcher and when a Play job ends,
+  whatever page is open.
+- **Backing out of setup's Customize mods lost the mods.** Customize starts from the original game
+  and saved an empty selection before its group pages opened. Backing out of them left none. The
+  choices from before Customize now come back.
+- **Save States put Continue last,** under five File slots, most of them empty. It now follows the
+  autosave. An empty Continue stays at the end.
+- **A rebuild of a few files said "about 4 minutes left" at 98%.** Before a stage has its own pace,
+  the estimate now uses what is left of a full build: the full build's time times the share left.
+- **The build question gave first-build minutes for every build.** "About 4 minutes" and "about 5
+  minutes" now appear only for a first build.
+- **The Screen off note said the screen turns back on when the game is ready.** It stays off, and
+  the game waits for Start game. The note now says so. The ready card said "Starting with your
+  mods" while it waited; it now says "Ready with your mods".
+- **Wallpaper race:** a slow read of an earlier choice could replace a later one, such as None.
+  Only the latest request is applied now.
+- **Android 16 and Back:** targetSdk 36 turns predictive back on there, which skips
+  `onBackPressed` and `KEYCODE_BACK`. That would bypass the Stop question, the setup steps and the
+  game's own Back. `android:enableOnBackInvokedCallback="false"` keeps them. The Thor runs Android
+  13, so this is not tested on a device.
+- **Small fixes:**
+  - "Delete mods (N on this device)" now counts down as mods are deleted.
+  - Game Files says "No mods", or kB for small mods, not "0.0 MB of mods".
+  - It says "Run setup" before the first setup is done.
+  - Mods Options' "Replace your current mod choices?" uses the launcher's dialog style.
+  - A fresh install's estimate before the first build is 5 minutes, not 8.
+
+**Tested on the Thor:**
+- **The installed app (com.ff6recomp.atmatest):**
+  - All options were tried, then put back: Mods Options groups and the comparison dialog (Cancel
+    keeps the choice), To download, Add mod file (picker, then back), and Delete mods (Keep).
+  - Save States: rows and order. Every Settings toggle, cycle and dialog. Notifications (system
+    page). Restore defaults (Cancel). Choose game folder (picker, then back). Run setup again: Help
+    copying, the preset gallery, then B back to the menu.
+  - The controller: D-pad, A, B, and Right into a page.
+  - The save, the autosave, the mod selection, the profile and the launcher's settings were
+    checked against a backup by sha256 afterwards. All matched.
+- **A temporary second package (com.ff6recomp.firstrun) for a fresh install:**
+  - The welcome page, its copy help, and "Look around first": every page with no game folder.
+  - Setup: a game folder (copied into the package's own folder), Customize mods with two small
+    mods (an archive and an exe patch), and backing out of Customize (the mods came back).
+  - Play: the notification permission, the mods downloaded, the build question, Screen off.
+  - The first build took 287.6 s with the screen off: 4:51 for the whole of Play, mods included.
+    Woken afterwards, the launcher showed "Ready to play" with no automatic start. Start game
+    reached the title with the mods (1 overlay, 1 exe patch).
+  - Save States: Continue first, a kept state deleted, File 1 loaded (827 s of play time).
+  - Settings: changed, then Restore defaults.
+  - Game Files: both logs downloaded to Download/AtmaRecomp, and Repair (the mods and the selection
+    were gone, and Play's line said "Original game").
+  - A broken local mod: "Could not get the mods ready", then Retry and Back. It was deleted from
+    Downloaded Mods, and its selection went with it.
+  - Partial rebuilds (4 and 40 files): Fast started the game by itself when ready. Stop
+    mid-compile left no compiler running and kept the finished objects; the next Play finished the
+    rest.
+  - The fixes above were checked again on an update of this package.
+  - Afterwards the package was uninstalled. Its Android/data folder is gone, and so are its two log
+    downloads (deleted through MediaStore) and five of its old compile-timing scripts from this
+    morning in /data/local/tmp.

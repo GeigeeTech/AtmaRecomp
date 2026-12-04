@@ -303,7 +303,9 @@ public final class ModsActivity extends Activity {
             View[] row = new View[1];
             row[0] = choiceRow(name[0], file + size + (used ? " · In use" : ""), v -> confirmDelete(file, name[0], used, () -> {
                 list.removeView(row[0]);
-                if (list.getChildCount() == 1) none.setVisibility(View.VISIBLE);
+                int left = list.getChildCount() - 1;                     // the rows under "none"
+                dialog.setTitle(left == 0 ? "Delete mods" : "Delete mods (" + left + " on this device)");
+                if (left == 0) none.setVisibility(View.VISIBLE);
             }));
             list.addView(row[0]);
         }
@@ -479,10 +481,10 @@ public final class ModsActivity extends Activity {
 
     private void usePreset(String name, Set<String> files) {
         if (!selection.isEmpty() && !selection.equals(files)) {
-            new AlertDialog.Builder(this).setTitle(name)
+            Ff6Menu.show(Ff6Menu.dialog(this).setTitle(name)
                     .setMessage("Replace your current mod choices?")
                     .setPositiveButton("Use preset", (d, which) -> save(files))
-                    .setNegativeButton(android.R.string.cancel, null).show();
+                    .setNegativeButton(android.R.string.cancel, null));
         } else {
             save(files);
         }

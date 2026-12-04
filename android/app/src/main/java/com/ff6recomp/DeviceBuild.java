@@ -36,15 +36,15 @@ final class DeviceBuild {
     static final long FIRST_BUILD_BYTES = 1536L << 20;
     private static final Pattern COUNT = Pattern.compile("\\((\\d+)/(\\d+)\\)");
     private static final Pattern COMPILED = Pattern.compile("Compiling game \\((\\d+)/(\\d+)\\)");
-    /** Where translating ends and compiling starts, in percent (a measured first build on the Thor). */
-    private static final int TRANSLATED = 20;
+    /** Where translating ends and compiling starts, in percent (measured first builds on the Thor). */
+    private static final int TRANSLATED = 30;
 
     /**
      * Where the build is, for the launcher: what it is doing, a detail line, its share done
      * (0-100, or -1 while unknown), and whether it is translating FF6.exe (the long first build).
-     * The shares follow a measured first build on the Thor (Fast, 426 s): translating the three
-     * programs (all at once, a file per free processor core) to 20%, compiling the rest to 99%,
-     * linking the last 1%.
+     * The shares follow measured first builds on the Thor (2026-12-03: 246 s on 8 cores, 301 s on
+     * 4): translating the three programs (all at once, a file per free processor core) to 30%
+     * (36% and 27% of those builds), compiling the rest to 99%, linking the last 1%.
      */
     record Step(String label, String detail, int percent, boolean full) {}
 

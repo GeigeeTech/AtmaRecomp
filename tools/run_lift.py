@@ -55,7 +55,7 @@ Adapted from codepdbh/nfsu2-recompiled scripts/run_lift.py (MIT License).
 
 Everything written here is derived from the game binary and is gitignored.
 """
-import contextlib, gzip, json, os, re, sys, time, collections
+import bisect, contextlib, gzip, json, os, re, sys, time, collections
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PCRECOMP = os.environ.get("PCRECOMP", os.path.normpath(os.path.join(HERE, "..", "external", "pcrecomp")))
@@ -288,32 +288,160 @@ def manifest_patches(manifest_paths, img, base, md, fds):
     return patch_sites, variants
 
 
-# ---- shared regions (FF6Recomp; docs/NOTES.md 2026-11-30) ---------------------------------------
+# ---- shared regions (FF6Recomp; docs/NOTES.md 2026-11-30 and 2026-12-03) --------------------------
 # lift32 lifts an entry as every block reachable from it. When many entries reach the same blocks
 # (FF6.exe: an interpreter-style function of 1,151 blocks with ~100 entries that are real runtime
-# targets), each entry became a full copy. Entries whose catalog block sets are identical lift to
-# identical bodies, so the body is lifted once as region_<first entry>(entry) -- the lifter labels
-# every block, so a switch on the entry VA picks the start -- and every entry keeps its sub_<va>
-# as a one-line wrapper (callers and the dispatch table are unchanged).
+# targets), each entry became a full copy. Entries whose bodies overlap are lifted once instead, as
+# region_<first entry>(entry) over the union of their blocks -- the lifter labels every block, so a
+# switch on the entry VA picks the start -- and every entry keeps its sub_<va> as a one-line
+# wrapper (callers and the dispatch table are unchanged).
+#
+# The bodies need not be identical. An entry in the middle of a block splits it (its own body
+# starts a block there; the others run straight through), and an entry can reach a few blocks the
+# others do not. The union's blocks are cut at every member's block boundaries, so that each entry
+# starts a block and no two blocks overlap. Cutting a block in two changes no code: lift32 lays the
+# blocks out in address order, so the first part falls through into the second, and a block start
+# reads the flags from the runtime copy every flag setter writes (all but ftst: no cut follows an
+# ftst). A cut must be an instruction boundary of the block it splits; a member that would need any
+# other cut keeps a body of its own.
 REGION_MIN_BLOCKS = 64
+REGION_OVERLAP = 0.9    # bodies sharing this much of the smaller one's code are lifted once
+REGION_GROWTH = 1.25    # a region holds at most this much more code than its largest member
 REGION_NO_LABEL = "region: entry has no label"
 
 
-def find_regions(fds, overrides, excluded):
-    groups = collections.defaultdict(list)
-    for fd in fds:
+def code_ranges(blocks):
+    """The address ranges a list of catalog blocks covers, merged and sorted."""
+    out = []
+    for s, e in sorted((b[0], b[1]) for b in blocks):
+        if out and s <= out[-1][1]:
+            out[-1][1] = max(out[-1][1], e)
+        else:
+            out.append([s, e])
+    return out
+
+
+def code_size(ranges):
+    return sum(e - s for s, e in ranges)
+
+
+def shared_size(a, b):
+    i = j = n = 0
+    while i < len(a) and j < len(b):
+        lo, hi = max(a[i][0], b[j][0]), min(a[i][1], b[j][1])
+        if lo < hi:
+            n += hi - lo
+        if a[i][1] < b[j][1]:
+            i += 1
+        else:
+            j += 1
+    return n
+
+
+class Partition:
+    """The blocks of several overlapping bodies, cut into one set of blocks that do not overlap."""
+
+    def __init__(self, img, base, md):
+        self.img, self.base, self.md = img, base, md
+        self.blocks = {}        # (start, end) -> (successors, is_exit) of the members' catalog blocks
+        self.cuts = []          # every block's start and end, sorted
+        self.decoded = {}
+
+    @staticmethod
+    def inside(cuts, s, e):
+        return cuts[bisect.bisect_right(cuts, s):bisect.bisect_left(cuts, e)]
+
+    def cuttable(self, s, e, inner):
+        """Whether the block [s, e) can be cut at the addresses `inner`."""
+        if not inner:
+            return True
+        if (s, e) not in self.decoded:
+            starts, ftst, end = set(), [], s
+            for a, size, mnemonic, _ in self.md.disasm_lite(bytes(self.img[s - self.base:e - self.base]), s):
+                starts.add(a)
+                if mnemonic == "ftst":
+                    ftst.append(a)
+                end = a + size
+            self.decoded[(s, e)] = (starts, min(ftst, default=e)) if end == e else None
+        decoded = self.decoded[(s, e)]
+        return decoded is not None and decoded[1] > max(inner) and all(c in decoded[0] for c in inner)
+
+    def add(self, fd):
+        """Take in fd's blocks if every block, fd's and the others', can be cut where any of them
+        starts or ends. Returns whether it did."""
+        new = {(b[0], b[1]): (b[2], b[3]) for b in fd["blocks"] if (b[0], b[1]) not in self.blocks}
+        known = set(self.cuts)
+        new_cuts = sorted({x for block in new for x in block} - known)
+        cuts = sorted(known.union(new_cuts))
+        if not all(self.cuttable(s, e, self.inside(cuts, s, e)) for s, e in new):
+            return False
+        if not all(self.cuttable(s, e, self.inside(cuts, s, e)) for s, e in self.blocks
+                   if self.inside(new_cuts, s, e)):
+            return False
+        self.blocks.update(new)
+        self.cuts = cuts
+        return True
+
+    def cut(self):
+        """The blocks, cut: catalog-style [start, end, successors, is_exit], by address."""
+        out = {}
+        for (s, e), (successors, is_exit) in self.blocks.items():
+            points = [s, *self.inside(self.cuts, s, e), e]
+            for a, b in zip(points, points[1:]):
+                piece = out.setdefault((a, b), [set(), 0])
+                piece[0].update(successors if b == e else (b,))
+                piece[1] |= int(b == e and bool(is_exit))
+        blocks = sorted(out.items())
+        for ((_, end), _), ((start, _), _) in zip(blocks, blocks[1:]):
+            if start < end:
+                raise RuntimeError(f"region blocks overlap at 0x{start:08X}")
+        return [[s, e, sorted(successors), is_exit] for (s, e), (successors, is_exit) in blocks]
+
+
+def find_regions(fds, overrides, excluded, img, base, md):
+    """Entries whose bodies are lifted once. Returns region_of {entry: first entry}, region_entries
+    {first entry: entries}, region_blocks {first entry: the union's blocks, cut} and region_jumps
+    {first entry: the members' jump targets}."""
+    candidates = [fd for fd in fds if fd["address"] not in overrides and fd["address"] not in excluded
+                  and len(fd["blocks"]) >= REGION_MIN_BLOCKS]
+    ranges = {fd["address"]: code_ranges(fd["blocks"]) for fd in candidates}
+    size = {a: code_size(r) for a, r in ranges.items()}
+    # Bodies that overlap, by address: each joins the open group it shares most of its code with.
+    groups, active = [], []
+    for fd in sorted(candidates, key=lambda fd: (ranges[fd["address"]][0][0], fd["address"])):
         a = fd["address"]
-        if a in overrides or a in excluded or len(fd["blocks"]) < REGION_MIN_BLOCKS:
+        lo = ranges[a][0][0]
+        active = [g for g in active if g["end"] > lo]
+        best, best_shared = None, 0
+        for g in active:
+            shared = shared_size(ranges[a], g["ranges"])
+            if shared >= REGION_OVERLAP * min(size[a], code_size(g["ranges"])) and shared > best_shared:
+                best, best_shared = g, shared
+        if best is None:
+            best = {"members": [], "ranges": [], "end": 0}
+            groups.append(best)
+            active.append(best)
+        best["members"].append(fd)
+        best["ranges"] = code_ranges(best["ranges"] + ranges[a])
+        best["end"] = max(best["end"], ranges[a][-1][1])
+    region_of, region_entries, region_blocks, region_jumps = {}, {}, {}, {}
+    for g in groups:
+        if len(g["members"]) < 2:
             continue
-        groups[tuple(sorted(b[0] for b in fd["blocks"]))].append(a)
-    region_of, region_entries = {}, {}
-    for ents in groups.values():
-        if len(ents) > 1:
-            rep = min(ents)
-            region_entries[rep] = sorted(ents)
-            for e in ents:
-                region_of[e] = rep
-    return region_of, region_entries
+        members = sorted(g["members"], key=lambda fd: (-size[fd["address"]], fd["address"]))
+        part, taken, limit = Partition(img, base, md), [], REGION_GROWTH * size[members[0]["address"]]
+        for fd in members:
+            if code_size(code_ranges([*part.blocks, *fd["blocks"]])) <= limit and part.add(fd):
+                taken.append(fd)
+        if len(taken) < 2:
+            continue
+        rep = min(fd["address"] for fd in taken)
+        region_entries[rep] = sorted(fd["address"] for fd in taken)
+        region_blocks[rep] = part.cut()
+        region_jumps[rep] = sorted({t for fd in taken for t in fd["jump_targets"]})
+        for fd in taken:
+            region_of[fd["address"]] = rep
+    return region_of, region_entries, region_blocks, region_jumps
 
 
 def region_wrapper(entry, rep):
@@ -370,15 +498,16 @@ def lift_setup(exe, catalog, prefix="", manifests=None, names_path=None):
     overrides = read_va_list(os.path.join(cfg, f"{prefix}overrides.txt"))
     excluded = read_va_list(os.path.join(cfg, f"{prefix}exclude.txt"))
     hooks = read_va_list(os.path.join(cfg, f"{prefix}hooks.txt"))
-    region_of, region_entries = find_regions(fds, overrides, excluded)
     md = Cs(CS_ARCH_X86, CS_MODE_32)
     md.detail = True
+    region_of, region_entries, region_blocks, region_jumps = find_regions(fds, overrides, excluded, img, base, md)
     patch_sites, code_variants = manifest_patches(manifests, img, base, md, fds)
     lifter = Lifter(iat_map=iat, func_names={}, lifted={fd["address"] for fd in fds}, precise_carry=True,
                     hook_sites=set(hooks), patch_sites=patch_sites, code_variants=code_variants)
     return SimpleNamespace(module=os.path.basename(exe), prefix=prefix, iat=iat, img=img, base=base,
                            fds=fds, names=names, overrides=overrides, excluded=excluded,
-                           region_of=region_of, region_entries=region_entries, md=md,
+                           region_of=region_of, region_entries=region_entries, region_blocks=region_blocks,
+                           region_jumps=region_jumps, md=md,
                            patch_sites=patch_sites, code_variants=code_variants, lifter=lifter)
 
 
@@ -423,6 +552,8 @@ def lift_one(job, fd, tally):
             code = region_wrapper(a, job.region_of[a])
             stats["region_entries"] += 1
         else:
+            if a in job.region_entries:     # the body of the whole region
+                fd = dict(fd, blocks=job.region_blocks[a], jump_targets=job.region_jumps[a])
             f = rebuild(job.md, job.img, job.base, fd)
             code = job.lifter.lift_function(f)
             if a in job.region_entries:
@@ -487,7 +618,7 @@ def c_estimate(job, fd):
     a = fd["address"]
     if a in job.overrides or a in job.excluded or job.region_of.get(a, a) != a:
         return STUB_C
-    return C_PER_CODE * sum(b[1] - b[0] for b in fd["blocks"])
+    return C_PER_CODE * sum(b[1] - b[0] for b in job.region_blocks.get(a, fd["blocks"]))
 
 
 def file_plan(job, chunk_bytes):

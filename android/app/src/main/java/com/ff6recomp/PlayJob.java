@@ -33,7 +33,7 @@ final class PlayJob {
     static final String RUNNING_PREF = "play_running";
     /** How long the last full build took, for the estimate before this one has a pace. */
     private static final String FULL_BUILD_MS = "full_build_ms";
-    private static final long DEFAULT_FULL_BUILD_MS = 8 * 60_000;
+    private static final long DEFAULT_FULL_BUILD_MS = 5 * 60_000;      // a Screen off first build (NOTES M5)
 
     /** What Play was asked for. finishSetup: this Play ends the first-run setup. */
     record Request(String game, Set<String> selection, String autoload, boolean finishSetup) {}
@@ -238,6 +238,8 @@ final class PlayJob {
             w.eta = spent * (100 - w.percent) / gained;
         } else if (w.stage == BUILD && priorBuild > 0) {
             long left = priorBuild - (t - buildStarted);
+            // a partial rebuild (a few files) starts near the end: what is left of a full build
+            if (w.percent >= 0) left = Math.min(left, priorBuild * (100 - w.percent) / 100);
             w.eta = left > 0 ? left : -1;
         } else {
             w.eta = -1;
@@ -320,7 +322,8 @@ final class PlayJob {
                     .putExtra(GameActivity.EXTRA_COMPANION, prefs.getBoolean("companion", true));
             w.status = Status.READY;
             w.stage = START;
-            w.label = profile == null ? "Starting the original game" : "Starting with your mods";
+            // a Screen off build waits here for Start game, so "ready", not "starting"
+            w.label = profile == null ? "Ready: the original game" : "Ready with your mods";
             w.detail = "";
             w.percent = 100;
             w.eta = -1;
