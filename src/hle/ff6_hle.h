@@ -54,6 +54,7 @@ void ff6_gl_install_widescreen(void);
 void ff6_autosave_background(void);
 int ff6_companion_autosaves(void);            /* autosaves written so far (any thread) */
 int ff6_battle_speed(void);                    /* the chosen battle speed, 1-4 (any thread) */
+int ff6_encounter_rate(void);                  /* the requested rate, even while the game waits */
 void ff6_set_battle_speed(int s);              /* 1-4, or 0 for the next one after 4x: 1x (R3, the panel) */
 void ff6_companion_frame(void);             /* once per presented frame: the companion snapshot */
 int ff6_companion_state(char *out, int cap);  /* the latest snapshot (JSON), any thread */

@@ -154,6 +154,7 @@ public final class GameActivity extends SDLActivity {
     private static native boolean nativeCompanionCancelLoad(int request);
     private static native int nativeAutosaves();
     private static native int nativeBattleSpeed();
+    private static native int nativeEncounterRate();
     /** Frames shown per second, in tenths (0 before the first measurement). */
     private static native int nativeFrameRate();
     /** The in-game settings (GameMenu): the game waits while they are open. */
@@ -620,7 +621,7 @@ public final class GameActivity extends SDLActivity {
      *  second screen change those), the rest as the launcher sent them or the menu set them. */
     private int setting(String key) {
         if (key.equals(GameSettings.BATTLE_SPEED.key)) return Math.max(1, nativeBattleSpeed() & 0xFF);
-        if (key.equals(EXTRA_ENCOUNTERS)) return companionStatus().optInt("encounters", settingAtStart(key));
+        if (key.equals(EXTRA_ENCOUNTERS)) return nativeEncounterRate();
         Integer v = settings.get(key);
         return v != null ? v : settingAtStart(key);
     }

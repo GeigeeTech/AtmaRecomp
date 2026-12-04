@@ -715,9 +715,13 @@ static void autosave_frame(void) {
  * and a battle starts when a random byte is below its high byte, so battles per step follow the
  * square root of the rise: the rise is scaled by the square of the rate (a quarter for half as
  * many battles, four times for twice as many). Fights the game starts itself are unaffected. */
+int ff6_encounter_rate(void) {
+    return atomic_load(&g_want_encounters);
+}
+
 static void encounters_frame(void) {
     static unsigned last, carry;
-    int want = atomic_load(&g_want_encounters);
+    int want = ff6_encounter_rate();
     if (want != g_encounters) {
         g_encounters = want;
         ff6_log("companion: random battles at %d%%", want);

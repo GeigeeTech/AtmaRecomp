@@ -6,6 +6,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
@@ -284,6 +285,8 @@ final class SaveStates {
 
         Path[] targets = {container(gameDir).toPath(), cloudContainer(gameDir).toPath()};
         Path[] staged = new Path[targets.length];
+        Path previousLocal = null;
+        boolean keepRollback = false;
         try {
             for (int i = 0; i < targets.length; i++) {
                 Files.createDirectories(targets[i].getParent());
@@ -291,11 +294,35 @@ final class SaveStates {
                 staged[i] = Files.createFile(tmp);
                 Files.write(staged[i], c);
             }
-            for (int i = 0; i < targets.length; i++) {
-                Files.move(staged[i], targets[i], StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+
+            // Only the local file can be changed when the second replacement fails.
+            previousLocal = Files.createTempFile(targets[0].getParent(), ".ff6recomp-rollback-", ".tmp");
+            boolean hadLocal = true;
+            try {
+                Files.copy(targets[0], previousLocal, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+            } catch (NoSuchFileException missingLocal) {
+                hadLocal = false;
+            }
+            Files.move(staged[0], targets[0], StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            try {
+                Files.move(staged[1], targets[1], StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (IOException | RuntimeException failedCloudWrite) {
+                try {
+                    if (hadLocal) {
+                        Files.move(previousLocal, targets[0], StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                    } else {
+                        Files.deleteIfExists(targets[0]);
+                    }
+                } catch (IOException | RuntimeException failedRollback) {
+                    failedCloudWrite.addSuppressed(failedRollback);
+                    keepRollback = hadLocal;
+                    throw new IOException("Could not restore the original save. A backup was kept.", failedCloudWrite);
+                }
+                throw failedCloudWrite;
             }
         } finally {
             for (Path tmp : staged) if (tmp != null) Files.deleteIfExists(tmp);
+            if (previousLocal != null && !keepRollback) Files.deleteIfExists(previousLocal);
         }
     }
 
