@@ -129,7 +129,7 @@ def package(apk, output, archives):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--toolchain-apk", type=Path, default=BUILD / "toolchain/FF7Recomp-2.0.10.apk")
+    parser.add_argument("--toolchain-apk", type=Path, default=BUILD / "toolchain/android-toolchain.zip")
     args = parser.parse_args()
     sdk = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
     if not sdk:

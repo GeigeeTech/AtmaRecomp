@@ -1,7 +1,6 @@
 /*
- * ff6_companion.c - the second-screen companion (GameActivity's CompanionView, on the AYN Thor's
- * bottom screen): a JSON snapshot of the game built on the game thread between frames and copied
- * out to Java on request, and the panel's settings (speed, random battles) applied there too.
+ * ff6_companion.c - the game thread builds a snapshot for the companion between frames and
+ * applies the panel's commands. Java reads that snapshot on request.
  *
  * FF6's 2015 port keeps the SNES game's RAM layout as one live block in FF6.exe's data section
  * (NOTES.md, 2026-11-30 and 2026-12-01). In the pinned FF6.exe (SHA-1 235bc6bf...), SNES address

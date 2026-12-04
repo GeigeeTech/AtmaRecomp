@@ -30,7 +30,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * The second screen (AYN Thor's bottom screen), laid out like FF7Recomp's and FF9Recomp's panels:
+ * The companion display:
  * a header (where, play time, gil, the journal book), a row of tabs, the party on the left
  * (hideable with «) beside the tab's panel, and the command deck: Menu, Save, Load, Speed, Battles, Auto.
  *
@@ -191,7 +191,7 @@ final class CompanionView extends View {
 
     /** Developer aid, in debuggable builds only: files/companion.tap ("x y") taps the panel there,
      *  and files/companion.shot makes it draw itself into files/companion.png with its snapshot in
-     *  companion.json (a screenshot of the Thor's bottom screen is black while that screen is off). */
+     *  companion.json for diagnostics when the display is off. */
     private void selfShot() {
         if ((getContext().getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) return;
         java.io.File dir = getContext().getExternalFilesDir(null);

@@ -5,7 +5,7 @@
 __pycache__/
 
 # Everything derived from the game binary or its data: never committed.
-# (config/catalog.json.gz holds function addresses only and is the one exception, as in FF7Recomp.)
+# config/catalog.json.gz is included because it holds only address catalogs.
 /gen/
 /build/
 /analysis/

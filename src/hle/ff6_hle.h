@@ -1,6 +1,5 @@
 /*
- * ff6_hle.h - FF6Recomp's own import shims, registered ahead of pcrecomp's win32hle so a name
- * here wins (FF7Recomp's ff7_hle_register pattern).
+ * ff6_hle.h - AtmaRecomp's import shims take precedence over pcrecomp's win32hle.
  *
  * Shim ABI (win32hle.h): a shim is void(void); g_esp points at [ret][arg0][arg1]...; A32(i) reads
  * argument i; RET(eax, n) returns and pops the return address plus n argument dwords. __stdcall

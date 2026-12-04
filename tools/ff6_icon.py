@@ -1,4 +1,4 @@
-"""Render the original FF6Recomp artwork in docs/images.
+"""Render the AtmaRecomp banner and the original icon illustration in docs/images.
 
 An original drawing: a steampunk walker in dark iron and brass (tall exhaust pipes, a violet glass
 orb, reverse-jointed legs) on a brass-rimmed base under falling snow, ridden by a glowing,
@@ -6,11 +6,12 @@ pink-winged figure with streaming hair.
 
 Writes docs/images/icon.svg and docs/images/banner.svg.
 With --png, a headless Chromium browser (Edge or Chrome) renders docs/images/banner.png from
-banner.svg (the title font is Bahnschrift, from Windows).
+banner.svg. The banner embeds the same artwork as the Android launcher icon.
 
 usage: python -I tools/ff6_icon.py [--png <msedge.exe or chrome.exe>]
 The canvas is Android's adaptive icon: 108x108, of which launchers show the middle 72x72.
 """
+import base64
 import os
 import random
 import subprocess
@@ -18,6 +19,8 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCS = os.path.join(ROOT, "docs", "images")
+APP_ICON = os.path.join(ROOT, "android", "app", "src", "main", "res", "drawable-nodpi", "ic_launcher_artwork.png")
+BANNER_SIZE = (1280, 560)
 
 
 # ---- shapes -----------------------------------------------------------------------------------
@@ -184,33 +187,79 @@ def icon_svg(size=216, clip=True):
 
 
 def banner_svg():
-    icon = icon_svg(320).replace('<svg xmlns="http://www.w3.org/2000/svg"', '<svg x="96" y="160"')
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
-<defs>
- <linearGradient id="bgv" x1="0" y1="0" x2="0" y2="640" gradientUnits="userSpaceOnUse">
-  <stop offset="0" stop-color="#0A0814"/><stop offset="0.6" stop-color="#120A1E"/><stop offset="1" stop-color="#2E1236"/>
- </linearGradient>
- <radialGradient id="aura" cx="256" cy="640" r="600" gradientUnits="userSpaceOnUse">
-  <stop offset="0" stop-color="#FF7AD0" stop-opacity="0.22"/><stop offset="1" stop-color="#FF7AD0" stop-opacity="0"/>
- </radialGradient>
- <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="18"/></filter>
- <filter id="tglow" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="9"/></filter>
-</defs>
-<rect width="1280" height="640" fill="url(#bgv)"/>
-<rect width="1280" height="640" fill="url(#aura)"/>
-<rect x="96" y="160" width="320" height="320" rx="71" fill="#FF7AD0" opacity="0.45" filter="url(#glow)"/>
-{icon}
-<rect x="96.5" y="160.5" width="319" height="319" rx="71" fill="none" stroke="#F3A6CF" stroke-opacity="0.45" stroke-width="2"/>
-<g font-family="Bahnschrift, 'DIN Alternate', 'Arial Narrow', sans-serif" font-weight="700">
- <text x="470" y="262" font-size="86" fill="#F2F0F7" font-stretch="condensed">FINAL FANTASY <tspan fill="#FF9AD8">VI</tspan></text>
- <text x="470" y="262" font-size="86" fill="#FF9AD8" opacity="0.5" filter="url(#tglow)" font-stretch="condensed">
-  <tspan fill-opacity="0">FINAL FANTASY </tspan>VI</text>
- <text x="474" y="334" font-size="34" fill="#FF9AD8" letter-spacing="13">NATIVE ANDROID RECOMP</text>
-</g>
-<g font-family="Bahnschrift, 'Segoe UI', sans-serif" font-weight="600">
- <text x="474" y="398" font-size="25" fill="#E6E2EE">The 2015 Steam game, recompiled to native ARM64. No emulator.</text>
- <text x="474" y="444" font-size="21" fill="#C9A6FF">AYN Thor dual screen · Atma Weapon mods · bring your own game</text>
-</g>
+    with open(APP_ICON, "rb") as icon:
+        artwork = base64.b64encode(icon.read()).decode("ascii")
+    width, height = BANNER_SIZE
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+    width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img" aria-labelledby="title description">
+  <title id="title">AtmaRecomp</title>
+  <desc id="description">Final Fantasy VI's Android launcher artwork alongside a navy and gold menu.
+    AtmaRecomp is a native ARM64 recompilation of the 2015 Steam game.</desc>
+  <defs>
+    <linearGradient id="background" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#172449"/>
+      <stop offset=".58" stop-color="#0b122b"/>
+      <stop offset="1" stop-color="#050816"/>
+    </linearGradient>
+    <radialGradient id="light" cx=".76" cy=".48" r=".64">
+      <stop stop-color="#365187" stop-opacity=".62"/>
+      <stop offset="1" stop-color="#152042" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="panel" x2=".84" y2="1">
+      <stop stop-color="#1b2d58"/>
+      <stop offset=".56" stop-color="#101d39"/>
+      <stop offset="1" stop-color="#0b152d"/>
+    </linearGradient>
+    <linearGradient id="frame" x2="1" y2="1">
+      <stop stop-color="#f2cf6e" stop-opacity=".74"/>
+      <stop offset=".53" stop-color="#b9a87d" stop-opacity=".27"/>
+      <stop offset="1" stop-color="#f2cf6e" stop-opacity=".5"/>
+    </linearGradient>
+    <linearGradient id="selection">
+      <stop stop-color="#f2cf6e" stop-opacity=".26"/>
+      <stop offset="1" stop-color="#f2cf6e" stop-opacity=".06"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M0 40V0h40" fill="none" stroke="#9db9ed" stroke-opacity=".14"/>
+    </pattern>
+    <clipPath id="panel-clip">
+      <rect x="56" y="52" width="1168" height="456" rx="28"/>
+    </clipPath>
+  </defs>
+
+  <rect width="{width}" height="{height}" fill="url(#background)"/>
+  <rect width="{width}" height="{height}" fill="url(#light)"/>
+  <path d="M0 478 680 0h170L51 560H0Zm925 82 355-252v28l-315 224Z" fill="#6191dc" opacity=".075"/>
+  <rect x="56" y="58" width="1168" height="456" rx="28" fill="#02050e" opacity=".6"/>
+  <rect x="56" y="52" width="1168" height="456" rx="28" fill="url(#panel)"/>
+  <g clip-path="url(#panel-clip)">
+    <path d="M849 52h375v456H616Z" fill="url(#grid)"/>
+    <path d="M851 52 620 508M885 52 654 508" fill="none" stroke="#b4c5e7" stroke-opacity=".1"/>
+  </g>
+  <rect x="56.5" y="52.5" width="1167" height="455" rx="27.5" fill="none" stroke="url(#frame)"/>
+
+  <g font-family="'Segoe UI', 'Trebuchet MS', sans-serif">
+    <path d="M106 124h28" fill="none" stroke="#f2cf6e" stroke-width="2" stroke-linecap="round"/>
+    <text x="106" y="201" fill="#fff4d9" font-family="Georgia, 'Times New Roman', serif"
+          font-size="77" font-weight="700" letter-spacing="-3">AtmaRecomp</text>
+    <text x="108" y="249" fill="#bfcee9" font-size="23">Native ARM64 recompilation for Android</text>
+
+    <g aria-hidden="true">
+      <rect x="105" y="303" width="489" height="57" rx="11" fill="url(#selection)" stroke="#f2cf6e" stroke-opacity=".56"/>
+      <path d="m126 323 8 8-8 8" fill="none" stroke="#f2cf6e" stroke-width="2.75"
+            stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="151" y="339" fill="#fff0c7" font-size="24" font-weight="700">Play</text>
+      <path d="M106 381h487M106 426h487" fill="none" stroke="#aabce4" stroke-opacity=".22"/>
+      <text x="151" y="411" fill="#dee8fa" font-size="21">Mods Options</text>
+      <text x="151" y="456" fill="#dee8fa" font-size="21">Save States</text>
+    </g>
+  </g>
+
+  <rect x="710" y="99" width="456" height="366" rx="19" fill="#050a19" opacity=".54"/>
+  <rect x="706.5" y="94.5" width="459" height="371" rx="18" fill="#081228" stroke="url(#frame)"/>
+  <rect x="718" y="106" width="436" height="348" rx="11" fill="#fff"/>
+  <image x="718" y="116.5" width="436" height="327" preserveAspectRatio="xMidYMid meet"
+         xlink:href="data:image/png;base64,{artwork}"/>
 </svg>
 """
 
@@ -227,7 +276,7 @@ def main():
     if "--png" in sys.argv:
         browser = sys.argv[sys.argv.index("--png") + 1]
         profile = os.path.join(os.environ.get("TEMP", "."), "ff6_icon_browser")
-        for name, w, h in (("banner", 1280, 640),):
+        for name, (w, h) in (("banner", BANNER_SIZE),):
             subprocess.run([browser, "--headless", "--disable-gpu", "--hide-scrollbars",
                             f"--user-data-dir={profile}", f"--window-size={w},{h}",
                             f"--screenshot={os.path.join(DOCS, name + '.png')}",

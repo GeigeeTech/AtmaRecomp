@@ -27,7 +27,7 @@ import java.util.function.IntConsumer;
  * - one D-pad that follows the thumb: slide between directions without lifting, a dead zone in
  *   the middle, and four directions only (FF6 walks and moves its cursors in four), with a
  *   little hysteresis so a thumb resting near a diagonal does not flicker between two;
- * - the face buttons where the Thor's own pad has them (A below, B right, X left, Y up), each
+ * - the standard face button layout (A below, B right, X left, Y up), each
  *   with what it does in this game under its letter: OK, Cancel, Hint, Menu. A thumb can slide
  *   from one to the next;
  * - touch targets larger than the drawings, L and R above the clusters, Select and Start smaller;
@@ -181,7 +181,7 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
         faceX = w - edge - cluster / 2;
         padY = faceY = h - edge - cluster / 2;
         if (bar >= dp(56)) {
-            // narrow bars still take the small buttons, clear of the picture (the AYN Thor at 3:2)
+            // narrow bars still take the small buttons, clear of the picture
             float pw = Math.min(bar - dp(12), dp(60)), ph = dp(56), y = Math.max(toggle.bottom + dp(16), h * 0.24f);
             place(L, bar / 2 - pw / 2, y, pw, ph);
             place(R, w - bar / 2 - pw / 2, y, pw, ph);

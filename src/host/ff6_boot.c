@@ -39,8 +39,8 @@ extern const uint32_t ftgl_recomp_dispatch_count;
 /* FF6.exe: image base 0x00400000, SizeOfImage 0x01A14000 (ends 0x01E14000). */
 #define FF6_IMAGE_LO   0x00400000u
 #define FF6_IMAGE_SIZE 0x01A14000u
-/* The guest heap arena (also the guest thread stacks): its usual place when free (it is on the
- * AYN Thor, docs/NOTES.md), else the largest free gap in [FF6_LAYOUT_MIN, FF6_LAYOUT_MAX).
+/* The guest heap arena (also the guest thread stacks): uses its preferred address when free.
+ * Otherwise use the largest free gap in [FF6_LAYOUT_MIN, FF6_LAYOUT_MAX).
  * FF6.exe is not large-address-aware: on Windows it had 2 GB of address space, and FTGL alone
  * builds 16 MB glyph atlases for the Japanese fonts. 1.25 GB, reserved MAP_NORESERVE, costs
  * memory only as the game touches it. */

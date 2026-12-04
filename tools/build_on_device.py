@@ -25,7 +25,7 @@ MODULES = {
     "ftgl.dll": ("ftgl_", "554c35d5d7f28f391704e4582ad2ec85710e21d7"),
 }
 # Machine CSE and CodeGenPrepare dominate Clang's time on FF6's largest lifted functions, and the
-# two instruction schedulers take a tenth of the rest for little on the Thor's out-of-order cores.
+# two instruction schedulers take a tenth of the rest with little benefit on out-of-order cores.
 # Keep -O1 for the remaining passes and use the regular Release flags for the host engine.
 COMPILE_OPTIONS = ("--target=aarch64-none-linux-android29", "-DRECOMP_FLAT_MEMORY", "-DRECOMP_STRICT_ICALL",
                    "-fdata-sections", "-ffunction-sections", "-funwind-tables", "-fstack-protector-strong",
@@ -33,7 +33,7 @@ COMPILE_OPTIONS = ("--target=aarch64-none-linux-android29", "-DRECOMP_FLAT_MEMOR
                    "-disable-cgp", "-mllvm", "-enable-misched=false", "-mllvm", "-enable-post-misched=false",
                    "-w", "-fno-strict-aliasing", "-ffp-contract=off")
 # Each module's C files end about every CHUNK_BYTES (run_lift.py file_plan), the unit lifted and
-# compiled at once: small enough that the Thor's slower cores do not hold up the end of the build.
+# compiled at once: small enough that slower cores do not hold up the end of the build.
 CHUNK_BYTES = 3 << 20
 # The kit leaves this script out of its cache keys (tools/prepare_device_kit.py). Raise LIFT_FORMAT
 # when a change here alters the lifted C, e.g. the lifter's arguments or the ftgl.dll rebase.

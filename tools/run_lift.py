@@ -478,8 +478,7 @@ def whole(path):
 
 
 def lift_setup(exe, catalog, prefix="", manifests=None, names_path=None):
-    """Everything lifting one module needs, loaded once (FF6.exe's take about 1.1 GB on the Thor:
-    `serve` forks its workers from it instead of loading it in each)."""
+    """Everything needed to lift one module, loaded once before `serve` forks its workers."""
     import pefile
     from types import SimpleNamespace
     from lift32 import Lifter
