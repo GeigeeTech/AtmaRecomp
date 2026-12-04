@@ -462,7 +462,9 @@ object-diff probe in `ff6_debug.c`):
 - **Command names:** read from FF6.exe's text table at file offset `0xCBF701`, by SNES ID.
   ID 0x1E has no name and the game hides it too.
 
-**Auto** (switch on the battle view):
+**Auto** (switch on the battle view). Replaced on 2026-12-03: first by an Auto that pressed
+Fight on the first enemy at 4× (e9f1564), then by the game's own Auto Battle (d46faf4; see
+"2026-12-03 M6: Auto is the game's own Auto Battle" below).
 1. A fallen ally and a Phoenix Down: revive.
 2. An ally under 40% HP: the smallest healing item that covers it, or Magitek's Healing Force.
 3. Otherwise Attack, or the first Magitek beam.
@@ -696,3 +698,104 @@ even if the battle ended between press and release.
 - **Launcher:** a press of Play, Load or Choose game folder during the folder re-check (about a
   second on return to the launcher) shows "Checking the game folder…" and runs when the check
   ends. Before, it did nothing.
+
+## 2026-12-03 M6: Auto is the game's own Auto Battle (Codex, d46faf4)
+
+The 2015 port has its own Auto Battle: a button in the battle screen, and X on a controller. The
+companion's Auto now is that switch. Before, Auto pressed the commands itself (Fight on the first
+enemy, e9f1564), separately from the game's Auto Battle.
+
+**What the player gets** (`src/host/ff6_battle_menu.c`, `CompanionView.java`):
+- One setting, `g_auto`, with two controls that always agree:
+  - the companion deck's sixth button, **Auto** (Auto: On / Auto: Off), at any time;
+  - the game's Auto Battle button in a battle (X, or a tap).
+- It stays on from battle to battle until the player turns it off.
+- Battles run at 4× while it is on. `ff6_companion_frame` uses 4× in a battle when Battle speed
+  (R3 or the companion) or Auto is on. The pad presses follow the speed (`ff6_pad_speed`).
+- The Auto button on the companion's battle view is gone. Its state is in the main snapshot
+  (`"auto"`), so the deck shows it outside battles too.
+- Log lines: `auto-battle: on|off (companion)`, `auto-battle: on|off (game button)`.
+
+**Who acts:** the game's Auto Battle chooses every action. `auto_turn` only presses A:
+- between turns (no command menu open);
+- when every enemy is at 0 HP. The game can leave a command menu active under the victory
+  message, so this keeps the victory messages moving.
+
+It presses nothing while the companion's battle menu has a request pending, or once the whole
+party has fallen.
+
+**The game's switch:**
+- The getter is `0x004ECFE0` and the setter is `0x004ECFF0` (thiscall, one byte argument).
+- Both are called on the battle manager (`sub_004ECBB0`) + 0x618.
+- The flag is byte 1 of the object that +0x618 points to.
+
+The game calls the setter from three places, and the game's battle start reads the flag. All four
+are hooked (`ff6_battle_auto_install`, from `ff6_boot.c`):
+
+| Site | What the game does there | Hook |
+|---|---|---|
+| 0x0057B7D9 | The Auto button's tap handler (`0x0057B790`) sets the flag after it updates the button graphic | Copies the new value into `g_auto` |
+| 0x00570E5C | Battle start reads the flag to set up the button graphic | Calls the setter with `g_auto` first |
+| 0x00586164 | `sub_0058B040` decides whether the battle update turns Auto off. If so, it calls the setter with 0 (0x00586175) and plays the button's off animation | While Auto is on, returns 0 so it stays on |
+| 0x0058824A | `sub_005881C0` (called at 0x005868A3 and 0x005868B0) discards the party's recorded actions, then calls the setter with 0 | Passes `g_auto` instead of 0 |
+
+`sub_0058B040` returns 1 (turn Auto off) unless one of two things is true:
+- the 16-bit ID at `[0x012EE8C0]` is one of 0x0D, 0x19, 0x1A, 0x24, 0x28, 0x59, 0x5A or 0x60;
+- `0x00477710` (bit 4 of a byte per party slot) is set for someone in the party.
+
+This stock reset is why the game's Auto Battle went off after a won fight. The eight IDs have not
+been identified.
+
+**Companion to game** (`sync_auto_button`, on the game thread, every frame of a battle):
+1. Find the game's Auto button: `[0x01CA3F90]` → `cBattleCommand` → its battle model → +0x38,
+   the button (vtable 0x01256C50).
+2. Its model (+8, vtable 0x01256C58) holds whether it is lit at +8.
+3. Its control (+0x10, vtable 0x01257284) has the tap handler (vtable 0x0125726C) at +8.
+4. When the lit state differs from `g_auto`, call the stock tap `0x0057B790` with
+   ecx = control + 8. The flag, the icon and the recorded actions then change together, as for a
+   real tap.
+5. `g_syncing_auto` keeps the tap hook from echoing this back into `g_auto`.
+
+**Tested** (Codex, 2026-12-03, Thor, on a copy of the save):
+- The companion switch works in the field.
+- The next battle started with the game's Auto Battle lit.
+- Two wins in a row with Auto still on; the second battle ran at 4× without another tap.
+- X in a battle changed the companion switch, and the companion switch changed the game's
+  button.
+- The victory messages ("Earned 21 EXP") cleared, and the game returned to the field with Auto
+  still on.
+
+**Known gaps:**
+- The deck's Battle speed button shows only its own switch. It does not light up while Auto
+  plays a battle at 4×, and R3 has no visible effect while Auto is on.
+- While Auto is on, the stock reset never runs. If the game turns Auto off in some battles for a
+  reason of its own, that reason is overridden too.
+
+## 2026-12-03 M6: battle speed 1x to 4x
+
+Battle speed was on/off (1x or 4x). It is now a level from 1x to 4x (`src/host/ff6_companion.c`).
+- **Setting:** `g_battle_speed`, 1-4. It stays for later battles and applies only in battle.
+  `ff6_companion_frame` uses it in battle, or 4x while Auto is on, whatever is chosen.
+- **Controls** (`ff6_set_battle_speed`):
+  - R3 in a battle (`battle_speed_event`, `ff6_sdl2.c`) and the companion's Battle speed button
+    step it: 1x, 2x, 3x, 4x, then 1x again (value 0).
+  - Extras has 1x, 2x, 3x and 4x as choices and sets one directly (`FF6_PANEL_SPEED` value 1-4).
+- **How it speeds up:** as before, `apply_speed` divides every frame period by the speed and
+  turns vsync off above 1x. The companion's pad presses follow (`ff6_pad_speed`). The play clock
+  runs at the same speed.
+- **Feedback:**
+  - The game screen's corner notice (the one that says "Saved") shows "Battle speed N×".
+    `GameActivity.watchNotices` polls `nativeBattleSpeed` every 250 ms. That call returns the
+    level, with 0x100 set while Auto is on, so the notice adds "Auto plays at 4×" then.
+  - On the companion, the button reads "Battle N×" and is lit above 1x.
+- **Snapshot:** `"battleSpeed"` is the chosen level.
+- **Log:** `battle speed: Nx chosen` for the setting, `battle speed: Nx` when the speed in use
+  changes.
+
+**Tested** on the Thor (2026-12-03, on a copy of the save):
+1. In Narshe Mines, the companion button stepped 1x to 2x. Extras then set 3x, then 2x.
+2. The next battle started at 2x. R3 then stepped 3x, 4x and 1x, each logged and shown in the
+   corner notice.
+3. Auto on gave 4x. R3 under Auto chose 2x without changing the 4x, and the notice read
+   "Battle speed 2× · Auto plays at 4×".
+4. Auto finished the battle and the speed went back to 1x in the field.

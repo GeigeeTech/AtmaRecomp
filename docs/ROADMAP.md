@@ -24,15 +24,15 @@ A0, and each piece of the game core links into `libff6recomp.so` as it lands.
 | M | Name | Exit test |
 |---|---|---|
 | A0 ✅ | APK shell | `android/` builds an arm64 APK; on the device it verifies `FF6.exe`'s SHA-1, finds `main.obb`, reads Atma Weapon's `URLs.ini`, and probes the guest address range (2026-11-30, Android 15 emulator with ARM translation) |
-| M0 | Lift | `FF6.exe` catalogued and lifted; every generated file compiles for `aarch64-linux-android` with no errors; lift statistics recorded below |
-| M1 | Headless boot | The lifted exe, mapped at 0x400000, runs on the host from the CRT entry through `WinMain`, opens `main.obb` with its own reader and reaches the main loop; no unimplemented import |
-| M2 | Display | GL 1.x on GLES 3, the SDL2 shim (32-bit structures), `ftgl.dll`; the title screen renders on an Android device or emulator |
+| M0 ✅ | Lift | `FF6.exe` catalogued and lifted; every generated file compiles for `aarch64-linux-android` with no errors; lift statistics recorded below |
+| M1 ✅ | Headless boot | The lifted exe, mapped at 0x400000, runs on the host from the CRT entry through `WinMain`, opens `main.obb` with its own reader and reaches the main loop; no unimplemented import |
+| M2 ✅ | Display | GL 1.x on GLES 3, the SDL2 shim (32-bit structures), `ftgl.dll`; the title screen renders on an Android device or emulator |
 | M3 ✅ | Playable | Input (controller + touch), XAudio2 on AAudio, saves; new game through the Narshe mission with sound |
 | M4 | Mods | Atma Weapon presets, option groups, music, catalog downloads, and mod loading before Play. The second-screen companion is in progress. |
-| M5 | Launcher APK | Import the Steam folder and lift and build the game on the device |
-| M6 | Polish | Save states, autosave, widescreen, battle speed, random-battle rates, touch controls; frame rate, controller mapping, achievements stand-in |
+| M5 ✅ | Launcher APK | Import the Steam folder and lift and build the game on the device |
+| M6 | Polish | Save states, autosave, widescreen, battle speed, random-battle rates, touch controls, Auto battle; frame rate, controller mapping, achievements stand-in |
 
-## M0: lift
+## M0: lift ✅
 - [x] Toolkit: pcrecomp @ 35548b8 + FF7Recomp's 21 patches (`tools/setup.ps1`).
 - [x] Seeds from base relocations stored in data sections (`tools/ff6_seeds.py`).
 - [x] `run_lift.py catalog` -> 19,189 functions (17 min, ~10 GB RAM); `config/catalog.json.gz` (addresses only).
@@ -44,7 +44,9 @@ A0, and each piece of the game core links into `libff6recomp.so` as it lands.
       16 jobs, 262 MB of objects (2026-11-30). **M0 exit test passed.**
 - [ ] Triage the real unimplemented instructions (`bsr`, `pmulld`, `fisttp`, `lock`) as pcrecomp patches.
 
-## M1: headless boot (plan)
+## M1: headless boot ✅
+Passed on the device rather than on a desktop host: the lifted exe boots on Android with all 332
+imports bound and none unresolved, and reaches its main loop (M2, M3). The plan as written:
 - Import surface (332): KERNEL32 29, MSVCR120 108, MSVCP120 61 (incl. data imports: vtables),
   SDL2 40, OPENGL32 53, glew 3, ftgl 25, ole32 3 (XAudio2 2.7 via CoCreateInstance), steam_api 10.
 - `msvcp120.dll` and `ftgl.dll`: lift as second modules (`run_lift.py --prefix`) or reimplement;
@@ -52,7 +54,7 @@ A0, and each piece of the game core links into `libff6recomp.so` as it lands.
 - Risks measured: 47 `catch(...)` try blocks, 49 throw sites (42 rethrows), 3 `_setjmp3`
   (libpng), 3 threads, 15 `dynamic_cast`. First build: a throw stops with a report.
 
-## M2: display (in progress)
+## M2: display ✅
 - [x] SDL2 2.30.9 (zlib, `external/SDL2`) built into the APK; `GameActivity` is an `SDLActivity`,
       and `SDL_main` (in `libff6game.so`) boots the game on a 256 MB-stack thread.
 - [x] gl4es (MIT, `external/gl4es`) static, `NO_LOADER`, hidden symbols: desktop GL 1.x on the
@@ -109,19 +111,25 @@ folder is never changed:
 - [x] On the Thor: a title-screen mod and Defilter visible in game. The title shows TITLESCREEN_ADVANCE's
       "Advance Remastered" logo; with Defilter, field sprites have hard pixel edges where the
       unmodded game's are smoothed (2026-11-30).
-- [x] Presets: the installer's "Remastered" and "Classic (SNES)" choices plus "Create your own".
+- [x] Presets: the installer's "Remastered" and "Classic (SNES)" choices, plus "Customize mods"
+      (the option groups one at a time) and, once mods are chosen, "Keep current choices".
       Selecting a preset queues its Android-compatible files and leaves the choices editable.
 - [x] Music picker in place of FF6ModManager: 75 songs by title (its own names,
       `assets/atma_music.tsv`), each set to the game's track or one of the catalog's 378
       arrangements, kept in step with the file switches.
-- [x] Downloads from the original `URLs.ini`, imported on Android as a standalone file or from the
-      Atma Weapon release ZIP. Install uses cached files, downloads missing files, and prepares the
-      selected archives and patches before Play. Network or storage failures keep the selection and the
-      files that completed.
-- [x] Original and highlighted visual previews before applying a choice. The APK ships an index of
-      the 2026.2.2 installer's image streams and reads the artwork from the player's release ZIP or
-      installer. The Thor installed and launched Remastered (124 files), Classic (SNES) (100 files),
-      and a custom setup with a title screen, a song arrangement, Defilter and Celes restoration.
+- [x] Downloads from Atma Weapon 2026's `URLs.ini`, which ships with the APK
+      (`assets/atma/URLs.ini`, download links only; catalogs imported by earlier versions are
+      removed).
+      - Install uses cached files, downloads missing files, and prepares the selected archives
+        and patches before Play.
+      - Network or storage failures keep the selection and the files that completed.
+      - "To download" lists what is still missing. "Downloaded Mods" shows what is on the device
+        and deletes files.
+- [x] Original and highlighted visual previews before applying a choice. The APK carries the
+      2026.2.2 release's pictures (`assets/atma/previews.bin`, made by
+      `tools/prepare_atma_previews.py`), so nothing has to be imported. The Thor installed and
+      launched Remastered (124 files), Classic (SNES) (100 files), and a custom setup with a title
+      screen, a song arrangement, Defilter and Celes restoration.
 
 ### Second screen (AYN Thor)
 The design follows FF7/8/9Recomp (bhuiyah): a `Presentation` on the presentation display that is
@@ -130,14 +138,31 @@ volume stay with the game (`Companion.java`, `CompanionView.java`).
 - [x] The party from game memory, ten times a second: name, level, HP and MP bars, status (KO,
       Magitek, Poison, ...), all parties when the party is split; gil and steps
       (`src/host/ff6_companion.c`: the port keeps the SNES save RAM layout live; NOTES.md).
-- [x] Four tabs below a single view. Game controls stay on the game screen and physical controller.
-- [x] Map name, live tile and heading, and a pannable and zoomable explored route. The Journal
-      lists locations visited during the current run.
-- [x] Party member details with stats, equipment, and Esper. Item lists inventory quantities.
-- [x] Launcher setting "Second screen"; `FF6_COMPANION=0` turns it off.
-- [ ] Full map floor plans, play time, battle details, and dimming during cutscenes.
+- [x] Layout after FF7Recomp and FF9Recomp:
+      - a header with the place, play time, gil and the journal book;
+      - the party column on the left (hidden with «);
+      - six tabs (Overview, Party, Map, Items, Key items, Extras);
+      - a deck: Menu, Save, Load, Battle speed, Battles, Auto.
 
-## M5: build on Android
+      The physical controller stays with the game.
+- [x] Overview follows the game:
+      - In battle: the enemies with their HP, and a touch battle menu (commands, lists, targets,
+        OK and Back) driven by presses on the game's first controller.
+      - On the world map: the map.
+      - In fields: items, used by the game's own item use without opening its menu.
+- [x] Map name, live tile and heading, and a pannable and zoomable explored route. The journal
+      lists locations visited during the current run.
+- [x] Party member details with stats, equipment, and Esper. Items and Key items list the
+      inventory.
+- [x] Extras: battle speed, random battles, and the collections the game keeps (Espers, Bushido,
+      Blitzes, Lores, Rages, Dances).
+- [x] Deck: the game's menu, save states (Save only where the game would let you open its
+      menu), the battle speed (1× to 4×), the random-battle rate, and Auto (the game's Auto
+      Battle).
+- [x] Launcher setting "Second-screen companion"; `FF6_COMPANION=0` turns it off.
+- [ ] Full map floor plans and dimming during cutscenes.
+
+## M5: build on Android ✅
 
 - [x] The APK verifies a selected Steam folder and bundles a build kit with LLVM, Python,
       pcrecomp, and the FF6 host archives.
@@ -159,14 +184,21 @@ volume stay with the game (`Companion.java`, `CompanionView.java`).
 - [x] Widescreen (16:9) on the field and the world map; battles and menus stay 3:2. Full-screen
       fades cover the sides too.
   - [ ] Still to check on the device: the world map, sprites in the side areas, map edges.
-- [x] Battle speed 4x: R3 in a battle, or the companion's button at any time. The play clock
-      runs 4x with it.
+- [x] Battle speed 1×, 2×, 3× or 4×: R3 in a battle steps through them, as does the companion's
+      button at any time; Extras sets one directly. A corner notice on the game screen names
+      the new speed (2026-12-03). The play clock runs at the same speed. Auto plays at 4×
+      whatever is chosen.
 - [x] Random battles: None, Half, Normal or Double (Settings > Random battles; the companion
       changes it for the session).
 - [x] The camera starts on the party after the title's Continue.
 - [x] Touch controls in the game's window style: one sliding D-pad, face buttons labelled
       with what they do, the small buttons beside the picture when there is room.
+  - [ ] Still to check on the device: the 3:2 picture with black bars beside it.
 - [x] Screens: a game with no input for 3 minutes lets the system turn them off. A Screen off
       build no longer wakes the screen or starts the game by itself.
-- [ ] The companion's Auto in a Magitek battle ("could not reach the command", 2026-12-03).
+  - [ ] Still to check on the device: a Screen off build finishing.
+- [x] Auto is the game's own Auto Battle. The companion deck's Auto (any time) and X in a battle
+      switch it together. It stays on from battle to battle until turned off, and plays them
+      at 4× (2026-12-03).
+  - [ ] Show 4× on the companion's Battle speed button while Auto drives it.
 - [ ] Frame rate, controller mapping, achievements stand-in.

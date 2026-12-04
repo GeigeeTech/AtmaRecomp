@@ -78,6 +78,13 @@ JNIEXPORT jint JNICALL Java_com_ff6recomp_GameActivity_nativeAutosaves(JNIEnv *e
     return ff6_companion_autosaves();
 }
 
+/* The chosen battle speed (1-4), with 0x100 set while Auto is on (it plays at 4x). */
+JNIEXPORT jint JNICALL Java_com_ff6recomp_GameActivity_nativeBattleSpeed(JNIEnv *env, jclass clazz) {
+    (void)env;
+    (void)clazz;
+    return ff6_battle_speed() | (ff6_battle_auto_enabled() ? 0x100 : 0);
+}
+
 static char g_game_dir[1024], g_mods_profile[1024];
 
 static const char *signame(int sig) {

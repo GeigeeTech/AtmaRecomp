@@ -469,8 +469,8 @@ static int pad_event(SDL_Event *e) {
     return 1;
 }
 
-/* R3 belongs to the speed toggle during battle. Consume its matching release as well,
- * even if the battle ended between the button press and release. */
+/* R3 steps the battle speed during battle (1x, 2x, 3x, 4x, then 1x again). Consume its matching
+ * release as well, even if the battle ended between the button press and release. */
 static int battle_speed_event(const SDL_Event *event) {
     static SDL_JoystickID toggled_pad = -1;
     if (event->type == SDL_CONTROLLERDEVICEREMOVED && event->cdevice.which == toggled_pad)
@@ -484,7 +484,7 @@ static int battle_speed_event(const SDL_Event *event) {
     }
     if (!ff6_companion_in_battle()) return 0;
     if (toggled_pad != event->cbutton.which) {
-        ff6_toggle_battle_speed();
+        ff6_set_battle_speed(0);
         toggled_pad = event->cbutton.which;
     }
     return 1;
