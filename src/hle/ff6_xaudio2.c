@@ -5,10 +5,12 @@
  */
 #include <aaudio/AAudio.h>
 #include <pthread.h>
+#include <stdatomic.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include "ff6_boot.h"
 #include "ff6_hle.h"
 #include "guest_alloc.h"
@@ -23,6 +25,7 @@ typedef struct {
     unsigned char *pcm;
     int frames;
     uint32_t context;
+    bool shaped;                /* muted or faded in (shape), once */
 } audio_buffer;
 
 typedef struct {
@@ -50,6 +53,70 @@ static source_voice *source;
 static uint32_t engine, master, engine_callback;
 static bool engine_running;
 
+/* Silence while the launcher's autoload drives the title behind its "Loading your save" cover
+ * (src/hle/ff6_sdl2.c): the player hears nothing until the save is up. Then the sound fades in
+ * over FADE_FRAMES. Each buffer is shaped once, as the writer takes it, so what was queued while
+ * muted stays silent and what follows fades in. */
+#define FADE_FRAMES 9600                    /* 0.3 s at the game's 32 kHz */
+static atomic_int g_muted;
+static int g_fade = FADE_FRAMES;            /* writer thread: frames into the fade-in */
+
+void ff6_audio_mute(int on) {
+    atomic_store(&g_muted, on);
+}
+
+/* FF6_VOLUME: the launcher's Game volume, percent of the game's own mix (100 leaves it alone);
+ * the in-game settings change it while playing (ff6_audio_volume), from the next buffer on. */
+static atomic_int g_volume = -1;
+
+static int volume(void) {
+    int v = atomic_load(&g_volume);
+    if (v < 0) {
+        const char *e = getenv("FF6_VOLUME");
+        int want = e && *e ? atoi(e) : 100;
+        if (want < 0 || want > 100) want = 100;
+        if (atomic_compare_exchange_strong(&g_volume, &v, want) && want != 100)
+            ff6_log("XAudio2: game volume %d%%", want);
+        v = atomic_load(&g_volume);
+    }
+    return v;
+}
+
+void ff6_audio_volume(int percent) {
+    if (percent < 0 || percent > 100) return;
+    atomic_store(&g_volume, percent);
+    ff6_log("XAudio2: game volume %d%% (in-game settings)", percent);
+}
+
+/* The in-game settings pause the game: each voice pauses its AAudio stream (what it holds plays
+ * on from there afterwards) and its queue waits, so the game's own audio thread waits too. */
+static atomic_int g_audio_paused;
+
+void ff6_audio_pause(int on) {
+    atomic_store(&g_audio_paused, on);
+}
+
+static void shape(unsigned char *pcm, int frames, int frame_bytes) {
+    if (atomic_load(&g_muted)) {
+        memset(pcm, 0, (size_t)frames * (size_t)frame_bytes);
+        g_fade = 0;
+        return;
+    }
+    int level = volume();
+    if (level == 100 && g_fade >= FADE_FRAMES) return;
+    int16_t *sample = (int16_t *)pcm;
+    int channels = frame_bytes / 2;
+    for (int f = 0; f < frames; f++) {
+        /* gain in 1/65536: the volume, times the fade while it runs */
+        int64_t gain = (int64_t)level * 65536 / 100;
+        if (g_fade < FADE_FRAMES) gain = gain * g_fade++ / FADE_FRAMES;
+        for (int c = 0; c < channels; c++) {
+            int16_t *v = &sample[f * channels + c];
+            *v = (int16_t)(*v * gain / 65536);
+        }
+    }
+}
+
 static void finish_buffer(source_voice *voice, uint32_t context) {
     mach_enter();
     if (source == voice && voice->callback) {
@@ -70,7 +137,8 @@ static void *write_audio(void *arg) {
             pthread_cond_wait(&voice->changed, &voice->lock);
             continue;
         }
-        bool active = voice->running && voice->engine_running;
+        bool paused = atomic_load(&g_audio_paused);
+        bool active = voice->running && voice->engine_running && !paused;
         if (started && (!active || voice->flush_device)) {
             result = AAudioStream_requestPause(voice->stream);
             if (result != AAUDIO_OK) break;
@@ -92,7 +160,18 @@ static void *write_audio(void *arg) {
             started = true;
         }
         if (!active || !voice->count) {
-            pthread_cond_wait(&voice->changed, &voice->lock);
+            if (paused) {                       /* nothing signals the end of a pause: look again soon */
+                struct timespec until;
+                clock_gettime(CLOCK_REALTIME, &until);
+                until.tv_nsec += 20 * 1000 * 1000;
+                if (until.tv_nsec >= 1000000000L) {
+                    until.tv_sec++;
+                    until.tv_nsec -= 1000000000L;
+                }
+                pthread_cond_timedwait(&voice->changed, &voice->lock, &until);
+            } else {
+                pthread_cond_wait(&voice->changed, &voice->lock);
+            }
             continue;
         }
         audio_buffer *buffer = &voice->queue[voice->head];
@@ -100,6 +179,10 @@ static void *write_audio(void *arg) {
         int remaining = buffer->frames - voice->written;
         voice->writing = true;
         pthread_mutex_unlock(&voice->lock);
+        if (!buffer->shaped) {                  /* the writer owns the PCM while writing */
+            shape(buffer->pcm, buffer->frames, voice->frame_bytes);
+            buffer->shaped = true;
+        }
         result = AAudioStream_write(voice->stream, pcm, remaining, WRITE_TIMEOUT_NS);
         if (result > 0 && !reported_pcm) {
             for (int i = 0; i < result * voice->frame_bytes; i++) {

@@ -1,0 +1,364 @@
+package com.ff6recomp;
+
+import android.content.Context;
+import android.graphics.drawable.GradientDrawable;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.View;
+import android.view.animation.DecelerateInterpolator;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+
+/**
+ * The in-game settings: a sheet in the launcher's look that slides in from the right over the
+ * paused game. A swipe in from either side of the screen opens it (Android's back gesture), and so
+ * do the Back button and the controller's free button (L3 as the game ships); the same, B, Start,
+ * Resume or a tap beside the sheet close it. GameActivity pauses the game while it is open.
+ *
+ * It holds the settings that can change while playing. Each applies at once and is kept for the
+ * next start (Host.set); the rest (resolution, aspect ratio, buttons) stay in the launcher.
+ * Touch: a row's arrows step its value, a tap on the row takes the next one. Controller
+ * (GameActivity routes it here): up and down move, left and right step, A takes the next value
+ * or presses a button.
+ */
+final class GameMenu extends FrameLayout {
+    interface Host {
+        int value(String key);
+
+        void set(String key, int value);
+
+        void resume();
+
+        void leave();
+
+        /** Under "Leave the game?": what happens to the progress. */
+        String leaveNote();
+    }
+
+    /** A setting the sheet shows: its key (GameSettings'), its name, its values and their names. */
+    static final class Item {
+        final String key, title;
+        final int[] values;
+        final String[] labels;
+
+        Item(String key, String title, int[] values, String[] labels) {
+            this.key = key;
+            this.title = title;
+            this.values = values;
+            this.labels = labels;
+        }
+
+        static Item of(GameSettings.Choice c, String title) {
+            return new Item(c.key, title, c.values, c.labels);
+        }
+
+        static Item toggle(String key, String title) {
+            return new Item(key, title, new int[] {0, 1}, new String[] {"Off", "On"});
+        }
+
+        int index(int value) {
+            for (int i = 0; i < values.length; i++) if (values[i] == value) return i;
+            return 0;
+        }
+    }
+
+    private static final int DIM_ARROW = 0x38F2CF6E, SCRIM = 0xA0000000;
+
+    /** One row: the name, and ‹ value › on the right. */
+    private final class Line {
+        final Item item;
+        final Ff6Menu.Row row;
+        final TextView value, less, more;
+        BooleanSupplier enabled;
+
+        Line(Item item) {
+            this.item = item;
+            row = new Ff6Menu.Row(getContext(), item.title, 16, Ff6Menu.TEXT);
+            row.label.setSingleLine(true);
+            row.label.setEllipsize(TextUtils.TruncateAt.END);
+            less = arrow("‹");
+            more = arrow("›");
+            value = Ff6Menu.text(getContext(), "", 15, Ff6Menu.LABEL, true);
+            value.setGravity(Gravity.CENTER);
+            value.setSingleLine(true);
+            value.setEllipsize(TextUtils.TruncateAt.END);
+            row.addView(less, new LinearLayout.LayoutParams(dp(36), dp(40)));
+            row.addView(value, new LinearLayout.LayoutParams(dp(150), -2));
+            row.addView(more, new LinearLayout.LayoutParams(dp(36), dp(40)));
+            row.setPadding(0, dp(3), dp(2), dp(3));
+            row.setMinimumHeight(dp(46));
+            less.setOnClickListener(v -> step(-1, false));
+            more.setOnClickListener(v -> step(1, false));
+            row.setOnClickListener(v -> step(1, true));
+        }
+
+        private TextView arrow(String glyph) {
+            TextView t = Ff6Menu.text(getContext(), glyph, 22, Ff6Menu.GOLD, true);
+            t.setGravity(Gravity.CENTER);
+            t.setFocusable(false);
+            return t;
+        }
+
+        void refresh() {
+            boolean on = enabled == null || enabled.getAsBoolean();
+            if (row.isEnabled() != on) {
+                row.setEnabled(on);
+                row.setFocusable(on);
+            }
+            int i = item.index(host.value(item.key)), last = item.values.length - 1;
+            row.label.setTextColor(on ? Ff6Menu.TEXT : Ff6Menu.DISABLED);
+            value.setTextColor(on ? Ff6Menu.LABEL : Ff6Menu.DISABLED);
+            value.setText(item.labels[i]);
+            less.setEnabled(on && i > 0);
+            more.setEnabled(on && i < last);
+            less.setTextColor(on && i > 0 ? Ff6Menu.GOLD : DIM_ARROW);
+            more.setTextColor(on && i < last ? Ff6Menu.GOLD : DIM_ARROW);
+        }
+
+        /** The value before or after; wrap: after the last comes the first (a tap, or A). */
+        void step(int by, boolean wrap) {
+            if (!row.isEnabled()) return;
+            int n = item.values.length, i = item.index(host.value(item.key));
+            int next = wrap ? ((i + by) % n + n) % n : Math.max(0, Math.min(n - 1, i + by));
+            if (next == i) return;
+            host.set(item.key, item.values[next]);
+            refresh();
+            for (Line l : lines) if (l != this) l.refresh();      // one setting can grey out others
+        }
+    }
+
+    private final Host host;
+    private final float density;
+    private final List<Line> lines = new ArrayList<>();
+    private final View scrim;
+    private final LinearLayout sheet, buttons, confirm;
+    private final TextView confirmNote;
+    private TextView keys;                          /* the controller's keys, with a controller */
+    private final Button resume, stay;
+    private boolean open;
+
+    GameMenu(Context context, Host host, List<Item> items, String touchKey, boolean gamepad) {
+        super(context);
+        this.host = host;
+        density = context.getResources().getDisplayMetrics().density;
+        setClickable(true);                         // the game under it gets no touches
+        setVisibility(GONE);
+
+        scrim = new View(context);
+        scrim.setBackgroundColor(SCRIM);
+        scrim.setOnClickListener(v -> host.resume());
+        addView(scrim, new LayoutParams(-1, -1));
+
+        sheet = new LinearLayout(context);
+        sheet.setOrientation(LinearLayout.VERTICAL);
+        sheet.setBackground(Ff6Menu.window(context, false, true));
+        sheet.setPadding(dp(18), dp(14), dp(18), dp(14));
+        sheet.setClickable(true);
+        int width = Math.min(dp(540), Math.round(context.getResources().getDisplayMetrics().widthPixels * 0.62f));
+        LayoutParams sp = new LayoutParams(width, -1, Gravity.END);
+        sp.setMargins(dp(12), dp(12), dp(12), dp(12));
+        addView(sheet, sp);
+
+        // the title, and that the game waits
+        LinearLayout head = new LinearLayout(context);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.addView(Ff6Menu.title(context, "Settings", 22), new LinearLayout.LayoutParams(0, -2, 1));
+        TextView paused = Ff6Menu.text(context, "PAUSED", 11, Ff6Menu.GOLD, true);
+        paused.setLetterSpacing(0.16f);
+        paused.setShadowLayer(0, 0, 0, 0);
+        GradientDrawable pill = new GradientDrawable();
+        pill.setColor(0x30F2CF6E);
+        pill.setStroke(Math.max(1, dp(1)), 0xA0F2CF6E);
+        pill.setCornerRadius(dp(10));
+        paused.setBackground(pill);
+        paused.setPadding(dp(10), dp(2), dp(10), dp(2));
+        head.addView(paused);
+        sheet.addView(head);
+        View line = new View(context);
+        line.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[] {0xC0D8BC74, 0x00D8BC74}));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Math.max(1, dp(1)));
+        lp.topMargin = dp(4);
+        lp.bottomMargin = dp(4);
+        sheet.addView(line, lp);
+        TextView help = Ff6Menu.text(context, "Changes apply now, and next time you play.", 13, Ff6Menu.LABEL, false);
+        help.setPadding(0, 0, 0, dp(4));
+        sheet.addView(help);
+
+        // the settings
+        ScrollView scroll = new ScrollView(context);
+        scroll.setVerticalFadingEdgeEnabled(true);
+        scroll.setFadingEdgeLength(dp(24));
+        LinearLayout list = new LinearLayout(context);
+        list.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(list);
+        sheet.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        BooleanSupplier touchShown = () -> host.value(touchKey) != 0;
+        for (Item item : items) {
+            Line l = new Line(item);
+            if (item.key.startsWith("touch_") && !item.key.equals(touchKey)) l.enabled = touchShown;
+            lines.add(l);
+            list.addView(l.row, new LinearLayout.LayoutParams(-1, -2));
+        }
+        TextView more = Ff6Menu.text(context, "Resolution, aspect ratio and controller buttons are in the launcher's Settings.",
+                12, Ff6Menu.DISABLED, false);
+        more.setPadding(dp(8), dp(10), dp(8), dp(4));
+        list.addView(more);
+
+        // Resume and Leave game, or the question before leaving
+        if (gamepad) {
+            keys = Ff6Menu.text(context, "◀ ▶  change      A  next      B  resume", 12, Ff6Menu.LABEL, false);
+            keys.setGravity(Gravity.CENTER);
+            keys.setPadding(0, dp(6), 0, 0);
+            sheet.addView(keys, new LinearLayout.LayoutParams(-1, -2));
+        }
+        buttons = new LinearLayout(context);
+        resume = Ff6Menu.accent(Ff6Menu.button(context, "Resume", v -> host.resume()));
+        Button leave = Ff6Menu.button(context, "Leave game", v -> askLeave());
+        buttons.addView(resume, new LinearLayout.LayoutParams(0, -2, 1));
+        buttons.addView(leave, beside());
+        sheet.addView(buttons, below());
+
+        confirm = new LinearLayout(context);
+        confirm.setOrientation(LinearLayout.VERTICAL);
+        confirm.setVisibility(GONE);
+        confirm.addView(Ff6Menu.text(context, "Leave the game?", 16, Ff6Menu.TEXT, true));
+        confirmNote = Ff6Menu.text(context, "", 13, Ff6Menu.LABEL, false);
+        confirmNote.setPadding(0, dp(2), 0, dp(6));
+        confirm.addView(confirmNote);
+        LinearLayout answers = new LinearLayout(context);
+        // the safe answer is the bright one, and has the cursor
+        Button go = Ff6Menu.button(context, "Leave", v -> host.leave());
+        stay = Ff6Menu.accent(Ff6Menu.button(context, "Stay", v -> showButtons(true)));
+        answers.addView(stay, new LinearLayout.LayoutParams(0, -2, 1));
+        answers.addView(go, beside());
+        confirm.addView(answers);
+        sheet.addView(confirm, below());
+    }
+
+    private LinearLayout.LayoutParams beside() {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1);
+        p.leftMargin = dp(10);
+        return p;
+    }
+
+    private LinearLayout.LayoutParams below() {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.topMargin = dp(8);
+        return p;
+    }
+
+    private int dp(float v) {
+        return Math.round(v * density);
+    }
+
+    boolean isOpen() {
+        return open;
+    }
+
+    /** Slides in, values as they are now; with a controller the first setting has the cursor. */
+    void show(boolean controller) {
+        open = true;
+        showButtons(false);
+        for (Line l : lines) l.refresh();
+        setVisibility(VISIBLE);
+        scrim.setAlpha(0);
+        scrim.animate().alpha(1).setDuration(180).start();
+        sheet.setTranslationX(sheet.getWidth() > 0 ? sheet.getWidth() + dp(12) : dp(560));
+        sheet.animate().translationX(0).setDuration(240).setInterpolator(new DecelerateInterpolator(2f)).start();
+        if (controller) focusFirst();
+    }
+
+    /** Slides out; then gone. */
+    void hide(boolean animate) {
+        if (!open) return;
+        open = false;
+        sheet.animate().cancel();
+        scrim.animate().cancel();
+        if (!animate) {
+            setVisibility(GONE);
+            return;
+        }
+        scrim.animate().alpha(0).setDuration(160).start();
+        sheet.animate().translationX(sheet.getWidth() + dp(12)).setDuration(180)
+                .withEndAction(() -> {
+                    if (!open) setVisibility(GONE);
+                }).start();
+    }
+
+    private void askLeave() {
+        confirmNote.setText(host.leaveNote());
+        buttons.setVisibility(GONE);
+        if (keys != null) keys.setVisibility(GONE);
+        confirm.setVisibility(VISIBLE);
+        if (!isInTouchMode()) stay.requestFocus();
+    }
+
+    private void showButtons(boolean focus) {
+        boolean asking = confirm.getVisibility() == VISIBLE;
+        confirm.setVisibility(GONE);
+        if (keys != null) keys.setVisibility(VISIBLE);
+        buttons.setVisibility(VISIBLE);
+        if (focus && asking && !isInTouchMode()) resume.requestFocus();
+    }
+
+    /** B while asking whether to leave: back to the buttons (true), else nothing to do here. */
+    boolean back() {
+        if (confirm.getVisibility() != VISIBLE) return false;
+        showButtons(true);
+        return true;
+    }
+
+    private void focusFirst() {
+        for (Line l : lines) {
+            if (l.row.isEnabled() && l.row.requestFocusFromTouch()) return;
+        }
+        resume.requestFocusFromTouch();
+    }
+
+    private Line lineFor(View v) {
+        for (Line l : lines) if (l.row == v) return l;
+        return null;
+    }
+
+    /** The controller's D-pad or stick: View.FOCUS_UP, FOCUS_DOWN, FOCUS_LEFT or FOCUS_RIGHT. */
+    void move(int direction) {
+        View focus = findFocus();
+        if (focus == null) {
+            focusFirst();
+            return;
+        }
+        Line line = lineFor(focus);
+        if (line != null && (direction == View.FOCUS_LEFT || direction == View.FOCUS_RIGHT)) {
+            line.step(direction == View.FOCUS_RIGHT ? 1 : -1, false);
+            return;
+        }
+        View next = focus.focusSearch(direction);
+        if (next != null && isInside(next)) next.requestFocus();
+    }
+
+    /** The controller's A: the next value of the focused setting, or the focused button. */
+    void press() {
+        View focus = findFocus();
+        if (focus == null) {
+            focusFirst();
+            return;
+        }
+        Line line = lineFor(focus);
+        if (line != null) line.step(1, true);
+        else if (focus.isEnabled()) focus.performClick();
+    }
+
+    private boolean isInside(View v) {
+        for (android.view.ViewParent p = v.getParent(); p != null; p = p.getParent()) {
+            if (p == sheet) return true;
+        }
+        return false;
+    }
+}

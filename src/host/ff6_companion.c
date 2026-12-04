@@ -63,7 +63,7 @@ static char g_snap[16384] = "{}";
 #define SAVE_REVISION 0x44u
 #define CONTINUE_AT 0x19AC0u
 #define CONTINUE_SIZE 0x6410u
-#define AUTOSAVE_INTERVAL 60u
+#define AUTOSAVE_INTERVAL 60u                /* seconds of play per minute of the setting */
 
 /* Autosave keeps its own slot, so the player's Continue quicksave survives it. It runs the game's
  * quicksave with the container write (0x004E2E30, called by the commit at 0x004EF73B) skipped,
@@ -126,8 +126,9 @@ static atomic_int g_autosaves;             /* autosaves written, for the launche
 static unsigned char g_launch_slot[CONTINUE_SIZE], g_launch_original[CONTINUE_SIZE];
 static int g_launch_ready, g_launch_swapped, g_launch_answered;
 
-/* The panel's settings: requested on the UI thread, applied on the game thread. */
-static atomic_int g_battle_speed = 1, g_want_encounters = 100, g_want_save;
+/* The panel's settings: requested on the UI thread, applied on the game thread. g_boost: the
+ * launcher's autoload runs the whole game this fast until the chosen save is loaded. */
+static atomic_int g_battle_speed = 1, g_want_encounters = 100, g_want_save, g_boost = 1;
 static int g_speed = 1, g_encounters = 100, g_done_save;
 static uint32_t g_save_revision;
 static const char *g_save_error = "";
@@ -160,6 +161,10 @@ static int in_battle(void) {
 
 int ff6_companion_in_battle(void) { return in_battle(); }
 
+const char *ff6_companion_scene(void) {
+    return in_battle() ? "battle" : (MEM16(SNES(0x1F64)) & 0x1FF) <= 1 ? "world" : "field";
+}
+
 /* The menu dispatcher (0x004DDED0: main menu, Items, shops, saves...) is called from one place,
  * 0x0046C57B, and runs for as long as a menu is open. */
 #define MENU_SESSION 0x0046C57Bu
@@ -186,6 +191,17 @@ int ff6_companion_party_ready(void) {
         if ((MEM8(SNES(0x1850 + i)) & 7) && MEM8(r + 8) && MEM8(r) != 0xFF) return 1;
     }
     return 0;
+}
+
+/* Party numbers. The game's party table (0x00476040; its base is SNES $1600) keeps the current
+ * party at +0x6F5, i.e. $1CF5 in this port; the SNES game's $1A6D is something else here. Its slot
+ * lookup (0x00475D50) takes a member's party bits as 1-3, with 4 counted as 3; the snapshot
+ * numbers members the same way, so "cparty" picks out exactly the members the game's Items menu
+ * (and the companion's field items, which go through that lookup) act on. */
+#define CURRENT_PARTY 0x1CF5
+static unsigned party_number(uint8_t bits) {
+    bits &= 7;
+    return bits == 4 ? 3u : bits;
 }
 
 static void build(unsigned frame) {
@@ -215,7 +231,7 @@ static void build(unsigned frame) {
                   MEM16(SNES(0x82)) & 0x3FF, x, y, direction, gil, steps, seconds, g_speed,
                   atomic_load(&g_battle_speed), ff6_battle_auto_enabled(), g_encounters,
                   g_done_save, g_save_revision, g_save_error, g_done_load, g_load_error, g_menu_open > 0,
-                  MEM8(SNES(0x1A6D)));
+                  MEM8(SNES(CURRENT_PARTY)) & 7);
     members = 0;
     for (int i = 0; i < 16 && n < cap - 512; i++) {
         uint32_t r = SNES(0x1600 + 37 * i);
@@ -236,7 +252,7 @@ static void build(unsigned frame) {
                       ",\"lv\":%u,\"hp\":%u,\"mhp\":%u,\"mp\":%u,\"mmp\":%u,\"st1\":%u,\"st4\":%u,"
                       "\"party\":%u,\"slot\":%u,\"row\":%u,\"exp\":%u,"
                       "\"stats\":[%u,%u,%u,%u],\"esper\":%u,\"gear\":[%u,%u,%u,%u,%u,%u]}",
-                      level, hp, mhp, mp, mmp, MEM8(r + 20), MEM8(r + 21), party & 7, slot, (party >> 5) & 1,
+                      level, hp, mhp, mp, mmp, MEM8(r + 20), MEM8(r + 21), party_number(party), slot, (party >> 5) & 1,
                       MEM8(r + 17) | (MEM8(r + 18) << 8) | (MEM8(r + 19) << 16),
                       MEM8(r + 26), MEM8(r + 27), MEM8(r + 28), MEM8(r + 29), MEM8(r + 30),
                       MEM8(r + 31), MEM8(r + 32), MEM8(r + 33), MEM8(r + 34), MEM8(r + 35), MEM8(r + 36));
@@ -278,8 +294,9 @@ static void build(unsigned frame) {
     pthread_mutex_unlock(&g_lock);
 }
 
-/* Speed s: every frame period divided by s, and no waiting for the display above 1x. */
-static void apply_speed(int s) {
+/* Speed s: every frame period divided by s, no waiting for the display above 1x, and one frame
+ * in s shown (ff6_sdl_present_every: the display's refresh rate would cap the speed otherwise). */
+static void apply_speed(int s, const char *why) {
     double *periods = GPTR(FRAME_PERIODS);
     if (!g_periods_saved) {                     /* as loaded, with any exe patch (60 FPS chocobo) */
         memcpy(g_periods, periods, sizeof g_periods);
@@ -287,9 +304,16 @@ static void apply_speed(int s) {
     }
     for (int i = 0; i < FRAME_MODES; i++) periods[i] = g_periods[i] / s;
     ff6_sdl_vsync(s == 1);
+    ff6_sdl_present_every(s);
     ff6_pad_speed(s);                           /* the companion's presses keep up */
     g_speed = s;
-    ff6_log("battle speed: %dx", s);
+    ff6_log("%s speed: %dx", why, s);
+}
+
+/* The autoload's speed-up: the logos and the title's menus behind the launcher's cover take a
+ * fraction of their time (src/hle/ff6_sdl2.c). */
+void ff6_companion_boost(int speed) {
+    atomic_store(&g_boost, speed > 1 ? speed : 1);
 }
 
 /* The battle speed the player chose: 1x to 4x. It stays for later battles and applies only in
@@ -470,6 +494,13 @@ void ff6_companion_install(void) {
         int r = atoi(rate);
         atomic_store(&g_want_encounters, r < 0 ? 0 : r > 400 ? 400 : r);
     }
+    /* the launcher's Battle speed: the speed this session starts with */
+    const char *speed = getenv("FF6_BATTLE_SPEED");
+    if (speed && *speed) {
+        int s = atoi(speed);
+        if (s >= 1 && s <= 4) atomic_store(&g_battle_speed, s);
+        if (s > 1) ff6_log("battle speed: %dx to start with", s);
+    }
     ff6_callsite_install(FIELD_CHECK_RESTART, field_check_restart);
     ff6_callsite_install(FIELD_INIT, field_init);
     ff6_callsite_install(CONTINUE_READ, continue_read);
@@ -515,14 +546,35 @@ static int can_save_now(void) {
            !g_launch_swapped && !g_continue_prompt_open && !in_battle() && ff6_companion_party_ready();
 }
 
+/* FF6_AUTOSAVE: minutes of play between autosaves (the launcher's 1, 5 or 10), 0 off; unset is 1.
+ * The in-game settings change it while playing (ff6_autosave_minutes). */
+static unsigned g_autosave_every = AUTOSAVE_INTERVAL;
+static atomic_int g_autosave_minutes = -1;
+
 static int autosave_on(void) {
-    static int on = -1;
-    if (on < 0) {
+    static int dir_ok = -1;
+    if (dir_ok < 0) {
         const char *setting = getenv("FF6_AUTOSAVE"), *dir = getenv("FF6_STATES_DIR");
-        on = !(setting && !strcmp(setting, "0")) && dir && *dir;
-        ff6_log("autosave: %s", on ? "on, every minute of play and when the game leaves the screen" : "off");
+        int minutes = setting && *setting ? atoi(setting) : 1, unset = -1;
+        if (minutes > 60) minutes = 60;
+        if (minutes < 0) minutes = 0;
+        dir_ok = dir && *dir;
+        atomic_compare_exchange_strong(&g_autosave_minutes, &unset, minutes);
+        if (minutes > 0 && dir_ok)
+            ff6_log("autosave: on, every %d minute%s of play and when the game leaves the screen",
+                    minutes, minutes == 1 ? "" : "s");
+        else ff6_log("autosave: off");
     }
-    return on;
+    int minutes = atomic_load(&g_autosave_minutes);
+    if (minutes > 0) g_autosave_every = (unsigned)minutes * AUTOSAVE_INTERVAL;
+    return dir_ok && minutes > 0;
+}
+
+void ff6_autosave_minutes(int minutes) {
+    if (minutes < 0 || minutes > 60) return;
+    atomic_store(&g_autosave_minutes, minutes);
+    if (minutes) ff6_log("autosave: every %d minute%s (in-game settings)", minutes, minutes == 1 ? "" : "s");
+    else ff6_log("autosave: off (in-game settings)");
 }
 
 static int autosave_ready(void) {
@@ -615,7 +667,27 @@ void ff6_autosave_background(void) {
 
 int ff6_companion_autosaves(void) { return atomic_load(&g_autosaves); }
 
+/* Leave game (the in-game settings): one autosave, written before the process ends, when the
+ * player could save now; otherwise none. */
+static atomic_int g_leave_request, g_leave_state;
+
+void ff6_leave_save(void) {
+    atomic_store(&g_leave_state, 0);
+    atomic_store(&g_leave_request, 1);
+}
+
+int ff6_leave_state(void) { return atomic_load(&g_leave_state); }
+
+static void leave_frame(void) {
+    if (!atomic_exchange(&g_leave_request, 0)) return;
+    unsigned seconds = ff6_companion_play_seconds();
+    unsigned before = g_written_seq;
+    if (seconds && autosave_ready()) autosave(seconds, "leaving", 1);    /* written here, now */
+    atomic_store(&g_leave_state, g_written_seq != before ? 1 : 2);
+}
+
 static void autosave_frame(void) {
+    leave_frame();
     if (!autosave_ready()) return;
     unsigned seconds = ff6_companion_play_seconds();
     if (!seconds) return;
@@ -624,7 +696,7 @@ static void autosave_frame(void) {
         /* A background save deferred during a battle or transition can run when it is safe. */
         g_background_save_pending = 0;
         autosave(seconds, "after resume", 0);
-    } else if (seconds - g_last_autosave >= AUTOSAVE_INTERVAL) {
+    } else if (seconds - g_last_autosave >= g_autosave_every) {
         autosave(seconds, "periodic", 0);
     }
 }
@@ -659,15 +731,22 @@ static void encounters_frame(void) {
 
 /* Once per presented frame, on the game thread: the panel's settings, and a new snapshot ten
  * times a second at 60 fps. */
+static atomic_int g_can_save;
+int ff6_companion_can_save(void) { return atomic_load(&g_can_save); }
+
 void ff6_companion_frame(void) {
     static int off = -1;
     static unsigned frame;
     if (off < 0) { const char *e = getenv("FF6_COMPANION"); off = e && !strcmp(e, "0"); }
     g_frames++;
+    atomic_store(&g_can_save, can_save_now());  /* the in-game settings' Leave game says what it keeps */
     if (g_launch_answered && menu_allowed()) launch_restore("the game is loaded");
     autosave_frame();
-    int speed = !in_battle() ? 1 : ff6_battle_auto_enabled() ? 4 : atomic_load(&g_battle_speed);
-    if (speed != g_speed) apply_speed(speed);
+    static int boosted;
+    int boost = atomic_load(&g_boost);
+    int speed = boost > 1 ? boost : !in_battle() ? 1 : ff6_battle_auto_enabled() ? 4 : atomic_load(&g_battle_speed);
+    if (speed != g_speed) apply_speed(speed, boost > 1 || boosted ? "loading" : "battle");
+    boosted = boost > 1;
     encounters_frame();                         /* the launcher's setting, with or without the panel */
     if (off) return;
     ff6_battle_menu_frame();

@@ -65,22 +65,41 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
     private int held, shown;                    // bits the fingers hold; bits sent to the game
     private boolean deckRequested, enabled;
     /** The launcher's setting: "1" always shown (even with a controller), "0" never, else only without one. */
-    private final String mode;
+    private String mode;
+    /** The launcher's Touch controls size and opacity (1 = as designed), and its vibration switch. */
+    private float size, opacity;
+    private boolean haptics;
 
     /** gameAspect: the picture's width over height, 0 when it fills the screen. */
-    TouchControls(Context context, IntConsumer publish, String setting, float gameAspect) {
+    TouchControls(Context context, IntConsumer publish, String setting, float gameAspect, float size, float opacity,
+                  boolean haptics) {
         super(context);
         this.publish = publish;
         this.gameAspect = gameAspect;
+        style(setting, size, opacity, haptics);
         input = context.getSystemService(InputManager.class);
         density = context.getResources().getDisplayMetrics().density;
         java.util.Arrays.fill(owner, NONE);
         java.util.Arrays.fill(direction, NONE);
         for (int i = 0; i < BUTTONS; i++) pills[i] = new RectF();
         setContentDescription("Touch controls");
+        updateControllerState();
+    }
+
+    private void style(String setting, float size, float opacity, boolean haptics) {
+        this.size = size > 0.5f && size < 2f ? size : 1f;
+        this.opacity = opacity > 0.1f && opacity < 3f ? opacity : 1f;
+        this.haptics = haptics;
         mode = setting;
         deckRequested = !"0".equals(setting);
+    }
+
+    /** The in-game settings: shown when, size, opacity and vibration, laid out again now. */
+    void setStyle(String setting, float size, float opacity, boolean haptics) {
+        style(setting, size, opacity, haptics);
+        if (getWidth() > 0 && getHeight() > 0) onSizeChanged(getWidth(), getHeight(), getWidth(), getHeight());
         updateControllerState();
+        releaseAll();
     }
 
     @Override
@@ -134,13 +153,13 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
         // in the bars at up to a quarter smaller (a face button still 47 dp across), else full size
         float full = 2 * dp(54 + 31);                           // the face buttons, the wider cluster
         inBars = bar >= full * 0.74f + dp(12);
-        k = inBars ? Math.min(1, (bar - dp(12)) / full) : 1;
+        k = inBars ? Math.min(size, (bar - dp(12)) / full) : size;
         padArm = dp(66) * k;
         faceR = dp(31) * k;
         faceSpread = dp(54) * k;
         float cluster = 2 * (faceSpread + faceR), edge = dp(12), t = dp(40);
         toggle.set(edge, edge, edge + t, edge + t);
-        float pillW = dp(70), pillH = dp(32), small = dp(62);
+        float pillW = dp(70) * size, pillH = dp(32) * size, small = dp(62) * size;
         pillsInBars = inBars || bar >= dp(56);
         if (inBars) {
             // everything beside the picture: L and R above the clusters, Select and Start below
@@ -305,7 +324,7 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
         int pressed = now & ~held;
         long t = SystemClock.uptimeMillis();
         for (int b = 0; b < BUTTONS; b++) if ((pressed & (1 << b)) != 0) downAt[b] = t;
-        if (pressed != 0) {
+        if (pressed != 0 && haptics) {
             boolean pad = (pressed & 0xF) != 0 && (pressed & ~0xF) == 0;
             performHapticFeedback(pad ? HapticFeedbackConstants.CLOCK_TICK : HapticFeedbackConstants.VIRTUAL_KEY);
         }
@@ -336,7 +355,9 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
     protected void onDraw(Canvas c) {
         drawToggle(c);
         if (!enabled) return;
-        int idle = inBars ? 235 : 150, pill = pillsInBars ? 235 : idle;     // over the picture: see through
+        // over the picture: see through, as the Opacity setting says; in the bars: solid
+        int over = Math.max(40, Math.min(235, Math.round(150 * opacity)));
+        int idle = inBars ? 235 : over, pill = pillsInBars ? 235 : idle;
         drawPad(c, idle);
         for (int i = 0; i < FACE.length; i++) drawFace(c, i, idle);
         drawPill(c, L, "L", pill, true);

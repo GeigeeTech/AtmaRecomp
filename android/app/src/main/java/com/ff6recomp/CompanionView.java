@@ -376,7 +376,7 @@ final class CompanionView extends View {
             boolean on = isOn(cmd);
             deckButton(c, r, on, pressedOn(r), u);
             String l = DECK[i];
-            if (cmd == CMD_SPEED && on) l = "Battle " + battleSpeed() + "×";
+            if (cmd == CMD_SPEED && on) l = "Battle " + (autoOn() ? 4 : battleSpeed()) + "×";
             else if (cmd == CMD_BATTLES && on) l = encounters() == 0 ? "No battles" : encounters() == 50 ? "Battles ½" : "Battles 2×";
             else if (cmd == CMD_AUTO) l = on ? "Auto: On" : "Auto: Off";
             deckIcon(c, cmd, r.centerX(), r.top + 38 * u, on ? GOLD : TEXT, u);
@@ -461,14 +461,21 @@ final class CompanionView extends View {
         return Math.max(1, Math.min(4, state.optInt("battleSpeed", 1)));
     }
 
+    /** While Auto is on, battles play at 4× and the chosen speed waits for Auto to go off. */
     private void speedNote(int speed) {
-        note(speed == 1 ? "Normal battle speed" : speed + "× during battles");
+        if (autoOn()) note((speed == 1 ? "Normal speed" : speed + "×") + " once Auto is off");
+        else note(speed == 1 ? "Normal battle speed" : speed + "× during battles");
     }
 
+    private boolean autoOn() {
+        return state.optInt("auto") == 1;
+    }
+
+    /** The speed button is lit while battles run faster: a chosen speed above 1×, or Auto (4×). */
     private boolean isOn(int cmd) {
-        if (cmd == CMD_SPEED) return battleSpeed() > 1;
+        if (cmd == CMD_SPEED) return autoOn() || battleSpeed() > 1;
         if (cmd == CMD_BATTLES) return encounters() != 100;
-        if (cmd == CMD_AUTO) return state.optInt("auto") == 1;
+        if (cmd == CMD_AUTO) return autoOn();
         return false;
     }
 
@@ -502,8 +509,9 @@ final class CompanionView extends View {
             case CMD_BATTLES:
                 setEncounters(MainActivity.nextEncounters(encounters()));
                 break;
-            case CMD_AUTO:
+            case CMD_AUTO:                      // the snapshot shows the switch on its next poll
                 commands.set(SET_AUTO, 0);
+                note(autoOn() ? "Auto off" : "Auto on: battles play at 4×");
                 break;
         }
     }

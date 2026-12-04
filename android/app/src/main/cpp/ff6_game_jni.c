@@ -85,6 +85,50 @@ JNIEXPORT jint JNICALL Java_com_ff6recomp_GameActivity_nativeBattleSpeed(JNIEnv 
     return ff6_battle_speed() | (ff6_battle_auto_enabled() ? 0x100 : 0);
 }
 
+/* Frames shown per second in tenths: the launcher's frame rate counter. */
+JNIEXPORT jint JNICALL Java_com_ff6recomp_GameActivity_nativeFrameRate(JNIEnv *env, jclass clazz) {
+    (void)env;
+    (void)clazz;
+    return ff6_frame_rate_x10();
+}
+
+/* The in-game settings panel (GameActivity). */
+JNIEXPORT void JNICALL Java_com_ff6recomp_GameActivity_nativePause(JNIEnv *env, jclass clazz, jboolean on) {
+    (void)env;
+    (void)clazz;
+    ff6_pause(on ? 1 : 0);
+}
+
+JNIEXPORT void JNICALL Java_com_ff6recomp_GameActivity_nativeSetVolume(JNIEnv *env, jclass clazz, jint percent) {
+    (void)env;
+    (void)clazz;
+    ff6_audio_volume(percent);
+}
+
+JNIEXPORT void JNICALL Java_com_ff6recomp_GameActivity_nativeSetAutosave(JNIEnv *env, jclass clazz, jint minutes) {
+    (void)env;
+    (void)clazz;
+    ff6_autosave_minutes(minutes);
+}
+
+JNIEXPORT void JNICALL Java_com_ff6recomp_GameActivity_nativeLeaveSave(JNIEnv *env, jclass clazz) {
+    (void)env;
+    (void)clazz;
+    ff6_leave_save();
+}
+
+JNIEXPORT jint JNICALL Java_com_ff6recomp_GameActivity_nativeLeaveState(JNIEnv *env, jclass clazz) {
+    (void)env;
+    (void)clazz;
+    return ff6_leave_state();
+}
+
+JNIEXPORT jboolean JNICALL Java_com_ff6recomp_GameActivity_nativeCanSave(JNIEnv *env, jclass clazz) {
+    (void)env;
+    (void)clazz;
+    return ff6_companion_can_save() ? JNI_TRUE : JNI_FALSE;
+}
+
 static char g_game_dir[1024], g_mods_profile[1024];
 
 static const char *signame(int sig) {

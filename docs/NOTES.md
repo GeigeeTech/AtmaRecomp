@@ -950,3 +950,306 @@ then each option was used on the Thor.
   - Afterwards the package was uninstalled. Its Android/data folder is gone, and so are its two log
     downloads (deleted through MediaStore) and five of its old compile-timing scripts from this
     morning in /data/local/tmp.
+
+## 2026-12-04 M6: in-game and companion hardening pass
+
+A pass over the running game: the game screen (`GameActivity`), the second screen
+(`Companion`, `CompanionView`), and the native side behind them (`ff6_companion.c`,
+`ff6_battle_menu.c`, widescreen in `ff6_opengl32.c`, touch controls). The code was read first,
+then each part was used on the Thor, on a copy of the save.
+
+**Fixed:**
+- **The companion's Battle speed button hid Auto's 4×.** With Auto on, battles run at 4× whatever
+  speed is chosen, but the button still showed the chosen speed (or nothing at 1×). It now lights
+  up and reads "Battle 4×" while Auto is on. A tap then still steps the chosen speed and says what
+  it is for: "3× once Auto is off". Auto off brings back the chosen speed's label.
+- **The companion's Auto button gave no feedback but its label.** It now says "Auto on: battles
+  play at 4×" or "Auto off".
+- **The top screen's speed notice ran into the field's hint window** in widescreen ("Battle speed
+  3× · Auto plays at 4×" is wider than the room right of that window). It now reads "Battle speed
+  3× · Auto: 4×".
+- **Load could stay busy for the rest of the session.** After the game takes a load request, the
+  wait for it to finish had no end. If the reload never finished, Load and Save stayed dead. It now
+  gives up after 30 s with "The game has not finished loading".
+
+**Tested on the Thor** (Narshe Mines save, widescreen; all files checked by sha256 afterwards):
+- **Companion deck:**
+  - Battle speed stepped 1× → 2× → 3×, logged and named by the top-screen notice.
+  - Auto on and off, with the new label and notes.
+  - Save: "quicksave submitted", a new kept state. Load: back to the saved tile and play time
+    after a walk, "field reload complete" and the camera centered.
+  - Menu: the game's menu opens; B closes it.
+  - Battles: Half, None, Double, Normal, each logged.
+- **Auto in a battle** (random battles on Double, 2× chosen): the battle ran at 4×. The deck showed
+  "Battle 4×" and the game its own Auto mark. Back on the field, the speed returned to 1× and Auto
+  stayed on.
+- **Autosave:** periodic saves 60 s of play apart (2405 s, 2465 s; 2491 s in another run). Home
+  wrote "autosave: background" at once.
+- **Leaving and returning:** after Home the game resumed where it was ("system resume"). The clock
+  and the session's settings (speed, Auto, Battles) were kept, and the companion came back.
+- **Touch controls at 3:2** (Settings: Original, touch always): the toggle, L, R, Select and Start
+  sit in the 150 px bars. The D-pad and face buttons go over the picture's lower corners, as
+  designed when the bars are narrower than the clusters. Touch OK answered the Continue prompt;
+  holding the D-pad walked three tiles.
+- **Widescreen:** the Narshe Mines, the opening's scenes (maps 23, 20, 244, 18, 19) and Narshe
+  with its guards fill 16:9 with no seams or missing columns. The hint window, dialogue window and
+  dash icon keep their 3:2 places, and menus and battles stay 3:2. Not reached: the world map (the
+  2015 opening never uses it, and every save on hand is earlier than the first world-map visit), a
+  camera stopped at a map's left or right edge, and a sprite inside the side areas.
+
+**Notes for testing:**
+- `am start … --ez autoplay true --es autoload c` (or `a`) without `:<seconds>` can report "the save
+  is loaded" while the Continue prompt is still up: with no expected play time, the title's own
+  party passes the check. The launcher always passes `:<seconds>`, so players never see this.
+  Answer the prompt by hand in such tests.
+- An icon tap returns to a running game only when its task was started from the icon. After a
+  test's `am start -n …MainActivity`, the icon puts a second launcher on top of the game (Back
+  reveals the game). Play from that launcher ends the old game process first (`endStaleGame`).
+- The Thor's user played during this pass on the test copy: the test's `env.txt` (random battles
+  off) was still there, and the save moved on. Their save was kept, `env.txt` removed, and the
+  pre-test copy moved to `analysis/thor-save-backup-2026-12-04-before-ingame-test/`. After that,
+  session settings came from the companion's buttons instead of `env.txt`, and each test session
+  was restored as soon as it ended.
+
+## 2026-12-04 M6: hardening pass 2 (current party, unimplemented sites, frame rate, controller buttons)
+
+**Current party (companion field items).**
+- The snapshot's `cparty` read `$1A6D`, which is not the current party in this port, so it was
+  always 0. The companion's field items then offered the first party's members, which is wrong in
+  split-party scenes.
+- The game's party table (0x00476040) has SNES `$1600` as its base and keeps the current party at
+  +0x6F5, i.e. `$1CF5` (`CURRENT_PARTY`, `src/host/ff6_companion.c`).
+- Its slot lookup (0x00475D50) counts a member's party value 4 as 3. The snapshot numbers members
+  the same way (`party_number`).
+- On the Thor: `cparty` 1, with Terra, Wedge and Biggs in party 1.
+- Not tested in a split-party scene: no save on hand reaches one.
+
+**Unimplemented instruction sites: none reachable.**
+- `bsr` and `lock cmpxchg` were already lifted.
+- The real ones left are SSE4.1:
+  - `pmulld` (FF6.exe 0x0041F4BA, 0x0041F4C9);
+  - `pmaxuw` (ftgl 0x10132525…).
+- Both sit on vector paths behind the CRTs' `cmp __isa_available, 2` (FF6.exe 0x01CAE2E8, ftgl
+  0x10179790). The CRT sets 2 only when cpuid reports SSE4.2, and `ff6_guest_cpuid` reports SSE2
+  only.
+- Everything else is data decoded as code:
+  - FF6.exe `fisttp` 0x004DE4C1 and 0x004FFD09;
+  - the `int`/`aaa`/`salc`… sites;
+  - msvcp120's `fbstp`/`pmuludq`/`ficomp`/`fcmovnb` (its .text starts with merged data).
+- The explanation is a comment above `recomp_unimpl` (`src/host/ff6_runtime_hooks.c`), not in
+  `portable_guest.h`. That header is part of the kit's compile key, so editing it makes every
+  device recompile the game.
+
+**Frame rate.**
+- The log line "N frames presented" now carries:
+  - the measured rate;
+  - the slowest frame;
+  - frames over 25 ms;
+  - the scene (`ff6_companion_scene`: battle, world, field);
+  - how many frames are shown.
+- Thor, Narshe Mines, widescreen:
+  - field: 59.7 fps, slowest frame 22–40 ms, 0–4 frames over 25 ms per 1024;
+  - battle at 1×: 59.7 fps, 1–3 frames over 25 ms per 1024.
+- **Battle speed was capped by the display.**
+  - The speed divides the frame limiter's periods. Android's buffer queue blocks each swap at the
+    panel's refresh rate whatever the swap interval, so 4× (Auto) presented 119.8 fps on the
+    Thor's 120 Hz screen, which is 2× real speed.
+  - On a 60 Hz screen, 2–4× would not have sped up at all.
+- **Fix:** `ff6_sdl_present_every(n)` (`src/hle/ff6_sdl2.c`, set by `apply_speed`) shows one frame
+  in n and skips the swap for the others. `ff6_gl_pre_swap` still runs every frame. The game runs
+  60×n frames a second and the screen gets 60.
+- Checked on the Thor (in battle, waiting for commands; 0 frames over 25 ms in each):
+
+  | Speed | Game frames/s | Frames shown |
+  |---|---|---|
+  | 2× | 119.9 | 1 in 2 |
+  | 3× | 179.8 | 1 in 3 |
+  | 4× | 239.1–239.4 | 1 in 4 |
+
+  - The battle drew correctly.
+  - Auto won a battle in about 4 s.
+  - Back on the field: 59.7 fps, 1 in 1.
+
+**Controller buttons (launcher Settings).**
+- What it does:
+  - Each game function moves to another button: Confirm A, Cancel B, Hint/Auto battle X, Menu Y,
+    L, R, Start, Select, Battle speed R3.
+  - The button it takes gives its old function back, so the map stays a permutation.
+  - "Standard layout" and Restore default settings reset it.
+- `PadMap.java`:
+  - stores `pad_map` as "function=button" Android key codes, only the moved ones;
+  - `PlayJob` passes it to the game.
+- `GameActivity.dispatchKeyEvent` rewrites a physical controller's `KEYCODE_BUTTON_*` before SDL
+  reads it, so the game, R3's battle speed and the game's own button handling need nothing new.
+  - The touch controller has its own labelled buttons and is not remapped.
+  - The companion's Menu button presses whichever button now has Menu.
+- The game has its own per-device map in `userdata/settings.bin`, which the 2015 launcher's Input
+  Configuration edited (loader 0x005CBB30). It is unused here; this one applies to every
+  controller.
+  - The file holds records for the keyboard, "Xbox Wireless Controller" and the touch pad.
+  - Each record has 25 actions indexed like SDL's buttons.
+- Checked on the Thor:
+  - A and B swapped: B confirmed and A cancelled, through the menus.
+  - Menu on X (Hint goes to Y): physical X opened the menu, B closed it, the companion's Menu
+    button still opened it, and Y hid the hint banner.
+  - The dialogs and the Settings row ("Hint on Y, Menu on X") were screenshotted.
+
+**Seen, not changed:** after backing out of a submenu (Items) to the top of the main menu, the
+first B is ignored and the second closes the menu, with or without a remap. A freshly opened menu
+closes on the first B (3 of 3).
+
+**Not done (needs a later save than the Narshe Mines one):**
+- the companion's battle commands other than Fight/Item (Magic tabs, Blitz, Bushido, Lore, Rage,
+  Dance, Throw, Tools), enemies by name, a party of four;
+- field items other than Potion;
+- a split party;
+- widescreen on the world map, at a map's edge and with sprites in the side areas.
+
+## 2026-12-04 M6: loading a save from Save States (the cover, speed, sound)
+
+**Reported.** "Loading your save…" stayed up while the game's music played. Seen during a test
+that passed the wrong play time (`c:2450` for a Continue slot at 2431 s): the autoload could not
+confirm the load, pressed A 30 times (about 45 s), and the cover waited for that.
+
+**Why there is a cover at all.** The 2015 game can only enter a save through its own title: company
+logos, the title, Continue or Load Game, then "Load this data?". Save States presses those for the
+player (`FF6_AUTOLOAD`, `src/hle/ff6_sdl2.c`); the cover hides the title and the presses. An
+instant load (straight into the field) would need the title's state machine reverse engineered: the
+companion's in-game Load restarts a running field loop (`$59`, Continue mode 9), and at boot there
+is no field to restart. The scene initializer 0x00827680 has ten callers; not pursued.
+
+**Where the time went (Thor, autosave in the Narshe Mines).** Tap to game start 1.4 s (3 s when the
+launcher relinks after an update), game start to first frame 0.26 s, company logos 3.7 s, title
+to loaded 5.3 s (the autoload's fixed waits: 1.5 s for the logo, 1.2 s for the menu, 1.5 s after
+each A). About 13 s in all.
+
+**Changes.**
+- `ff6_sdl2.c` autoload: while it runs, the whole game runs at 8x (`ff6_companion_boost`, the
+  battle speed's frame limiter and one-in-N presenting) with its sound off (`ff6_audio_mute`). Its
+  waits count game frames (90/72/90/27, hold 8), so they shrink with it. The first A is pressed
+  again if the title's menu has not come within 240 frames (it would wait forever before). It
+  gives up after 30 presses or 15 s, with speed and sound back.
+- `ff6_xaudio2.c`: muted buffers are written as silence; after the mute the sound fades in over
+  0.3 s. Each buffer is shaped once, when the writer takes it.
+- `GameActivity`: the cover reads the log incrementally (a 6 KB window on its end could lose
+  "first frame presented" under a burst of mod lines, and then the cover never went). It names the
+  save (`EXTRA_AUTOLOAD` carries `|<place>` from the launcher; the game never sees it), shows a gold
+  spinner, fades out, holds the controller back while the autoload presses, and goes 20 s after
+  the first frame (60 s after start) whatever the log says. The game's window is black from its
+  first frame (`Ff6Game` theme), not grey.
+
+**Measured after (Thor).** Logos 0.63 s, title to loaded 1.1 s: loaded 1.75 s after the first frame,
+about 4 s from the tap (3 runs: 1746, 1744, 1750 ms). The first audible sound is 9 ms after the
+unmute, in the field. A wrong play time (`c:9999`) now ends in 7.3 s with speed 1x and sound
+back, the party where the save put it. Play without a save is unchanged (logos at 1x, title music).
+
+## 2026-12-04 M6: the Settings page and in-game settings
+
+**Asked.** "Improve the setting page options. Implement must have features that is needed for a
+great recomp... control keybind, resolution, and more. Focus on UX." Then: "implement an in-game
+side swipe to have access to the settings while playing the game."
+
+**Settings page** (`MainActivity.pageSettings`, `GameSettings`):
+- Sections: Display, Controls, Gameplay, Sound, Second screen, Launcher.
+- Each row has a name, a one-line description and `‹ value ›`. ◀ ▶ step the value in place; A or
+  a tap opens a single-choice list with a detail line per choice. Rows that don't apply are greyed
+  (touch size, opacity and vibration while touch controls are Never).
+- New settings, each an extra that `GameActivity` turns into an env var or a call:
+  - **Resolution** (`render_scale` 50/67/75/85/100 %): the drawable size;
+  - **Frame rate counter**;
+  - **Screens turn off** (3/10/30 min, Never);
+  - **Touch control size, opacity, vibration**;
+  - **Battle speed** to start with;
+  - **Autosave** every 1/5/10 min or Off (`autosave_minutes`; the old boolean is still read);
+  - **Game volume** (20-100 %; `FF6_VOLUME`, applied in the XAudio2 writer).
+- **Controller buttons** is its own page (`PAGE_CONTROLS`): one row per game function, showing
+  "Y → X" when moved. A opens a "press a button" dialog:
+  - it reads only gamepad keys, and a press counts on its release, and only after its own press
+    was seen;
+  - the D-pad moves between the dialog's buttons, and A on a focused button clicks it rather than
+    binding A;
+  - a button the game can't use gets a message;
+  - the list fallback is still there.
+- Ascending orders everywhere, so ▶ always means "more".
+- Up/down at either end of the list stays on the page (it used to jump to the command column).
+
+**In-game settings** (`GameMenu`, `GameActivity`):
+- A right-side sheet over a scrim, with a "PAUSED" pill. The rows are the settings that can change
+  live:
+  - battle speed and random battles (the companion's own requests);
+  - autosave (`ff6_autosave_minutes`);
+  - game volume (`ff6_audio_volume`);
+  - frame rate counter;
+  - screens turn off;
+  - touch controls, size, opacity, vibration (`TouchControls.setStyle`).
+- Resolution, aspect ratio and controller buttons need a restart and stay in the launcher; the
+  sheet's footer says so.
+- **Opening:**
+  - Back (a key, or gesture navigation's Back once the bars show), L3 (`padMap.gameButton(code) ==
+    BUTTON_THUMBL`, so it follows Controller buttons), or a swipe in from the left or right edge.
+  - SDL never sees Back (it would end the game).
+  - Not before the cover lifts, and not while leaving.
+- **Pause** (`ff6_pause`, `src/hle/ff6_sdl2.c`): the game thread waits in `s_GL_SwapWindow` after
+  its frame, with the machine released, so the last frame stays on the screen.
+  - The audio writer stops feeding (AAudio `requestPause`, a 20 ms timed wait) until it resumes.
+  - The frame counters start over after a pause, so it is not counted as one long frame.
+  - `onPause` closes the sheet and resumes first, so Android's own pause path runs as before
+    (background autosave).
+- **Controller in the sheet:** while it is open, every pad key and stick or hat motion goes to the
+  sheet, never to the game:
+  - D-pad and stick: move, ◀ ▶ step, with a held stick repeating after 380 ms;
+  - A: next value;
+  - B or Back: close (or leave the Leave question);
+  - Start or L3: close.
+  - A and B are the physical A and B here, whatever Controller buttons says.
+- **Persisting:** the game runs in the `:game` process, so it can't write the launcher's
+  SharedPreferences safely.
+  - Each change goes to `files/settings_from_game.properties` (`GameSettings.keepFromGame`, temp
+    file and rename, on a single-thread executor).
+  - `MainActivity.onResume` merges it (`takeFromGame`) and deletes it.
+  - Checked: volume 80 and the counter carried into the next start ("XAudio2: game volume 80%").
+- **Leave game** asks first. The note says what will happen, from `ff6_companion_can_save()` (an
+  atomic set every frame from `can_save_now()`, also with the companion off):
+  - "Your progress is autosaved first.";
+  - "The game can't save during a battle / right now: anything since your last save is lost.";
+  - "Autosave is off: …".
+  - **Stay** is the gold button and has the cursor.
+  - Leaving shows "Leaving… Saving your progress". `ff6_leave_save()` makes the next frame write a
+    synchronous autosave ("autosave: leaving (play time N s)"); Java polls `nativeLeaveState()`
+    for up to 3 s, then `finish()`.
+- **First-use hint:** a gold-edged tab at the right edge, "‹ Settings / Swipe in from the edge / or
+  press L3", slides in 1.5 s after the cover lifts and nudges once. It goes after about 7 s, and it
+  opens the sheet when tapped. Shown until the sheet has been opened once (`ff6game` prefs,
+  `menu_used`). The first version was a corner notice; it ran into the game's own top banner.
+
+**Found on the Thor.**
+- **One swipe did nothing but show the bars.** SDL hides the bars with sticky immersive
+  (`BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`). With gesture navigation, SystemUI then disables Back
+  while the bars are hidden (`QuickStepContract.isBackGestureDisabled`: `NAV_BAR_HIDDEN` without
+  `ALLOW_GESTURE_IGNORING_BAR_VISIBILITY`). The first swipe only shows the bars; a second is Back.
+  - `BEHAVIOR_DEFAULT` would make one swipe Back, but one swipe up would also go Home. That is
+    easy to do by accident with touch controls.
+  - So `GameActivity.dispatchTouchEvent` sees the swipe itself: a finger down within 24 dp of a
+    side edge that goes 40 dp inward, more across than along. It cancels the touch for the views
+    under it, ticks, and toggles the sheet.
+  - Once the bars show, SystemUI's Back takes the swipe and cancels ours, and Back arrives as a key.
+    Either way one swipe is one toggle (checked: open by right swipe, close by left swipe, one
+    "paused" and one "resumed").
+- **A light veil over the whole game after closing the sheet with the pad.** `requestFocusFromTouch`
+  (the sheet's cursor) leaves touch mode. When the SDL surface took the focus back outside touch
+  mode, Android 8+ drew its default focus highlight over the whole view.
+  `mSurface.setDefaultFocusHighlightEnabled(false)` in `onCreate`.
+- `g_after_pause` was declared after `frame_rate()` used it (the kit build failed once).
+
+**Checked on the Thor** (Narshe Mines autosave, backup and restore by sha256, Thor slept after):
+- First-use tab.
+- Right-edge swipe opens; left-edge swipe closes; Back key; L3 opens with the cursor on Battle
+  speed; B and a scrim tap close.
+- D-pad moves through all ten rows (the list scrolls); ▶/◀ change values; a tap on ‹ changes
+  volume.
+- Live: "XAudio2: game volume 80% / 60% (in-game settings)"; the FPS chip appears; touch controls
+  Never → Without a controller → Always appear behind the scrim.
+- The game walks again after closing (x 38 → 35).
+- Leave game → Stay goes back to Resume. Leave writes "autosave: leaving (play time 2687 s)" and
+  the launcher comes up with the changes merged.
+- Not exercised: the "can't save" notes (they need a battle or a scene), the stick's auto-repeat.

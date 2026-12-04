@@ -33,6 +33,7 @@ extern const win32hle_shim ff6_sdl2[];
 void ff6_set_touch_buttons(int buttons);
 /* Game thread, GL context current: 1 swaps at the interval the game asked for, 0 never waits. */
 void ff6_sdl_vsync(int on);
+void ff6_sdl_present_every(int n);           /* a sped-up battle: show one frame in n */
 /* Game thread: press an SDL_GameControllerButton on the game's first controller (down, then up),
  * through the game's own event polling; ff6_pad_idle() once it has been released. */
 void ff6_pad_press(int button);
@@ -77,6 +78,7 @@ void ff6_battle_auto_toggle(void);
 int ff6_battle_sound(int id);                  /* one of the game's sound effects, next frame */
 int ff6_companion_menu_open(void);             /* game thread: a menu (the dispatcher) is running */
 int ff6_companion_in_battle(void);
+const char *ff6_companion_scene(void);        /* "battle", "world" (the world map) or "field" */
 void ff6_battle_menu_frame(void);              /* game thread, every frame */
 int ff6_battle_menu_json(char *out, int cap);  /* game thread: ,"bm":... for the snapshot */
 int ff6_companion_set(int what, int value);   /* returns the request number for a save */
@@ -86,6 +88,17 @@ int ff6_companion_party_ready(void);          /* game thread: someone is in a pa
 unsigned ff6_companion_play_seconds(void);    /* game thread: the live play time */
 int ff6_title_menu_seen(void);                /* bit 0 title logo up, bit 1 its menu loaded (ff6_mods.c) */
 int ff6_continue_prompt_open(void);          /* game thread: stock quicksave confirmation */
+void ff6_companion_boost(int speed);          /* the whole game at this speed (the autoload); 1 ends it */
+void ff6_audio_mute(int on);                  /* the game's sound silent; it fades back in (ff6_xaudio2.c) */
+int ff6_frame_rate_x10(void);                 /* frames shown per second, in tenths (ff6_sdl2.c) */
+/* The in-game settings panel (GameActivity), from the UI thread. */
+void ff6_pause(int on);                       /* the game thread and its sound wait until 0 (ff6_sdl2.c) */
+void ff6_audio_pause(int on);                 /* the sound stops where it is (ff6_xaudio2.c) */
+void ff6_audio_volume(int percent);           /* Game volume from now on (ff6_xaudio2.c) */
+void ff6_autosave_minutes(int minutes);       /* the autosave interval from now on, 0 off (ff6_companion.c) */
+void ff6_leave_save(void);                    /* an autosave before the game leaves (ff6_companion.c) */
+int ff6_leave_state(void);                    /* 0 waiting, 1 saved, 2 none was possible */
+int ff6_companion_can_save(void);             /* the player could save now (the last frame; any thread) */
 extern const win32hle_shim ff6_steam[];
 
 /* 64-bit and floating-point arguments (two dwords at A32(i), A32(i+1)). */

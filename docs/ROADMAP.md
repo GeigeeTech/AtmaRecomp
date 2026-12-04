@@ -30,7 +30,7 @@ A0, and each piece of the game core links into `libff6recomp.so` as it lands.
 | M3 ✅ | Playable | Input (controller + touch), XAudio2 on AAudio, saves; new game through the Narshe mission with sound |
 | M4 | Mods | Atma Weapon presets, option groups, music, catalog downloads, and mod loading before Play. The second-screen companion is in progress. |
 | M5 ✅ | Launcher APK | Import the Steam folder and lift and build the game on the device |
-| M6 | Polish | Save states, autosave, widescreen, battle speed, random-battle rates, touch controls, Auto battle; frame rate, controller mapping, achievements stand-in |
+| M6 | Polish | Save states, autosave, widescreen, battle speed, random-battle rates, touch controls, Auto battle, frame rate, controller buttons, Settings page, in-game settings; achievements stand-in |
 
 ## M0: lift ✅
 - [x] Toolkit: pcrecomp @ 35548b8 + FF7Recomp's 21 patches (`tools/setup.ps1`).
@@ -39,7 +39,8 @@ A0, and each piece of the game core links into `libff6recomp.so` as it lands.
 - [x] `run_lift.py lift` -> `gen/`: first lift 579 files / 48.2M lines, ~75% duplicates of one
       interpreter function; with case-label exclusions and shared regions: 103 files, 7.15M lines,
       364 MB, 0 failures (78 s).
-- [ ] Fold the remaining 34 large bodies into regions (group by covered range, merged block partition).
+- [x] Fold the remaining 34 large bodies into regions (group by covered range, merged block partition);
+      see NOTES "the first build in about 4 minutes" (2026-12-03).
 - [x] Compile every generated file with NDK clang for arm64: 107/107, 0 errors, 9 min wall on
       16 jobs, 262 MB of objects (2026-11-30). **M0 exit test passed.**
 - [ ] Triage the real unimplemented instructions (`bsr`, `pmulld`, `fisttp`, `lock`) as pcrecomp patches.
@@ -183,7 +184,11 @@ volume stay with the game (`Companion.java`, `CompanionView.java`).
       Autosave, and a "Saved" notice (2026-12-03).
 - [x] Widescreen (16:9) on the field and the world map; battles and menus stay 3:2. Full-screen
       fades cover the sides too.
-  - [ ] Still to check on the device: the world map, sprites in the side areas, map edges.
+  - [x] Checked on the device (2026-12-04): the field in eight maps (the Narshe Mines, the
+        opening's scenes, Narshe) fills the width with no seams; the HUD, hint and dialogue
+        windows keep their 3:2 places.
+  - [ ] Still to check on the device: the world map (the opening never shows it), a camera
+        stopped at a map's left or right edge, sprites in the side areas.
 - [x] Battle speed 1×, 2×, 3× or 4×: R3 in a battle steps through them, as does the companion's
       button at any time; Extras sets one directly. A corner notice on the game screen names
       the new speed (2026-12-03). The play clock runs at the same speed. Auto plays at 4×
@@ -193,12 +198,31 @@ volume stay with the game (`Companion.java`, `CompanionView.java`).
 - [x] The camera starts on the party after the title's Continue.
 - [x] Touch controls in the game's window style: one sliding D-pad, face buttons labelled
       with what they do, the small buttons beside the picture when there is room.
-  - [ ] Still to check on the device: the 3:2 picture with black bars beside it.
+  - [x] Checked on the device (2026-12-04): at 3:2 on the Thor the toggle, L, R, Select and
+        Start sit in the bars; the D-pad and face buttons go over the picture's lower corners
+        (the bars are too narrow for them). Touch OK and the D-pad drive the game.
 - [x] Screens: a game with no input for 3 minutes lets the system turn them off. A Screen off
       build no longer wakes the screen or starts the game by itself.
-  - [ ] Still to check on the device: a Screen off build finishing.
+  - [x] Checked on the device: a Screen off build finishing (2026-12-03).
 - [x] Auto is the game's own Auto Battle. The companion deck's Auto (any time) and X in a battle
       switch it together. It stays on from battle to battle until turned off, and plays them
       at 4× (2026-12-03).
-  - [ ] Show 4× on the companion's Battle speed button while Auto drives it.
-- [ ] Frame rate, controller mapping, achievements stand-in.
+  - [x] The companion's Battle speed button shows 4× while Auto is on; a tap then sets the
+        speed for after Auto ("3× once Auto is off") (2026-12-04).
+- [x] Frame rate: the log measures it per scene. Field and battle hold 59.7 fps on the Thor.
+      Battle speed shows one frame in N, so 2×/3×/4× really run at 120/180/240 game frames a
+      second; the display's refresh rate had capped 4× at 2× (2026-12-04).
+- [x] Controller buttons (Settings): any game function on any button, two buttons swapping. Checked
+      on the Thor with A/B swapped and with Menu on X (2026-12-04).
+- [x] Settings page in sections (Display, Controls, Gameplay, Sound, Second screen, Launcher), ◀ ▶
+      to change a value. New: resolution, frame rate counter, screens-off time, touch control
+      size/opacity/vibration, starting battle speed, autosave interval, game volume. Controller
+      buttons has its own press-to-bind page. Checked on the Thor (2026-12-04).
+- [x] In-game settings: a swipe in from the side, or L3, pauses the game (picture and sound) under a
+      panel. Changes apply live and go back to the launcher. Leave game autosaves first. Checked on
+      the Thor with the pad, touch and swipes (2026-12-04).
+- [x] The companion's field items act on the current party (`$1CF5`; it read 0 before). Checked
+      with one party; a split party still needs a later save (2026-12-04).
+- [x] No unimplemented instruction site is reachable: the SSE4.1 ones are behind the CRT's
+      SSE4.2 check, the rest are data (2026-12-04).
+- [ ] Achievements stand-in.

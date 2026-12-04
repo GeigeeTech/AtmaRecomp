@@ -48,6 +48,7 @@
         <activity
             android:name=".GameActivity"
             android:process=":game"
+            android:theme="@style/Ff6Game"
             android:exported="false"
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize" />

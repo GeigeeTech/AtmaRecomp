@@ -305,7 +305,17 @@ void ff6_sdl_vsync(int on) {
     g_vsync_off = !on;
     SDL_GL_SetSwapInterval(on ? g_swap_interval : 0);
 }
-static uint32_t frames;                 /* presented so far */
+static uint32_t frames;                 /* the game's frames so far (shown or not) */
+
+/* A sped-up battle (the companion's 2x-4x, Auto's 4x) runs the game's frame limiter N times
+ * faster. Presenting every one of those frames does not work: Android's buffer queue blocks each
+ * swap at the panel's refresh rate whatever the swap interval, so 4x ran at 2x on the Thor's
+ * 120 Hz screen and would not speed up at all at 60 Hz. So only one frame in N is shown: the
+ * game still runs 60*N frames a second and the screen gets its usual 60. */
+static int g_present_every = 1;
+void ff6_sdl_present_every(int n) {
+    g_present_every = n > 1 ? n : 1;
+}
 
 /* FF6 caches its window size during graphics initialization. The Android surface can resize
  * again once immersive mode settles or the activity resumes. Use the live drawable on the
@@ -323,17 +333,103 @@ static void sync_guest_drawable(SDL_Window *window) {
     ff6_log("drawable resized to %dx%d", width, height);
 }
 
+/* The in-game settings' pause (ff6_pause, below). */
+static atomic_int g_paused;
+static int g_after_pause;                   /* game thread: bit 0 shown_frame, bit 1 frame_rate */
+
+/* The frame log: every 1024 game frames (about 17 s at 60 fps), the measured rate, the slowest
+ * frame and how many frames took over 25 ms (a visible hitch at 60 fps), with the scene. A battle
+ * at 2-4x runs 120-240 frames a second on purpose and shows one in 2-4 of them. */
+static void frame_rate(void) {
+    static uint64_t window, last, worst;
+    static unsigned hitches;
+    static double per_us;
+    if (!per_us) per_us = (double)SDL_GetPerformanceFrequency() / 1e6;
+    uint64_t now = (uint64_t)((double)SDL_GetPerformanceCounter() / per_us);   /* microseconds */
+    if (g_after_pause & 2) {
+        g_after_pause &= ~2;
+        last = 0;
+    }
+    if (last) {
+        uint64_t dt = now - last;
+        if (dt > worst) worst = dt;
+        if (dt > 25000) hitches++;
+    }
+    last = now;
+    if (++frames == 1) {
+        ff6_log("first frame presented");
+        window = now;
+    } else if ((frames & 1023) == 0) {
+        double seconds = (double)(now - window) / 1e6;
+        ff6_log("%u frames presented: %.1f fps, slowest %.1f ms, %u over 25 ms (%s, 1 in %d shown)", frames,
+                seconds > 0 ? 1024.0 / seconds : 0.0, (double)worst / 1000.0, hitches,
+                ff6_companion_scene(), g_present_every);
+        window = now;
+        worst = 0;
+        hitches = 0;
+    }
+}
+
+/* The launcher's frame rate counter (GameActivity, nativeFrameRate): the frames the screen
+ * actually got each second, in tenths, measured over half a second. A sped-up battle runs more
+ * game frames but shows one in N, so this stays at the display's 60. */
+static atomic_int g_shown_rate;
+int ff6_frame_rate_x10(void) { return atomic_load(&g_shown_rate); }
+
+/* The in-game settings panel (GameActivity): the game thread waits at the end of a frame, with
+ * the machine released, and the sound waits with it. The frame shown stays on the screen. After
+ * a pause the counters below start over rather than count it as one long frame. */
+
+void ff6_pause(int on) {
+    atomic_store(&g_paused, on);
+    ff6_audio_pause(on);
+    ff6_log(on ? "paused (in-game settings)" : "resumed");
+}
+
+static void wait_while_paused(void) {
+    if (!atomic_load(&g_paused)) return;
+    int d = mach_release_all();
+    while (atomic_load(&g_paused)) SDL_Delay(15);
+    mach_reacquire(d);
+    g_after_pause = 3;
+}
+
+static void shown_frame(void) {
+    static uint64_t since;
+    static unsigned shown;
+    uint64_t now = SDL_GetPerformanceCounter(), hz = SDL_GetPerformanceFrequency();
+    if (g_after_pause & 1) {
+        g_after_pause &= ~1;
+        since = 0;
+        shown = 0;
+    }
+    shown++;
+    if (!since) since = now;
+    else if (now - since >= hz / 2) {
+        atomic_store(&g_shown_rate, (int)((double)shown * 10.0 * (double)hz / (double)(now - since) + 0.5));
+        shown = 0;
+        since = now;
+    }
+}
+
 static void s_GL_SwapWindow(void) {
     SDL_Window *w = h_get(H_WINDOW, A32(0));
     ff6_gl_pre_swap();
-    int d = mach_release_all();
-    SDL_GL_SwapWindow(w);
-    mach_reacquire(d);
-    sync_guest_drawable(w);
-    if (++frames == 1) ff6_log("first frame presented");
-    else if ((frames & 1023) == 0) ff6_log("%u frames presented", frames);
+    static int unshown;
+    if (g_present_every > 1 && ++unshown < g_present_every) {
+        /* drawn but not shown: the next frame draws over it (ff6_sdl_present_every) */
+    } else {
+        unshown = 0;
+        int d = mach_release_all();
+        SDL_GL_SwapWindow(w);
+        mach_reacquire(d);
+        sync_guest_drawable(w);
+        shown_frame();
+    }
+    frame_rate();
     ff6_debug_frame();
     ff6_companion_frame();
+    wait_while_paused();
     RET(0, 0);
 }
 
@@ -360,12 +456,35 @@ static int keep_event(SDL_Event *e) {
  *   "1"-"5" Load Game (two down), activate the first tab, move to File n, then confirm.
  * Loaded: the confirmation has closed and the live play time is the save's. The Continue prompt
  * already has the restored party and clock while it waits for Yes. The title shows the menu at
- * the first A. Gives up after 30 presses. */
+ * the first A; that A is pressed again if no menu follows within LOGO_RETRY frames.
+ *
+ * The launcher hides all this behind its "Loading your save" cover (GameActivity), so meanwhile
+ * the game runs AUTOLOAD_SPEED times faster with its sound off (ff6_companion_boost,
+ * ff6_audio_mute): the company logos and the title's menus pass in about a second instead of
+ * nine, and nobody hears the title's music behind the cover. The waits below count the game's
+ * frames, so they shrink with it. Gives up after 30 presses or AUTOLOAD_GIVE_UP_MS, which leaves
+ * the title to the player at normal speed with its sound. */
+#define AUTOLOAD_SPEED 8
+#define AUTOLOAD_GIVE_UP_MS 15000u
+enum {                                  /* game frames (60 a second at normal speed) */
+    LOGO_SETTLE = 90, MENU_FADE = 72, AFTER_A = 90, AFTER_MOVE = 27, HOLD = 8, LOGO_RETRY = 240,
+};
 static SDL_JoystickID g_pad = -1;       /* the first controller the game opened */
+
+static void autoload_button(SDL_Event *e, int button, int down, Uint32 now) {
+    memset(e, 0, sizeof *e);
+    e->type = down ? SDL_CONTROLLERBUTTONDOWN : SDL_CONTROLLERBUTTONUP;
+    e->cbutton.timestamp = now;
+    e->cbutton.which = g_pad;
+    e->cbutton.button = (Uint8)button;
+    e->cbutton.state = down ? SDL_PRESSED : SDL_RELEASED;
+}
+
 static int autoload_event(SDL_Event *e) {
-    static int on = -1, down, presses, step, file;
+    static int on = -1, down, presses, step, file, menu_seen, button;
     static long expect = -1;
-    static Uint32 next;
+    static uint32_t next, released_at;
+    static Uint32 started;
     static uint8_t script[16];
     static int length;
     if (on < 0) {
@@ -386,42 +505,60 @@ static int autoload_event(SDL_Event *e) {
                 script[length++] = SDL_CONTROLLER_BUTTON_DPAD_DOWN;     /* Yes, load this data */
                 script[length++] = SDL_CONTROLLER_BUTTON_A;
             }
-            ff6_log("autoload: will load %s%.0d at the title", file ? "File " : "Continue", file);
+            ff6_log("autoload: will load %s%.0d at the title (%dx, sound off until then)",
+                    file ? "File " : "Continue", file, AUTOLOAD_SPEED);
+            ff6_companion_boost(AUTOLOAD_SPEED);
+            ff6_audio_mute(1);
         }
     }
-    /* the first press waits for the title's logo, the others for its menu */
-    int title = ff6_title_menu_seen();
-    if (!on || frames == 0 || g_pad < 0 || !(step == 0 ? title : title & 2)) return 0;
+    if (!on || frames == 0) return 0;
     Uint32 now = SDL_GetTicks();
+    if (!started) started = now;
+    if (now - started > AUTOLOAD_GIVE_UP_MS) {
+        if (down) {                                                     /* let go of it first */
+            autoload_button(e, button, down = 0, now);
+            return 1;
+        }
+        on = 0;
+        ff6_companion_boost(1);
+        ff6_audio_mute(0);
+        ff6_log("autoload: no game after %u s (%d presses); stopped", AUTOLOAD_GIVE_UP_MS / 1000, presses);
+        return 0;
+    }
+    if (g_pad < 0) return 0;
+    /* the first press waits for the title's logo, the others for its menu; no menu: again */
+    int title = ff6_title_menu_seen();
+    if (step == 1 && !(title & 2) && (int32_t)(frames - released_at) > LOGO_RETRY) step = 0;
+    if (!(step == 0 ? title : title & 2)) return 0;
     long now_s = (long)ff6_companion_play_seconds();
     if (!down && step >= length && !ff6_continue_prompt_open() && ff6_companion_party_ready()
         && (expect < 0 || (now_s >= expect && now_s <= expect + 120))) {
         on = 0;
-        ff6_log("autoload: the save is loaded (%d presses, play time %ld s)", presses, now_s);
+        ff6_companion_boost(1);
+        ff6_audio_mute(0);
+        ff6_log("autoload: the save is loaded (%d presses, play time %ld s, %u ms after the first frame)",
+                presses, now_s, now - started);
         return 0;
     }
-    static int menu_seen;
-    if (!next) next = now + 1500;                                       /* the logo settles */
+    if (!next) next = frames + LOGO_SETTLE;                             /* the logo settles */
     if (step > 0 && !menu_seen) {                                       /* the menu fades in */
         menu_seen = 1;
-        next = now + 1200;
+        next = frames + MENU_FADE;
     }
-    if ((Sint32)(now - next) < 0) return 0;
-    int button = step < length ? script[step] : SDL_CONTROLLER_BUTTON_A;
-    memset(e, 0, sizeof *e);
-    e->type = down ? SDL_CONTROLLERBUTTONUP : SDL_CONTROLLERBUTTONDOWN;
-    e->cbutton.timestamp = now;
-    e->cbutton.which = g_pad;
-    e->cbutton.button = (Uint8)button;
-    e->cbutton.state = down ? SDL_RELEASED : SDL_PRESSED;
+    if ((int32_t)(frames - next) < 0) return 0;
+    if (!down) button = step < length ? script[step] : SDL_CONTROLLER_BUTTON_A;
+    autoload_button(e, button, !down, now);
     if (down) {
         step++;
+        released_at = frames;
         if (++presses >= 30) {
             on = 0;
+            ff6_companion_boost(1);
+            ff6_audio_mute(0);
             ff6_log("autoload: no game after %d presses; stopped", presses);
         }
     }
-    next = now + (down ? (button == SDL_CONTROLLER_BUTTON_A ? 1500 : 450) : 120);
+    next = frames + (down ? (button == SDL_CONTROLLER_BUTTON_A ? AFTER_A : AFTER_MOVE) : HOLD);
     down = !down;
     return 1;
 }

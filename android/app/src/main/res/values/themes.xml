@@ -5,4 +5,8 @@
         <item name="android:colorAccent">#FFF2CF6E</item>
         <item name="android:colorControlActivated">#FFF2CF6E</item>
     </style>
+    <!-- The game: black from its first frame, so no grey window shows before the cover. -->
+    <style name="Ff6Game" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
 </resources>
