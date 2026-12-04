@@ -309,8 +309,8 @@ static uint32_t frames;                 /* the game's frames so far (shown or no
 
 /* A sped-up battle (the companion's 2x-4x, Auto's 4x) runs the game's frame limiter N times
  * faster. Presenting every one of those frames does not work: Android's buffer queue blocks each
- * swap at the panel's refresh rate whatever the swap interval, so 4x ran at 2x on the Thor's
- * 120 Hz screen and would not speed up at all at 60 Hz. So only one frame in N is shown: the
+ * swap at the panel's refresh rate whatever the swap interval. At 120 Hz, that caps 4x at 2x;
+ * at 60 Hz, it caps all speeds at 1x. Showing one frame in N avoids that cap. The
  * game still runs 60*N frames a second and the screen gets its usual 60. */
 static int g_present_every = 1;
 void ff6_sdl_present_every(int n) {

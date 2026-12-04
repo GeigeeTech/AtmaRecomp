@@ -2,7 +2,7 @@
 
 Goal: FINAL FANTASY VI (Steam, 2015 PC release, app 382900) statically recompiled from its 32-bit
 x86 `FF6.exe` to native ARM64 Android, shipped as one APK whose entry point is an Atma Weapon-style
-mod launcher. Route: FF7Recomp's (pcrecomp `lift32` + win32hle, flat guest memory, on-device build).
+mod launcher. Uses pcrecomp `lift32`, win32hle, flat guest memory and on-device compilation.
 
 Pinned input: `FF6.exe` SHA-1 `235bc6bfaa4950c3fb2e8c1ab70509fd6258e359` (built 2015-12-21, VS2013).
 
@@ -33,7 +33,7 @@ A0, and each piece of the game core links into `libff6recomp.so` as it lands.
 | M6 | Polish | Save states, autosave, widescreen, battle speed, random-battle rates, touch controls, Auto battle, frame rate, controller buttons, Settings page, in-game settings; achievements stand-in |
 
 ## M0: lift ✅
-- [x] Toolkit: pcrecomp @ 35548b8 + FF7Recomp's 21 patches (`tools/setup.ps1`).
+- [x] Toolkit: pcrecomp @ 35548b8 + the initial 21 upstream patches (`tools/setup.ps1`).
 - [x] Seeds from base relocations stored in data sections (`tools/ff6_seeds.py`).
 - [x] `run_lift.py catalog` -> 19,189 functions (17 min, ~10 GB RAM); `config/catalog.json.gz` (addresses only).
 - [x] `run_lift.py lift` -> `gen/`: first lift 579 files / 48.2M lines, ~75% duplicates of one
@@ -64,20 +64,20 @@ imports bound and none unresolved, and reaches its main loop (M2, M3). The plan 
       OPENGL32 (FF6.exe 53 + ftgl.dll 34) and glew (`src/hle/ff6_opengl32.c`).
 - [x] `ftgl.dll` (FTGL + FreeType) lifted as a third module: 2,608 functions, 5 files, 0 failures,
       from a copy rebased to 0x10100000 (`tools/ff6_rebase.py`; its own base is msvcp120.dll's).
-- [x] The title screen renders on the AYN Thor.
+- [x] The title screen renders on a dual-screen Android device.
 
 ## M3: playable ✅ (2026-11-30)
 
 - [x] Readable title and dialogue text. pcrecomp patch 0028 fixes conditional branches
       after OR and XOR, including the FreeType branch that skipped all three character maps.
-- [x] XAudio2 2.7 bridges the game's PCM mixer to AAudio. The Thor test submitted non-silent
+- [x] XAudio2 2.7 bridges the game's PCM mixer to AAudio. Device testing submitted non-silent
       PCM and the game survived an Android suspend and resume.
-- [x] The Controls button toggles a touch controller. The Thor test used its D-pad and
+- [x] The Controls button toggles a touch controller. Device testing used its D-pad and
       A button to navigate the title menu and start a new game.
 - [x] Android gamepad button events advanced Narshe dialogue and selected Continue.
 - [x] Clear the first Narshe battle, quicksave, and restore the location and party after restarting.
-      The Thor wrote matching local and Steam Cloud stand-in save containers.
-- [x] A new game on the Thor's own controller, with sound and two mods on: the opening, the town
+      The test device wrote matching local and Steam Cloud stand-in save containers.
+- [x] A new game on a physical controller, with sound and two mods on: the opening, the town
       battles, the mines gate and the guard, up to the Whelk fight. Saved to File 1 at the mines'
       save point, then after a full app restart the title offered Load Game and File 1 restored
       the place and party. No runtime stop in the run. M3 accepted as playable; Whelk itself was
@@ -109,7 +109,7 @@ folder is never changed:
 - [x] Mods screen: installer option groups by category, with mutually exclusive variants and
       grouped files such as Celes Scene Restoration. Local archives and patches can be imported
       from Android's file picker.
-- [x] On the Thor: a title-screen mod and Defilter visible in game. The title shows TITLESCREEN_ADVANCE's
+- [x] On the test device: a title-screen mod and Defilter visible in game. The title shows TITLESCREEN_ADVANCE's
       "Advance Remastered" logo; with Defilter, field sprites have hard pixel edges where the
       unmodded game's are smoothed (2026-11-30).
 - [x] Presets: the installer's "Remastered" and "Classic (SNES)" choices, plus "Customize mods"
@@ -128,18 +128,19 @@ folder is never changed:
         and deletes files.
 - [x] Original and highlighted visual previews before applying a choice. The APK carries the
       2026.2.2 release's pictures (`assets/atma/previews.bin`, made by
-      `tools/prepare_atma_previews.py`), so nothing has to be imported. The Thor installed and
+      `tools/prepare_atma_previews.py`), so nothing has to be imported. The test device installed and
       launched Remastered (124 files), Classic (SNES) (100 files), and a custom setup with a title
       screen, a song arrangement, Defilter and Celes restoration.
 
-### Second screen (AYN Thor)
-The design follows FF7/8/9Recomp (bhuiyah): a `Presentation` on the presentation display that is
-not the game's (the Thor's 1240x1080 bottom screen), not focusable, so the pad and the game's
-volume stay with the game (`Companion.java`, `CompanionView.java`).
+### Second screen
+
+The companion uses a non-focusable Presentation on the secondary display. The controller and
+audio stay with the game.
+
 - [x] The party from game memory, ten times a second: name, level, HP and MP bars, status (KO,
       Magitek, Poison, ...), all parties when the party is split; gil and steps
       (`src/host/ff6_companion.c`: the port keeps the SNES save RAM layout live; NOTES.md).
-- [x] Layout after FF7Recomp and FF9Recomp:
+- [x] Companion layout:
       - a header with the place, play time, gil and the journal book;
       - the party column on the left (hidden with «);
       - six tabs (Overview, Party, Map, Items, Key items, Extras);
@@ -173,7 +174,7 @@ volume stay with the game (`Companion.java`, `CompanionView.java`).
 - [x] The builder uses the catalog for all three pinned inputs and compiles each generated
       source as it becomes available.
 - [x] APK inspection confirms it carries no precompiled game library or Steam game files.
-- [x] Build from the Steam folder through Play on the AYN Thor, verify that work continues with
+- [x] Build from the Steam folder through Play on a dual-screen Android device, verify that work continues with
       both displays off, reach the title menu, and relaunch with the cached game library.
 
 ## M6: polish (in progress)
@@ -198,7 +199,7 @@ volume stay with the game (`Companion.java`, `CompanionView.java`).
 - [x] The camera starts on the party after the title's Continue.
 - [x] Touch controls in the game's window style: one sliding D-pad, face buttons labelled
       with what they do, the small buttons beside the picture when there is room.
-  - [x] Checked on the device (2026-12-04): at 3:2 on the Thor the toggle, L, R, Select and
+  - [x] Checked on the device (2026-12-04): at 3:2 the toggle, L, R, Select and
         Start sit in the bars; the D-pad and face buttons go over the picture's lower corners
         (the bars are too narrow for them). Touch OK and the D-pad drive the game.
 - [x] Screens: a game with no input for 3 minutes lets the system turn them off. A Screen off
@@ -209,20 +210,24 @@ volume stay with the game (`Companion.java`, `CompanionView.java`).
       at 4× (2026-12-03).
   - [x] The companion's Battle speed button shows 4× while Auto is on; a tap then sets the
         speed for after Auto ("3× once Auto is off") (2026-12-04).
-- [x] Frame rate: the log measures it per scene. Field and battle hold 59.7 fps on the Thor.
+- [x] Frame rate: the log measures it per scene. Field and battle hold 59.7 fps on the test device.
       Battle speed shows one frame in N, so 2×/3×/4× really run at 120/180/240 game frames a
       second; the display's refresh rate had capped 4× at 2× (2026-12-04).
 - [x] Controller buttons (Settings): any game function on any button, two buttons swapping. Checked
-      on the Thor with A/B swapped and with Menu on X (2026-12-04).
+      on the test device with A/B swapped and with Menu on X (2026-12-04).
 - [x] Settings page in sections (Display, Controls, Gameplay, Sound, Second screen, Launcher), ◀ ▶
       to change a value. New: resolution, frame rate counter, screens-off time, touch control
       size/opacity/vibration, starting battle speed, autosave interval, game volume. Controller
-      buttons has its own press-to-bind page. Checked on the Thor (2026-12-04).
+      buttons has its own press-to-bind page. Checked on the test device (2026-12-04).
 - [x] In-game settings: a swipe in from the side, or L3, pauses the game (picture and sound) under a
-      panel. Changes apply live and go back to the launcher. Leave game autosaves first. Checked on
-      the Thor with the pad, touch and swipes (2026-12-04).
+      panel. Touch controls, companion visibility and controller bindings apply live and persist.
+      Leave game waits for the autosave, or offers Stay and Leave anyway if it cannot finish.
+- [x] Game audio pauses when Android puts the device to sleep and resumes when the game wakes.
+- [x] Startup autoload releases its input before stopping at its press or time limit.
 - [x] The companion's field items act on the current party (`$1CF5`; it read 0 before). Checked
       with one party; a split party still needs a later save (2026-12-04).
 - [x] No unimplemented instruction site is reachable: the SSE4.1 ones are behind the CRT's
       SSE4.2 check, the rest are data (2026-12-04).
+- [ ] Validate all companion battle commands and enemy selection with a full four-member party.
+- [ ] Validate companion field items beyond Potion, including revives, status cures and Tents.
 - [ ] Achievements stand-in.

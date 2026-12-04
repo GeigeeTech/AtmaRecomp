@@ -1,4 +1,4 @@
-# FF6Recomp: clones the pinned toolkits into external/ and re-applies our patches,
+# AtmaRecomp: clones the pinned toolkits into external/ and re-applies our patches,
 # then creates the Python environment the lift tools run in (.venv).
 # Safe to re-run: each repo is reset to its pin before patching.
 #

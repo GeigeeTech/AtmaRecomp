@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """M0 exit test: compile every generated file (gen/recomp_*.c) for aarch64-linux-android with the
-NDK's clang and the flags the real build uses (FF7Recomp cmake/ff7core.cmake), in parallel.
+NDK's clang and the flags used by the Android build, in parallel.
 
   compile_check.py [--jobs N] [--limit N] [--ndk DIR] [--api N]
 

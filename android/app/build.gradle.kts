@@ -6,6 +6,7 @@ plugins {
 base.archivesName.set(rootProject.name)
 
 val desktopLift = providers.gradleProperty("ff6DesktopLift").isPresent
+val installedAppId = providers.gradleProperty("atmaApplicationId")
 val deviceKit = file("../../build/device-kit")
 // Atma Weapon 2026.2.2's preview pictures, from the release (tools/prepare_atma_previews.py)
 val atmaPreviews = file("../../build/atma-previews")
@@ -16,7 +17,7 @@ android {
     ndkVersion = "28.2.13676358"
 
     defaultConfig {
-        applicationId = "com.ff6recomp"
+        applicationId = installedAppId.getOrElse("com.ff6recomp")
         minSdk = 29
         targetSdk = 36
         versionCode = 1

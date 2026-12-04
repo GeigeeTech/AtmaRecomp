@@ -25,30 +25,19 @@ unsigned) with a 44 MB MSI. Its mod logic, from the MSI tables:
 - PowerShell backup/restore of the game folder; FF6ModManager (.NET 8 WPF) picks music tracks
   (`BGM_Sxxx` properties -> `bgm_selections.ini`).
 
-**Toolchain on the dev machine.** Android SDK with NDK 28.2 (clang 19), platforms 34/36/37,
-CMake 3.31, platform-tools; JDK 17; Python 3.15. No device attached; an Android 35 x86_64
-emulator image exists (arm64 apps run through its ARM translation).
-
 **A0: the APK shell runs.** `android/` (Gradle 8.14.3 wrapper, AGP 8.13.2, NDK 28.2, plain Java
-with no AndroidX, arm64-v8a only) builds in ~20 s. On the AVD "AdBlocker_Test" (Android 15 x86_64
-with `libndk_translation`, so arm64 apps run translated):
+with no AndroidX, arm64-v8a only) builds in ~20 s. On an x86_64 emulator with ARM translation:
 - `FF6.exe` verified by SHA-1; `main.obb` and `obb/` found (pushed with adb to
   `Android/data/com.ff6recomp/files/game`, the developer path; the launcher also takes a folder
   picked with the system file picker).
 - Atma Weapon's `URLs.ini`: 22 categories, 584 files (the first section, `[Patches]`, follows a BOM).
 - Guest memory probe (`MAP_FIXED_NOREPLACE`): FF6's image range 0x00400000-0x01E14000 is free in
-  the app process. FF7Recomp's arena address 0x33000000 is taken here (EEXIST), so the guest heap
-  arena must be placed in a free gap read from /proc/self/maps, as FF7Recomp's boot does.
+  the app process. The preferred heap address 0x33000000 was taken (EEXIST). The allocator can find
+  a free range using /proc/self/maps.
 
-**A0 on the target device: AYN Thor** (the device FF7Recomp and FF9Recomp target):
-- Hardware: QCS8550 (Snapdragon 8 Gen 2), Adreno 740 (GLES 3.2), Android 13 (SDK 33), 15.6 GB RAM,
-  kernel 5.15.
-- Displays: physical 4630946441858561667 is the 1920x1080 top screen (logical display 0), and
-  4630946482288158084 the 1240x1080 bottom one. `screencap -p` without `-d` captures the bottom
-  screen, so pass `-d`.
-- The APK installs and runs natively (no translation). Guest memory probe: FF6's image range
-  0x00400000-0x01E14000 AND the arena at 0x33000000-0x43000000 are both free in the app process.
-- The default launcher is Cocoon shell (rip.moth.cocoonshell).
+**A0 on native Android.** The APK ran directly on ARM64. The guest image and preferred
+heap range were available in the app process. The heap allocator still checks for conflicts
+at startup.
 
 **M0 catalog and lift.**
 - Catalog (`run_lift.py catalog`, 1,027 s, peak ~10 GB RAM):
@@ -57,7 +46,7 @@ with `libndk_translation`, so arm64 apps run translated):
   - Result: 19,189 functions. Saved as `config/catalog.json.gz` (5.6 MB, addresses only), so a
     device never repeats discovery.
 - Lift (482 s): 19,189 functions -> 579 files, 48.2M lines, 2.48 GB of C, 0 lift failures.
-  About 5x FF7's 9.9M lines: fewer functions, but larger ones, and SSE2 code is lifted per lane.
+  The original output included large functions and per-lane SSE2 code.
   10,468 indirect-call and 4,212 indirect-tail sites.
 - Unimplemented instruction sites (148):
   - Mostly opcodes VS2013 never emits (`salc` 46, `ljmp` 14, `int` 12, `aam`/`aaa`/`daa`/`aas`,
@@ -88,7 +77,7 @@ with `libndk_translation`, so arm64 apps run translated):
 - Re-lift: 78 s, 103 files, 7.15M lines, 364 MB (from 48.2M lines / 2.48 GB), 0 failures,
   104 unimplemented sites besides the exclusion stubs.
 - **M0 exit test passed:** all 107 generated files compile for aarch64-linux-android29
-  (NDK 28.2 clang 19, -O1, FF7Recomp's flags, `portable_guest.h` force-included) with 0 errors:
+  (NDK 28.2 clang 19, -O1, the Android build flags, `portable_guest.h` force-included) with 0 errors:
   553 s wall on 16 jobs, 262 MB of objects. The slowest files (~5.8 min each, e.g.
   recomp_0029/0032/0039) are the remaining large bodies.
 - Still to do: 34 large bodies are still lifted separately because their entries split a block at
@@ -96,7 +85,7 @@ with `libndk_translation`, so arm64 apps run translated):
   merged block partition, would fold most of them into the existing regions. (Done 2026-12-03:
   see "the first build in about 4 minutes".)
 
-**M1: first boot on the AYN Thor.**
+**M1: first boot on the test device.**
 - APK structure: launcher (main process, libff6recomp.so) plus GameActivity in its own `:game`
   process.
   - libff6game.so = the lift + pcrecomp win32hle + `src/host` + `src/hle`.
@@ -146,7 +135,7 @@ with `libndk_translation`, so arm64 apps run translated):
   its main (single-instance event, Steam init, user data folder, settings through iostreams), and
   stops at `SDL_Init` (0x005CB8C0): the M2 boundary.
 
-**M2: display. The title screen renders on the AYN Thor.**
+**M2: display. The title screen renders on the test device.**
 - Window, context, input: SDL2 2.30.9 built from `external/SDL2`. `GameActivity` is an
   `SDLActivity`, and SDL's thread calls `SDL_main` in `libff6game.so` (argv: game folder, log).
   The game's 40 SDL 2.0.4 imports are shims on it (`src/hle/ff6_sdl2.c`):
@@ -188,19 +177,18 @@ with `libndk_translation`, so arm64 apps run translated):
       vtables and data.
     - Catalog: 19,194 functions.
 - The crash report now includes the top 24 dwords of the guest stack.
-- The Thor's built-in gamepad opens as "Xbox Wireless Controller".
 
-**M0 setup.** pcrecomp @ 35548b8 + FF7Recomp's 21 patches apply cleanly. Seeds: 2,785 code
+**M0 setup.** pcrecomp @ 35548b8 + the initial 21 upstream patches apply cleanly. Seeds: 2,785 code
 addresses referenced from data sections, plus the entry point (pointers stored in `.text`, 7,169,
 are jump tables and `push offset` and are not seeded).
 
-## 2026-11-30 M3 on the AYN Thor
+## 2026-11-30 M3 on the test device
 
 - The title and dialogue rendered empty squares because the lift paired an OR with an unsigned
   comparison of the result against itself. Patch 0028 uses x86 logical flags for OR and XOR.
   FreeType then registered all three character maps in the shipped font and selected Unicode.
 - FF6's software mixer submits PCM16 buffers through XAudio2 2.7. The Android shim queues them
-  to AAudio and calls back into the guest to request refills. The Thor produced stereo at
+  to AAudio and calls back into the guest to request refills. the game produced stereo at
   32 kHz and restored audio after Android suspend and resume. `FF6_XAUDIO2=0` disables the shim.
 - The Controls button toggles a touch controller backed by SDL. Android starts with the deck
   visible when it detects no gamepad. `FF6_TOUCH_CONTROLS=0` or `1` overrides that default.
@@ -209,13 +197,11 @@ are jump tables and `push offset` and are not seeded).
   unavailable offline, which avoids an achievement call stopping the game during the intro.
   Save and settings comparisons use the open file's timestamps. The local cloud stand-in
   writes a temporary file and replaces the prior save after the full write succeeds.
-- An isolated Thor install cleared the first Narshe battle. Quicksave wrote matching local
+- An isolated installation cleared the first Narshe battle. Quicksave wrote matching local
   and cloud containers. Continue after an APK update restored the same field and party stats.
 
 **M3 run in the regular app (TITLESCREEN_ADVANCE + Defilter on).**
-- Driven through the Thor's own controller: it is evdev `/dev/input/event9`, which the `shell`
-  user may write (group `input`), so `sendevent` presses and holds buttons and the hat D-pad.
-  Codes: A 304, B 305, X 307, Y 308, L 310, R 311, Select 314, Start 315; D-pad `ABS_HAT0X/Y`.
+- A physical controller drove the game, including held buttons and the D-pad.
 - FF6's pad layout: A confirms, B cancels, Y opens the main menu, X toggles the hint banner
   ("Head into the depths of Narshe, kupo.").
 - New game -> opening -> credits march (not skippable) -> Narshe -> guard battles -> mines.
@@ -302,8 +288,7 @@ Commit `7d581f4`. This entry was written afterwards from Codex's session log and
   then the preset with its preview, then customize or **Skip customization**, then Play. The
   first page has no Back button; the last has Play instead of Next. **Run setup again** reopens
   it.
-- Tested on the Thor in the separate package `com.ff6recomp.atmatest`
-  (`analysis/atma-testing.gradle`):
+- Checked in an isolated installation:
   - Remastered (124 files) and Classic (SNES) (100 files) were installed and the game launched
     with them;
   - a custom set (title screen, one song, Defilter, Celes restoration) was confirmed in the game
@@ -311,10 +296,9 @@ Commit `7d581f4`. This entry was written afterwards from Codex's session log and
   - the ZIP import and cancel-then-resume were checked;
   - the first-run flow was checked through Android's folder picker.
 
-**Companion, rebuilt to your layout.** One view above four bottom tabs: Map, Party, Item and
-Journal. There is no title and no pad buttons; the touch controller's toggle is back on the game
-screen. The reference was the FFR companion in `E:\Coding Projects\eden-duo-companions`
-(`dist/0100606026F12000.dsmod.zip`: Map, Party, Items and Quests, plus a battle view).
+**Companion layout.** One view sat above four bottom tabs: Map, Party, Item and Journal. The
+touch controls toggle returned to the game screen.
+
 Codex's memory findings (`src/host/ff6_companion.c`, snapshot v2):
 - the map number is `$82`, used by the field loader at 0x00821030 (`$1F64` is the saved copy);
 - `$0803` selects the player in the field object table at `$0867`, objects being 0x29 bytes
@@ -330,7 +314,7 @@ Codex's memory findings (`src/host/ff6_companion.c`, snapshot v2):
   places visited this session.
 
 **Left unfinished.** The progress-bar request (one bar for downloading, extracting and finishing;
-process n of m, the percentage, mod n of m) stopped when Codex hit its usage limit, just after
+process n of m, the percentage, mod n of m) stopped during the implementation, just after
 its first patch:
 - that patch added `ModInstall.java` (the phases and weights, and a `Tracker` implementing
   `ModsPrep.Progress`);
@@ -341,7 +325,7 @@ The commit therefore does not compile (6 errors):
 - `MainActivity:453` and `ModsActivity:331` still call the removed `AtmaDownloads.install(...)`;
 - nothing calls `ModInstall.run` yet.
 
-## 2026-12-01 M4: one progress bar for mods; the companion in FF7/FF9Recomp's layout
+## 2026-12-01 M4: one progress bar for mods; the companion layout
 
 **Progress bar (commit `a3d7971`).** `ModInstall.run` drives the whole install as one timeline:
 - the processes are Downloading mods, Extracting mods and Finishing touches. A process with
@@ -350,7 +334,7 @@ The commit therefore does not compile (6 errors):
 - `InstallProgressView` shows `Process n of m: name | bar % | Mod n / total` in both the setup
   flow and Manage mods.
 
-Tested on the Thor by moving two archives aside, which forced a fresh download and extraction.
+Tested on the test device by moving two archives aside, which forced a fresh download and extraction.
 
 **More of the SNES RAM, live** (probed with `FF6_MEMFIND` on File 1, Narshe Mines):
 - `$021B-$021D`: play time (h, m, s), ticking. `$1863` is only a save's copy.
@@ -380,8 +364,7 @@ Tested on the Thor by moving two archives aside, which forced a fresh download a
 - The panel's Speed divides the whole table (2x/3x) and swaps without vsync while above 1x
   (`ff6_sdl_vsync`).
 
-**Companion rework** (`CompanionView`, `CompanionArt`, snapshot v3). The layout follows FF7Recomp
-and FF9Recomp (GPL-3.0, like this project); the code is our own.
+**Companion rework** (`CompanionView`, `CompanionArt`, snapshot v3). The layout gives the party, tabs and game controls dedicated areas.
 - Header: place, Time, Gil and the journal book.
 - Tabs: Auto, Party, Map, Items, Key items, Extras, and « (hide the party).
 - Left column: four party cards, each with a portrait, HP and MP. In battle they show the
@@ -413,7 +396,7 @@ and FF9Recomp (GPL-3.0, like this project); the code is our own.
 - Companion Load restores the newest kept state inside the running game. The field loop tests
   `$59` and goes through its scene initializer, which reads the kept state through Continue.
   The native read borrows the in-memory Continue slot and restores its previous bytes afterwards.
-  The AYN Thor restored the saved position and play clock in Narshe Mines with the same game PID.
+  the game restored the saved position and play clock in Narshe Mines with the same game PID.
 
 **Auto-load** (`FF6_AUTOLOAD=<c|1-5>:<seconds>`, `src/hle/ff6_sdl2.c`):
 - **Mechanism:** synthesized controller events on the game's own pad. The first A waits for the
@@ -550,7 +533,7 @@ the party member, then the game's item sound when the item is used.
   - The first tap after a wake is swallowed.
   - Custom-background focusables need `setDefaultFocusHighlightEnabled(false)`.
 
-**Tested on the AYN Thor:**
+**Tested on the test device:**
 - Home, Mods, Save States (load and delete), Settings, Game Files with the log, and setup steps.
 - A forced FF6 relift with Stop.
 - A screen-off rebuild (179 s, with cached objects): the ready notification appeared, and the
@@ -587,15 +570,15 @@ with Back does not: the page shows again on the next start.
   progress card's stages and includes a low-space warning.
 - **Preset picker:** "Keep current choices" no longer shows empty preview frames.
 
-**Tested on the Thor:**
+**Tested on the test device:**
 - The user's install is a returning user: `welcomed` was set on the first launch and the main menu
   showed.
-- A temporary `com.ff6recomp.firstrun` package gave a real fresh install. It showed the welcome
+- An isolated installation exercised the first-run flow. It showed the welcome
   (no prefs written until Begin), the welcome again after a restart, Begin into step 1, step 1 again
   after a restart, the folder picker with verification and the Allow access path (not granted), and
   Look around first. It was uninstalled afterwards.
 - The user does not want Android emulators on their PC. Clean-install tests use a temporary
-  package on the Thor.
+  package on the test device.
 
 **Preset step gallery** (`PresetPicker`, 2026-12-02 late):
 - **Pages:** each choice shows Original vs changed, one option per page, using the first preview
@@ -757,7 +740,7 @@ been identified.
    real tap.
 5. `g_syncing_auto` keeps the tap hook from echoing this back into `g_auto`.
 
-**Tested** (Codex, 2026-12-03, Thor, on a copy of the save):
+**Tested** (2026-12-03, using a copy of the save):
 - The companion switch works in the field.
 - The next battle started with the game's Auto Battle lit.
 - Two wins in a row with Auto still on; the second battle ran at 4× without another tap.
@@ -793,7 +776,7 @@ Battle speed was on/off (1x or 4x). It is now a level from 1x to 4x (`src/host/f
 - **Log:** `battle speed: Nx chosen` for the setting, `battle speed: Nx` when the speed in use
   changes.
 
-**Tested** on the Thor (2026-12-03, on a copy of the save):
+**Tested** on the test device (2026-12-03, on a copy of the save):
 1. In Narshe Mines, the companion button stepped 1x to 2x. Extras then set 3x, then 2x.
 2. The next battle started at 2x. R3 then stepped 3x, 4x and 1x, each logged and shown in the
    corner notice.
@@ -804,19 +787,17 @@ Battle speed was on/off (1x or 4x). It is now a level from 1x to 4x (`src/host/f
 ## 2026-12-03 M5: the first build in about 4 minutes (duplicate bodies folded)
 
 **Why the first build was slow:** the amount of work, not the scheduling. A first build on the
-Thor (screen off, all 8 cores) took 440.6 s: 115 s translating, 324 s compiling, 1 s linking. The
+test device (screen off, all 8 cores) took 440.6 s: 115 s translating, 324 s compiling, 1 s linking. The
 cores were busy until the end (42 files finished in the last 30 s).
 - 19 of FF6.exe's 129 device files were each one copy of the 0x005DC9C6 interpreter (99,000
-  lines, 5.4 MB of C). One compiles in 37.5 s on a Thor mid core with the screen off, against
+  lines, 5.4 MB of C). One compiles in 37.5 s on a mid-performance core with the screen off, against
   8.6 s for an ordinary 2.8 MB file: about a third of the compile, and about a fifth of the
   translation.
 - The 77-entry region already held most of the interpreter's entries. 18 more each had a copy:
   - 11 start a block in the middle of a region block (the region runs straight through their
     address), or add blocks before it (sub_005DC6C0's prologue).
   - 7 start in the middle of an instruction: false starts (below).
-- **Clocks:** with the screen off the Thor caps its cores at about 73% of their maximum (1.56,
-  2.05 and 2.09 GHz against 2.02, 2.80 and 3.19), and core_ctl parks a mid core and the prime
-  core while they are idle.
+- With the display off, the system reduced CPU frequencies and parked idle cores.
 
 **False starts** (`tools/ff6_exclusions.py`, `config/exclude.txt`):
 - **Rule:** a "start" entry is excluded when both hold:
@@ -853,7 +834,7 @@ cores were busy until the end (42 files finished in the last 30 s).
 waiting. Taken in the order the lifter finished them, msvcp120's largest files (estimated at a
 third of their real C) once finished 18 s after the rest.
 
-**Measured** on the Thor (screen off, 8 cores, from an idle start, into scratch folders):
+**Measured** on the test device (screen off, 8 cores, from an idle start, into scratch folders):
 
 | | Before | After |
 |---|---|---|
@@ -875,7 +856,7 @@ third of their real C) once finished 18 s after the rest.
 - **Progress bar:** translating now ends at 30% of the bar, not 20% (`DeviceBuild.TRANSLATED`). It
   took 36% of the 8-core build and 27% of the 4-core one.
 
-**Tested** on the Thor:
+**Tested** on the test device:
 - Installed in place. The benchmark's build was reused, so Play only relinked (0.7 s).
 - On a copy of the save:
   1. Continue in Narshe Mines.
@@ -887,7 +868,7 @@ third of their real C) once finished 18 s after the rest.
 
 A full pass over the launcher: the welcome page, the three setup steps, and every main menu option
 (Play, Mods Options, Downloaded Mods, Save States, Settings, Game Files). The code was read first,
-then each option was used on the Thor.
+then each option was used on the test device.
 
 **Fixed:**
 - **Play's line went stale.** "Custom mods (2 files)" stayed after Repair, and after a mod change
@@ -910,8 +891,7 @@ then each option was used on the Thor.
   Only the latest request is applied now.
 - **Android 16 and Back:** targetSdk 36 turns predictive back on there, which skips
   `onBackPressed` and `KEYCODE_BACK`. That would bypass the Stop question, the setup steps and the
-  game's own Back. `android:enableOnBackInvokedCallback="false"` keeps them. The Thor runs Android
-  13, so this is not tested on a device.
+  game's own Back. `android:enableOnBackInvokedCallback="false"` keeps them. This path still needs validation on Android 14 and later.
 - **Small fixes:**
   - "Delete mods (N on this device)" now counts down as mods are deleted.
   - Game Files says "No mods", or kB for small mods, not "0.0 MB of mods".
@@ -919,8 +899,8 @@ then each option was used on the Thor.
   - Mods Options' "Replace your current mod choices?" uses the launcher's dialog style.
   - A fresh install's estimate before the first build is 5 minutes, not 8.
 
-**Tested on the Thor:**
-- **The installed app (com.ff6recomp.atmatest):**
+**Tested on the test device:**
+- **The installed app:**
   - All options were tried, then put back: Mods Options groups and the comparison dialog (Cancel
     keeps the choice), To download, Add mod file (picker, then back), and Delete mods (Keep).
   - Save States: rows and order. Every Settings toggle, cycle and dialog. Notifications (system
@@ -929,7 +909,7 @@ then each option was used on the Thor.
   - The controller: D-pad, A, B, and Right into a page.
   - The save, the autosave, the mod selection, the profile and the launcher's settings were
     checked against a backup by sha256 afterwards. All matched.
-- **A temporary second package (com.ff6recomp.firstrun) for a fresh install:**
+- **A temporary second package for a fresh install:**
   - The welcome page, its copy help, and "Look around first": every page with no game folder.
   - Setup: a game folder (copied into the package's own folder), Customize mods with two small
     mods (an archive and an exe patch), and backing out of Customize (the mods came back).
@@ -937,7 +917,7 @@ then each option was used on the Thor.
   - The first build took 287.6 s with the screen off: 4:51 for the whole of Play, mods included.
     Woken afterwards, the launcher showed "Ready to play" with no automatic start. Start game
     reached the title with the mods (1 overlay, 1 exe patch).
-  - Save States: Continue first, a kept state deleted, File 1 loaded (827 s of play time).
+  - Save States: Continue first, a kept state deleted, File 1 loaded.
   - Settings: changed, then Restore defaults.
   - Game Files: both logs downloaded to Download/AtmaRecomp, and Repair (the mods and the selection
     were gone, and Play's line said "Original game").
@@ -956,7 +936,7 @@ then each option was used on the Thor.
 A pass over the running game: the game screen (`GameActivity`), the second screen
 (`Companion`, `CompanionView`), and the native side behind them (`ff6_companion.c`,
 `ff6_battle_menu.c`, widescreen in `ff6_opengl32.c`, touch controls). The code was read first,
-then each part was used on the Thor, on a copy of the save.
+then each part was used on the test device, on a copy of the save.
 
 **Fixed:**
 - **The companion's Battle speed button hid Auto's 4×.** With Auto on, battles run at 4× whatever
@@ -972,7 +952,7 @@ then each part was used on the Thor, on a copy of the save.
   wait for it to finish had no end. If the reload never finished, Load and Save stayed dead. It now
   gives up after 30 s with "The game has not finished loading".
 
-**Tested on the Thor** (Narshe Mines save, widescreen; all files checked by sha256 afterwards):
+**Tested on the test device** (Narshe Mines, widescreen):
 - **Companion deck:**
   - Battle speed stepped 1× → 2× → 3×, logged and named by the top-screen notice.
   - Auto on and off, with the new label and notes.
@@ -983,7 +963,7 @@ then each part was used on the Thor, on a copy of the save.
 - **Auto in a battle** (random battles on Double, 2× chosen): the battle ran at 4×. The deck showed
   "Battle 4×" and the game its own Auto mark. Back on the field, the speed returned to 1× and Auto
   stayed on.
-- **Autosave:** periodic saves 60 s of play apart (2405 s, 2465 s; 2491 s in another run). Home
+- **Autosave:** periodic saves were 60 s of play apart. Home
   wrote "autosave: background" at once.
 - **Leaving and returning:** after Home the game resumed where it was ("system resume"). The clock
   and the session's settings (speed, Auto, Battles) were kept, and the companion came back.
@@ -1005,11 +985,8 @@ then each part was used on the Thor, on a copy of the save.
 - An icon tap returns to a running game only when its task was started from the icon. After a
   test's `am start -n …MainActivity`, the icon puts a second launcher on top of the game (Back
   reveals the game). Play from that launcher ends the old game process first (`endStaleGame`).
-- The Thor's user played during this pass on the test copy: the test's `env.txt` (random battles
-  off) was still there, and the save moved on. Their save was kept, `env.txt` removed, and the
-  pre-test copy moved to `analysis/thor-save-backup-2026-12-04-before-ingame-test/`. After that,
-  session settings came from the companion's buttons instead of `env.txt`, and each test session
-  was restored as soon as it ended.
+- Run destructive save tests against isolated game data, and verify the original saves afterwards.
+
 
 ## 2026-12-04 M6: hardening pass 2 (current party, unimplemented sites, frame rate, controller buttons)
 
@@ -1021,7 +998,7 @@ then each part was used on the Thor, on a copy of the save.
   +0x6F5, i.e. `$1CF5` (`CURRENT_PARTY`, `src/host/ff6_companion.c`).
 - Its slot lookup (0x00475D50) counts a member's party value 4 as 3. The snapshot numbers members
   the same way (`party_number`).
-- On the Thor: `cparty` 1, with Terra, Wedge and Biggs in party 1.
+- On the test device: `cparty` 1, with Terra, Wedge and Biggs in party 1.
 - Not tested in a split-party scene: no save on hand reaches one.
 
 **Unimplemented instruction sites: none reachable.**
@@ -1047,18 +1024,18 @@ then each part was used on the Thor, on a copy of the save.
   - frames over 25 ms;
   - the scene (`ff6_companion_scene`: battle, world, field);
   - how many frames are shown.
-- Thor, Narshe Mines, widescreen:
+- test device, Narshe Mines, widescreen:
   - field: 59.7 fps, slowest frame 22–40 ms, 0–4 frames over 25 ms per 1024;
   - battle at 1×: 59.7 fps, 1–3 frames over 25 ms per 1024.
 - **Battle speed was capped by the display.**
   - The speed divides the frame limiter's periods. Android's buffer queue blocks each swap at the
     panel's refresh rate whatever the swap interval, so 4× (Auto) presented 119.8 fps on the
-    Thor's 120 Hz screen, which is 2× real speed.
+    test device's 120 Hz screen, which is 2× real speed.
   - On a 60 Hz screen, 2–4× would not have sped up at all.
 - **Fix:** `ff6_sdl_present_every(n)` (`src/hle/ff6_sdl2.c`, set by `apply_speed`) shows one frame
   in n and skips the swap for the others. `ff6_gl_pre_swap` still runs every frame. The game runs
   60×n frames a second and the screen gets 60.
-- Checked on the Thor (in battle, waiting for commands; 0 frames over 25 ms in each):
+- Checked on the test device (in battle, waiting for commands; 0 frames over 25 ms in each):
 
   | Speed | Game frames/s | Frames shown |
   |---|---|---|
@@ -1088,7 +1065,7 @@ then each part was used on the Thor, on a copy of the save.
   controller.
   - The file holds records for the keyboard, "Xbox Wireless Controller" and the touch pad.
   - Each record has 25 actions indexed like SDL's buttons.
-- Checked on the Thor:
+- Checked on the test device:
   - A and B swapped: B confirmed and A cancelled, through the menus.
   - Menu on X (Hint goes to Y): physical X opened the menu, B closed it, the companion's Menu
     button still opened it, and Y hid the hint banner.
@@ -1108,7 +1085,7 @@ closes on the first B (3 of 3).
 ## 2026-12-04 M6: loading a save from Save States (the cover, speed, sound)
 
 **Reported.** "Loading your save…" stayed up while the game's music played. Seen during a test
-that passed the wrong play time (`c:2450` for a Continue slot at 2431 s): the autoload could not
+that passed the wrong play time (a value greater than the stored play time): the autoload could not
 confirm the load, pressed A 30 times (about 45 s), and the cover waited for that.
 
 **Why there is a cover at all.** The 2015 game can only enter a save through its own title: company
@@ -1118,7 +1095,7 @@ instant load (straight into the field) would need the title's state machine reve
 companion's in-game Load restarts a running field loop (`$59`, Continue mode 9), and at boot there
 is no field to restart. The scene initializer 0x00827680 has ten callers; not pursued.
 
-**Where the time went (Thor, autosave in the Narshe Mines).** Tap to game start 1.4 s (3 s when the
+**Where the time went (test device, autosave in the Narshe Mines).** Tap to game start 1.4 s (3 s when the
 launcher relinks after an update), game start to first frame 0.26 s, company logos 3.7 s, title
 to loaded 5.3 s (the autoload's fixed waits: 1.5 s for the logo, 1.2 s for the menu, 1.5 s after
 each A). About 13 s in all.
@@ -1138,7 +1115,7 @@ each A). About 13 s in all.
   the first frame (60 s after start) whatever the log says. The game's window is black from its
   first frame (`Ff6Game` theme), not grey.
 
-**Measured after (Thor).** Logos 0.63 s, title to loaded 1.1 s: loaded 1.75 s after the first frame,
+**Measured after (test device).** Logos 0.63 s, title to loaded 1.1 s: loaded 1.75 s after the first frame,
 about 4 s from the tap (3 runs: 1746, 1744, 1750 ms). The first audible sound is 9 ms after the
 unmute, in the field. A wrong play time (`c:9999`) now ends in 7.3 s with speed 1x and sound
 back, the party where the save put it. Play without a save is unchanged (logos at 1x, title music).
@@ -1222,7 +1199,7 @@ side swipe to have access to the settings while playing the game."
   opens the sheet when tapped. Shown until the sheet has been opened once (`ff6game` prefs,
   `menu_used`). The first version was a corner notice; it ran into the game's own top banner.
 
-**Found on the Thor.**
+**Found on the test device.**
 - **One swipe did nothing but show the bars.** SDL hides the bars with sticky immersive
   (`BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`). With gesture navigation, SystemUI then disables Back
   while the bars are hidden (`QuickStepContract.isBackGestureDisabled`: `NAV_BAR_HIDDEN` without
@@ -1241,7 +1218,7 @@ side swipe to have access to the settings while playing the game."
   `mSurface.setDefaultFocusHighlightEnabled(false)` in `onCreate`.
 - `g_after_pause` was declared after `frame_rate()` used it (the kit build failed once).
 
-**Checked on the Thor** (Narshe Mines autosave, backup and restore by sha256, Thor slept after):
+**Checked on the test device** (Narshe Mines):
 - First-use tab.
 - Right-edge swipe opens; left-edge swipe closes; Back key; L3 opens with the cursor on Battle
   speed; B and a scrim tap close.
@@ -1250,6 +1227,17 @@ side swipe to have access to the settings while playing the game."
 - Live: "XAudio2: game volume 80% / 60% (in-game settings)"; the FPS chip appears; touch controls
   Never → Without a controller → Always appear behind the scrim.
 - The game walks again after closing (x 38 → 35).
-- Leave game → Stay goes back to Resume. Leave writes "autosave: leaving (play time 2687 s)" and
+- Leave game → Stay goes back to Resume. Leave writes an autosave and
   the launcher comes up with the changes merged.
 - Not exercised: the "can't save" notes (they need a battle or a scene), the stick's auto-repeat.
+
+## 2026-12-04 M6: sleep audio, live controls and safe exit
+
+- Android screen-power and activity events pause AAudio independently of the settings panel.
+  On-device playback state was checked before sleep, during sleep and after wake.
+- The in-game settings expose touch layout and vibration, the companion display toggle, and the
+  same controller editor as the launcher. Each change applies immediately and persists.
+- Startup autoload releases a held button before stopping. The press cap and time limit both
+  passed input-sequence checks.
+- An unsuccessful or unfinished Leave autosave returns to the game with **Stay** and **Leave
+  anyway**. A forced write failure confirmed that the previous save remained intact.

@@ -18,12 +18,10 @@ import android.view.WindowInsetsController;
 import android.view.WindowManager;
 
 /**
- * The second screen: a {@link Presentation} on a presentation display other than the game's (the
- * AYN Thor's bottom screen, logical display 4), showing a {@link CompanionView}.
+ * A {@link Presentation} showing a {@link CompanionView} on a secondary display.
  *
- * A Presentation rather than an activity on that display: on the Thor an app with an activity on
- * the bottom screen gets the "secondary screen" volume (0 out of the box), and starting an activity
- * there moves key focus off the game. The window is not focusable, so the pad stays with the game;
+ * The presentation uses a non-focusable window, which keeps audio routing and controller focus
+ * with the game activity;
  * key events that reach it anyway are handed to the game's activity. It follows displays being
  * added or removed, and is taken down while the game is in the background.
  */

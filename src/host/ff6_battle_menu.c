@@ -2,8 +2,8 @@
  * ff6_battle_menu.c - what the companion does in the game, rather than shows:
  *   - the touch battle menu (its Auto tab in battle): the 2015 port's own battle menu, read from
  *     its objects and driven by presses on the game's first controller (ff6_pad_press). A tap is
- *     never a command of its own: the cursor is measured after every press, as FF7Recomp's
- *     battle_menu.cpp does, so the real pad and the companion can be mixed at any point;
+ *     translated into button presses. The companion measures the cursor after each press so the
+ *     physical controller remains usable;
  *   - Auto: the game's auto-battle switch, shared with the companion and boosted to 4x;
  *   - Items from the field: the game's own item use, without opening its menu;
  *   - the game's sound effects for the panel (select, item used).

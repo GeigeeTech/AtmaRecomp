@@ -3,6 +3,12 @@ project(AtmaRecomp C CXX)         # C++: SDL2's HIDAPI controller code
 
 get_filename_component(FF6_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../../../.." ABSOLUTE)
 
+# Keep host paths out of native diagnostics and debug information in packaged libraries.
+add_compile_options("-ffile-prefix-map=${FF6_ROOT}=.")
+if(CMAKE_ANDROID_NDK)
+  add_compile_options("-ffile-prefix-map=${CMAKE_ANDROID_NDK}=android-ndk")
+endif()
+
 # ---- libff6recomp.so: the launcher's JNI (build info, on-device probes). Main process. ----------
 add_library(ff6recomp SHARED ff6_jni.c)
 target_compile_options(ff6recomp PRIVATE -Wall -O2)

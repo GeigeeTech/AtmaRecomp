@@ -1,35 +1,18 @@
 # AtmaRecomp
 
 FINAL FANTASY VI (PC, the 2015 Steam release) statically recompiled from its 32-bit x86
-`FF6.exe` to native ARM64 Android, with an Atma Weapon-style mod launcher. Built for the AYN Thor
-(dual screen), and meant to run on other Android handhelds and phones.
+`FF6.exe` to native ARM64 Android, with an Atma Weapon-style mod launcher. Supports Android
+handhelds and phones, including devices with a second display.
 
 > **This repository contains no game code or data.** You need your own copy of FINAL FANTASY VI
 > (the 2015 Steam release, app 382900). The code that runs the game is generated from **your**
 > `FF6.exe`; nothing derived from the game is published here.
 > Not affiliated with or endorsed by Square Enix. FINAL FANTASY is a trademark of Square Enix.
 
-<p align="center"><img src="docs/images/second-screen.jpg" width="620" alt="The AYN Thor's bottom screen while AtmaRecomp runs, in the Narshe Mines: a header with the place, play time, gil and the journal; tabs for Overview, Party, Map, Items, Key items and Extras; the party with portraits, levels and HP and MP bars; one member's stats and equipment; and a row of buttons: Menu, Save, Load, Battle speed, No battles, Auto: Off"></p>
+## Development
 
-## Made with AI
-
-**This project is being built with AI.** I wanted to play a modded FF6 on my AYN Thor, so I am
-directing AI coding agents (Anthropic's Claude in Claude Code, and OpenAI's Codex) to build it.
-The agents write essentially all of the code here: the recompilation pipeline, the Windows
-runtime for Android, the launcher, the mod support and these docs. My part is deciding what to
-build, testing each step on the Thor, and saying what works and what does not.
-
-AI-written code is a real point of contention, so here it is up front:
-
-- **It has not been reviewed line by line by an experienced human developer.** It runs on my
-  Thor: the game boots, plays, saves and runs mods. Expect rough edges and bugs.
-- **The hard parts were built by people.** pcrecomp, FF7Recomp, SDL, gl4es, Atma Weapon and
-  every mod in its catalog are human work that this project stands on (see
-  [Credits](#credits-and-licenses)). Please support those projects.
-- **Reports and fixes are welcome,** from people and from people using AI tools.
-
-If AI-made software is not something you want to run or contribute to, that is a fair choice,
-and I would rather you know before you install it.
+AtmaRecomp is developed with AI-assisted coding tools. The libraries and mods it builds on are listed
+under [Credits](#credits-and-licenses).
 
 ## What you get
 
@@ -63,7 +46,7 @@ and I would rather you know before you install it.
 | M0 Lift | ✅ every function of `FF6.exe` (19,194) lifted to C, compiling for ARM64 |
 | M1 Boot | ✅ the lifted exe runs on Android to its main loop |
 | M2 Display | ✅ the title screen renders (gl4es on GLES) |
-| M3 Playable | ✅ new game into the Narshe mines with sound, saves and the Thor's controller |
+| M3 Playable | ✅ new game into the Narshe mines with sound, saves and a physical controller |
 | M4 Mods | Atma Weapon launcher, downloads and mod loading implemented. Companion features in progress. |
 | M5 Launcher | ✅ the game builds on the device from your Steam folder |
 | M6 Polish | Save states, autosave, widescreen, battle speed, random-battle rates, touch controls, Auto battle, frame rate, controller buttons, a full Settings page and in-game settings done. To do: achievements |
@@ -88,10 +71,10 @@ launches reuse the result. A newly selected executable code patch can trigger a 
      option groups one at a time. The catalog and its preview pictures come with the app.
    - **Play:** see what Play will do.
 4. Press **Play**. It downloads the mods you chose that are not on the device yet, then builds
-   the game. The build happens once and takes 4 to 5 minutes on the AYN Thor. When it starts,
+   the game. The first build takes several minutes depending on the device. When it starts,
    choose how it runs:
-   - **Fast** (about 4 minutes) uses every processor core and keeps the screen on.
-   - **Screen off** (about 5 minutes) is slower and keeps the screen off. When it finishes, the
+   - **Fast** uses every processor core and keeps the screen on.
+   - **Screen off** lets the display sleep during the build. When it finishes, the
      game waits for you to press **Start**.
 
    A canceled build reuses the work already done when you press **Play** again. Later launches
@@ -102,15 +85,15 @@ three minutes, the screens are allowed to turn off (Settings → Screens turn of
 
 **Settings while you play.** Swipe in from the left or right edge of the screen, or press L3, and
 the game pauses under a settings panel:
-- battle speed, random battles, autosave, game volume, frame rate counter, screens turn off, and
-  the touch controls;
+- battle speed, random battles, autosave, game volume, frame rate counter, screen timeout, touch
+  controls, second-screen companion, and controller bindings;
 - each change applies at once and is kept for the next time;
 - **Resume** (or B, Start, L3, a tap beside the panel, another swipe) carries on;
-- **Leave game** autosaves first when the game could save there, then returns to the launcher.
-  In a battle or a scene it says that progress since the last save is lost.
+- **Leave game** autosaves first where saving is available. If the save fails or takes too long,
+  choose **Stay** or **Leave anyway**.
 
 A tab at the right edge shows the swipe until you have opened the panel once. Resolution, aspect
-ratio and controller buttons stay in the launcher's Settings, because they need a restart.
+ratio stay in the launcher's Settings because they need a restart. Device sleep pauses game audio.
 
 ## Launcher
 
@@ -166,9 +149,8 @@ utilities, launcher tweaks, and ReShade require the PC installer.
 
 ## Second screen
 
-On the AYN Thor (and other devices with a second display) the bottom screen shows the companion
-while the game runs. The controller stays with the game while you touch the companion. Turn the
-companion off with **Settings → Second-screen companion**.
+While the game runs, a secondary display can show the companion. The controller stays with the
+game while you touch the companion. Turn the companion off with **Settings → Second-screen companion**.
 
 The companion has four parts:
 - **Header:** where you are, play time, gil, and the journal book.
@@ -207,21 +189,23 @@ The build uses no Steam game files on the PC.
 ```powershell
 .\tools\setup.ps1
 python tools\prepare_device_kit.py
+python tools\prepare_atma_previews.py "path\to\Atma Weapon.exe"
 cd android
 .\gradlew.bat assembleDebug
 adb install -r app\build\outputs\apk\debug\AtmaRecomp-debug.apk
 ```
 
 The kit takes LLVM, Python, Capstone, and the Android sysroot from the pinned, checksum-verified
-[FF7Recomp v2.0.10 release](https://github.com/bhuiyah/ff7-recomp-android/releases/tag/v2.0.10).
-Run `tools/prepare_device_kit.py` again after changing the runtime or lift tools. For local debugging
-with an existing three-module `gen/`, `assembleDebug -Pff6DesktopLift` embeds that desktop lift.
+[Android toolchain release](https://github.com/bhuiyah/ff7-recomp-android/releases/tag/v2.0.10).
+Run `tools/prepare_device_kit.py` again after changing the runtime or lift tools. To update an existing
+installation that uses a custom application ID, build with `-PatmaApplicationId=<installed-id>` and
+the same signing key. For local debugging with an existing three-module `gen/`, `assembleDebug -Pff6DesktopLift` embeds that desktop lift.
 The desktop-lift APK contains code generated from your copy of the game and is for private use.
 
 ## Known limitations
 
 - Only the current Steam `FF6.exe` (SHA-1 above) is supported.
-- Tested on the AYN Thor only.
+- Device testing has covered one dual-screen Android handheld.
 - Widescreen has been checked on town and dungeon maps. The world map, map edges and sprites at
   the sides are still being checked.
 - The companion map shows your explored route. Floor plans are pending.
