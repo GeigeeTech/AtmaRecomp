@@ -1617,57 +1617,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         if (controllerRow != null) controllerRow.requestFocus();
     }
 
-    /** Press to choose: the next controller button pressed becomes this function's. Every button
-     *  can be chosen, so the dialog takes them all (a press counts on its release, and only if it
-     *  began here): pressing the current one keeps it. The D-pad reaches Cancel and the list,
-     *  and A presses the one it is on. */
     private void captureButton(int function) {
-        String now = PadMap.name(padMap().button(function));
-        String ask = "Press the button for " + PadMap.shortName(function) + ".\n\nIt is " + now + " now: press " + now
-                + " to keep it.";
-        showDialog(Ff6Menu.dialog(this)
-                .setTitle(PadMap.FUNCTIONS[function])
-                .setMessage(ask)
-                .setNeutralButton("Choose from a list", (d, w) -> chooseButton(function))
-                .setNegativeButton(android.R.string.cancel, null));
-        AlertDialog shown = dialog;
-        if (shown == null) return;
-        int[] down = {0};
-        shown.setOnKeyListener((d, code, e) -> {
-            if (!KeyEvent.isGamepadButton(code)) return false;    // the D-pad moves to the buttons; Back, volume
-            if (e.getAction() == KeyEvent.ACTION_DOWN) {
-                if (e.getRepeatCount() == 0) down[0] = code;
-                return true;
-            }
-            if (e.getAction() != KeyEvent.ACTION_UP || code != down[0]) return true;
-            down[0] = 0;
-            View on = shown.getCurrentFocus();
-            if (code == KeyEvent.KEYCODE_BUTTON_A && on instanceof Button) {     // reached with the D-pad
-                on.performClick();
-                return true;
-            }
-            if (PadMap.index(code) < 0) {
-                shown.setMessage(ask + "\n\nThat button can't be chosen: press A, B, X, Y, L, R, Start, Select, L3 or R3.");
-                return true;
-            }
-            d.dismiss();
-            assignButton(function, code);
-            return true;
-        });
-    }
-
-    /** The buttons as a list, each with what it does now (touch, or a controller that cannot press one). */
-    private void chooseButton(int function) {
-        PadMap map = padMap();
-        String[] names = new String[PadMap.BUTTONS.length];
-        for (int b = 0; b < names.length; b++) names[b] = map.buttonLabel(b);
-        showDialog(Ff6Menu.dialog(this)
-                .setTitle(PadMap.FUNCTIONS[function])
-                .setSingleChoiceItems(names, PadMap.index(map.button(function)), (d, which) -> {
-                    d.dismiss();
-                    assignButton(function, PadMap.BUTTONS[which]);
-                })
-                .setNegativeButton(android.R.string.cancel, null));
+        padMap().capture(this, function, button -> assignButton(function, button), this::showDialog);
     }
 
     /** The function on this button; the function that had it takes the old one (PadMap.assign). */
@@ -2189,10 +2140,11 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     }
 
     /** One dialog at a time: a new one replaces any still showing (no stacks from fast taps). */
-    private void showDialog(AlertDialog.Builder b) {
-        if (isFinishing() || isDestroyed()) return;
+    private AlertDialog showDialog(AlertDialog.Builder b) {
+        if (isFinishing() || isDestroyed()) return null;
         if (dialog != null && dialog.isShowing()) dialog.dismiss();
         dialog = Ff6Menu.show(b);
+        return dialog;
     }
 
     private void confirmStop() {

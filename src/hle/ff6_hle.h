@@ -94,10 +94,12 @@ int ff6_frame_rate_x10(void);                 /* frames shown per second, in ten
 /* The in-game settings panel (GameActivity), from the UI thread. */
 void ff6_pause(int on);                       /* the game thread and its sound wait until 0 (ff6_sdl2.c) */
 void ff6_audio_pause(int on);                 /* the sound stops where it is (ff6_xaudio2.c) */
+void ff6_audio_background(int on);            /* independent Android lifecycle pause */
 void ff6_audio_volume(int percent);           /* Game volume from now on (ff6_xaudio2.c) */
 void ff6_autosave_minutes(int minutes);       /* the autosave interval from now on, 0 off (ff6_companion.c) */
 void ff6_leave_save(void);                    /* an autosave before the game leaves (ff6_companion.c) */
-int ff6_leave_state(void);                    /* 0 waiting, 1 saved, 2 none was possible */
+void ff6_cancel_leave_save(void);             /* cancel a request before writing starts */
+int ff6_leave_state(void);                    /* 0 waiting, 1 saved, 2 failed */
 int ff6_companion_can_save(void);             /* the player could save now (the last frame; any thread) */
 extern const win32hle_shim ff6_steam[];
 

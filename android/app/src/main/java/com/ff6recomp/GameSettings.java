@@ -122,11 +122,10 @@ final class GameSettings {
      *  SharedPreferences the launcher's would overwrite, so it leaves them in this file (key=value)
      *  and the launcher takes them when it comes back (takeFromGame). */
     private static final String FROM_GAME = "settings_from_game.properties";
-    /** What the game may set: GameMenu's settings. Touch controls are "0", "auto" or "1"; the two
-     *  switches "1" or "0"; the rest numbers. */
+    /** What the game may set: GameMenu's choices and the controller layout. */
     static final List<String> FROM_GAME_KEYS = Arrays.asList(BATTLE_SPEED.key, GameActivity.EXTRA_ENCOUNTERS,
             AUTOSAVE.key, VOLUME.key, SHOW_FPS, SCREEN_OFF.key, GameActivity.EXTRA_TOUCH_CONTROLS, TOUCH_SIZE.key,
-            TOUCH_OPACITY.key, TOUCH_HAPTICS);
+            TOUCH_OPACITY.key, TOUCH_HAPTICS, GameActivity.EXTRA_COMPANION, PadMap.PREF);
 
     /** The game process: one more change, added to those the launcher has not taken yet. */
     static synchronized void keepFromGame(Context c, String key, String value) {
@@ -156,7 +155,9 @@ final class GameSettings {
             if (key.equals(GameActivity.EXTRA_TOUCH_CONTROLS)) {
                 if (!v.equals("0") && !v.equals("1") && !v.equals("auto")) continue;
                 e.putString(key, v);
-            } else if (key.equals(SHOW_FPS) || key.equals(TOUCH_HAPTICS)) {
+            } else if (key.equals(PadMap.PREF)) {
+                e.putString(key, PadMap.parse(v).toString());
+            } else if (key.equals(SHOW_FPS) || key.equals(TOUCH_HAPTICS) || key.equals(GameActivity.EXTRA_COMPANION)) {
                 e.putBoolean(key, v.equals("1"));
             } else {
                 try {

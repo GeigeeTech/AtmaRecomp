@@ -96,7 +96,9 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
 
     /** The in-game settings: shown when, size, opacity and vibration, laid out again now. */
     void setStyle(String setting, float size, float opacity, boolean haptics) {
+        boolean shown = java.util.Objects.equals(mode, setting) ? deckRequested : !"0".equals(setting);
         style(setting, size, opacity, haptics);
+        deckRequested = shown;
         if (getWidth() > 0 && getHeight() > 0) onSizeChanged(getWidth(), getHeight(), getWidth(), getHeight());
         updateControllerState();
         releaseAll();
