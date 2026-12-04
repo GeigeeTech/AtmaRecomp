@@ -514,15 +514,18 @@ static int autoload_event(SDL_Event *e) {
     if (!on || frames == 0) return 0;
     Uint32 now = SDL_GetTicks();
     if (!started) started = now;
-    if (now - started > AUTOLOAD_GIVE_UP_MS) {
+    int timed_out = now - started > AUTOLOAD_GIVE_UP_MS;
+    if (timed_out || presses >= 30) {
         if (down) {                                                     /* let go of it first */
+            if (!timed_out && (int32_t)(frames - next) < 0) return 0;
             autoload_button(e, button, down = 0, now);
             return 1;
         }
         on = 0;
         ff6_companion_boost(1);
         ff6_audio_mute(0);
-        ff6_log("autoload: no game after %u s (%d presses); stopped", AUTOLOAD_GIVE_UP_MS / 1000, presses);
+        if (timed_out) ff6_log("autoload: no game after %u s (%d presses); stopped", AUTOLOAD_GIVE_UP_MS / 1000, presses);
+        else ff6_log("autoload: no game after %d presses; stopped", presses);
         return 0;
     }
     if (g_pad < 0) return 0;
@@ -551,12 +554,8 @@ static int autoload_event(SDL_Event *e) {
     if (down) {
         step++;
         released_at = frames;
-        if (++presses >= 30) {
-            on = 0;
-            ff6_companion_boost(1);
-            ff6_audio_mute(0);
-            ff6_log("autoload: no game after %d presses; stopped", presses);
-        }
+    } else {
+        presses++;
     }
     next = frames + (down ? (button == SDL_CONTROLLER_BUTTON_A ? AFTER_A : AFTER_MOVE) : HOLD);
     down = !down;

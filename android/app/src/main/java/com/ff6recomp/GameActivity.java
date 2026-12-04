@@ -1,11 +1,16 @@
 package com.ff6recomp;
 
+import android.app.AlertDialog;
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
@@ -13,8 +18,10 @@ import android.text.style.AbsoluteSizeSpan;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.TypefaceSpan;
 import android.util.TypedValue;
+import android.util.SparseArray;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.Surface;
 import android.view.SurfaceHolder;
@@ -93,6 +100,12 @@ public final class GameActivity extends SDLActivity {
     private long lastInput = SystemClock.uptimeMillis();
     private boolean screenHeld = true;
     private final Runnable idleScreen = this::checkIdle;
+    private boolean resumed, watchingScreenPower;
+    private final BroadcastReceiver screenPower = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            updateBackgroundAudio();
+        }
+    };
 
     enum AspectRatio {
         ORIGINAL("Original (3:2)", 3, 2),
@@ -132,6 +145,8 @@ public final class GameActivity extends SDLActivity {
     private Companion companion;
     /** The launcher's Controller buttons (PadMap): a physical controller's buttons as the game sees them. */
     private PadMap padMap = new PadMap();
+    private final SparseArray<KeyEvent> heldGameButtons = new SparseArray<>();
+    private AlertDialog controllerDialog;
     private static native void nativeTouchButtons(int buttons);
     private static native byte[] nativeCompanionState();
     private static native int nativeCompanionSet(int what, int value);
@@ -143,11 +158,13 @@ public final class GameActivity extends SDLActivity {
     private static native int nativeFrameRate();
     /** The in-game settings (GameMenu): the game waits while they are open. */
     private static native void nativePause(boolean on);
+    private static native void nativeAudioBackground(boolean on);
     private static native void nativeSetVolume(int percent);
     private static native void nativeSetAutosave(int minutes);
-    /** Leave game: an autosave now if the player could save (nativeLeaveState: 0 waiting, 1 saved, 2 none). */
+    /** Leave game: an autosave now if the player could save (nativeLeaveState: 0 waiting, 1 saved, 2 failed). */
     private static native void nativeLeaveSave();
     private static native int nativeLeaveState();
+    private static native void nativeCancelLeaveSave();
     /** The player could save now: not in a battle, a scene or a menu (as of the last frame). */
     private static native boolean nativeCanSave();
     private static final int PANEL_SPEED = 1, PANEL_ENCOUNTERS = 2;
@@ -414,6 +431,7 @@ public final class GameActivity extends SDLActivity {
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         String touch = android.system.Os.getenv("FF6_TOUCH_CONTROLS");
+        if (touch != null) settings.put(TOUCH_KEY, touchMode(touch));
         controls = new TouchControls(this, GameActivity::nativeTouchButtons,
                 touch != null ? touch : getIntent().getStringExtra(EXTRA_TOUCH_CONTROLS),
                 aspect == AspectRatio.FILL ? 0 : aspect.width / (float) aspect.height,
@@ -422,11 +440,10 @@ public final class GameActivity extends SDLActivity {
                 getIntent().getBooleanExtra(GameSettings.TOUCH_HAPTICS, true));
         mLayout.addView(controls, new ViewGroup.LayoutParams(-1, -1));
 
-        // the second screen (AYN Thor): on unless the launcher's setting or FF6_COMPANION=0 says not
+        // FF6_COMPANION can override which state the second screen starts in.
         String c = android.system.Os.getenv("FF6_COMPANION");
-        if (c != null ? !"0".equals(c) : getIntent().getBooleanExtra(EXTRA_COMPANION, true)) {
-            companion = new Companion(this, GameActivity::nativeCompanionState, new PanelCommands());
-        }
+        if (c != null) settings.put(EXTRA_COMPANION, "0".equals(c) ? 0 : 1);
+        companion = new Companion(this, GameActivity::nativeCompanionState, new PanelCommands());
 
         coverUntilLoaded = holdPad = autoload != null && !autoload.isEmpty();
         cover = coverView(coverUntilLoaded ? "Loading your save…" : "Starting…",
@@ -595,6 +612,10 @@ public final class GameActivity extends SDLActivity {
     private static final String TOUCH_KEY = EXTRA_TOUCH_CONTROLS;
     private static final String[] TOUCH_MODES = {"0", "auto", "1"};
 
+    private static int touchMode(String mode) {
+        return "0".equals(mode) ? 0 : "1".equals(mode) ? 2 : 1;
+    }
+
     /** A setting as it is now: battle speed and random battles as the game has them (R3 and the
      *  second screen change those), the rest as the launcher sent them or the menu set them. */
     private int setting(String key) {
@@ -608,10 +629,8 @@ public final class GameActivity extends SDLActivity {
         android.content.Intent i = getIntent();
         if (key.equals(GameSettings.SHOW_FPS)) return i.getBooleanExtra(key, false) ? 1 : 0;
         if (key.equals(GameSettings.TOUCH_HAPTICS)) return i.getBooleanExtra(key, true) ? 1 : 0;
-        if (key.equals(TOUCH_KEY)) {
-            String t = i.getStringExtra(TOUCH_KEY);
-            return "0".equals(t) ? 0 : "1".equals(t) ? 2 : 1;
-        }
+        if (key.equals(EXTRA_COMPANION)) return i.getBooleanExtra(key, true) ? 1 : 0;
+        if (key.equals(TOUCH_KEY)) return touchMode(i.getStringExtra(TOUCH_KEY));
         if (key.equals(EXTRA_ENCOUNTERS)) return i.getIntExtra(key, 100);
         if (key.equals(GameSettings.AUTOSAVE.key))
             return i.getIntExtra(key, i.getBooleanExtra(EXTRA_AUTOSAVE, true) ? 1 : 0);
@@ -635,6 +654,13 @@ public final class GameActivity extends SDLActivity {
             nativeSetAutosave(value);
         } else if (key.equals(GameSettings.VOLUME.key)) {
             nativeSetVolume(value);
+        } else if (key.equals(EXTRA_COMPANION)) {
+            if (value != 0 && resumed) {
+                companion.keepScreenOn(screenHeld);
+                companion.start();
+            } else {
+                companion.stop();
+            }
         } else if (key.equals(GameSettings.SHOW_FPS)) {
             placeNotice();
             if (value != 0 && started) {
@@ -655,8 +681,44 @@ public final class GameActivity extends SDLActivity {
                         setting(GameSettings.TOUCH_HAPTICS) != 0);
             }
         }
-        String keep = kept;
-        keeper.execute(() -> GameSettings.keepFromGame(getApplicationContext(), key, keep));
+        keepSetting(key, kept);
+    }
+
+    private void keepSetting(String key, String value) {
+        keeper.execute(() -> GameSettings.keepFromGame(getApplicationContext(), key, value));
+    }
+
+    private AlertDialog showControllerDialog(AlertDialog.Builder builder) {
+        if (!menuOpen() || isFinishing() || isDestroyed()) return null;
+        if (controllerDialog != null) controllerDialog.dismiss();
+        controllerDialog = Ff6Menu.show(builder);
+        return controllerDialog;
+    }
+
+    private void openControllerButtons() {
+        String[] choices = new String[PadMap.FUNCTIONS.length + 1];
+        for (int i = 0; i < PadMap.FUNCTIONS.length; i++)
+            choices[i] = PadMap.FUNCTIONS[i] + "   ·   " + PadMap.name(padMap.button(i));
+        choices[choices.length - 1] = "Standard layout";
+        PadMap.controllerListKeys(showControllerDialog(Ff6Menu.dialog(this)
+                .setTitle("Controller buttons")
+                .setItems(choices, (dialog, which) -> {
+                    if (which == PadMap.FUNCTIONS.length) {
+                        padMap = new PadMap();
+                        keepControllerLayout();
+                    } else {
+                        padMap.capture(this, which, button -> {
+                            padMap.assign(which, button);
+                            keepControllerLayout();
+                        }, this::showControllerDialog);
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)));
+    }
+
+    private void keepControllerLayout() {
+        keepSetting(PadMap.PREF, padMap.toString());
+        menu.refreshControllerLayout();
     }
 
     /** The corner notice sits under the frame rate counter while it shows. */
@@ -684,6 +746,7 @@ public final class GameActivity extends SDLActivity {
         items.add(GameMenu.Item.of(GameSettings.TOUCH_SIZE, "Touch control size"));
         items.add(GameMenu.Item.of(GameSettings.TOUCH_OPACITY, "Touch control opacity"));
         items.add(GameMenu.Item.toggle(GameSettings.TOUCH_HAPTICS, "Touch vibration"));
+        items.add(GameMenu.Item.toggle(EXTRA_COMPANION, "Second screen companion"));
         menu = new GameMenu(this, new GameMenu.Host() {
             @Override public int value(String key) {
                 return setting(key);
@@ -693,12 +756,20 @@ public final class GameActivity extends SDLActivity {
                 changeSetting(key, value);
             }
 
+            @Override public void controllerButtons() {
+                openControllerButtons();
+            }
+
+            @Override public String controllerLayout() {
+                return padMap.label();
+            }
+
             @Override public void resume() {
                 closeMenu(true);
             }
 
-            @Override public void leave() {
-                leaveGame();
+            @Override public void leave(boolean withoutSaving) {
+                leaveGame(withoutSaving);
             }
 
             @Override public String leaveNote() {
@@ -707,7 +778,7 @@ public final class GameActivity extends SDLActivity {
                 return "The game can't save " + ("battle".equals(companionStatus().optString("mode"))
                         ? "during a battle" : "right now") + ": anything since your last save is lost.";
             }
-        }, items, TOUCH_KEY, gamepadId() >= 0);
+        }, items, gamepadId() >= 0);
         mLayout.addView(menu, new ViewGroup.LayoutParams(-1, -1));
         return menu;
     }
@@ -719,6 +790,7 @@ public final class GameActivity extends SDLActivity {
     /** Over the game, which waits: not before it shows (the cover) or while it is leaving. */
     private void openMenu(boolean controller) {
         if (!started || leaving || menuOpen() || isFinishing() || mLayout == null) return;
+        releaseGameButtons();
         if (controls != null) controls.releaseAll();
         dropMenuTab();
         nativePause(true);
@@ -728,6 +800,10 @@ public final class GameActivity extends SDLActivity {
 
     private void closeMenu(boolean animate) {
         if (!menuOpen()) return;
+        if (controllerDialog != null) {
+            controllerDialog.dismiss();
+            controllerDialog = null;
+        }
         menu.hide(animate);
         stickDirection = 0;
         ui.removeCallbacks(stickRepeat);
@@ -875,26 +951,52 @@ public final class GameActivity extends SDLActivity {
         return false;
     }
 
-    /** Leave game: the autosave first (up to 3 s), behind the cover, then the launcher. */
-    private void leaveGame() {
+    private String leaveFailure;
+
+    /** Leave after a completed autosave or after the player confirms leaving without a new one. */
+    private void leaveGame(boolean withoutSaving) {
         if (leaving) return;
+        boolean save = !withoutSaving && setting(GameSettings.AUTOSAVE.key) > 0 && nativeCanSave();
         leaving = true;
+        if (save) nativeLeaveSave();
         closeMenu(false);
-        boolean save = setting(GameSettings.AUTOSAVE.key) > 0 && nativeCanSave();
         View bye = coverView("Leaving…", save ? "Saving your progress" : "");
         mLayout.addView(bye, new ViewGroup.LayoutParams(-1, -1));
         if (!save) {
-            finish();
+            finishAfterSettings();
             return;
         }
-        nativeLeaveSave();
         long until = SystemClock.uptimeMillis() + 3000;
         ui.post(new Runnable() {
             @Override public void run() {
-                if (nativeLeaveState() != 0 || SystemClock.uptimeMillis() > until) finish();
-                else ui.postDelayed(this, 50);
+                int state = nativeLeaveState();
+                if (state == 1) {
+                    finishAfterSettings();
+                } else if (state == 2 || SystemClock.uptimeMillis() >= until) {
+                    nativeCancelLeaveSave();
+                    mLayout.removeView(bye);
+                    leaving = false;
+                    leaveFailure = (state == 2 ? "Autosave failed. " : "Autosave hasn't finished. ")
+                            + "Stay in the game, or leave using your last save.";
+                    showLeaveFailure();
+                } else {
+                    ui.postDelayed(this, 50);
+                }
             }
         });
+    }
+
+    private void finishAfterSettings() {
+        keeper.execute(() -> ui.post(this::finish));
+    }
+
+    private void showLeaveFailure() {
+        if (leaveFailure == null || !resumed || isFinishing()) return;
+        openMenu(gamepadId() >= 0);
+        if (menuOpen()) {
+            menu.showLeaveFailure(leaveFailure);
+            leaveFailure = null;
+        }
     }
 
     /** Back (the side swipe of gesture navigation, or a Back button) opens and closes the menu
@@ -1016,12 +1118,27 @@ public final class GameActivity extends SDLActivity {
     @Override
     protected void onStart() {
         super.onStart();
-        if (companion != null) companion.start();
+        if (!mBrokenLibraries && !watchingScreenPower) {
+            IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+            filter.addAction(Intent.ACTION_SCREEN_ON);
+            // Both actions are protected system broadcasts.
+            registerReceiver(screenPower, filter);
+            watchingScreenPower = true;
+        }
+        if (companion != null && setting(EXTRA_COMPANION) != 0) companion.start();
+    }
+
+    private void updateBackgroundAudio() {
+        if (!mBrokenLibraries)
+            nativeAudioBackground(!resumed || !getSystemService(PowerManager.class).isInteractive());
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        resumed = true;
+        updateBackgroundAudio();
+        showLeaveFailure();
         lastInput = SystemClock.uptimeMillis();     // back in front: someone is there
         holdScreen(true);
         ui.removeCallbacks(idleScreen);
@@ -1030,7 +1147,10 @@ public final class GameActivity extends SDLActivity {
 
     @Override
     protected void onPause() {
+        resumed = false;
+        updateBackgroundAudio();
         ui.removeCallbacks(idleScreen);
+        releaseGameButtons();
         closeMenu(false);                           // the game must run to see Android pause it
         if (controls != null) controls.releaseAll();
         super.onPause();
@@ -1056,7 +1176,19 @@ public final class GameActivity extends SDLActivity {
                         || (e.getSource() & android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD);
             return true;
         }
-        return super.dispatchKeyEvent(padMap.remap(e));
+        KeyEvent mapped = padMap.remap(e);
+        if (PadMap.index(key) >= 0) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN) heldGameButtons.put(key, mapped);
+            else if (e.getAction() == KeyEvent.ACTION_UP) heldGameButtons.remove(key);
+        }
+        return super.dispatchKeyEvent(mapped);
+    }
+
+    /** Releases keys with the mapping used when each was pressed. */
+    private void releaseGameButtons() {
+        for (int i = 0; i < heldGameButtons.size(); i++)
+            super.dispatchKeyEvent(KeyEvent.changeAction(heldGameButtons.valueAt(i), KeyEvent.ACTION_UP));
+        heldGameButtons.clear();
     }
 
     @Override
@@ -1110,6 +1242,10 @@ public final class GameActivity extends SDLActivity {
     /** The companion leaves the second screen while the game is in the background. */
     @Override
     protected void onStop() {
+        if (watchingScreenPower) {
+            unregisterReceiver(screenPower);
+            watchingScreenPower = false;
+        }
         if (companion != null) companion.stop();
         super.onStop();
     }

@@ -29,7 +29,7 @@
  *
  * The frame limiter (0x0045FEF0) picks its period from the table at 0x0121ECF0. The battle
  * speed toggle divides those periods during combat and disables waiting for the display.
- * FF6_COMPANION=0 stops the snapshots.
+ * The snapshot also provides state to the in-game settings, even when the companion is hidden.
  */
 #include <pthread.h>
 #include <stdatomic.h>
@@ -635,13 +635,13 @@ static int capture_autosave(autosave_job *job) {
 
 /* background: write now, before Android can stop the process; otherwise write off the game
  * thread and tell the launcher's notice. */
-static void autosave(unsigned seconds, const char *reason, int background) {
+static int autosave(unsigned seconds, const char *reason, int background) {
     g_last_autosave = seconds;
     autosave_job *job = malloc(sizeof *job);
     if (!job || !capture_autosave(job)) {
         free(job);
         ff6_log("autosave: %s save failed", reason);
-        return;
+        return 0;
     }
     g_background_save_pending = 0;
     job->seq = ++g_autosave_seq;
@@ -649,11 +649,12 @@ static void autosave(unsigned seconds, const char *reason, int background) {
     ff6_log("autosave: %s (play time %u s)", reason, seconds);
     pthread_t thread;
     if (background || pthread_create(&thread, NULL, write_autosave_thread, job) != 0) {
-        write_autosave(job);
+        int saved = write_autosave(job);
         free(job);
-    } else {
-        pthread_detach(thread);
+        return saved;
     }
+    pthread_detach(thread);
+    return 1;
 }
 
 /* SDL delivers this on the game thread before its Android event pump suspends the game. A
@@ -667,23 +668,33 @@ void ff6_autosave_background(void) {
 
 int ff6_companion_autosaves(void) { return atomic_load(&g_autosaves); }
 
-/* Leave game (the in-game settings): one autosave, written before the process ends, when the
- * player could save now; otherwise none. */
-static atomic_int g_leave_request, g_leave_state;
+/* The UI can abandon a pending save after a timeout. A write already underway keeps ownership
+ * of the request until it finishes, so later presses cannot replace it. */
+enum { LEAVE_IDLE, LEAVE_SAVED, LEAVE_FAILED, LEAVE_PENDING, LEAVE_WRITING };
+static atomic_int g_leave_state;
 
 void ff6_leave_save(void) {
-    atomic_store(&g_leave_state, 0);
-    atomic_store(&g_leave_request, 1);
+    int state = atomic_load(&g_leave_state);
+    while (state != LEAVE_PENDING && state != LEAVE_WRITING &&
+           !atomic_compare_exchange_weak(&g_leave_state, &state, LEAVE_PENDING)) {}
 }
 
-int ff6_leave_state(void) { return atomic_load(&g_leave_state); }
+void ff6_cancel_leave_save(void) {
+    int pending = LEAVE_PENDING;
+    atomic_compare_exchange_strong(&g_leave_state, &pending, LEAVE_IDLE);
+}
+
+int ff6_leave_state(void) {
+    int state = atomic_load(&g_leave_state);
+    return state == LEAVE_SAVED || state == LEAVE_FAILED ? state : LEAVE_IDLE;
+}
 
 static void leave_frame(void) {
-    if (!atomic_exchange(&g_leave_request, 0)) return;
+    int pending = LEAVE_PENDING;
+    if (!atomic_compare_exchange_strong(&g_leave_state, &pending, LEAVE_WRITING)) return;
     unsigned seconds = ff6_companion_play_seconds();
-    unsigned before = g_written_seq;
-    if (seconds && autosave_ready()) autosave(seconds, "leaving", 1);    /* written here, now */
-    atomic_store(&g_leave_state, g_written_seq != before ? 1 : 2);
+    int saved = seconds && autosave_ready() && autosave(seconds, "leaving", 1);
+    atomic_store(&g_leave_state, saved ? LEAVE_SAVED : LEAVE_FAILED);
 }
 
 static void autosave_frame(void) {
@@ -735,9 +746,7 @@ static atomic_int g_can_save;
 int ff6_companion_can_save(void) { return atomic_load(&g_can_save); }
 
 void ff6_companion_frame(void) {
-    static int off = -1;
     static unsigned frame;
-    if (off < 0) { const char *e = getenv("FF6_COMPANION"); off = e && !strcmp(e, "0"); }
     g_frames++;
     atomic_store(&g_can_save, can_save_now());  /* the in-game settings' Leave game says what it keeps */
     if (g_launch_answered && menu_allowed()) launch_restore("the game is loaded");
@@ -748,7 +757,6 @@ void ff6_companion_frame(void) {
     if (speed != g_speed) apply_speed(speed, boost > 1 || boosted ? "loading" : "battle");
     boosted = boost > 1;
     encounters_frame();                         /* the launcher's setting, with or without the panel */
-    if (off) return;
     ff6_battle_menu_frame();
     int save = atomic_load(&g_want_save);
     if (save != g_done_save) {                  /* between frames: the state is consistent */

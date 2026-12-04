@@ -99,6 +99,13 @@ JNIEXPORT void JNICALL Java_com_ff6recomp_GameActivity_nativePause(JNIEnv *env, 
     ff6_pause(on ? 1 : 0);
 }
 
+JNIEXPORT void JNICALL Java_com_ff6recomp_GameActivity_nativeAudioBackground(
+        JNIEnv *env, jclass clazz, jboolean on) {
+    (void)env;
+    (void)clazz;
+    ff6_audio_background(on ? 1 : 0);
+}
+
 JNIEXPORT void JNICALL Java_com_ff6recomp_GameActivity_nativeSetVolume(JNIEnv *env, jclass clazz, jint percent) {
     (void)env;
     (void)clazz;
@@ -121,6 +128,12 @@ JNIEXPORT jint JNICALL Java_com_ff6recomp_GameActivity_nativeLeaveState(JNIEnv *
     (void)env;
     (void)clazz;
     return ff6_leave_state();
+}
+
+JNIEXPORT void JNICALL Java_com_ff6recomp_GameActivity_nativeCancelLeaveSave(JNIEnv *env, jclass clazz) {
+    (void)env;
+    (void)clazz;
+    ff6_cancel_leave_save();
 }
 
 JNIEXPORT jboolean JNICALL Java_com_ff6recomp_GameActivity_nativeCanSave(JNIEnv *env, jclass clazz) {

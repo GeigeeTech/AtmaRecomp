@@ -14,7 +14,6 @@ import android.widget.TextView;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.BooleanSupplier;
 
 /**
  * The in-game settings: a sheet in the launcher's look that slides in from the right over the
@@ -23,7 +22,7 @@ import java.util.function.BooleanSupplier;
  * Resume or a tap beside the sheet close it. GameActivity pauses the game while it is open.
  *
  * It holds the settings that can change while playing. Each applies at once and is kept for the
- * next start (Host.set); the rest (resolution, aspect ratio, buttons) stay in the launcher.
+ * next start (Host.set). Resolution and aspect ratio stay in the launcher.
  * Touch: a row's arrows step its value, a tap on the row takes the next one. Controller
  * (GameActivity routes it here): up and down move, left and right step, A takes the next value
  * or presses a button.
@@ -34,9 +33,13 @@ final class GameMenu extends FrameLayout {
 
         void set(String key, int value);
 
+        void controllerButtons();
+
+        String controllerLayout();
+
         void resume();
 
-        void leave();
+        void leave(boolean withoutSaving);
 
         /** Under "Leave the game?": what happens to the progress. */
         String leaveNote();
@@ -76,7 +79,6 @@ final class GameMenu extends FrameLayout {
         final Item item;
         final Ff6Menu.Row row;
         final TextView value, less, more;
-        BooleanSupplier enabled;
 
         Line(Item item) {
             this.item = item;
@@ -107,19 +109,12 @@ final class GameMenu extends FrameLayout {
         }
 
         void refresh() {
-            boolean on = enabled == null || enabled.getAsBoolean();
-            if (row.isEnabled() != on) {
-                row.setEnabled(on);
-                row.setFocusable(on);
-            }
             int i = item.index(host.value(item.key)), last = item.values.length - 1;
-            row.label.setTextColor(on ? Ff6Menu.TEXT : Ff6Menu.DISABLED);
-            value.setTextColor(on ? Ff6Menu.LABEL : Ff6Menu.DISABLED);
             value.setText(item.labels[i]);
-            less.setEnabled(on && i > 0);
-            more.setEnabled(on && i < last);
-            less.setTextColor(on && i > 0 ? Ff6Menu.GOLD : DIM_ARROW);
-            more.setTextColor(on && i < last ? Ff6Menu.GOLD : DIM_ARROW);
+            less.setEnabled(i > 0);
+            more.setEnabled(i < last);
+            less.setTextColor(i > 0 ? Ff6Menu.GOLD : DIM_ARROW);
+            more.setTextColor(i < last ? Ff6Menu.GOLD : DIM_ARROW);
         }
 
         /** The value before or after; wrap: after the last comes the first (a tap, or A). */
@@ -130,7 +125,6 @@ final class GameMenu extends FrameLayout {
             if (next == i) return;
             host.set(item.key, item.values[next]);
             refresh();
-            for (Line l : lines) if (l != this) l.refresh();      // one setting can grey out others
         }
     }
 
@@ -139,12 +133,12 @@ final class GameMenu extends FrameLayout {
     private final List<Line> lines = new ArrayList<>();
     private final View scrim;
     private final LinearLayout sheet, buttons, confirm;
-    private final TextView confirmNote;
+    private final TextView confirmNote, controllerValue;
     private TextView keys;                          /* the controller's keys, with a controller */
-    private final Button resume, stay;
-    private boolean open;
+    private final Button resume, stay, confirmLeave;
+    private boolean open, leaveWithoutSaving;
 
-    GameMenu(Context context, Host host, List<Item> items, String touchKey, boolean gamepad) {
+    GameMenu(Context context, Host host, List<Item> items, boolean gamepad) {
         super(context);
         this.host = host;
         density = context.getResources().getDisplayMetrics().density;
@@ -199,14 +193,21 @@ final class GameMenu extends FrameLayout {
         list.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(list);
         sheet.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
-        BooleanSupplier touchShown = () -> host.value(touchKey) != 0;
         for (Item item : items) {
             Line l = new Line(item);
-            if (item.key.startsWith("touch_") && !item.key.equals(touchKey)) l.enabled = touchShown;
             lines.add(l);
             list.addView(l.row, new LinearLayout.LayoutParams(-1, -2));
         }
-        TextView more = Ff6Menu.text(context, "Resolution, aspect ratio and controller buttons are in the launcher's Settings.",
+        Ff6Menu.Row controller = new Ff6Menu.Row(context, "Controller buttons", 16, Ff6Menu.TEXT);
+        controllerValue = Ff6Menu.text(context, "", 15, Ff6Menu.LABEL, true);
+        controllerValue.setSingleLine(true);
+        controllerValue.setEllipsize(TextUtils.TruncateAt.END);
+        controllerValue.setGravity(Gravity.END);
+        controller.addView(controllerValue, new LinearLayout.LayoutParams(dp(156), -2));
+        controller.setOnClickListener(v -> host.controllerButtons());
+        list.addView(controller, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView more = Ff6Menu.text(context, "Resolution and aspect ratio are in the launcher's Settings.",
                 12, Ff6Menu.DISABLED, false);
         more.setPadding(dp(8), dp(10), dp(8), dp(4));
         list.addView(more);
@@ -234,10 +235,10 @@ final class GameMenu extends FrameLayout {
         confirm.addView(confirmNote);
         LinearLayout answers = new LinearLayout(context);
         // the safe answer is the bright one, and has the cursor
-        Button go = Ff6Menu.button(context, "Leave", v -> host.leave());
+        confirmLeave = Ff6Menu.button(context, "Leave", v -> host.leave(leaveWithoutSaving));
         stay = Ff6Menu.accent(Ff6Menu.button(context, "Stay", v -> showButtons(true)));
         answers.addView(stay, new LinearLayout.LayoutParams(0, -2, 1));
-        answers.addView(go, beside());
+        answers.addView(confirmLeave, beside());
         confirm.addView(answers);
         sheet.addView(confirm, below());
     }
@@ -267,12 +268,17 @@ final class GameMenu extends FrameLayout {
         open = true;
         showButtons(false);
         for (Line l : lines) l.refresh();
+        refreshControllerLayout();
         setVisibility(VISIBLE);
         scrim.setAlpha(0);
         scrim.animate().alpha(1).setDuration(180).start();
         sheet.setTranslationX(sheet.getWidth() > 0 ? sheet.getWidth() + dp(12) : dp(560));
         sheet.animate().translationX(0).setDuration(240).setInterpolator(new DecelerateInterpolator(2f)).start();
         if (controller) focusFirst();
+    }
+
+    void refreshControllerLayout() {
+        controllerValue.setText(host.controllerLayout() + "   ›");
     }
 
     /** Slides out; then gone. */
@@ -293,7 +299,17 @@ final class GameMenu extends FrameLayout {
     }
 
     private void askLeave() {
-        confirmNote.setText(host.leaveNote());
+        showLeaveConfirmation(host.leaveNote(), false);
+    }
+
+    void showLeaveFailure(String message) {
+        showLeaveConfirmation(message, true);
+    }
+
+    private void showLeaveConfirmation(String message, boolean withoutSaving) {
+        leaveWithoutSaving = withoutSaving;
+        confirmNote.setText(message);
+        confirmLeave.setText(withoutSaving ? "Leave anyway" : "Leave");
         buttons.setVisibility(GONE);
         if (keys != null) keys.setVisibility(GONE);
         confirm.setVisibility(VISIBLE);

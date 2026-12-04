@@ -1,6 +1,14 @@
 package com.ff6recomp;
 
+import android.app.AlertDialog;
+import android.content.Context;
 import android.view.KeyEvent;
+import android.view.View;
+import android.widget.Button;
+import android.widget.ListView;
+
+import java.util.function.Function;
+import java.util.function.IntConsumer;
 
 /**
  * The launcher's "Controller buttons": which button does each of the game's functions, as the
@@ -26,10 +34,10 @@ final class PadMap {
             KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR,
     };
     static final String[] BUTTON_NAMES = {"A", "B", "X", "Y", "L", "R", "Start", "Select", "L3", "R3"};
-    /** What the game does with each of BUTTONS, as it expects them. L3 does nothing. L, R, Start
-     *  and Select are named after their buttons: what they do depends on the screen. */
+    /** What the game does with each of BUTTONS, as it expects them. L, R, Start and Select
+     *  are named after their buttons: what they do depends on the screen. */
     static final String[] FUNCTIONS = {"Confirm", "Cancel", "Hint · Auto battle", "Menu", "L button",
-            "R button", "Start button", "Select button", "", "Battle speed"};
+            "R button", "Start button", "Select button", "In-game settings", "Battle speed"};
 
     /** physical[i]: the button that does function i (the game's BUTTONS[i]). */
     private final int[] physical = BUTTONS.clone();
@@ -131,5 +139,69 @@ final class PadMap {
     static int index(int button) {
         for (int i = 0; i < BUTTONS.length; i++) if (BUTTONS[i] == button) return i;
         return -1;
+    }
+
+    /** A press counts on release, after the dialog has received its matching down event. */
+    void capture(Context context, int function, IntConsumer bound, Function<AlertDialog.Builder, AlertDialog> show) {
+        String current = name(button(function));
+        String prompt = "Press the button for " + shortName(function) + ".\n\nIt is " + current
+                + " now. Press " + current + " to keep it.";
+        AlertDialog dialog = show.apply(Ff6Menu.dialog(context)
+                .setTitle(FUNCTIONS[function])
+                .setMessage(prompt)
+                .setNeutralButton("Choose from a list", (d, w) -> {
+                    String[] names = new String[BUTTONS.length];
+                    for (int b = 0; b < names.length; b++) names[b] = buttonLabel(b);
+                    controllerListKeys(show.apply(Ff6Menu.dialog(context)
+                            .setTitle(FUNCTIONS[function])
+                            .setSingleChoiceItems(names, index(button(function)), (list, which) -> {
+                                list.dismiss();
+                                bound.accept(BUTTONS[which]);
+                            })
+                            .setNegativeButton(android.R.string.cancel, null)));
+                })
+                .setNegativeButton(android.R.string.cancel, null));
+        if (dialog == null) return;
+        int[] down = {0};
+        dialog.setOnKeyListener((d, code, event) -> {
+            if (!KeyEvent.isGamepadButton(code)) return false;
+            if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                if (event.getRepeatCount() == 0) down[0] = code;
+                return true;
+            }
+            if (event.getAction() != KeyEvent.ACTION_UP || code != down[0]) return true;
+            down[0] = 0;
+            if (event.isCanceled()) return true;
+            View focused = dialog.getCurrentFocus();
+            if (code == KeyEvent.KEYCODE_BUTTON_A && focused instanceof Button) {
+                focused.performClick();
+            } else if (index(code) < 0) {
+                dialog.setMessage(prompt + "\n\nChoose A, B, X, Y, L, R, Start, Select, L3 or R3.");
+            } else {
+                d.dismiss();
+                bound.accept(code);
+            }
+            return true;
+        });
+    }
+
+    /** Confirm and Back use the physical buttons while editing their bindings. */
+    static void controllerListKeys(AlertDialog dialog) {
+        if (dialog == null) return;
+        dialog.setOnKeyListener((d, code, event) -> {
+            if (code != KeyEvent.KEYCODE_BUTTON_A && code != KeyEvent.KEYCODE_BUTTON_B) return false;
+            if (event.getAction() != KeyEvent.ACTION_UP || event.isCanceled()) return true;
+            if (code == KeyEvent.KEYCODE_BUTTON_B) {
+                d.dismiss();
+            } else if (dialog.getCurrentFocus() instanceof Button) {
+                dialog.getCurrentFocus().performClick();
+            } else {
+                ListView list = dialog.getListView();
+                int selected = list.getSelectedItemPosition();
+                if (selected >= 0) list.performItemClick(list.getSelectedView(), selected, list.getSelectedItemId());
+                else list.setSelection(0);
+            }
+            return true;
+        });
     }
 }

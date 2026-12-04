@@ -88,12 +88,21 @@ void ff6_audio_volume(int percent) {
     ff6_log("XAudio2: game volume %d%% (in-game settings)", percent);
 }
 
-/* The in-game settings pause the game: each voice pauses its AAudio stream (what it holds plays
- * on from there afterwards) and its queue waits, so the game's own audio thread waits too. */
-static atomic_int g_audio_paused;
+/* The writer owns AAudio. Either the settings sheet or Android can pause it independently. */
+enum { AUDIO_PAUSE_MENU = 1, AUDIO_PAUSE_ANDROID = 2 };
+static atomic_int g_audio_pause;
+
+static void set_pause_reason(int reason, int on) {
+    if (on) atomic_fetch_or(&g_audio_pause, reason);
+    else atomic_fetch_and(&g_audio_pause, ~reason);
+}
 
 void ff6_audio_pause(int on) {
-    atomic_store(&g_audio_paused, on);
+    set_pause_reason(AUDIO_PAUSE_MENU, on);
+}
+
+void ff6_audio_background(int on) {
+    set_pause_reason(AUDIO_PAUSE_ANDROID, on);
 }
 
 static void shape(unsigned char *pcm, int frames, int frame_bytes) {
@@ -137,12 +146,14 @@ static void *write_audio(void *arg) {
             pthread_cond_wait(&voice->changed, &voice->lock);
             continue;
         }
-        bool paused = atomic_load(&g_audio_paused);
+        int pause = atomic_load(&g_audio_pause);
+        bool paused = pause != 0;
         bool active = voice->running && voice->engine_running && !paused;
         if (started && (!active || voice->flush_device)) {
             result = AAudioStream_requestPause(voice->stream);
             if (result != AAUDIO_OK) break;
             started = false;
+            if (pause & AUDIO_PAUSE_ANDROID) ff6_log("XAudio2: stream paused for Android");
         }
         if (voice->flush_device) {
             voice->flush_device = false;
@@ -155,12 +166,17 @@ static void *write_audio(void *arg) {
             }
         }
         if (active && !started) {
+            aaudio_stream_state_t state = AAudioStream_getState(voice->stream);
+            if (state == AAUDIO_STREAM_STATE_PAUSING || state == AAUDIO_STREAM_STATE_FLUSHING) {
+                AAudioStream_waitForStateChange(voice->stream, state, &state, WRITE_TIMEOUT_NS);
+                continue;
+            }
             result = AAudioStream_requestStart(voice->stream);
             if (result != AAUDIO_OK) break;
             started = true;
         }
         if (!active || !voice->count) {
-            if (paused) {                       /* nothing signals the end of a pause: look again soon */
+            if (paused || started) {            /* Android's pause reasons can change without a buffer */
                 struct timespec until;
                 clock_gettime(CLOCK_REALTIME, &until);
                 until.tv_nsec += 20 * 1000 * 1000;
