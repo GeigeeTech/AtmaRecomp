@@ -309,7 +309,7 @@ final class PlayJob {
             if (r.finishSetup()) prefs.edit().putBoolean(MainActivity.SETUP_COMPLETE, true).remove(MainActivity.SETUP_STEP).apply();
 
             String touch = prefs.getString(MainActivity.TOUCH_CONTROLS, "auto");
-            w.launch = new Intent(app, GameActivity.class)
+            w.launch = GameSettings.putExtras(new Intent(app, GameActivity.class), prefs)
                     .putExtra(GameActivity.EXTRA_GAME_DIR, r.game())
                     .putExtra(GameActivity.EXTRA_GAME_LIBRARY, library.getAbsolutePath())
                     .putExtra(GameActivity.EXTRA_MODS_PROFILE, profile == null ? "" : profile.getAbsolutePath())
@@ -317,9 +317,9 @@ final class PlayJob {
                             prefs.getString(GameActivity.ASPECT_RATIO, null)).name())
                     .putExtra(GameActivity.EXTRA_TOUCH_CONTROLS, "auto".equals(touch) ? null : touch)
                     .putExtra(GameActivity.EXTRA_AUTOLOAD, r.autoload())
-                    .putExtra(GameActivity.EXTRA_AUTOSAVE, prefs.getBoolean(GameActivity.EXTRA_AUTOSAVE, true))
                     .putExtra(GameActivity.EXTRA_ENCOUNTERS, prefs.getInt(GameActivity.EXTRA_ENCOUNTERS, 100))
-                    .putExtra(GameActivity.EXTRA_COMPANION, prefs.getBoolean("companion", true));
+                    .putExtra(GameActivity.EXTRA_COMPANION, prefs.getBoolean("companion", true))
+                    .putExtra(PadMap.EXTRA, prefs.getString(PadMap.PREF, ""));
             w.status = Status.READY;
             w.stage = START;
             // a Screen off build waits here for Start game, so "ready", not "starting"

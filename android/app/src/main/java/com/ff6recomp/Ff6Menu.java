@@ -233,6 +233,8 @@ final class Ff6Menu {
         private boolean chosen;
         /** Called when the controller's focus arrives here. */
         Runnable onFocused;
+        /** Called when the focus arrives or leaves (Settings' ‹ › around a value). */
+        Runnable onFocusChange;
 
         Row(Context c, String title, float sp, int color) {
             super(c);
@@ -253,6 +255,7 @@ final class Ff6Menu {
             setDefaultFocusHighlightEnabled(false);       // the gold bar shows the focus
             setOnFocusChangeListener((v, focus) -> {
                 if (focus && onFocused != null) onFocused.run();
+                if (onFocusChange != null) onFocusChange.run();
                 refresh();
             });
         }

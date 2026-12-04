@@ -25,8 +25,12 @@ import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.DocumentsContract;
 import android.provider.Settings;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
 import android.text.TextUtils;
 import android.text.format.Formatter;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.InputDevice;
@@ -55,7 +59,9 @@ import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * The launcher, in FF6's menu look made modern: one of the game's own menu wallpapers behind
@@ -71,7 +77,8 @@ import java.util.function.Consumer;
 public final class MainActivity extends Activity implements PlayJob.Listener {
     private static final int REQ_GAME_TREE = 1, REQ_MODS_AND_PLAY = 2, REQ_SETUP_MODS = 4, REQ_NOTIFY = 5;
     private static final int HOME = -1, GAME = 0, PRESET = 1, READY = 2;
-    private static final int PAGE_PARTY = 0, PAGE_STATES = 1, PAGE_SETTINGS = 2, PAGE_FILES = 3;
+    private static final int PAGE_PARTY = 0, PAGE_STATES = 1, PAGE_SETTINGS = 2, PAGE_FILES = 3,
+            PAGE_CONTROLS = 4;              // Settings' Controller buttons
     static final String SETUP_COMPLETE = "setup_complete", SETUP_STEP = "setup_step";
     /** Set once the welcome page is behind the player, or at the first look for anyone who used
      *  the app before it existed (an update): the welcome is for a fresh install only. */
@@ -107,6 +114,10 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     // the main menu
     private Ff6Menu.Row hero, modsRow, downloadedRow, statesRow, settingsRow, filesRow;
+    /** Settings' rows (refreshed together: one value can change another's), and its Controller buttons row. */
+    private final List<SettingRow> settingRows = new ArrayList<>();
+    private Ff6Menu.Row controllerRow;
+    private LinearLayout hintBar;
     private LinearLayout heroCard;
     private Boolean heroLit;
     private TextView heroLine, banner, notifyValue;
@@ -236,7 +247,9 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         setupPlay = nextButton = pickGame = backButton = null;
         setupScroll = setupFooter = setupHeading = null;
         setupProgress = progress = null;
-        hero = modsRow = downloadedRow = statesRow = settingsRow = filesRow = welcomeBegin = null;
+        hero = modsRow = downloadedRow = statesRow = settingsRow = filesRow = welcomeBegin = controllerRow = null;
+        hintBar = null;
+        settingRows.clear();
         heroCard = null;
         heroLit = null;
         partyPanel = null;
@@ -587,13 +600,21 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     /** The controller's buttons, as small gold keys. */
     private View hints() {
-        LinearLayout h = new LinearLayout(this);
-        h.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
-        h.setPadding(0, dp(6), 0, 0);
-        hint(h, "A", "Choose");
-        hint(h, "B", "Back");
-        hint(h, "START", "Play");
-        return h;
+        hintBar = new LinearLayout(this);
+        hintBar.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+        hintBar.setPadding(0, dp(6), 0, 0);
+        updateHints();
+        return hintBar;
+    }
+
+    /** The page's own keys: Settings changes values with left and right. */
+    private void updateHints() {
+        if (hintBar == null) return;
+        hintBar.removeAllViews();
+        if (page == PAGE_SETTINGS) hint(hintBar, "◀ ▶", "Change");
+        hint(hintBar, "A", page == PAGE_CONTROLS ? "Pick a button" : "Choose");
+        hint(hintBar, "B", "Back");
+        hint(hintBar, "START", "Play");
     }
 
     private void hint(LinearLayout h, String key, String what) {
@@ -628,7 +649,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     private Ff6Menu.Row rowFor(int which) {
         switch (which) {
             case PAGE_STATES: return statesRow;
-            case PAGE_SETTINGS: return settingsRow;
+            case PAGE_SETTINGS:
+            case PAGE_CONTROLS: return settingsRow;
             case PAGE_FILES: return filesRow;
             default: return hero;
         }
@@ -745,14 +767,18 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         pageHost.removeAllViews();
         partyPanel = null;
         notifyValue = null;
+        controllerRow = null;
+        settingRows.clear();
         Ff6Menu.Row row = rowFor(which);
         if (row != null) choose(row);
         switch (which) {
             case PAGE_STATES: pageStates(); break;
             case PAGE_SETTINGS: pageSettings(); break;
+            case PAGE_CONTROLS: pageControls(); break;
             case PAGE_FILES: pageFiles(); break;
             default: pageParty(); break;
         }
+        updateHints();
         View shown = pageHost.getChildAt(0);
         if (animate && shown != null) {
             shown.setAlpha(0f);
@@ -1010,7 +1036,9 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             } catch (IOException | RuntimeException error) {
                 failure = PlayJob.describe(error);
             }
-            String readFailure = failure, chosen = autoload;
+            // the cover names the save while it loads (GameActivity.EXTRA_AUTOLOAD)
+            String readFailure = failure, chosen = autoload == null || place(s).isEmpty() ? autoload
+                    : autoload + "|" + place(s);
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
                 loadingSave = false;
@@ -1021,40 +1049,230 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         });
     }
 
+    // ---- Settings -------------------------------------------------------------------------------
+
+    /** A setting's values: what each is called, a line about each, which one is chosen now, and
+     *  choosing another (saved at once; the game reads the settings when it starts). */
+    private abstract static class Options {
+        abstract String[] labels();
+
+        String detail(int i) {
+            return "";
+        }
+
+        abstract int index();
+
+        abstract void set(int i);
+    }
+
+    /** One row of Settings: its name with a line about it, and its value on the right. A row with
+     *  values shows ‹ › around the value while the controller is on it, and left and right change
+     *  it; A or a tap opens the list of values (with a line about each), or flips a switch. An
+     *  action row's A or tap does its command. */
+    private final class SettingRow {
+        final Ff6Menu.Row row;
+        final TextView about, value;
+        Options options;
+        boolean toggle;
+        Supplier<CharSequence> text;            // an action row's value
+        Runnable action;                         // an action row's command
+        BooleanSupplier enabled;                 // greyed out while false
+
+        SettingRow(Ff6Menu.Row row, TextView about, TextView value) {
+            this.row = row;
+            this.about = about;
+            this.value = value;
+        }
+
+        void refresh() {
+            boolean on = enabled == null || enabled.getAsBoolean();
+            if (row.isEnabled() != on) {
+                row.setEnabled(on);
+                row.setFocusable(on);
+            }
+            row.label.setTextColor(on ? Ff6Menu.TEXT : Ff6Menu.DISABLED);
+            about.setTextColor(on ? ABOUT : Ff6Menu.DISABLED);
+            value.setTextColor(on ? Ff6Menu.LABEL : Ff6Menu.DISABLED);
+            if (options == null) {
+                value.setText(text == null ? "" : text.get());
+                return;
+            }
+            String[] labels = options.labels();
+            int i = Math.max(0, Math.min(labels.length - 1, options.index()));
+            if (!on || !row.isFocused()) {
+                value.setText(labels[i]);
+                return;
+            }
+            SpannableStringBuilder s = new SpannableStringBuilder();
+            arrow(s, "‹   ", i > 0);
+            s.append(labels[i]);
+            arrow(s, "   ›", i < labels.length - 1);
+            value.setText(s);
+        }
+
+        /** Left or right: the value before or after. The list does not wrap: the arrows show its ends. */
+        void step(int by) {
+            if (options == null || !row.isEnabled()) return;
+            int i = options.index(), next = Math.max(0, Math.min(options.labels().length - 1, i + by));
+            if (next == i) return;
+            options.set(next);
+            refreshSettings();
+        }
+
+        void choose() {
+            if (options == null) {
+                if (action != null) action.run();
+            } else if (toggle) {
+                options.set(1 - options.index());
+                refreshSettings();
+            } else {
+                chooseOption(row.label.getText().toString(), options);
+            }
+        }
+    }
+
+    private static final int ABOUT = 0xFFA9B6DC;
+    private static final String[] OFF_ON = {"Off", "On"};
+
+    private static void arrow(SpannableStringBuilder s, String arrow, boolean lit) {
+        int start = s.length();
+        s.append(arrow);
+        s.setSpan(new ForegroundColorSpan(lit ? Ff6Menu.GOLD : 0x40F2CF6E), start, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    }
+
+    private void refreshSettings() {
+        for (SettingRow s : settingRows) s.refresh();
+    }
+
+    private SettingRow settingFor(View v) {
+        for (SettingRow s : settingRows) if (s.row == v) return s;
+        return null;
+    }
+
+    /** A group's name over its settings, in small gold capitals. */
+    private void section(LinearLayout list, String name) {
+        TextView t = Ff6Menu.text(this, name.toUpperCase(Locale.US), 12, Ff6Menu.GOLD, true);
+        t.setLetterSpacing(0.14f);
+        t.setPadding(dp(8), list.getChildCount() == 0 ? dp(4) : dp(20), 0, dp(3));
+        list.addView(t);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Math.max(1, dp(1)));
+        lp.leftMargin = dp(8);
+        lp.bottomMargin = dp(2);
+        list.addView(hairline(), lp);
+    }
+
+    private SettingRow settingRow(LinearLayout list, String title, String about) {
+        Ff6Menu.Row r = new Ff6Menu.Row(this, title, 17, Ff6Menu.TEXT);
+        r.removeView(r.label);
+        r.label.setSingleLine(true);
+        r.label.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout words = column();
+        words.addView(r.label, new LinearLayout.LayoutParams(-1, -2));
+        TextView a = Ff6Menu.text(this, about, 13, ABOUT, false);
+        a.setMaxLines(2);
+        a.setEllipsize(TextUtils.TruncateAt.END);
+        if (about.isEmpty()) a.setVisibility(View.GONE);
+        words.addView(a, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(0, -2, 1);
+        wp.leftMargin = dp(6);
+        r.addView(words, 1, wp);
+        TextView v = Ff6Menu.text(this, "", 15, Ff6Menu.LABEL, true);
+        v.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        v.setSingleLine(true);
+        v.setEllipsize(TextUtils.TruncateAt.END);
+        v.setMaxWidth(dp(300));
+        LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(-2, -2);
+        vp.leftMargin = dp(12);
+        r.addView(v, vp);
+        r.setPadding(0, dp(5), dp(10), dp(5));
+        list.addView(r, new LinearLayout.LayoutParams(-1, -2));
+        SettingRow s = new SettingRow(r, a, v);
+        r.setOnClickListener(x -> {
+            if (!debounce() && !busy()) s.choose();
+        });
+        r.onFocusChange = s::refresh;
+        settingRows.add(s);
+        return s;
+    }
+
+    private SettingRow option(LinearLayout list, String title, String about, Options o) {
+        SettingRow s = settingRow(list, title, about);
+        s.options = o;
+        return s;
+    }
+
+    private SettingRow toggle(LinearLayout list, String title, String about, String key, boolean fallback) {
+        SettingRow s = option(list, title, about, new Options() {
+            @Override String[] labels() {
+                return OFF_ON;
+            }
+
+            @Override int index() {
+                return prefs.getBoolean(key, fallback) ? 1 : 0;
+            }
+
+            @Override void set(int i) {
+                prefs.edit().putBoolean(key, i == 1).apply();
+            }
+        });
+        s.toggle = true;
+        return s;
+    }
+
+    private SettingRow action(LinearLayout list, String title, String about, Supplier<CharSequence> text, Runnable action) {
+        SettingRow s = settingRow(list, title, about);
+        s.text = text;
+        s.action = action;
+        return s;
+    }
+
     private void pageSettings() {
         LinearLayout col = column();
-        header(col, "Settings", null);
-        ScrollView scroll = new ScrollView(this);
+        header(col, "Settings", "Changes apply the next time the game starts.");
+        ScrollView scroll = fading(new ScrollView(this));
         LinearLayout list = column();
         scroll.addView(list);
         col.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         pageHost.addView(col);
 
-        setting(list, "Second-screen companion", prefs.getBoolean("companion", true) ? "On" : "Off", v -> {
-            boolean on = !prefs.getBoolean("companion", true);
-            prefs.edit().putBoolean("companion", on).apply();
-            v.setText(on ? "On" : "Off");
-        });
-        setting(list, "Autosave", prefs.getBoolean(GameActivity.EXTRA_AUTOSAVE, true) ? "Every minute" : "Off", v -> {
-            boolean on = !prefs.getBoolean(GameActivity.EXTRA_AUTOSAVE, true);
-            prefs.edit().putBoolean(GameActivity.EXTRA_AUTOSAVE, on).apply();
-            v.setText(on ? "Every minute" : "Off");
-        });
-        setting(list, "Random battles", encountersLabel(prefs.getInt(GameActivity.EXTRA_ENCOUNTERS, 100)), v -> {
-            int next = nextEncounters(prefs.getInt(GameActivity.EXTRA_ENCOUNTERS, 100));
-            prefs.edit().putInt(GameActivity.EXTRA_ENCOUNTERS, next).apply();
-            v.setText(encountersLabel(next));
-        });
-        setting(list, "Aspect ratio", aspectRatio().label, this::chooseAspectRatio);
-        setting(list, "Touch controls", touchLabel(prefs.getString(TOUCH_CONTROLS, "auto")), v -> {
-            String touch = prefs.getString(TOUCH_CONTROLS, "auto");
-            String next = "auto".equals(touch) ? "1" : "1".equals(touch) ? "0" : "auto";
-            prefs.edit().putString(TOUCH_CONTROLS, next).apply();
-            v.setText(touchLabel(next));
-        });
-        setting(list, "Menu wallpaper", wallpaperLabel(), this::chooseWallpaper);
-        notifyValue = setting(list, "Notifications", notificationsOn() ? "On" : "Off", v -> notificationSettings());
-        setting(list, "Restore default settings", "", v -> confirmDefaults());
+        section(list, "Display");
+        option(list, "Aspect ratio", "The picture's shape on the screen", aspectOptions());
+        option(list, "Resolution", "Lower is softer, but cooler and easier on the battery", resolutionOptions());
+        toggle(list, "Frame rate counter", "Frames per second in the top corner while you play", GameSettings.SHOW_FPS, false);
+        option(list, "Screens turn off", "How long the screens stay on without any input",
+                choice(GameSettings.SCREEN_OFF));
+
+        section(list, "Controls");
+        controllerRow = action(list, "Controller buttons", "Choose which button does what in the game",
+                () -> padMap().label() + "   ›", this::openControls).row;
+        option(list, "Touch controls", "The on-screen buttons over the game", touchOptions());
+        BooleanSupplier touch = () -> !"0".equals(prefs.getString(TOUCH_CONTROLS, "auto"));
+        option(list, "Touch control size", "How big the on-screen buttons are", choice(GameSettings.TOUCH_SIZE)).enabled = touch;
+        option(list, "Touch control opacity", "How solid they look over the picture", choice(GameSettings.TOUCH_OPACITY))
+                .enabled = touch;
+        toggle(list, "Touch vibration", "A short tick on each press", GameSettings.TOUCH_HAPTICS, true).enabled = touch;
+
+        section(list, "Gameplay");
+        option(list, "Battle speed", "Where battles start. R3 changes it in play; Auto battle runs at 4×",
+                choice(GameSettings.BATTLE_SPEED));
+        option(list, "Random battles", "How often they happen. The second screen changes it in play",
+                encounterOptions());
+        option(list, "Autosave", "Keeps the Autosave in Save States up to date while you play", autosaveOptions());
+
+        section(list, "Sound");
+        option(list, "Game volume", "Music and sound effects, under the system volume", choice(GameSettings.VOLUME));
+
+        section(list, "Second screen");
+        toggle(list, "Companion", "Party status and quick commands on the second screen", "companion", true);
+
+        section(list, "Launcher");
+        option(list, "Menu wallpaper", "The game's menu art behind this launcher", wallpaperOptions());
+        notifyValue = action(list, "Notifications", "Build progress and \"Game ready\" while the launcher is away",
+                () -> notificationsOn() ? "On" : "Off", this::notificationSettings).value;
+        action(list, "Restore default settings", "Every setting here back to how it started. Mods and saves stay",
+                () -> "", this::confirmDefaults);
+        refreshSettings();
+
         String core;
         try {
             core = NativeCore.buildInfo();
@@ -1063,8 +1281,237 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         }
         TextView about = Ff6Menu.text(this, getString(R.string.app_name) + " " + BuildInfo.versionName(this) + "\n" + core,
                 12, Ff6Menu.LABEL, false);
-        about.setPadding(dp(8), dp(16), 0, 0);
+        about.setPadding(dp(8), dp(20), 0, 0);
         list.addView(about);
+    }
+
+    /** A setting's values as a list, each with its line under it. */
+    private void chooseOption(String title, Options o) {
+        String[] labels = o.labels();
+        CharSequence[] items = new CharSequence[labels.length];
+        for (int i = 0; i < labels.length; i++) {
+            String detail = o.detail(i);
+            if (detail == null || detail.isEmpty()) {
+                items[i] = labels[i];
+                continue;
+            }
+            SpannableStringBuilder s = new SpannableStringBuilder(labels[i]).append('\n');
+            int start = s.length();
+            s.append(detail);
+            s.setSpan(new RelativeSizeSpan(0.8f), start, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            s.setSpan(new ForegroundColorSpan(Ff6Menu.LABEL), start, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            items[i] = s;
+        }
+        showDialog(Ff6Menu.dialog(this)
+                .setTitle(title)
+                .setSingleChoiceItems(items, o.index(), (d, which) -> {
+                    o.set(which);
+                    refreshSettings();
+                    d.dismiss();
+                })
+                .setNegativeButton(android.R.string.cancel, null));
+    }
+
+    private Options choice(GameSettings.Choice c) {
+        return new Options() {
+            @Override String[] labels() {
+                return c.labels;
+            }
+
+            @Override String detail(int i) {
+                return c.details[i];
+            }
+
+            @Override int index() {
+                return Math.max(0, c.index(c.get(prefs)));
+            }
+
+            @Override void set(int i) {
+                prefs.edit().putInt(c.key, c.values[i]).apply();
+            }
+        };
+    }
+
+    private Options aspectOptions() {
+        GameActivity.AspectRatio[] ratios = GameActivity.AspectRatio.values();
+        String[] labels = new String[ratios.length], details = new String[ratios.length];
+        for (int i = 0; i < ratios.length; i++) {
+            labels[i] = ratios[i].label;
+            details[i] = ratios[i] == GameActivity.AspectRatio.ORIGINAL ? "The game's own shape, with bars at the sides"
+                    : ratios[i] == GameActivity.AspectRatio.WIDESCREEN ? "Wider: more of the field at the sides"
+                    : "The original picture stretched to the screen";
+        }
+        return new Options() {
+            @Override String[] labels() {
+                return labels;
+            }
+
+            @Override String detail(int i) {
+                return details[i];
+            }
+
+            @Override int index() {
+                return aspectRatio().ordinal();
+            }
+
+            @Override void set(int i) {
+                prefs.edit().putString(GameActivity.ASPECT_RATIO, ratios[i].name()).apply();
+            }
+        };
+    }
+
+    /** Resolution's values with the pixels the game draws for each, on this screen at the chosen
+     *  aspect ratio (GameActivity.GameSurface: "Full  ·  1620×1080"). */
+    private Options resolutionOptions() {
+        GameSettings.Choice c = GameSettings.RESOLUTION;
+        Options plain = choice(c);
+        return new Options() {
+            @Override String[] labels() {
+                int[] size = pictureSize();
+                String[] l = new String[c.values.length];
+                for (int i = 0; i < l.length; i++) {
+                    l[i] = c.labels[i] + "  ·  " + Math.round(size[0] * c.values[i] / 100f) + "×"
+                            + Math.round(size[1] * c.values[i] / 100f);
+                }
+                return l;
+            }
+
+            @Override String detail(int i) {
+                return plain.detail(i);
+            }
+
+            @Override int index() {
+                return plain.index();
+            }
+
+            @Override void set(int i) {
+                plain.set(i);
+            }
+        };
+    }
+
+    /** The game's picture on this screen at full resolution, as GameActivity.GameSurface sizes it
+     *  (a stretched picture is drawn at 3:2 and scaled). */
+    @SuppressWarnings("deprecation")
+    private int[] pictureSize() {
+        android.util.DisplayMetrics m = new android.util.DisplayMetrics();
+        getWindowManager().getDefaultDisplay().getRealMetrics(m);
+        int w = Math.max(m.widthPixels, m.heightPixels), h = Math.min(m.widthPixels, m.heightPixels);
+        GameActivity.AspectRatio a = aspectRatio();
+        int aw = a == GameActivity.AspectRatio.FILL ? 3 : a.width, ah = a == GameActivity.AspectRatio.FILL ? 2 : a.height;
+        int scale = Math.max(1, Math.min(w / aw, h / ah));
+        return new int[] {scale * aw, scale * ah};
+    }
+
+    private Options touchOptions() {
+        String[] values = {"0", "auto", "1"};
+        String[] labels = {"Never", "Without a controller", "Always"};
+        String[] details = {"Play with a controller only", "Shown while no controller is connected",
+                "Shown even with a controller"};
+        return new Options() {
+            @Override String[] labels() {
+                return labels;
+            }
+
+            @Override String detail(int i) {
+                return details[i];
+            }
+
+            @Override int index() {
+                String now = prefs.getString(TOUCH_CONTROLS, "auto");
+                for (int i = 0; i < values.length; i++) if (values[i].equals(now)) return i;
+                return 1;
+            }
+
+            @Override void set(int i) {
+                prefs.edit().putString(TOUCH_CONTROLS, values[i]).apply();
+            }
+        };
+    }
+
+    private Options encounterOptions() {
+        int[] values = {0, 50, 100, 200};
+        String[] labels = new String[values.length];
+        for (int i = 0; i < values.length; i++) labels[i] = encountersLabel(values[i]);
+        String[] details = {"No random battles: explore freely", "Half as many", "As the game plays",
+                "Twice as many: for leveling up"};
+        return new Options() {
+            @Override String[] labels() {
+                return labels;
+            }
+
+            @Override String detail(int i) {
+                return details[i];
+            }
+
+            @Override int index() {
+                int now = prefs.getInt(GameActivity.EXTRA_ENCOUNTERS, 100);
+                for (int i = 0; i < values.length; i++) if (values[i] == now) return i;
+                return 2;
+            }
+
+            @Override void set(int i) {
+                prefs.edit().putInt(GameActivity.EXTRA_ENCOUNTERS, values[i]).apply();
+            }
+        };
+    }
+
+    /** Autosave's interval (the old setting was a switch: GameSettings.autosaveMinutes reads it). */
+    private Options autosaveOptions() {
+        GameSettings.Choice c = GameSettings.AUTOSAVE;
+        Options plain = choice(c);
+        return new Options() {
+            @Override String[] labels() {
+                return c.labels;
+            }
+
+            @Override String detail(int i) {
+                return c.details[i];
+            }
+
+            @Override int index() {
+                return Math.max(0, c.index(GameSettings.autosaveMinutes(prefs)));
+            }
+
+            @Override void set(int i) {
+                prefs.edit().putInt(c.key, c.values[i]).remove(GameActivity.EXTRA_AUTOSAVE).apply();
+            }
+        };
+    }
+
+    /** Random, each of the game's wallpapers, None; stepping through them shows each behind the launcher. */
+    private Options wallpaperOptions() {
+        int n = LauncherWallpaper.COUNT;
+        String[] labels = new String[n + 2], values = new String[n + 2];
+        labels[0] = "Random";
+        values[0] = "random";
+        for (int i = 0; i < n; i++) {
+            labels[i + 1] = "Wallpaper " + (i + 1);
+            values[i + 1] = String.valueOf(i);
+        }
+        labels[n + 1] = "None";
+        values[n + 1] = "off";
+        return new Options() {
+            @Override String[] labels() {
+                return labels;
+            }
+
+            @Override String detail(int i) {
+                return i == 0 ? "A different one each time the launcher starts" : "";
+            }
+
+            @Override int index() {
+                String now = prefs.getString(WALLPAPER, "random");
+                for (int i = 0; i < values.length; i++) if (values[i].equals(now)) return i;
+                return 0;
+            }
+
+            @Override void set(int i) {
+                prefs.edit().putString(WALLPAPER, values[i]).apply();
+                if (i == 0) randomWallpaper = new Random().nextInt(n);
+                applyWallpaper();
+            }
+        };
     }
 
     /** Random battles in percent of the game's own: Normal, Half, None, Double, then Normal. The
@@ -1075,10 +1522,6 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     static String encountersLabel(int rate) {
         return rate == 0 ? "None" : rate == 50 ? "Half" : rate == 200 ? "Double" : "Normal";
-    }
-
-    private static String touchLabel(String touch) {
-        return "1".equals(touch) ? "Always" : "0".equals(touch) ? "Never" : "Without a controller";
     }
 
     /** A setting: its name, its value on the right; choosing it changes the value in place. */
@@ -1099,23 +1542,149 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         return v;
     }
 
-    private void chooseAspectRatio(TextView value) {
-        GameActivity.AspectRatio[] ratios = GameActivity.AspectRatio.values();
-        String[] labels = new String[ratios.length];
-        for (int i = 0; i < ratios.length; i++) labels[i] = ratios[i].label;
+    // ---- Controller buttons ---------------------------------------------------------------------
+
+    /** What each of the game's functions does (PadMap.FUNCTIONS). */
+    private static final String[] FUNCTION_ABOUT = {"Talk, search and choose", "Go back",
+            "The hint banner on the field, Auto battle in battles", "Open the main menu",
+            "Depends on the screen", "Depends on the screen", "Depends on the screen", "Depends on the screen", "",
+            "Battle speed, 1× to 4×"};
+
+    private PadMap padMap() {
+        return PadMap.parse(prefs.getString(PadMap.PREF, ""));
+    }
+
+    /** Settings' Controller buttons: each of the game's functions with its button. Choosing one
+     *  waits for the button to press (captureButton). */
+    private void pageControls() {
+        LinearLayout col = column();
+        TextView up = Ff6Menu.text(this, "‹  Settings", 14, Ff6Menu.LABEL, true);
+        up.setPadding(0, 0, dp(16), dp(4));
+        up.setOnClickListener(v -> backToSettings());
+        col.addView(up, new LinearLayout.LayoutParams(-2, -2));
+        header(col, "Controller buttons", "Choose a function, then press its new button. The function that had that "
+                + "button takes the old one. The launcher's own menus keep A and B.");
+        ScrollView scroll = fading(new ScrollView(this));
+        LinearLayout list = column();
+        scroll.addView(list);
+        col.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        pageHost.addView(col);
+        for (int f = 0; f < PadMap.BUTTONS.length; f++) {
+            if (PadMap.FUNCTIONS[f].isEmpty()) continue;
+            int function = f;
+            action(list, PadMap.FUNCTIONS[f], FUNCTION_ABOUT[f], () -> buttonValue(function), () -> captureButton(function));
+        }
+        action(list, "Standard layout", "Every function back on its own button",
+                () -> padMap().isDefault() ? "In use" : "", () -> {
+                    if (padMap().isDefault()) {
+                        report("The buttons already have the standard layout.", false);
+                        return;
+                    }
+                    prefs.edit().remove(PadMap.PREF).apply();
+                    refreshSettings();
+                    report("Controller buttons are back to the standard layout.", false);
+                });
+        refreshSettings();
+    }
+
+    /** "Y", or a moved function's standard button and the new one: "Y → X". */
+    private CharSequence buttonValue(int function) {
+        int b = padMap().button(function);
+        if (b == PadMap.BUTTONS[function]) return PadMap.name(b);
+        SpannableStringBuilder s = new SpannableStringBuilder(PadMap.BUTTON_NAMES[function] + "  →  ");
+        s.setSpan(new ForegroundColorSpan(ABOUT), 0, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        int start = s.length();
+        s.append(PadMap.name(b));
+        s.setSpan(new ForegroundColorSpan(Ff6Menu.GOLD), start, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return s;
+    }
+
+    /** A list that fades out where it scrolls under the page's title, and at the bottom. */
+    private ScrollView fading(ScrollView scroll) {
+        scroll.setVerticalFadingEdgeEnabled(true);
+        scroll.setFadingEdgeLength(dp(28));
+        return scroll;
+    }
+
+    /** From Settings: the controller lands on the first function. */
+    private void openControls() {
+        showPage(PAGE_CONTROLS, true);
+        if (!settingRows.isEmpty()) settingRows.get(0).row.requestFocus();
+    }
+
+    private void backToSettings() {
+        showPage(PAGE_SETTINGS, true);
+        if (controllerRow != null) controllerRow.requestFocus();
+    }
+
+    /** Press to choose: the next controller button pressed becomes this function's. Every button
+     *  can be chosen, so the dialog takes them all (a press counts on its release, and only if it
+     *  began here): pressing the current one keeps it. The D-pad reaches Cancel and the list,
+     *  and A presses the one it is on. */
+    private void captureButton(int function) {
+        String now = PadMap.name(padMap().button(function));
+        String ask = "Press the button for " + PadMap.shortName(function) + ".\n\nIt is " + now + " now: press " + now
+                + " to keep it.";
         showDialog(Ff6Menu.dialog(this)
-                .setTitle("Aspect ratio")
-                .setSingleChoiceItems(labels, aspectRatio().ordinal(), (d, which) -> {
-                    prefs.edit().putString(GameActivity.ASPECT_RATIO, ratios[which].name()).apply();
-                    value.setText(ratios[which].label);
+                .setTitle(PadMap.FUNCTIONS[function])
+                .setMessage(ask)
+                .setNeutralButton("Choose from a list", (d, w) -> chooseButton(function))
+                .setNegativeButton(android.R.string.cancel, null));
+        AlertDialog shown = dialog;
+        if (shown == null) return;
+        int[] down = {0};
+        shown.setOnKeyListener((d, code, e) -> {
+            if (!KeyEvent.isGamepadButton(code)) return false;    // the D-pad moves to the buttons; Back, volume
+            if (e.getAction() == KeyEvent.ACTION_DOWN) {
+                if (e.getRepeatCount() == 0) down[0] = code;
+                return true;
+            }
+            if (e.getAction() != KeyEvent.ACTION_UP || code != down[0]) return true;
+            down[0] = 0;
+            View on = shown.getCurrentFocus();
+            if (code == KeyEvent.KEYCODE_BUTTON_A && on instanceof Button) {     // reached with the D-pad
+                on.performClick();
+                return true;
+            }
+            if (PadMap.index(code) < 0) {
+                shown.setMessage(ask + "\n\nThat button can't be chosen: press A, B, X, Y, L, R, Start, Select, L3 or R3.");
+                return true;
+            }
+            d.dismiss();
+            assignButton(function, code);
+            return true;
+        });
+    }
+
+    /** The buttons as a list, each with what it does now (touch, or a controller that cannot press one). */
+    private void chooseButton(int function) {
+        PadMap map = padMap();
+        String[] names = new String[PadMap.BUTTONS.length];
+        for (int b = 0; b < names.length; b++) names[b] = map.buttonLabel(b);
+        showDialog(Ff6Menu.dialog(this)
+                .setTitle(PadMap.FUNCTIONS[function])
+                .setSingleChoiceItems(names, PadMap.index(map.button(function)), (d, which) -> {
                     d.dismiss();
+                    assignButton(function, PadMap.BUTTONS[which]);
                 })
                 .setNegativeButton(android.R.string.cancel, null));
     }
 
-    private String wallpaperLabel() {
-        String w = prefs.getString(WALLPAPER, "random");
-        return "random".equals(w) ? "Random" : "off".equals(w) ? "None" : "Wallpaper " + (wallpaperIndex(w) + 1);
+    /** The function on this button; the function that had it takes the old one (PadMap.assign). */
+    private void assignButton(int function, int button) {
+        PadMap map = padMap();
+        int old = map.button(function);
+        if (old == button) {
+            report(PadMap.shortName(function) + " stays on " + PadMap.name(button) + ".", false);
+            return;
+        }
+        int other = PadMap.index(map.gameButton(button));
+        map.assign(function, button);
+        prefs.edit().putString(PadMap.PREF, map.toString()).apply();
+        refreshSettings();
+        String moved = other < 0 || PadMap.FUNCTIONS[other].isEmpty() ? ""
+                : " " + PadMap.shortName(other) + " moved to " + PadMap.name(old) + ".";
+        report(PadMap.shortName(function) + " is on " + PadMap.name(button) + " now." + moved, false);
     }
 
     private static int wallpaperIndex(String choice) {
@@ -1124,32 +1693,6 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         } catch (NumberFormatException e) {
             return 0;
         }
-    }
-
-    private void chooseWallpaper(TextView value) {
-        String[] labels = new String[LauncherWallpaper.COUNT + 2];
-        String[] values = new String[labels.length];
-        labels[0] = "Random";
-        values[0] = "random";
-        for (int i = 0; i < LauncherWallpaper.COUNT; i++) {
-            labels[i + 1] = "Wallpaper " + (i + 1);
-            values[i + 1] = String.valueOf(i);
-        }
-        labels[labels.length - 1] = "None";
-        values[values.length - 1] = "off";
-        String now = prefs.getString(WALLPAPER, "random");
-        int checked = 0;
-        for (int i = 0; i < values.length; i++) if (values[i].equals(now)) checked = i;
-        showDialog(Ff6Menu.dialog(this)
-                .setTitle("Menu wallpaper")
-                .setSingleChoiceItems(labels, checked, (d, which) -> {
-                    prefs.edit().putString(WALLPAPER, values[which]).apply();
-                    if ("random".equals(values[which])) randomWallpaper = new Random().nextInt(LauncherWallpaper.COUNT);
-                    value.setText(wallpaperLabel());
-                    applyWallpaper();
-                    d.dismiss();
-                })
-                .setNegativeButton(android.R.string.cancel, null));
     }
 
     /** The game's own menu wallpaper behind the launcher (read from main.obb, never shipped). */
@@ -1218,12 +1761,14 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     private void confirmDefaults() {
         showDialog(Ff6Menu.dialog(this).setTitle("Restore default settings?")
-                .setMessage("The companion, autosave, random battles, aspect ratio, touch controls and menu wallpaper go back to their defaults. "
-                        + "Your mods and saves are not touched.")
+                .setMessage("Every setting on this page goes back to its default: display, controls and controller "
+                        + "buttons, gameplay, sound, the second screen and the menu wallpaper. Your mods and saves are not touched.")
                 .setPositiveButton("Restore", (d, w) -> {
-                    prefs.edit().remove("companion").remove(GameActivity.EXTRA_AUTOSAVE).remove(GameActivity.EXTRA_ENCOUNTERS)
+                    SharedPreferences.Editor e = prefs.edit().remove("companion").remove(GameActivity.EXTRA_ENCOUNTERS)
                             .remove(GameActivity.ASPECT_RATIO).remove(TOUCH_CONTROLS)
-                            .remove(WALLPAPER).apply();
+                            .remove(PadMap.PREF).remove(WALLPAPER);
+                    GameSettings.clear(e);
+                    e.apply();
                     applyWallpaper();
                     report("Settings are back to their defaults.", false);
                     showPage(PAGE_SETTINGS, false);
@@ -1714,6 +2259,19 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             }
             return true;
         }
+        // a setting with values: left and right change it (B goes back to the commands)
+        if ((key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT) && focus instanceof Ff6Menu.Row) {
+            SettingRow s = settingFor(focus);
+            if (s != null && s.options != null) {
+                if (e.getAction() == KeyEvent.ACTION_DOWN) s.step(key == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1);
+                return true;
+            }
+        }
+        if (e.getAction() == KeyEvent.ACTION_DOWN && pageHost != null && focus != null
+                && (key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN) && inside(pageHost, focus)) {
+            View next = focus.focusSearch(key == KeyEvent.KEYCODE_DPAD_UP ? View.FOCUS_UP : View.FOCUS_DOWN);
+            if (next == null || !inside(pageHost, next)) return true;      // the list's ends: stay on the page
+        }
         if (e.getAction() == KeyEvent.ACTION_DOWN && pageHost != null && focus != null) {
             View side = pageHost.getVisibility() == View.VISIBLE ? pageHost : progress;
             if (key == KeyEvent.KEYCODE_DPAD_LEFT && inside(side, focus)) {
@@ -1747,6 +2305,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         if (welcome) super.onBackPressed();         // leaves the app; the welcome shows again next time
         else if (setupStep > GAME) goTo(setupStep - 1);
         else if (setupStep == GAME) goTo(HOME);
+        else if (page == PAGE_CONTROLS) backToSettings();
         else if (pageHost != null && inside(pageHost, getCurrentFocus())) {
             Ff6Menu.Row row = rowFor(page);
             if (row != null) row.requestFocus();
@@ -1907,6 +2466,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         PlayJob.get().launcherVisible(true);
         getSystemService(NotificationManager.class).cancel(DONE_NOTIFICATION);
         refreshMods();
+        // what the player changed in the game's own settings (GameMenu) is the launcher's now too
+        if (GameSettings.takeFromGame(this, prefs)) refreshSettings();
         if (notifyValue != null) notifyValue.setText(notificationsOn() ? "On" : "Off");
         boolean access = canAccessGame();
         if (access != hadAccess) {                  // read without access, the names and art were empty

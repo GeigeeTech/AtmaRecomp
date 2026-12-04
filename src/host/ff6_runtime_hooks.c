@@ -40,6 +40,11 @@ void recomp_unresolved(const char *kind, uint32_t va, uint32_t from) {
     ff6_exit(90);
 }
 
+/* No unimplemented site is reachable (2026-12-04 triage, docs/NOTES.md). The real instructions
+ * among them are SSE4.1 (pmulld in FF6.exe at 0x0041F4BA/0x0041F4C9, pmaxuw in ftgl from
+ * 0x10132525), on vector paths behind the CRTs' `cmp __isa_available, 2`, which is set only on
+ * SSE4.2. The cpuid answer (ff6_guest_cpuid, portable_guest.h) keeps leaf 1's ECX at 0: do not
+ * advertise SSE3 or later there. Every other site is data decoded as code. */
 void recomp_unimpl(uint32_t va, const char *what) {
     ff6_log("STOP: unimplemented '%s' at 0x%08X", what, va);
     dump_regs();

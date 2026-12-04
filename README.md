@@ -66,7 +66,7 @@ and I would rather you know before you install it.
 | M3 Playable | ✅ new game into the Narshe mines with sound, saves and the Thor's controller |
 | M4 Mods | Atma Weapon launcher, downloads and mod loading implemented. Companion features in progress. |
 | M5 Launcher | ✅ the game builds on the device from your Steam folder |
-| M6 Polish | Save states, autosave, widescreen, battle speed, random-battle rates, touch controls and Auto battle done. To do: frame rate, controller mapping, achievements |
+| M6 Polish | Save states, autosave, widescreen, battle speed, random-battle rates, touch controls, Auto battle, frame rate, controller buttons, a full Settings page and in-game settings done. To do: achievements |
 
 [docs/ROADMAP.md](docs/ROADMAP.md) has each milestone's checks; [docs/NOTES.md](docs/NOTES.md)
 is the engineering log.
@@ -98,20 +98,43 @@ launches reuse the result. A newly selected executable code patch can trigger a 
    take a few seconds.
 
 While you play, the game shows **Saved** in the corner after each autosave. With no input for
-three minutes, the screens are allowed to turn off.
+three minutes, the screens are allowed to turn off (Settings → Screens turn off).
+
+**Settings while you play.** Swipe in from the left or right edge of the screen, or press L3, and
+the game pauses under a settings panel:
+- battle speed, random battles, autosave, game volume, frame rate counter, screens turn off, and
+  the touch controls;
+- each change applies at once and is kept for the next time;
+- **Resume** (or B, Start, L3, a tap beside the panel, another swipe) carries on;
+- **Leave game** autosaves first when the game could save there, then returns to the launcher.
+  In a battle or a scene it says that progress since the last save is lost.
+
+A tab at the right edge shows the swipe until you have opened the panel once. Resolution, aspect
+ratio and controller buttons stay in the launcher's Settings, because they need a restart.
 
 ## Launcher
 
 - **Mods Options** and **Downloaded Mods:** see [Mods](#mods).
 - **Save States:** start the game from any save: the game's own saves, the autosave, or a save
-  state from the second screen. Save states can be deleted here.
-- **Settings:**
-  - **Second-screen companion:** On or Off.
-  - **Autosave:** Every minute or Off.
-  - **Random battles:** None, Half, Normal or Double.
-  - **Aspect ratio:** Original (3:2), Widescreen (16:9) or Fill screen (stretch).
-  - **Touch controls:** Without a controller, Always or Never.
-  - **Menu wallpaper**, **Notifications**, and **Restore default settings**.
+  state from the second screen. Save states can be deleted here. The game opens on the save in
+  about 4 s, behind a quiet "Loading your save" screen that names it.
+- **Settings:** each row says what it does. ◀ ▶ change the value; A opens the list of choices.
+  Changes apply the next time the game starts.
+  - **Display:** Aspect ratio (Original 3:2, Widescreen 16:9 or Fill screen), Resolution (Lowest
+    to Full; lower is cooler and easier on the battery), Frame rate counter, Screens turn off
+    (after 3, 10 or 30 minutes without input, or Never).
+  - **Controls:**
+    - **Controller buttons** opens its own page. Pick a game function (Confirm, Cancel,
+      Hint/Auto battle, Menu, L, R, Start, Select, Battle speed), then press the button you want
+      for it; the two buttons swap. **Standard layout** puts them all back.
+    - **Touch controls** (Without a controller, Always or Never), with their size, opacity and
+      vibration.
+  - **Gameplay:** Battle speed to start with (1× to 4×), Random battles (None, Half, Normal or
+    Double), Autosave (every minute, 5 or 10 minutes, or Off).
+  - **Sound:** Game volume, under the system volume.
+  - **Second screen:** Companion on or off.
+  - **Launcher:** Menu wallpaper, Notifications, and Restore default settings (mods and saves
+    stay).
 - **Game Files:**
   - **Choose game folder**, **Run setup again** and **Repair game files**.
   - **Download build log** and **Download game log**.
