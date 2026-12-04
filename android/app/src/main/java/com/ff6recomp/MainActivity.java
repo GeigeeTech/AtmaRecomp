@@ -45,6 +45,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.text.DateFormat;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
@@ -95,6 +96,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     private static Bitmap wallpaperBitmap;
     private static String wallpaperKey;
     private static int randomWallpaper = -1;
+    /** The latest wallpaper asked for: a slower read for an earlier choice must not replace it. */
+    private int wallpaperRequest;
 
     /** Reads (pages, checks, pictures) and writes (imports, repairs, loading saves) on their own threads. */
     private final ExecutorService io = Executors.newSingleThreadExecutor(), work = Executors.newSingleThreadExecutor();
@@ -128,6 +131,9 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     private Runnable afterCheck;        // afterGameCheck: the press to run when the check ends
     private String gameMessage = "Checking the game folder…", statusMessage = "", setupMessage = "";
     private String highlightedPreset;
+    /** The mod choices before setup's "Customize mods" started from the original game: put back
+     *  if the player backs out of it. */
+    private ArrayList<String> beforeCustomize;
     /** The verified game folder as a file path the native game can open, or null. */
     private String gamePath;
     /** What to carry on with once "All files access" is allowed: "play", "slot:N" or "file:PATH". */
@@ -164,6 +170,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             pendingAccess = state.getString("pending_access");
             pendingAutoload = state.getString("pending_autoload");
             autoloadNext = state.getString("autoload_next");
+            beforeCustomize = state.getStringArrayList("before_customize");
         }
         startReadyAsked = getIntent().getBooleanExtra(EXTRA_START_READY, false);
         getIntent().removeExtra(EXTRA_START_READY);
@@ -328,8 +335,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                         : "Only " + Formatter.formatShortFileSize(this, free) + " free on this device: free up some "
                         + "space before the first build.");
         space.setTextColor(free >= SETUP_BYTES ? Ff6Menu.HP : Ff6Menu.ERROR);
-        checkItem(list, "3", Ff6Menu.GOLD, "7 to 9 minutes, once",
-                "The first start builds the game on this device: about 7 minutes with the screen on, or about 9 "
+        checkItem(list, "3", Ff6Menu.GOLD, "4 to 5 minutes, once",
+                "The first start builds the game on this device: about 4 minutes with the screen on, or about 5 "
                 + "with it off. After that it starts in seconds.");
         Button help = button("How do I copy the game?");
         help.setOnClickListener(v -> {
@@ -776,7 +783,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             col.addView(Ff6Menu.text(this, "Three short steps and the game is yours:", 17, Ff6Menu.TEXT, false));
             String[] steps = {"Choose your Steam FINAL FANTASY VI folder (the 2015 release).",
                     "Pick a mod preset, or play the original game.",
-                    "Press Play. The first start builds the game on this device: 7 to 9 minutes, once."};
+                    "Press Play. The first start builds the game on this device: 4 to 5 minutes, once."};
             for (int i = 0; i < steps.length; i++) {
                 TextView t = Ff6Menu.text(this, (i + 1) + ".  " + steps[i], 15, Ff6Menu.LABEL, false);
                 t.setPadding(dp(8), dp(8), 0, 0);
@@ -894,8 +901,11 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 if (n == null) n = CompanionData.load(game);
                 SaveStates.Save auto = SaveStates.autosave(this);
                 if (auto != null) all.add(auto);
+                // the quicksave (Continue, the last slot) beside the autosave, not under five Files
+                List<SaveStates.Save> slots = new ArrayList<>(SaveStates.gameSaves(game));
+                if (!slots.isEmpty() && !slots.get(slots.size() - 1).empty) all.add(slots.remove(slots.size() - 1));
                 all.addAll(SaveStates.kept(this));
-                all.addAll(SaveStates.gameSaves(game));
+                all.addAll(slots);
             } catch (RuntimeException error) {
                 failure = PlayJob.describe(error);
             }
@@ -1145,6 +1155,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     /** The game's own menu wallpaper behind the launcher (read from main.obb, never shipped). */
     private void applyWallpaper() {
         if (backdrop == null) return;
+        int request = ++wallpaperRequest;
         String choice = prefs.getString(WALLPAPER, "random");
         if ("off".equals(choice) || gamePath == null) {
             backdrop.setWallpaper(null);
@@ -1166,7 +1177,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                     wallpaperKey = key;
                     wallpaperBitmap = b;
                 }
-                if (backdrop != null) backdrop.setWallpaper(b);
+                if (request == wallpaperRequest && backdrop != null) backdrop.setWallpaper(b);
             });
         });
     }
@@ -1233,7 +1244,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         gameStatus.setPadding(dp(8), 0, 0, dp(8));
         list.addView(gameStatus);
         setting(list, "Choose game folder", gamePath == null ? "Not set" : new File(gamePath).getName(), v -> pickGameFolder());
-        setting(list, "Run setup again", "", v -> goTo(GAME));
+        setting(list, setupDone() ? "Run setup again" : "Run setup", "", v -> goTo(GAME));
         TextView size = setting(list, "Repair game files", "", v -> confirmRepair());
         setting(list, "Download build log", "", v -> downloadLog("Build log", DeviceBuild.logFile(this)));
         setting(list, "Download game log", "", v -> downloadLog("Game log", GameActivity.logFile(this)));
@@ -1244,7 +1255,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         background(io, () -> {
             long bytes = treeSize(ModsPrep.root(this));
             runOnUiThread(() -> {
-                if (!isDestroyed()) size.setText(megabytesOrGigabytes(bytes) + " of mods");
+                if (!isDestroyed()) size.setText(bytes == 0 ? "No mods" : (bytes < 1 << 20
+                        ? Formatter.formatShortFileSize(this, bytes) : megabytesOrGigabytes(bytes)) + " of mods");
             });
         });
     }
@@ -1505,7 +1517,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 boolean built = DeviceBuild.hasLibrary(this);
                 checkItem(contents, "2", Ff6Menu.GOLD, built ? "Check the game build" : "Build the game",
                         built ? "Already built on this device: a few seconds."
-                        : "7 to 9 minutes, once. When it starts, choose Fast (screen on) or Screen off.");
+                        : "4 to 5 minutes, once. When it starts, choose Fast (screen on) or Screen off.");
                 checkItem(contents, "3", Ff6Menu.GOLD, "Start FINAL FANTASY VI", "Your saves stay in your game folder.");
                 long free = freeSpace();
                 if (!built && free < SETUP_BYTES) {
@@ -1544,10 +1556,16 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             // step's note already says why, so the system page is the one thing left to do
             if (canAccessGame()) goTo(PRESET);
             else openAccessSettings("setup", null);
-        } else if (setupStep == PRESET && applyPreset()) {
+        } else if (setupStep == PRESET) {
+            ArrayList<String> before = new ArrayList<>(ModsPrep.loadSelection(this));
+            if (!applyPreset()) return;
             // a preset is complete as it is; "Customize mods" goes through the groups one at a time
-            if (PresetPicker.OWN.equals(highlightedPreset)) openSetupMods();
-            else goTo(READY);
+            if (PresetPicker.OWN.equals(highlightedPreset)) {
+                beforeCustomize = before;
+                openSetupMods();
+            } else {
+                goTo(READY);
+            }
         }
     }
 
@@ -1751,6 +1769,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         state.putString("pending_access", pendingAccess);
         state.putString("pending_autoload", pendingAutoload);
         state.putString("autoload_next", autoloadNext);
+        state.putStringArrayList("before_customize", beforeCustomize);
         super.onSaveInstanceState(state);
     }
 
@@ -1776,6 +1795,9 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         if (req == REQ_SETUP_MODS) {
+            // backed out of Customize: the choices from before it, not the original game it started from
+            if (res != RESULT_OK && beforeCustomize != null) ModsPrep.saveSelection(this, new LinkedHashSet<>(beforeCustomize));
+            beforeCustomize = null;
             highlightedPreset = currentPreset();
             if (res == RESULT_OK) goTo(READY);      // customized: Play is the last step, on its own page
             else render();
@@ -1895,7 +1917,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         }
         updateState();                              // "All files access" may have changed meanwhile
         if (!checkingGame && SystemClock.elapsedRealtime() - lastGameCheck > RECHECK_GAME_MS) refreshGame(true);
-        else if (setupStep == HOME && page == PAGE_PARTY && partyPanel != null) refreshParty();
+        else if (setupStep == HOME) refreshParty();     // back from Mods: Play's line on any page
         applyWallpaper();
         resumePending();
         // woken after a Screen off build: the ready launcher, not the black cover
@@ -1936,7 +1958,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 startReady(false);
             }
             if (s.status != PlayJob.Status.IDLE || before.running()) focusHome();
-            if (s.status == PlayJob.Status.IDLE && setupStep == HOME && page == PAGE_PARTY) refreshParty();
+            if (s.status == PlayJob.Status.IDLE && setupStep == HOME) refreshParty();
         }
         buildMode();
     }
@@ -1959,10 +1981,12 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         }
         if (job.compiling && fast == null && resumed && !isFinishing() && (buildDialog == null || !buildDialog.isShowing())) {
             int cores = Runtime.getRuntime().availableProcessors();
+            // the minutes are a first build's (NOTES M5); a rebuild of a few files takes far less
             buildDialog = Ff6Menu.show(Ff6Menu.dialog(this).setTitle("How should the game build?")
-                    .setMessage("Fast, about 7 minutes: uses all " + cores + " processor cores and keeps the screen on "
-                            + "until the game is ready. The fan may get loud.\n\nScreen off, about 9 minutes: turns the "
-                            + "screen off and builds more slowly. The game then waits for you: press Start when you are back.")
+                    .setMessage("Fast" + (job.firstBuild ? ", about 4 minutes" : "") + ": uses all " + cores
+                            + " processor cores and keeps the screen on until the game is ready. The fan may get loud."
+                            + "\n\nScreen off" + (job.firstBuild ? ", about 5 minutes" : "") + ": turns the screen off "
+                            + "and builds more slowly. The game then waits for you: press Start when you are back.")
                     .setPositiveButton("Fast", (d, w) -> PlayJob.get().chooseBuild(this, true))
                     .setNegativeButton("Screen off", (d, w) -> {
                         PlayJob.get().chooseBuild(this, false);
@@ -2221,12 +2245,11 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         showGameStatus();
         updateState();
         applyWallpaper();
-        if (setupStep == HOME && pageHost != null && (changed || !quiet)
-                && (page == PAGE_PARTY || page == PAGE_STATES || page == PAGE_FILES)) {
-            showPage(page, false);
-        } else if (setupStep == HOME && page == PAGE_PARTY && partyPanel != null) {
-            refreshParty();
-        }
+        boolean shown = setupStep == HOME && pageHost != null && (changed || !quiet)
+                && (page == PAGE_PARTY || page == PAGE_STATES || page == PAGE_FILES);
+        if (shown) showPage(page, false);
+        // Play's line (the last save, the mods) whatever page shows: the Party page reads it itself
+        if (setupStep == HOME && !(shown && page == PAGE_PARTY)) refreshParty();
         resumePending();
         Runnable pressed = afterCheck;
         afterCheck = null;

@@ -88,10 +88,10 @@ launches reuse the result. A newly selected executable code patch can trigger a 
      option groups one at a time. The catalog and its preview pictures come with the app.
    - **Play:** see what Play will do.
 4. Press **Play**. It downloads the mods you chose that are not on the device yet, then builds
-   the game. The build happens once and takes 7 to 9 minutes on the AYN Thor. When it starts,
+   the game. The build happens once and takes 4 to 5 minutes on the AYN Thor. When it starts,
    choose how it runs:
-   - **Fast** (about 7 minutes) uses every processor core and keeps the screen on.
-   - **Screen off** (about 9 minutes) is slower and keeps the screen off. When it finishes, the
+   - **Fast** (about 4 minutes) uses every processor core and keeps the screen on.
+   - **Screen off** (about 5 minutes) is slower and keeps the screen off. When it finishes, the
      game waits for you to press **Start**.
 
    A canceled build reuses the work already done when you press **Play** again. Later launches

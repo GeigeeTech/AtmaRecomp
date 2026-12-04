@@ -29,9 +29,8 @@ import java.util.function.Consumer;
  * thing per page, and a line listing everything it changes.
  *
  * The download links ship with the app, so every preset works as it is. The pictures are Atma
- * Weapon's own (they show the game's art, so none ship with the app): they appear once the player
- * has imported its release in Settings (AtmaPreviews); until then the list of changes tells the
- * presets apart, and setup never sends the player off to get anything.
+ * Weapon's own preview pictures, which the APK carries (AtmaPreviews); a choice with none still
+ * has its list of changes, and setup never sends the player off to get anything.
  */
 final class PresetPicker {
     /** Start from the original game and choose the mods group by group (not "make your own mod"). */

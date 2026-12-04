@@ -146,7 +146,7 @@ final class PlayProgressView extends LinearLayout {
         note.setText(running && s.stage == PlayJob.BUILD && Boolean.TRUE.equals(fast) ? "Fast build: every processor core, "
                 + "with the screen on until the game is ready. The fan may get loud."
                 : running && s.stage == PlayJob.BUILD && Boolean.FALSE.equals(fast) ? "Screen off build: the screen goes "
-                + "dark and turns off, and turns back on when the game is ready."
+                + "dark and turns off. When the game is ready, it waits for you: press Start game."
                 : running && s.firstBuild && s.stage == PlayJob.BUILD ? "The first build translates and compiles the "
                 + "game on this device, once. Later starts take seconds."
                 : failed && s.buildFailed ? "Steps that finished are kept: Retry does not repeat them."
