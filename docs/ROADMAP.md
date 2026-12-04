@@ -25,17 +25,18 @@ A0, and each piece of the game core links into `libff6recomp.so` as it lands.
 |---|---|---|
 | A0 ✅ | APK shell | `android/` builds an arm64 APK; on the device it verifies `FF6.exe`'s SHA-1, finds `main.obb`, reads Atma Weapon's `URLs.ini`, and probes the guest address range (2026-11-30, Android 15 emulator with ARM translation) |
 | M0 ✅ | Lift | `FF6.exe` catalogued and lifted; every generated file compiles for `aarch64-linux-android` with no errors; lift statistics recorded below |
-| M1 ✅ | Headless boot | The lifted exe, mapped at 0x400000, runs on the host from the CRT entry through `WinMain`, opens `main.obb` with its own reader and reaches the main loop; no unimplemented import |
-| M2 ✅ | Display | GL 1.x on GLES 3, the SDL2 shim (32-bit structures), `ftgl.dll`; the title screen renders on an Android device or emulator |
-| M3 ✅ | Playable | Input (controller + touch), XAudio2 on AAudio, saves; new game through the Narshe mission with sound |
-| M4 | Mods | Atma Weapon presets, option groups, music, catalog downloads, and mod loading before Play. The second-screen companion is in progress. |
+| M1 ✅ | Headless boot | The lifted exe, mapped at 0x400000, reaches `WinMain` and the main loop on Android with its imports resolved. |
+| M2 ✅ | Display | GL 1.x on GLES2, the SDL2 shim for 32-bit structures, and `ftgl.dll`. The title screen renders on Android. |
+| M3 ✅ | Playable | Controller, touch, AAudio and saves verified through the Narshe opening and mines. Whelk was outside the verified run. |
+| M4 | Mods and companion | Android-compatible presets, downloads and mod loading work. Full companion maps and cutscene dimming remain open. |
 | M5 ✅ | Launcher APK | Import the Steam folder and lift and build the game on the device |
 | M6 | Polish | Save states, autosave, widescreen, battle speed, random-battle rates, touch controls, Auto battle, frame rate, controller buttons, Settings page, in-game settings; achievements stand-in |
 
 ## M0: lift ✅
 - [x] Toolkit: pcrecomp @ 35548b8 + the initial 21 upstream patches (`tools/setup.ps1`).
 - [x] Seeds from base relocations stored in data sections (`tools/ff6_seeds.py`).
-- [x] `run_lift.py catalog` -> 19,189 functions (17 min, ~10 GB RAM); `config/catalog.json.gz` (addresses only).
+- [x] `run_lift.py catalog` produced 19,189 functions in the first discovery run. The current
+      `config/catalog.json.gz` has 19,194 FF6 functions plus the two DLL catalogs.
 - [x] `run_lift.py lift` -> `gen/`: first lift 579 files / 48.2M lines, ~75% duplicates of one
       interpreter function; with case-label exclusions and shared regions: 103 files, 7.15M lines,
       364 MB, 0 failures (78 s).
@@ -43,7 +44,9 @@ A0, and each piece of the game core links into `libff6recomp.so` as it lands.
       see NOTES "the first build in about 4 minutes" (2026-12-03).
 - [x] Compile every generated file with NDK clang for arm64: 107/107, 0 errors, 9 min wall on
       16 jobs, 262 MB of objects (2026-11-30). **M0 exit test passed.**
-- [ ] Triage the real unimplemented instructions (`bsr`, `pmulld`, `fisttp`, `lock`) as pcrecomp patches.
+- [x] Instruction triage: the reachable `bsr` and `lock cmpxchg` cases are translated.
+      The remaining flagged instructions are behind disabled SSE4.2 detection or were decoded
+      from data. See [the instruction review](NOTES.md#2026-12-04-m6-hardening-pass-2-current-party-unimplemented-sites-frame-rate-controller-buttons).
 
 ## M1: headless boot ✅
 Passed on the device rather than on a desktop host: the lifted exe boots on Android with all 332
@@ -84,8 +87,8 @@ imports bound and none unresolved, and reaches its main loop (M2, M3). The plan 
       not beaten in testing.
 
 ## M4: Atma Weapon compatibility (in progress)
-How Atma Weapon applies mods, from its MSI (NOTES.md), and what does it here. The player's game
-folder is never changed:
+Atma Weapon's installer behavior comes from its MSI tables. The loader keeps mod files separate
+from the player's original game assets.
 - [x] `FFVI_Explore -moddingmode` exists because the game asks `main.obb` first and opens
       `obb/<name>` from disk only when `main.obb` has no such entry (0x0043F960 -> 0x00440120).
       Here a hook on that one lookup call (0x0043F9D3) answers "not in main.obb" when a mod, or the
@@ -162,7 +165,8 @@ audio stay with the game.
       menu), the battle speed (1× to 4×), the random-battle rate, and Auto (the game's Auto
       Battle).
 - [x] Launcher setting "Second-screen companion"; `FF6_COMPANION=0` turns it off.
-- [ ] Full map floor plans and dimming during cutscenes.
+- [ ] Full map floor plans. The current map shows the route already explored.
+- [ ] Companion dimming during cutscenes.
 
 ## M5: build on Android ✅
 
@@ -174,15 +178,15 @@ audio stay with the game.
 - [x] The builder uses the catalog for all three pinned inputs and compiles each generated
       source as it becomes available.
 - [x] APK inspection confirms it carries no precompiled game library or Steam game files.
-- [x] Build from the Steam folder through Play on a dual-screen Android device, verify that work continues with
-      both displays off, reach the title menu, and relaunch with the cached game library.
+- [x] Build from the Steam folder through Play on a dual-screen Android device, verify that work
+      continues with both displays off, reach the title menu, and relaunch with the cached library.
 
 ## M6: polish (in progress)
 
 - [x] Save states: the companion's Save and Load, and the launcher's Save States page.
-- [x] Autosave every minute of play, only where the game would let the player open its menu,
-      into its own file (the Continue slot and the five files are untouched). Settings >
-      Autosave, and a "Saved" notice (2026-12-03).
+- [x] Autosave every 1, 5 or 10 minutes of play and on backgrounding when saving is safe.
+      If blocked by a battle or scene, a background save is deferred until play is safe again.
+      Autosave writes its own file. Settings also offers Off.
 - [x] Widescreen (16:9) on the field and the world map; battles and menus stay 3:2. Full-screen
       fades cover the sides too.
   - [x] Checked on the device (2026-12-04): the field in eight maps (the Narshe Mines, the
@@ -210,9 +214,8 @@ audio stay with the game.
       at 4× (2026-12-03).
   - [x] The companion's Battle speed button shows 4× while Auto is on; a tap then sets the
         speed for after Auto ("3× once Auto is off") (2026-12-04).
-- [x] Frame rate: the log measures it per scene. Field and battle hold 59.7 fps on the test device.
-      Battle speed shows one frame in N, so 2×/3×/4× really run at 120/180/240 game frames a
-      second; the display's refresh rate had capped 4× at 2× (2026-12-04).
+- [x] Frame rate: the counter measures displayed frames. Prior field and battle checks held
+      about 60 fps. Battle speed advances more game frames while showing roughly 60 per second.
 - [x] Controller buttons (Settings): any game function on any button, two buttons swapping. Checked
       on the test device with A/B swapped and with Menu on X (2026-12-04).
 - [x] Settings page in sections (Display, Controls, Gameplay, Sound, Second screen, Launcher), ◀ ▶
@@ -229,5 +232,44 @@ audio stay with the game.
 - [x] No unimplemented instruction site is reachable: the SSE4.1 ones are behind the CRT's
       SSE4.2 check, the rest are data (2026-12-04).
 - [ ] Validate all companion battle commands and enemy selection with a full four-member party.
-- [ ] Validate companion field items beyond Potion, including revives, status cures and Tents.
+- [ ] Validate companion Ether, revives, status cures and Tents. Potion and Hi-Potion were tested.
+- [ ] Retest Android Back handling on Android 14 and later.
 - [ ] Achievements stand-in.
+
+## Hardening review
+
+The milestone statuses above use the implementation and prior device runs in [NOTES.md](NOTES.md).
+The current signed APK was inspected for ARM64 libraries, packaged mod catalogs and previews, the
+checksum-verified build kit, and the absence of prebuilt game code and Steam game files.
+
+- [ ] Keep local and cloud saves consistent when a kept state fails to restore. A synthetic test
+      confirmed that replacing the cloud copy can fail after the local Continue slot has already
+      changed. The same test verified CRC fallback, normal restore, and autosave preparation with
+      an existing Continue slot. [SaveStates.java](../android/app/src/main/java/com/ff6recomp/SaveStates.java)
+- [ ] Update Random battles immediately in the paused settings sheet. The UI rereads the old
+      companion snapshot after queuing a change. That snapshot refreshes when gameplay resumes,
+      so repeated presses can keep selecting the same value. [GameActivity.java](../android/app/src/main/java/com/ff6recomp/GameActivity.java)
+
+## Feature priorities
+
+| Priority | Feature | Status | Remaining work |
+|---|---|---|---|
+| S | Native ARM64 execution | Implemented | Existing APK and build kit checked. Prior on-device builds reached gameplay. |
+| S | Atma Weapon Overhaul compatibility | Partial | Android presets, music, overlays and supported patches work. Windows utilities and ReShade are outside the Android loader. |
+| S | Integrated mod loader | Implemented | Catalog downloads, previews, ordering, local archive and patch import, and cached extraction. Arbitrary executable changes require a supported lift. |
+| S | Original and enhanced graphics modes | Implemented through mods | Play with stock graphics or select enhanced presets and individual options before launch. |
+| S | Smooth 60/120 FPS rendering | Partial | About 60 displayed fps in tested scenes. The game's surface requests 60 Hz. Native 120 FPS gameplay has no mode. |
+| S | Widescreen | Partial | True 16:9 in tested field maps. World map, map edges and side-area sprites still need verification. Menus and battles use 3:2. |
+| S | Dual-screen support | Implemented | Live companion, controls and in-game toggle. Floor plans, dimming and broader gameplay coverage are still open. |
+| A | Original and remastered soundtracks | Implemented | The catalog has 75 song selectors and 378 arrangement archives. Stock tracks are selectable. |
+| A | Custom font and sprite packs | Implemented | Catalog font and sprite choices, plus local mod archives that use the game's asset paths. |
+| A | 2×/3×/4× battle speed | Implemented | R3 by default, remappable. Gameplay returns to 1× outside battle. |
+| A | Auto-battle | Implemented | Companion Auto and the game's Auto Battle share a switch and stay on across wins. |
+| A | Encounter frequency settings | Partial | None, Half, Normal and Double work through the launcher and companion. The paused menu needs the refresh fix above. |
+| A | Save importing | Partial | Reads compatible Steam saves copied into the game's save folder. A dedicated import and format-conversion workflow is missing. |
+| A | Autosave | Implemented | Interval and background saves, safe-scene checks and explicit handling of Leave failures. |
+| A | Bestiary | Missing | The companion shows enemies in the current battle. There is no AtmaRecomp bestiary or encounter history. |
+| B | Achievement system | Missing | The Steam shim reports achievement stats unavailable. |
+| B | Built-in randomizer | Missing | No built-in randomization workflow. |
+| B | New Game Plus | Missing | No carry-over mode. |
+| B | CRT filters | Missing | No CRT or scanline controls in the renderer. |
