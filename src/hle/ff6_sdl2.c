@@ -342,7 +342,7 @@ static int g_after_pause;                   /* game thread: bit 0 shown_frame, b
  * at 2-4x runs 120-240 frames a second on purpose and shows one in 2-4 of them. */
 static void frame_rate(void) {
     static uint64_t window, last, worst;
-    static unsigned hitches;
+    static unsigned samples, hitches;
     static double per_us;
     if (!per_us) per_us = (double)SDL_GetPerformanceFrequency() / 1e6;
     uint64_t now = (uint64_t)((double)SDL_GetPerformanceCounter() / per_us);   /* microseconds */
@@ -350,21 +350,27 @@ static void frame_rate(void) {
         g_after_pause &= ~2;
         last = 0;
     }
-    if (last) {
+    if (!last) {
+        window = now;
+        samples = 0;
+        worst = 0;
+        hitches = 0;
+    } else {
         uint64_t dt = now - last;
         if (dt > worst) worst = dt;
         if (dt > 25000) hitches++;
+        samples++;
     }
     last = now;
     if (++frames == 1) {
         ff6_log("first frame presented");
-        window = now;
-    } else if ((frames & 1023) == 0) {
+    } else if (samples == 1024) {
         double seconds = (double)(now - window) / 1e6;
         ff6_log("%u frames presented: %.1f fps, slowest %.1f ms, %u over 25 ms (%s, 1 in %d shown)", frames,
                 seconds > 0 ? 1024.0 / seconds : 0.0, (double)worst / 1000.0, hitches,
                 ff6_companion_scene(), g_present_every);
         window = now;
+        samples = 0;
         worst = 0;
         hitches = 0;
     }
@@ -648,7 +654,12 @@ static void s_PollEvent(void) {                               /* (SDL_Event *) *
         mach_reacquire(d);
     } while (got && out && battle_speed_event(&e));
     if (got && out) {
-        if (e.type == SDL_APP_WILLENTERBACKGROUND) ff6_autosave_background();
+        if (e.type == SDL_APP_WILLENTERBACKGROUND) {
+            ff6_autosave_background();
+            g_after_pause = 3;
+        } else if (e.type == SDL_APP_DIDENTERFOREGROUND) {
+            g_after_pause = 3;
+        }
         memcpy(GPTR(out), &e, 56);
     }
     RET((uint32_t)got, 0);

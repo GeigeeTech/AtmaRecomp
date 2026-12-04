@@ -242,13 +242,15 @@ The milestone statuses above use the implementation and prior device runs in [NO
 The current signed APK was inspected for ARM64 libraries, packaged mod catalogs and previews, the
 checksum-verified build kit, and the absence of prebuilt game code and Steam game files.
 
-- [ ] Keep local and cloud saves consistent when a kept state fails to restore. A synthetic test
-      confirmed that replacing the cloud copy can fail after the local Continue slot has already
-      changed. The same test verified CRC fallback, normal restore, and autosave preparation with
-      an existing Continue slot. [SaveStates.java](../android/app/src/main/java/com/ff6recomp/SaveStates.java)
-- [ ] Update Random battles immediately in the paused settings sheet. The UI rereads the old
-      companion snapshot after queuing a change. That snapshot refreshes when gameplay resumes,
-      so repeated presses can keep selecting the same value. [GameActivity.java](../android/app/src/main/java/com/ff6recomp/GameActivity.java)
+- [x] Roll back the local Continue slot if replacing the cloud copy fails. Both synthetic tests
+      and a forced write failure on Android preserved the original save. A successful retry
+      loaded the kept state. [SaveStates.java](../android/app/src/main/java/com/ff6recomp/SaveStates.java)
+- [x] The paused Random battles row displays the requested rate immediately. All four choices
+      cycled without resuming gameplay. [GameActivity.java](../android/app/src/main/java/com/ff6recomp/GameActivity.java)
+- [x] Reset frame timing after a pause or Android suspend. The first complete sample after
+      waking the test device measured 59.8 FPS, with a 42 ms slowest active frame.
+- [x] The in-game Companion screen label fits in the settings sheet. Off and On remove and
+      restore the live secondary presentation.
 
 ## Feature priorities
 
@@ -265,7 +267,7 @@ checksum-verified build kit, and the absence of prebuilt game code and Steam gam
 | A | Custom font and sprite packs | Implemented | Catalog font and sprite choices, plus local mod archives that use the game's asset paths. |
 | A | 2×/3×/4× battle speed | Implemented | R3 by default, remappable. Gameplay returns to 1× outside battle. |
 | A | Auto-battle | Implemented | Companion Auto and the game's Auto Battle share a switch and stay on across wins. |
-| A | Encounter frequency settings | Partial | None, Half, Normal and Double work through the launcher and companion. The paused menu needs the refresh fix above. |
+| A | Encounter frequency settings | Implemented | None, Half, Normal and Double work through the launcher, companion and paused settings. |
 | A | Save importing | Partial | Reads compatible Steam saves copied into the game's save folder. A dedicated import and format-conversion workflow is missing. |
 | A | Autosave | Implemented | Interval and background saves, safe-scene checks and explicit handling of Leave failures. |
 | A | Bestiary | Missing | The companion shows enemies in the current battle. There is no AtmaRecomp bestiary or encounter history. |

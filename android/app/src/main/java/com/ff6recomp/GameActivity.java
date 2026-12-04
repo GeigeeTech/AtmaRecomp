@@ -747,7 +747,7 @@ public final class GameActivity extends SDLActivity {
         items.add(GameMenu.Item.of(GameSettings.TOUCH_SIZE, "Touch control size"));
         items.add(GameMenu.Item.of(GameSettings.TOUCH_OPACITY, "Touch control opacity"));
         items.add(GameMenu.Item.toggle(GameSettings.TOUCH_HAPTICS, "Touch vibration"));
-        items.add(GameMenu.Item.toggle(EXTRA_COMPANION, "Second screen companion"));
+        items.add(GameMenu.Item.toggle(EXTRA_COMPANION, "Companion screen"));
         menu = new GameMenu(this, new GameMenu.Host() {
             @Override public int value(String key) {
                 return setting(key);
