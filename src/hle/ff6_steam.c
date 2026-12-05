@@ -2,12 +2,14 @@
  * ff6_steam.c - steam_api.dll stand-ins. There is no Steam client on Android: the game is told
  * Steam started (SteamAPI_Init) and never needs a restart through Steam. The interface objects
  * are guest objects whose unimplemented vtable slots identify themselves if called.
- * The optional achievement interface reports unavailable by default (achievements: M6).
+ * The optional achievement interface records unlocks in the private queue chosen by the launcher.
  *
  * Steam Cloud (ISteamRemoteStorage) is a folder, <game folder>/userdata/cloud: what the game
- * writes there persists like any other save, and nothing is uploaded anywhere.
+ * writes there persists like any other save. The launcher handles explicit Steam Cloud transfers.
  */
 #include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -40,7 +42,7 @@ IFACE(st_SteamRemoteStorage, "ISteamRemoteStorage")
  * provider yet, report it unavailable and let the game continue through its offline path. */
 static void st_SteamUserStats(void) {
     const char *setting = getenv("FF6_STEAM_STATS");
-    if (setting && !strcmp(setting, "1")) {
+    if (getenv("FF6_STEAM_ACHIEVEMENTS_DIR") || (setting && !strcmp(setting, "1"))) {
         static uint32_t obj;
         if (!obj) obj = make_iface("ISteamUserStats");
         RET(obj, 0);
@@ -49,6 +51,132 @@ static void st_SteamUserStats(void) {
     if (!reported) {
         ff6_log("Steam stand-in: achievement stats unavailable offline");
         reported = 1;
+    }
+    RET(0, 0);
+}
+
+/* ISteamUserStats012. Only SetAchievement queues a Steam write. Stat calls keep session-local
+ * values for the original game's progress checks. The native process never receives credentials. */
+static int achievement_marker(char *path, size_t cap, const char *bucket, uint32_t address) {
+    const char *root = getenv("FF6_STEAM_ACHIEVEMENTS_DIR");
+    if (!root || !address) return 0;
+    const char *name = GPTR(address);
+    size_t count = strnlen(name, 129);
+    if (!count || count > 128) return 0;
+    for (size_t i = 0; i < count; i++) {
+        char c = name[i];
+        if (!(c >= '0' && c <= '9') && !(c >= 'A' && c <= 'Z') && !(c >= 'a' && c <= 'z') && c != '_') return 0;
+    }
+    int len = snprintf(path, cap, "%s/%s/%s", root, bucket, name);
+    return len > 0 && (size_t)len < cap;
+}
+
+static int achievement_unlocked(uint32_t name) {
+    char path[1024];
+    return (achievement_marker(path, sizeof path, "unlocked", name) && access(path, F_OK) == 0)
+        || (achievement_marker(path, sizeof path, "pending", name) && access(path, F_OK) == 0);
+}
+
+static void stats_set_achievement(void) {
+    char path[1024];
+    if (!achievement_marker(path, sizeof path, "pending", A32(0))) RET(0, 1);
+    if (achievement_unlocked(A32(0))) RET(1, 1);
+    int fd = open(path, O_CREAT | O_WRONLY | O_EXCL | O_NOFOLLOW, 0600);
+    if (fd == -1) RET(errno == EEXIST, 1);
+    close(fd);
+    RET(1, 1);
+}
+
+static void stats_get_achievement(void) {
+    if (!A32(0) || !A32(1)) RET(0, 2);
+    *(uint8_t *)GPTR(A32(1)) = achievement_unlocked(A32(0));
+    RET(1, 2);
+}
+
+static void stats_get_achievement_time(void) {
+    if (!A32(0) || !A32(1) || !A32(2)) RET(0, 3);
+    *(uint8_t *)GPTR(A32(1)) = achievement_unlocked(A32(0));
+    *(uint32_t *)GPTR(A32(2)) = 0;
+    RET(1, 3);
+}
+
+static struct { char name[129]; uint32_t bits; } stats_values[128];
+static unsigned stats_count;
+
+static void stats_get_value(void) {
+    if (!A32(0) || !A32(1)) RET(0, 2);
+    const char *name = GPTR(A32(0));
+    for (unsigned i = 0; i < stats_count; i++) {
+        if (!strcmp(name, stats_values[i].name)) {
+            *(uint32_t *)GPTR(A32(1)) = stats_values[i].bits;
+            RET(1, 2);
+        }
+    }
+    *(uint32_t *)GPTR(A32(1)) = 0;
+    RET(1, 2);
+}
+
+static void stats_set_value(void) {
+    if (!A32(0)) RET(0, 2);
+    const char *name = GPTR(A32(0));
+    size_t len = strnlen(name, sizeof stats_values[0].name);
+    if (!len || len == sizeof stats_values[0].name) RET(0, 2);
+    unsigned i = 0;
+    while (i < stats_count && strcmp(stats_values[i].name, name)) i++;
+    if (i >= sizeof stats_values / sizeof *stats_values) RET(0, 2);
+    if (i == stats_count) {
+        memcpy(stats_values[i].name, name, len + 1);
+        stats_count++;
+    }
+    stats_values[i].bits = A32(1);
+    RET(1, 2);
+}
+
+static uint32_t stats_received, stats_stored;
+static int stats_receive_pending, stats_store_pending;
+
+static void stats_request(void) { stats_receive_pending = 1; RET(1, 0); }
+static void stats_store(void) { stats_store_pending = 1; RET(1, 0); }
+static void stats_ignore_name(void) { RET(0, 1); }
+static void stats_ignore_rate(void) { RET(0, 4); }
+
+static void st_register_callback(void) {
+    if (A32(1) == 1101) stats_received = A32(0);        /* UserStatsReceived_t */
+    else if (A32(1) == 1102) stats_stored = A32(0);     /* UserStatsStored_t */
+    RET(0, 0);
+}
+
+static void st_unregister_callback(void) {
+    if (stats_received == A32(0)) stats_received = 0;
+    if (stats_stored == A32(0)) stats_stored = 0;
+    RET(0, 0);
+}
+
+static void stats_callback(uint32_t object, int received) {
+    /* The callback parameter uses the Windows Steam SDK's eight-byte packing. */
+    uint32_t *data = guest_calloc(6, sizeof(uint32_t));
+    if (!data) return;
+    data[0] = 382900;
+    data[2] = 1;                       /* k_EResultOK */
+    if (received) {
+        uint64_t local_user = 76561197960265729ull;     /* same local identity as su_GetSteamID */
+        memcpy(data + 4, &local_user, sizeof local_user);
+    }
+    uint32_t arg = GVA(data), saved_ecx = g_ecx;
+    g_ecx = object;
+    hle_call_guest(MEM32(MEM32(object)), 1, &arg);
+    g_ecx = saved_ecx;
+    guest_free(data);
+}
+
+static void st_run_callbacks(void) {
+    if (stats_received && stats_receive_pending) {
+        stats_receive_pending = 0;
+        stats_callback(stats_received, 1);
+    }
+    if (stats_stored && stats_store_pending) {
+        stats_store_pending = 0;
+        stats_callback(stats_stored, 0);
     }
     RET(0, 0);
 }
@@ -240,9 +368,9 @@ const win32hle_shim ff6_steam[] = {
     { "SteamAPI_RestartAppIfNecessary", st_RestartAppIfNecessary },
     { "SteamAPI_Init",                  st_Init },
     { "SteamAPI_Shutdown",              st_nop },
-    { "SteamAPI_RunCallbacks",          st_nop },
-    { "SteamAPI_RegisterCallback",      st_nop },
-    { "SteamAPI_UnregisterCallback",    st_nop },
+    { "SteamAPI_RunCallbacks",          st_run_callbacks },
+    { "SteamAPI_RegisterCallback",      st_register_callback },
+    { "SteamAPI_UnregisterCallback",    st_unregister_callback },
     { "SteamUser",                      st_SteamUser },
     { "SteamUtils",                     st_SteamUtils },
     { "SteamUserStats",                 st_SteamUserStats },
@@ -251,6 +379,17 @@ const win32hle_shim ff6_steam[] = {
     { "steam_api.dll!ISteamUser[1]",    su_BLoggedOn },
     { "steam_api.dll!ISteamUser[2]",    su_GetSteamID },
     { "steam_api.dll!ISteamUser[6]",    su_GetUserDataFolder },
+    { "steam_api.dll!ISteamUserStats[0]",  stats_request },
+    { "steam_api.dll!ISteamUserStats[1]",  stats_get_value },
+    { "steam_api.dll!ISteamUserStats[2]",  stats_get_value },
+    { "steam_api.dll!ISteamUserStats[3]",  stats_set_value },
+    { "steam_api.dll!ISteamUserStats[4]",  stats_set_value },
+    { "steam_api.dll!ISteamUserStats[5]",  stats_ignore_rate },
+    { "steam_api.dll!ISteamUserStats[6]",  stats_get_achievement },
+    { "steam_api.dll!ISteamUserStats[7]",  stats_set_achievement },
+    { "steam_api.dll!ISteamUserStats[8]",  stats_ignore_name },
+    { "steam_api.dll!ISteamUserStats[9]",  stats_get_achievement_time },
+    { "steam_api.dll!ISteamUserStats[10]", stats_store },
     { "steam_api.dll!ISteamRemoteStorage[0]",  rs_FileWrite },
     { "steam_api.dll!ISteamRemoteStorage[1]",  rs_FileRead },
     { "steam_api.dll!ISteamRemoteStorage[2]",  rs_true1 },

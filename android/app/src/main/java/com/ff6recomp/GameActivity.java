@@ -67,6 +67,7 @@ import java.util.concurrent.Executors;
  */
 public final class GameActivity extends SDLActivity {
     static final String EXTRA_GAME_DIR = "game_dir";
+    static final String EXTRA_STEAM_ACHIEVEMENTS = "steam_achievements_dir";
     static final String EXTRA_GAME_LIBRARY = "game_library";
     static final String EXTRA_MODS_PROFILE = "mods_profile";
     static final String EXTRA_COMPANION = "companion";
@@ -389,6 +390,8 @@ public final class GameActivity extends SDLActivity {
         }
         try {
             android.system.Os.setenv("FF6_STATES_DIR", SaveStates.dir(this).getAbsolutePath(), true);
+            String steamAchievements = getIntent().getStringExtra(EXTRA_STEAM_ACHIEVEMENTS);
+            if (steamAchievements != null) android.system.Os.setenv("FF6_STEAM_ACHIEVEMENTS_DIR", steamAchievements, true);
             // minutes between autosaves (0 off); older launchers sent a switch
             if (android.system.Os.getenv("FF6_AUTOSAVE") == null)
                 android.system.Os.setenv("FF6_AUTOSAVE", String.valueOf(getIntent().getIntExtra(GameSettings.AUTOSAVE.key,

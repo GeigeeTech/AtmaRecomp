@@ -113,6 +113,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     private final ExecutorService io = Executors.newSingleThreadExecutor(), work = Executors.newSingleThreadExecutor();
     private final ExecutorService updateIo = Executors.newSingleThreadExecutor();
     private final Handler ui = new Handler(Looper.getMainLooper());
+    private final SteamOperations steam = new SteamOperations(this);
     private SharedPreferences prefs;
     private LauncherBackdrop backdrop;
     private boolean updateCheckStarted;
@@ -126,7 +127,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     private LinearLayout hintBar;
     private LinearLayout heroCard;
     private Boolean heroLit;
-    private TextView heroLine, banner, notifyValue;
+    private TextView heroLine, banner, notifyValue, steamSessionValue;
     private final List<Ff6Menu.Row> rows = new ArrayList<>();
     private FrameLayout pageHost;
     private PlayProgressView progress;
@@ -227,7 +228,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     /** Busy with something Play or the pages must wait for. */
     private boolean busy() {
-        return job.running() || loadingSave || repairing;
+        return job.running() || loadingSave || repairing || steam.busy();
     }
 
     /** A press made while the game folder is checked (about a second on return to the launcher)
@@ -773,6 +774,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         pageHost.removeAllViews();
         partyPanel = null;
         notifyValue = null;
+        steamSessionValue = null;
         controllerRow = null;
         settingRows.clear();
         Ff6Menu.Row row = rowFor(which);
@@ -1747,6 +1749,12 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         gameStatus.setPadding(dp(8), 0, 0, dp(8));
         list.addView(gameStatus);
         setting(list, "Choose game folder", gamePath == null ? "Not set" : new File(gamePath).getName(), v -> pickGameFolder());
+        setting(list, "Download from Steam…", "2015 release", v -> fromSteam(false));
+        setting(list, "Repair from Steam", "Verify the base game", v -> fromSteam(true));
+        setting(list, "Steam achievements", "Sync unlocks", v -> steamAchievements());
+        setting(list, "Steam Cloud saves", "Import or upload", v -> steamCloud());
+        steamSessionValue = setting(list, "", "", v -> changeSteamSession());
+        refreshSteamAccount();
         setting(list, setupDone() ? "Run setup again" : "Run setup", "", v -> goTo(GAME));
         TextView size = setting(list, "Repair game files", "", v -> confirmRepair());
         setting(list, "Download build log", "", v -> downloadLog("Build log", DeviceBuild.logFile(this)));
@@ -1762,6 +1770,115 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                         ? Formatter.formatShortFileSize(this, bytes) : megabytesOrGigabytes(bytes)) + " of mods");
             });
         });
+    }
+
+    void refreshSteamAccount() {
+        if (steamSessionValue == null || isFinishing() || isDestroyed()) return;
+        boolean signedIn = steam.signedIn();
+        Ff6Menu.Row row = (Ff6Menu.Row) steamSessionValue.getParent();
+        row.label.setText(signedIn ? "Sign out of Steam" : "Sign in to Steam");
+        steamSessionValue.setText(signedIn ? "End this session" : "Scan with Steam Guard");
+    }
+
+    private void changeSteamSession() {
+        if (steam.signedIn()) {
+            steam.signOut();
+            refreshSteamAccount();
+            report("Steam session ended.", false);
+            return;
+        }
+        steam.run("Sign in to Steam", (session, progress) -> "Signed in to Steam.", (result, ok) -> {
+            report(result, !ok);
+            updateState();
+        });
+        updateState();
+    }
+
+    private void fromSteam(boolean repair) {
+        if (busy()) return;
+        File storage = getExternalFilesDir(null);
+        if (storage == null) {
+            report("Device storage is unavailable.", true);
+            return;
+        }
+        String selected = gamePath;
+        if (selected == null) {
+            String tree = prefs.getString("game_tree", null);
+            if (repair && tree != null) selected = treeToPath(tree);
+        }
+        File managed = new File(storage, "game"), target = selected == null ? managed : new File(selected);
+        if (!target.equals(managed) && !Environment.isExternalStorageManager()) {
+            report("Allow file access or choose a folder AtmaRecomp can write to.", true);
+            return;
+        }
+        String title = repair ? "Repair from Steam" : "Download from Steam";
+        showDialog(Ff6Menu.dialog(this).setTitle(title)
+                .setMessage((repair ? "Verify the original game files and repair missing or damaged data."
+                        : "Download the 2015 FINAL FANTASY VI from your Steam library.")
+                        + "\n\nYour mods and saves stay in place. Steam may ask you to scan a QR code.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton(repair ? "Verify and repair" : "Continue", (d, w) -> {
+                    steam.run(title, (session, progress) -> SteamGameFiles.install(session, target, progress), (result, ok) -> {
+                        if (ok) {
+                            if (target.equals(managed)) prefs.edit().remove("game_tree").apply();
+                            refreshGame(false);
+                        }
+                        report(result, !ok);
+                        updateState();
+                    });
+                    updateState();
+                }));
+    }
+
+    private void steamAchievements() {
+        if (busy()) return;
+        showDialog(Ff6Menu.dialog(this).setTitle("Steam achievements")
+                .setMessage("Sync your FFVI unlocks and track new achievements during this Steam session. "
+                        + "Steam may briefly show FINAL FANTASY VI as running during sync.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Sync achievements", (d, w) -> {
+                    steam.run("Steam achievements", (session, progress) -> {
+                        progress.step("Checking FFVI achievements…");
+                        SteamAchievements.Status status = SteamAchievements.sync(this, session);
+                        steam.activateAchievements(status.folder());
+                        return status.unlocked() + " of " + status.total() + " Steam achievements unlocked.";
+                    }, (result, ok) -> {
+                        report(result, !ok);
+                        updateState();
+                    });
+                    updateState();
+                }));
+    }
+
+    private void steamCloud() {
+        if (busy()) return;
+        if (!canAccessGame()) {
+            report("Choose a verified game folder before using Steam Cloud.", true);
+            return;
+        }
+        String folder = gamePath;
+        showDialog(Ff6Menu.dialog(this).setTitle("Steam Cloud saves")
+                .setMessage("Choose which copy of the game's saves to keep. A different copy is backed up before replacement. "
+                        + "Launcher Save States stay on this device.")
+                .setNeutralButton("Cancel", null)
+                .setNegativeButton("Use Steam copy", (d, w) -> transferSteamSave(folder, false))
+                .setPositiveButton("Upload local copy", (d, w) -> transferSteamSave(folder, true)));
+    }
+
+    private void transferSteamSave(String folder, boolean upload) {
+        steam.run("Steam Cloud saves", (session, progress) -> {
+            progress.step("Checking local and Steam Cloud saves…");
+            return SteamCloudSaves.transfer(this, session, folder, upload);
+        }, (result, ok) -> {
+            if (ok && !upload) {
+                latestRead = false;
+                refreshParty();
+                if (page == PAGE_STATES) showPage(page, false);
+            }
+            report(result, !ok);
+            updateState();
+        });
+        updateState();
     }
 
     /** A copy of a log in Download/AtmaRecomp for a bug report. */
@@ -1988,6 +2105,9 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                     if (!debounce()) pickGameFolder();
                 });
                 pick.addView(pickGame);
+                Button steamDownload = button("Download from Steam…");
+                steamDownload.setOnClickListener(v -> { if (!debounce()) fromSteam(false); });
+                pick.addView(steamDownload, spaced());
                 Button help = button("Help copying");
                 help.setOnClickListener(v -> {
                     if (!debounce()) copyHelp();
@@ -2469,6 +2589,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         // what the player changed in the game's own settings (GameMenu) is the launcher's now too
         if (GameSettings.takeFromGame(this, prefs)) refreshSettings();
         if (notifyValue != null) notifyValue.setText(notificationsOn() ? "On" : "Off");
+        refreshSteamAccount();
         boolean access = canAccessGame();
         if (access != hadAccess) {                  // read without access, the names and art were empty
             hadAccess = access;
@@ -2620,12 +2741,14 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
      *  when the launcher is on screen soon after the game got ready, unless it built with the
      *  screen off (nobody may be there to play). */
     private void startReady(boolean asked) {
-        if (job.status != PlayJob.Status.READY || !resumed) return;
+        if (job.status != PlayJob.Status.READY || !resumed || steam.busy()) return;
         if (!getSystemService(PowerManager.class).isInteractive()) return;
         if (!asked && (SystemClock.elapsedRealtime() - job.finished > READY_AUTOSTART_MS
                 || Boolean.FALSE.equals(PlayJob.get().fastBuild()))) return;
         Intent game = PlayJob.get().takeLaunch();
         if (game == null) return;
+        File achievements = steam.achievementFolder();
+        if (achievements != null) game.putExtra(GameActivity.EXTRA_STEAM_ACHIEVEMENTS, achievements.getAbsolutePath());
         String profile = game.getStringExtra(GameActivity.EXTRA_MODS_PROFILE);
         report(profile == null || profile.isEmpty() ? "Starting the original game…" : "Starting with your mods…", false);
         Runnable go = () -> {
@@ -2874,6 +2997,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     @Override
     protected void onDestroy() {
+        steam.close();
         if (dialog != null) dialog.dismiss();
         if (buildDialog != null) buildDialog.dismiss();
         if (darkScreen != null) darkScreen.dismiss();

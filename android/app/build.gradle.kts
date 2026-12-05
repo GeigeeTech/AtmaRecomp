@@ -40,6 +40,7 @@ android {
         useLegacyPackaging = true      // run Python and LLVM from Android's executable native library directory
         keepDebugSymbols += listOf("**/libllvm.so", "**/libpyrun.so", "**/libpython3.14.so", "**/libcapstone.so")
     }
+    packaging.resources.excludes += setOf("META-INF/INDEX.LIST", "META-INF/DEPENDENCIES", "META-INF/io.netty.versions.properties")
     androidResources.noCompress += listOf("zip", "bin")      // previews.bin: each picture is read in place
 
     externalNativeBuild {
@@ -88,4 +89,12 @@ dependencies {
     // Java (public domain) for LZMA/LZMA2
     implementation("org.apache.commons:commons-compress:1.27.1")
     implementation("org.tukaani:xz:1.10")
+    // Steam sessions and content use Valve's servers. ZXing renders the QR locally.
+    implementation("in.dragonbra:javasteam:1.8.0")
+    implementation("com.google.protobuf:protobuf-java:4.31.1")
+    implementation("com.squareup.okhttp3:okhttp:5.3.2")
+    implementation("com.google.zxing:core:3.5.3")
+    implementation("org.bouncycastle:bcprov-jdk18on:1.77")
+    implementation("com.github.luben:zstd-jni:1.5.7-4@aar")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.10.2")
 }
