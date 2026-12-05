@@ -1,5 +1,7 @@
 # AtmaRecomp
 
+![AtmaRecomp banner](docs/images/banner.svg)
+
 FINAL FANTASY VI (PC, the 2015 Steam release) statically recompiled from its 32-bit x86
 `FF6.exe` to native ARM64 Android, with an Atma Weapon-style mod launcher. Supports Android
 handhelds and phones, including devices with a second display.
