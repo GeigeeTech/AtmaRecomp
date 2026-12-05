@@ -1751,7 +1751,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         setting(list, "Choose game folder", gamePath == null ? "Not set" : new File(gamePath).getName(), v -> pickGameFolder());
         setting(list, "Download from Steam…", "2015 release", v -> fromSteam(false));
         setting(list, "Repair from Steam", "Verify the base game", v -> fromSteam(true));
-        setting(list, "Steam achievements", "Sync unlocks", v -> steamAchievements());
+        setting(list, "Steam achievements", "Automatic sync", v -> steamAchievements());
         setting(list, "Steam Cloud saves", "Import or upload", v -> steamCloud());
         steamSessionValue = setting(list, "", "", v -> changeSteamSession());
         refreshSteamAccount();
@@ -1832,22 +1832,14 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     private void steamAchievements() {
         if (busy()) return;
-        showDialog(Ff6Menu.dialog(this).setTitle("Steam achievements")
-                .setMessage("Sync your FFVI unlocks and track new achievements during this Steam session. "
-                        + "Steam may briefly show FINAL FANTASY VI as running during sync.")
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Sync achievements", (d, w) -> {
-                    steam.run("Steam achievements", (session, progress) -> {
-                        progress.step("Checking FFVI achievements…");
-                        SteamAchievements.Status status = SteamAchievements.sync(this, session);
-                        steam.activateAchievements(status.folder());
-                        return status.unlocked() + " of " + status.total() + " Steam achievements unlocked.";
-                    }, (result, ok) -> {
-                        report(result, !ok);
-                        updateState();
-                    });
-                    updateState();
-                }));
+        boolean signedIn = steam.signedIn();
+        AlertDialog.Builder dialog = Ff6Menu.dialog(this).setTitle("Steam achievements")
+                .setMessage("After you sign in, achievements appear while you play and sync automatically. "
+                        + "If Steam is unavailable, queued unlocks sync when you reconnect to the same account.");
+        if (signedIn) dialog.setPositiveButton("Close", null);
+        else dialog.setNegativeButton("Cancel", null)
+                .setPositiveButton("Sign in to Steam", (d, w) -> changeSteamSession());
+        showDialog(dialog);
     }
 
     private void steamCloud() {

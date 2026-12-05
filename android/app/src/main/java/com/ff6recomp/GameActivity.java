@@ -133,6 +133,7 @@ public final class GameActivity extends SDLActivity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private View cover;
     private TextView notice, fps;
+    private SteamAchievementPopup achievementPopup;
     private int autosavesSeen, speedSeen;
     /** coverUntilLoaded: an autoload runs behind the cover; holdPad: and the controller waits. */
     private boolean coverUntilLoaded, autoloadEnded, holdPad;
@@ -388,9 +389,9 @@ public final class GameActivity extends SDLActivity {
             place = autoload.substring(bar + 1);
             autoload = autoload.substring(0, bar);
         }
+        String steamAchievements = getIntent().getStringExtra(EXTRA_STEAM_ACHIEVEMENTS);
         try {
             android.system.Os.setenv("FF6_STATES_DIR", SaveStates.dir(this).getAbsolutePath(), true);
-            String steamAchievements = getIntent().getStringExtra(EXTRA_STEAM_ACHIEVEMENTS);
             if (steamAchievements != null) android.system.Os.setenv("FF6_STEAM_ACHIEVEMENTS_DIR", steamAchievements, true);
             // minutes between autosaves (0 off); older launchers sent a switch
             if (android.system.Os.getenv("FF6_AUTOSAVE") == null)
@@ -492,6 +493,9 @@ public final class GameActivity extends SDLActivity {
             fp.addRule(RelativeLayout.ALIGN_PARENT_END);
             fp.topMargin = fp.rightMargin = Math.round(8 * density);
             mLayout.addView(fps, fp);
+        }
+        if (steamAchievements != null && mLayout instanceof RelativeLayout gameLayout) {
+            achievementPopup = new SteamAchievementPopup(this, gameLayout, new File(steamAchievements));
         }
         // the game keeps the focus with a controller in use (outside touch mode): Android would
         // draw its default focus highlight, a light veil, over the whole picture
@@ -1141,6 +1145,7 @@ public final class GameActivity extends SDLActivity {
     protected void onResume() {
         super.onResume();
         resumed = true;
+        if (achievementPopup != null) achievementPopup.visible(true);
         updateBackgroundAudio();
         showLeaveFailure();
         lastInput = SystemClock.uptimeMillis();     // back in front: someone is there
@@ -1152,6 +1157,7 @@ public final class GameActivity extends SDLActivity {
     @Override
     protected void onPause() {
         resumed = false;
+        if (achievementPopup != null) achievementPopup.visible(false);
         updateBackgroundAudio();
         ui.removeCallbacks(idleScreen);
         releaseGameButtons();
@@ -1258,6 +1264,7 @@ public final class GameActivity extends SDLActivity {
      *  would otherwise wait for it (an ANR). Saving is the game's own job (M3). */
     @Override
     protected void onDestroy() {
+        if (achievementPopup != null) achievementPopup.close();
         android.os.Process.killProcess(android.os.Process.myPid());
         super.onDestroy();
     }
