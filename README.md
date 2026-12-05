@@ -50,7 +50,6 @@ See the [engineering log](docs/NOTES.md) for development and device testing note
 ![A front-facing Rainbow AYN Thor with FINAL FANTASY VI on top and the Party companion below](docs/images/ayn-thor-dual-screen.svg)
 
 Play on the top screen. Tap a party member on the lower screen to see their HP, MP, and equipment.
-[Device photo via Notebookcheck](https://www.notebookcheck.biz/Les-photos-en-direct-de-l-AYN-Thor-sont-la-pour-le-plaisir-des-yeux.1113071.0.html)
 
 ### Second-screen companion
 
