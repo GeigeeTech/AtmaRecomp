@@ -44,6 +44,7 @@ public final class ModsActivity extends Activity {
     private AtmaOrder order;
     private AtmaPresets presets;
     private AtmaPreviews previews;
+    private MusicPreview musicPreview;
     private AtmaCatalog catalog = new AtmaCatalog();
     private LinearLayout contents, navigation;
     private ScrollView scroll;
@@ -63,6 +64,7 @@ public final class ModsActivity extends Activity {
         order = AtmaOrder.get(this);
         presets = AtmaPresets.get(this);
         previews = new AtmaPreviews(this);
+        musicPreview = new MusicPreview(this, io);
         selection.addAll(ModsPrep.loadSelection(this));
         setup = getIntent().getBooleanExtra(EXTRA_SETUP, false);
         downloadedOnly = getIntent().getBooleanExtra(EXTRA_DOWNLOADED, false);
@@ -424,6 +426,29 @@ public final class ModsActivity extends Activity {
         return false;
     }
 
+    void previewMusic(String song, String choice, MusicPreview.Listener listener) {
+        String path = getIntent().getStringExtra(EXTRA_GAME);
+        String archive = AtmaPresets.DEFAULT.equals(choice) ? null : choice;
+        musicPreview.toggle(song, archive, path == null ? null : new File(path), catalog,
+                !setup && !downloadedOnly, listener);
+    }
+
+    void stopMusicPreview() {
+        musicPreview.stop();
+    }
+
+    void closeMusicPreview(String archive) {
+        musicPreview.closeSession(archive);
+    }
+
+    void musicPreviewClosed(String error) {
+        if (isFinishing() || isDestroyed()) return;
+        Set<String> before = new LinkedHashSet<>(installed);
+        refreshInstalled();
+        if (!before.equals(installed)) show(page, false);
+        if (error != null) details.setText(error);
+    }
+
     private void addOption(String title, String key, Map<String, String> choices) {
         if (downloadedOnly) {                      // the original, and what is on the device
             Map<String, String> kept = new LinkedHashMap<>();
@@ -465,7 +490,7 @@ public final class ModsActivity extends Activity {
                 values, names, labels, baseline, selected, position -> {
                     Set<String> next = new LinkedHashSet<>(selection);
                     order.select(next, key, values.get(position));
-                    save(next);
+                    return save(next);
                 }).show(title)));
     }
 
@@ -682,9 +707,16 @@ public final class ModsActivity extends Activity {
     }
 
     @Override
+    protected void onPause() {
+        stopMusicPreview();
+        super.onPause();
+    }
+
+    @Override
     protected void onDestroy() {
         canceled = true;
-        io.shutdownNow();
+        closeMusicPreview(null);
+        io.shutdown();
         super.onDestroy();
     }
 

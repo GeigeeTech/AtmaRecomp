@@ -2106,7 +2106,9 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     private void openSetupMods() {
         if (busy()) return;
-        startActivityForResult(new Intent(this, ModsActivity.class).putExtra(ModsActivity.EXTRA_SETUP, true), REQ_SETUP_MODS);
+        Intent intent = new Intent(this, ModsActivity.class).putExtra(ModsActivity.EXTRA_SETUP, true);
+        if (canAccessGame()) intent.putExtra(ModsActivity.EXTRA_GAME, gamePath);
+        startActivityForResult(intent, REQ_SETUP_MODS);
     }
 
     /** A message under the page (or the setup); errors stay, the rest fades after a while. */

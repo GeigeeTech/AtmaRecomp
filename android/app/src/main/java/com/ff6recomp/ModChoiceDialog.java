@@ -21,47 +21,44 @@ import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
-import java.util.function.IntConsumer;
+import java.util.function.IntPredicate;
 
-/** Highlight a choice and compare it with the original before applying it. */
+/** Highlight a choice and preview it before applying it. */
 final class ModChoiceDialog {
     private final ModsActivity activity;
     private final AtmaPreviews previews;
     private final ExecutorService io;
     private final String option;
+    private final boolean music;
     private final List<String> values, names;
     private final String[] labels;
     private final int original;
-    private final IntConsumer apply;
+    private final IntPredicate apply;
     private int highlighted, frame;
+    private String confirmedArchive;
     private AlertDialog dialog;
     private ListView choices;
     private LinearLayout panels;
-    private final PreviewColumn before, after;
-    private final TextView page;
-    private final Button previous, next;
+    private PreviewColumn before, after;
+    private TextView page, track, playback;
+    private Button previous, next, listen;
     private Future<?> render;
     private int imageRequest;
 
     ModChoiceDialog(ModsActivity activity, AtmaPreviews previews, ExecutorService io, String option,
                     List<String> values, List<String> names, String[] labels, int original, int selected,
-                    IntConsumer apply) {
+                    IntPredicate apply) {
         this.activity = activity;
         this.previews = previews;
         this.io = io;
         this.option = option;
+        music = option.startsWith("bgm_");
         this.values = values;
         this.names = names;
         this.labels = labels;
         this.original = original;
         highlighted = selected;
         this.apply = apply;
-        before = new PreviewColumn(activity);
-        after = new PreviewColumn(activity);
-        page = text(" ", 13, MainActivity.DIM);
-        page.setGravity(Gravity.CENTER);
-        previous = button("Previous", () -> { frame--; refresh(); });
-        next = button("Next", () -> { frame++; refresh(); });
     }
 
     void show(String title) {
@@ -89,8 +86,66 @@ final class ModChoiceDialog {
             }
             @Override public void onNothingSelected(android.widget.AdapterView<?> list) {}
         });
-        body.addView(choices, new LinearLayout.LayoutParams(0, -1, 0.26f));
+        body.addView(choices, new LinearLayout.LayoutParams(0, -1, music ? 0.60f : 0.26f));
+        body.addView(music ? musicPanel() : picturePanel(),
+                new LinearLayout.LayoutParams(0, -1, music ? 0.40f : 0.74f));
 
+        // The dialog's content panel only wraps its content, so without a height of its own the
+        // comparison shrinks to the pictures' pixel size (a 48x49 sprite stayed 48x49). Asking for
+        // the whole window makes the panel give it everything between the title and the buttons.
+        int width = activity.getResources().getDisplayMetrics().widthPixels;
+        int height = activity.getResources().getDisplayMetrics().heightPixels;
+        body.setMinimumHeight((int) (height * 0.90f));
+        dialog = Ff6Menu.dialog(activity).setTitle(title).setView(body)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton("Use selection", (d, which) -> {
+                    if (apply.test(highlighted) && music && highlighted != original) {
+                        confirmedArchive = values.get(highlighted);
+                    }
+                })
+                .create();
+        dialog.setOnDismissListener(d -> {
+            if (music) activity.closeMusicPreview(confirmedArchive);
+            imageRequest++;
+            if (render != null) render.cancel(false);
+        });
+        dialog.show();
+        dialog.getWindow().setBackgroundDrawable(Ff6Menu.window(activity, false, true));
+        dialog.getWindow().setLayout(width - dp(30), (int) (height * 0.90f));
+        choices.setItemChecked(highlighted, true);
+        choices.setSelection(highlighted);
+        refresh();
+    }
+
+    private View musicPanel() {
+        LinearLayout panel = vertical();
+        panel.setGravity(Gravity.CENTER);
+        panel.setPadding(dp(12), 0, dp(4), 0);
+        track = Ff6Menu.text(activity, "", 19, Ff6Menu.TEXT, true);
+        track.setGravity(Gravity.CENTER);
+        panel.addView(track, new LinearLayout.LayoutParams(-1, -2));
+        playback = text("", 14, Ff6Menu.LABEL);
+        playback.setGravity(Gravity.CENTER);
+        playback.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        listen = Ff6Menu.button(activity, "Preview", v ->
+                activity.previewMusic(option.substring(4), values.get(highlighted), (active, message) -> {
+                    listen.setText(active ? "Stop preview" : "Preview");
+                    playback.setText(message);
+                }));
+        LinearLayout.LayoutParams space = new LinearLayout.LayoutParams(-2, -2);
+        space.topMargin = dp(10);
+        panel.addView(listen, space);
+        panel.addView(playback, new LinearLayout.LayoutParams(-1, -2));
+        return panel;
+    }
+
+    private View picturePanel() {
+        before = new PreviewColumn(activity);
+        after = new PreviewColumn(activity);
+        page = text(" ", 13, MainActivity.DIM);
+        page.setGravity(Gravity.CENTER);
+        previous = button("Previous", () -> { frame--; refresh(); });
+        next = button("Next", () -> { frame++; refresh(); });
         LinearLayout comparison = vertical();
         comparison.setPadding(dp(12), 0, 0, 0);
         panels = new LinearLayout(activity);
@@ -106,28 +161,7 @@ final class ModChoiceDialog {
         nav.addView(page, new LinearLayout.LayoutParams(0, -2, 1));
         nav.addView(next);
         comparison.addView(nav);
-        body.addView(comparison, new LinearLayout.LayoutParams(0, -1, 0.74f));
-
-        // The dialog's content panel only wraps its content, so without a height of its own the
-        // comparison shrinks to the pictures' pixel size (a 48x49 sprite stayed 48x49). Asking for
-        // the whole window makes the panel give it everything between the title and the buttons.
-        int width = activity.getResources().getDisplayMetrics().widthPixels;
-        int height = activity.getResources().getDisplayMetrics().heightPixels;
-        body.setMinimumHeight((int) (height * 0.90f));
-        dialog = Ff6Menu.dialog(activity).setTitle(title).setView(body)
-                .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton("Use selection", (d, which) -> apply.accept(highlighted))
-                .create();
-        dialog.setOnDismissListener(d -> {
-            imageRequest++;
-            if (render != null) render.cancel(false);
-        });
-        dialog.show();
-        dialog.getWindow().setBackgroundDrawable(Ff6Menu.window(activity, false, true));
-        dialog.getWindow().setLayout(width - dp(30), (int) (height * 0.90f));
-        choices.setItemChecked(highlighted, true);
-        choices.setSelection(highlighted);
-        refresh();
+        return comparison;
     }
 
     private void highlight(int index) {
@@ -139,6 +173,12 @@ final class ModChoiceDialog {
     }
 
     private void refresh() {
+        if (music) {
+            activity.stopMusicPreview();
+            track.setText(names.get(highlighted));
+            playback.setText("");
+            return;
+        }
         List<String> originals = previews.pictures(option, values.get(original));
         List<String> mods = previews.pictures(option, values.get(highlighted));
         boolean ready = previews.ready();
@@ -205,7 +245,7 @@ final class ModChoiceDialog {
     }
 
     private static String summary(String key, String value, boolean original) {
-        if (original) return key.startsWith("bgm_") ? "The game's original recording." : "Standard game assets and behavior.";
+        if (original) return "Standard game assets and behavior.";
         switch (key) {
             case "autorunsprintshoes": return "Makes running available without equipping Sprint Shoes.";
             case "dissidiaweapons": return "Replaces weapon effects with Dissidia-style visuals.";
@@ -218,7 +258,7 @@ final class ModChoiceDialog {
             case "defilter": return value.equalsIgnoreCase("SANEUI")
                     ? "Removes texture smoothing from the field and battle sprites while retaining interface filtering."
                     : "Removes texture smoothing from sprites and interface textures.";
-            default: return key.startsWith("bgm_") ? "Replaces the recording for this song." : "Replaces assets for this option.";
+            default: return "Replaces assets for this option.";
         }
     }
 
