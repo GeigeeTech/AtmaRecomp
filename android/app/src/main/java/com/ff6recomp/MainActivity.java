@@ -44,6 +44,8 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import org.json.JSONException;
+
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -88,6 +90,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     /** Free storage setup asks for: the first build (DeviceBuild.FIRST_BUILD_BYTES) and room for mods. */
     private static final long SETUP_BYTES = DeviceBuild.FIRST_BUILD_BYTES + (512L << 20);
     static final String TOUCH_CONTROLS = "touch_controls", WALLPAPER = "wallpaper";
+    private static final String CHECK_FOR_UPDATES = "check_for_updates";
     /** From the "Game ready" notification: start the game that is ready. */
     static final String EXTRA_START_READY = "start_ready";
     /** The older plain colors, still used by the screens that map them (ModsActivity, PresetPicker). */
@@ -108,9 +111,12 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     /** Reads (pages, checks, pictures) and writes (imports, repairs, loading saves) on their own threads. */
     private final ExecutorService io = Executors.newSingleThreadExecutor(), work = Executors.newSingleThreadExecutor();
+    private final ExecutorService updateIo = Executors.newSingleThreadExecutor();
     private final Handler ui = new Handler(Looper.getMainLooper());
     private SharedPreferences prefs;
     private LauncherBackdrop backdrop;
+    private boolean updateCheckStarted;
+    private AppUpdate availableUpdate;
 
     // the main menu
     private Ff6Menu.Row hero, modsRow, downloadedRow, statesRow, settingsRow, filesRow;
@@ -1267,6 +1273,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
         section(list, "Launcher");
         option(list, "Menu wallpaper", "The game's menu art behind this launcher", wallpaperOptions());
+        toggle(list, "Check for updates", "Look for new GitHub releases when the app opens", CHECK_FOR_UPDATES, true);
         notifyValue = action(list, "Notifications", "Build progress and \"Game ready\" while the launcher is away",
                 () -> notificationsOn() ? "On" : "Off", this::notificationSettings).value;
         action(list, "Restore default settings", "Every setting here back to how it started. Mods and saves stay",
@@ -1713,11 +1720,11 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     private void confirmDefaults() {
         showDialog(Ff6Menu.dialog(this).setTitle("Restore default settings?")
                 .setMessage("Every setting on this page goes back to its default: display, controls and controller "
-                        + "buttons, gameplay, sound, the second screen and the menu wallpaper. Your mods and saves are not touched.")
+                        + "buttons, gameplay, sound, the second screen and launcher settings. Your mods and saves are not touched.")
                 .setPositiveButton("Restore", (d, w) -> {
                     SharedPreferences.Editor e = prefs.edit().remove("companion").remove(GameActivity.EXTRA_ENCOUNTERS)
                             .remove(GameActivity.ASPECT_RATIO).remove(TOUCH_CONTROLS)
-                            .remove(PadMap.PREF).remove(WALLPAPER);
+                            .remove(PadMap.PREF).remove(WALLPAPER).remove(CHECK_FOR_UPDATES);
                     GameSettings.clear(e);
                     e.apply();
                     applyWallpaper();
@@ -2409,7 +2416,46 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     @Override public void onWindowFocusChanged(boolean focus) {
         super.onWindowFocusChanged(focus);
-        if (focus) immersive();
+        if (focus) {
+            immersive();
+            showAvailableUpdate();
+        }
+    }
+
+    private void checkForUpdate() {
+        if (updateCheckStarted || !prefs.getBoolean(CHECK_FOR_UPDATES, true)) return;
+        updateCheckStarted = true;
+        String installed = BuildInfo.versionName(this);
+        background(updateIo, () -> {
+            try {
+                AppUpdate update = AppUpdate.latest(installed);
+                if (update != null) ui.post(() -> {
+                    availableUpdate = update;
+                    showAvailableUpdate();
+                });
+            } catch (IOException | JSONException unavailable) {
+                Log.d(BuildInfo.LOG_TAG, "Could not check for an app update: " + unavailable.getMessage());
+            }
+        });
+    }
+
+    private void showAvailableUpdate() {
+        if (availableUpdate == null || !resumed || !hasWindowFocus() || busy()
+                || isFinishing() || isDestroyed() || !prefs.getBoolean(CHECK_FOR_UPDATES, true)) return;
+        AppUpdate update = availableUpdate;
+        availableUpdate = null;
+        showDialog(Ff6Menu.dialog(this).setTitle("Update available")
+                .setMessage("AtmaRecomp " + update.tag() + " is available on GitHub.\nInstalled version: "
+                        + BuildInfo.versionName(this))
+                .setNegativeButton("Later", null)
+                .setPositiveButton("View release", (d, w) -> {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(update.releaseUrl())));
+                    } catch (ActivityNotFoundException unavailable) {
+                        showDialog(Ff6Menu.dialog(this).setTitle("Open this release in a browser")
+                                .setMessage(update.releaseUrl()).setPositiveButton(android.R.string.ok, null));
+                    }
+                }));
     }
 
     @Override
@@ -2440,6 +2486,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         startReady(startReadyAsked);
         startReadyAsked = false;
         buildMode();                                // back during a build that has not been asked yet
+        checkForUpdate();
+        showAvailableUpdate();
     }
 
     @Override
@@ -2476,6 +2524,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             if (s.status == PlayJob.Status.IDLE && setupStep == HOME) refreshParty();
         }
         buildMode();
+        showAvailableUpdate();
     }
 
     /**
@@ -2830,6 +2879,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         if (darkScreen != null) darkScreen.dismiss();
         ui.removeCallbacksAndMessages(null);
         io.shutdownNow();
+        updateIo.shutdownNow();
         work.shutdown();                 // a save being loaded or an import finishes its write
         if (art != null) art.close();
         super.onDestroy();
