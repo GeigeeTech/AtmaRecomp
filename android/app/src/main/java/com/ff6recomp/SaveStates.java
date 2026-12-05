@@ -140,7 +140,7 @@ final class SaveStates {
     }
 
     /** The latest valid container copy. A local write can be in progress while the game runs. */
-    private static byte[] readContainer(String gameDir) {
+    static byte[] readContainer(String gameDir) {
         if (gameDir == null) return null;
         File local = container(gameDir), cloud = cloudContainer(gameDir);
         byte[] a = readContainer(local), b = readContainer(cloud);
@@ -155,7 +155,7 @@ final class SaveStates {
         try {
             if (file.length() != CONTAINER_SIZE) return null;
             byte[] c = Files.readAllBytes(file.toPath());
-            return c.length == CONTAINER_SIZE && readLE(c, CONTAINER_CRC_AT, 4) == containerCrc(c) ? c : null;
+            return validContainer(c) ? c : null;
         } catch (IOException | SecurityException e) {
             return null;
         }
@@ -283,6 +283,15 @@ final class SaveStates {
         writeLE(c, REVISION_AT, 4, readLE(c, REVISION_AT, 4) + 1);
         writeLE(c, CONTAINER_CRC_AT, 4, containerCrc(c));
 
+        writeContainer(gameDir, c);
+    }
+
+    static boolean validContainer(byte[] data) {
+        return data != null && data.length == CONTAINER_SIZE && readLE(data, CONTAINER_CRC_AT, 4) == containerCrc(data);
+    }
+
+    static void writeContainer(String gameDir, byte[] c) throws IOException {
+        if (!validContainer(c)) throw new IOException("This is not a valid FFVI save container.");
         Path[] targets = {container(gameDir).toPath(), cloudContainer(gameDir).toPath()};
         Path[] staged = new Path[targets.length];
         Path previousLocal = null;
