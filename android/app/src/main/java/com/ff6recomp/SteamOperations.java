@@ -33,7 +33,7 @@ final class SteamOperations implements AutoCloseable {
     private volatile boolean closed;
     private Thread worker;
     private AlertDialog dialog;
-    private volatile File achievementFolder;
+    private final SteamAchievementSync achievements = new SteamAchievementSync();
 
     SteamOperations(MainActivity activity) { this.activity = activity; }
 
@@ -44,12 +44,11 @@ final class SteamOperations implements AutoCloseable {
         return current != null && current.active();
     }
 
-    File achievementFolder() { return achievementFolder; }
-
-    void activateAchievements(File folder) { achievementFolder = folder; }
+    File achievementFolder() { return achievements.folder(); }
 
     void run(String title, Operation operation, BiConsumer<String, Boolean> completed) {
         if (busy() || closed) return;
+        achievements.pause(true);
         LinearLayout panel = new LinearLayout(activity);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -79,7 +78,6 @@ final class SteamOperations implements AutoCloseable {
                 SteamSession current = session;
                 if (current == null || !current.active()) {
                     if (current != null) current.close();
-                    achievementFolder = null;
                     current = SteamSession.signIn(challenge -> {
                         Bitmap code = renderQr(challenge);
                         activity.runOnUiThread(() -> {
@@ -95,6 +93,7 @@ final class SteamOperations implements AutoCloseable {
                         current.close();
                         throw new InterruptedException();
                     }
+                    prepareAchievements(current);
                 }
                 showingChallenge.set(false);
                 ModsPrep.Progress progress = new ModsPrep.Progress() {
@@ -140,11 +139,28 @@ final class SteamOperations implements AutoCloseable {
                 qr.hide();
                 operationDialog.dismiss();
                 dialog = null;
+                achievements.pause(false);
                 activity.refreshSteamAccount();
                 completed.accept(result, ok);
             });
         }, "Steam operation");
         worker.start();
+    }
+
+    private void prepareAchievements(SteamSession active) {
+        File folder;
+        try {
+            folder = SteamAchievements.prepare(activity, active);
+        } catch (Exception unavailable) {
+            // Download and Cloud Saves can still use the session.
+            folder = null;
+        }
+        File accountFolder = folder;
+        activity.runOnUiThread(() -> {
+            if (closed || session != active) return;
+            if (accountFolder == null) achievements.stop();
+            else achievements.start(active, accountFolder);
+        });
     }
 
     private static Bitmap renderQr(String challenge) {
@@ -203,7 +219,7 @@ final class SteamOperations implements AutoCloseable {
     void signOut() {
         SteamSession previous = session;
         session = null;
-        achievementFolder = null;
+        achievements.stop();
         if (previous != null) previous.close();
     }
 
