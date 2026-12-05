@@ -131,7 +131,7 @@ final class ModsPrep {
     static boolean delete(Context c, String file) {
         File local = local(c, file);
         if (local == null) return true;
-        File extracted = extractedDir(c, local);
+        File extracted = extractedDir(cacheDir(c), local);
         if (extracted.exists()) deleteTree(extracted);
         return local.delete() || !local.exists();
     }
@@ -250,8 +250,8 @@ final class ModsPrep {
         return d;
     }
 
-    private static File extractedDir(Context c, File archive) {
-        return new File(cacheDir(c), "archive-" + archive.getName());
+    private static File extractedDir(File cache, File archive) {
+        return new File(cache, "archive-" + archive.getName());
     }
 
     private static String stamp(File archive) {
@@ -260,8 +260,11 @@ final class ModsPrep {
 
     /** True when the archive's extracted folder came from this exact file. */
     static boolean extracted(Context c, File archive) {
-        if (archive == null) return false;
-        File mark = new File(extractedDir(c, archive), ".ff6recomp-source");
+        return archive != null && extracted(extractedDir(cacheDir(c), archive), archive);
+    }
+
+    private static boolean extracted(File dir, File archive) {
+        File mark = new File(dir, ".ff6recomp-source");
         try {
             return mark.isFile() && new String(Files.readAllBytes(mark.toPath()), StandardCharsets.UTF_8).equals(stamp(archive));
         } catch (IOException e) {
@@ -303,9 +306,14 @@ final class ModsPrep {
 
     /** Extract an archive once into cache/archive-<name>/ (atomically: a temp folder renamed). */
     static File extract(Context c, File archive, Progress p) throws IOException {
-        File cache = cacheDir(c), dir = extractedDir(c, archive);
-        if (extracted(c, archive)) return dir;
+        return extract(cacheDir(c), archive, p);
+    }
+
+    static File extract(File cache, File archive, Progress p) throws IOException {
+        File dir = extractedDir(cache, archive);
+        if (extracted(dir, archive)) return dir;
         String stamp = stamp(archive);
+        Files.createDirectories(cache.toPath());
         File tmp = Files.createTempDirectory(cache.toPath(), ".atma-").toFile().getCanonicalFile();
         Writer writer = new Writer(archive.getName(), p);
         try {

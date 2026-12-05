@@ -57,17 +57,21 @@ final class AtmaDownloads {
     }
 
     static void download(Context c, AtmaCatalog catalog, String file, ModsPrep.Progress progress) throws IOException {
+        downloadTo(catalog, file, destination(c, file), progress);
+    }
+
+    static void downloadTo(AtmaCatalog catalog, String file, File dest, ModsPrep.Progress progress) throws IOException {
         AtmaCatalog.Entry entry = catalog.entry(file);
         if (entry == null) throw new IOException("No download link for " + file + ". Import the Atma catalog or add the mod file.");
         try {
-            fetch(c, entry, file, progress);
+            fetch(entry, file, dest, progress);
         } catch (IOException e) {
             progress.check();
             throw new IOException(file + " · " + e.getMessage(), e);
         }
     }
 
-    private static void fetch(Context c, AtmaCatalog.Entry entry, String file, ModsPrep.Progress progress)
+    private static void fetch(AtmaCatalog.Entry entry, String file, File dest, ModsPrep.Progress progress)
             throws IOException {
         URL url = new URL(entry.url);
         // Dropbox's shared-link preview page is HTML. dl=1 serves the actual file.
@@ -100,7 +104,7 @@ final class AtmaDownloads {
                 }
                 long size = conn.getContentLengthLong();
                 try (InputStream in = conn.getInputStream()) {
-                    save(c, file, in, size, file, progress);
+                    save(file, dest, in, size, file, progress);
                 }
                 return;
             } finally {
@@ -112,12 +116,22 @@ final class AtmaDownloads {
 
     static void save(Context c, String file, InputStream in, long size, String title, ModsPrep.Progress progress)
             throws IOException {
-        if (!ModsPrep.supported(file) || in == null) throw new IOException("Choose a .7z, .zip, .ips or .dif mod file.");
+        if (in == null) throw new IOException("Choose a .7z, .zip, .ips or .dif mod file.");
+        save(file, destination(c, file), in, size, title, progress);
+    }
+
+    private static File destination(Context c, String file) throws IOException {
+        if (!ModsPrep.supported(file)) throw new IOException("Choose a .7z, .zip, .ips or .dif mod file.");
         File old = ModsPrep.local(c, file);
         File dir = ModsPrep.isArchive(file) ? ModsPrep.modsDir(c) : ModsPrep.patchesDir(c);
-        File dest = old == null ? new File(dir, file) : old;
+        return old == null ? new File(dir, file) : old;
+    }
+
+    private static void save(String file, File dest, InputStream in, long size, String title, ModsPrep.Progress progress)
+            throws IOException {
+        File dir = dest.getParentFile();
         long limit = ModsPrep.isArchive(file) ? Long.MAX_VALUE : MAX_PATCH_BYTES;
-        File tmp = File.createTempFile(".atma-", ".part", dest.getParentFile());
+        File tmp = File.createTempFile(".atma-", ".part", dir);
         try {
             if (size > limit) throw new IOException("Patch is too large.");
             if (size > dir.getUsableSpace()) throw new IOException("Free up space to download this mod.");
