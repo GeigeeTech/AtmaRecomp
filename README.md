@@ -16,6 +16,8 @@ handhelds and phones, including devices with a second display.
 AtmaRecomp is developed with AI-assisted coding tools. The libraries and mods it builds on are listed
 under [Credits](#credits-and-licenses).
 
+See the [engineering log](docs/NOTES.md) for development and device testing notes.
+
 ## What you get
 
 - The game running natively: no emulation, no Wine. The Windows libraries it calls (SDL2,
@@ -41,20 +43,38 @@ under [Credits](#credits-and-licenses).
 - On a dual-screen device, a second screen with the party live: levels, HP and MP, status, gil
   and steps, and a deck of buttons (Menu, Save, Load, Battle speed, Battles, Auto).
 
-## Status
+## Features in pictures
 
-| Milestone | |
-|---|---|
-| M0 Lift | ✅ every function of `FF6.exe` (19,194) lifted to C, compiling for ARM64 |
-| M1 Boot | ✅ the lifted exe runs on Android to its main loop |
-| M2 Display | ✅ the title screen renders (gl4es on GLES) |
-| M3 Playable | ✅ new game into the Narshe mines with sound, saves and a physical controller |
-| M4 Mods | Atma Weapon launcher, downloads and mod loading implemented. Companion features in progress. |
-| M5 Launcher | ✅ the game builds on the device from your Steam folder |
-| M6 Polish | Save states, autosave, widescreen, battle speed, random-battle rates, touch controls, Auto battle, frame rate, controller buttons, a full Settings page and in-game settings done. To do: achievements |
+### Dual-screen play on AYN Thor
 
-[docs/ROADMAP.md](docs/ROADMAP.md) has each milestone's checks; [docs/NOTES.md](docs/NOTES.md)
-is the engineering log.
+![A front-facing Rainbow AYN Thor with FINAL FANTASY VI on top and the Party companion below](docs/images/ayn-thor-dual-screen.svg)
+
+Play on top and tap the companion below. Both displays use live captures.
+[Device photo via Notebookcheck](https://www.notebookcheck.biz/Les-photos-en-direct-de-l-AYN-Thor-sont-la-pour-le-plaisir-des-yeux.1113071.0.html)
+
+### Second-screen companion
+
+![Party tab with live HP and MP, equipment details, and the save and load buttons](docs/images/companion-party.png)
+
+Tap a party member to check stats and gear. Save and load from the bottom row.
+
+### Battle companion
+
+![Battle companion showing Ymir's HP, Wedge's turn, and the OK and Back touch buttons](docs/images/companion-battle.png)
+
+Track enemy HP and confirm your target from the lower screen.
+
+### Launcher
+
+![AtmaRecomp launcher with the Play button, last save, party preview, and main navigation](docs/images/launcher.png)
+
+See your latest save and party before you play, or open mods, save states, and settings.
+
+### Atma Weapon mods
+
+![Mods Options showing the Remastered and Classic SNES presets, mod groups, and Install selection](docs/images/mods-options.png)
+
+Choose a preset or customize individual mod groups, then install your selection.
 
 ## Playing
 
