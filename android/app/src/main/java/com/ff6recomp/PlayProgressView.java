@@ -143,8 +143,8 @@ final class PlayProgressView extends LinearLayout {
         bar.setIndeterminate(running && !known);
         if (!running || known) bar.setProgress(ready ? 100 : Math.max(0, s.percent), true);
         Boolean fast = PlayJob.get().fastBuild();
-        note.setText(running && s.stage == PlayJob.BUILD && Boolean.TRUE.equals(fast) ? "Fast build: every processor core, "
-                + "with the screen on until the game is ready. The fan may get loud."
+        note.setText(running && s.stage == PlayJob.BUILD && Boolean.TRUE.equals(fast) ? "Fast build adjusts to this device's "
+                + "CPU and memory and keeps the screen on."
                 : running && s.stage == PlayJob.BUILD && Boolean.FALSE.equals(fast) ? "Screen off build: the screen goes "
                 + "dark and turns off. When the game is ready, it waits for you: press Start game."
                 : running && s.firstBuild && s.stage == PlayJob.BUILD ? "The first build translates and compiles the "

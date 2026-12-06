@@ -355,9 +355,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                         : "Only " + Formatter.formatShortFileSize(this, free) + " free on this device: free up some "
                         + "space before the first build.");
         space.setTextColor(free >= SETUP_BYTES ? Ff6Menu.HP : Ff6Menu.ERROR);
-        checkItem(list, "3", Ff6Menu.GOLD, "4 to 5 minutes, once",
-                "The first start builds the game on this device: about 4 minutes with the screen on, or about 5 "
-                + "with it off. After that it starts in seconds.");
+        checkItem(list, "3", Ff6Menu.GOLD, "First launch builds the game",
+                "Build time depends on the device. Later launches reuse the build.");
         Button help = button("How do I copy the game?");
         help.setOnClickListener(v -> {
             if (!debounce()) copyHelp();
@@ -817,7 +816,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             col.addView(Ff6Menu.text(this, "Three short steps and the game is yours:", 17, Ff6Menu.TEXT, false));
             String[] steps = {"Choose your Steam FINAL FANTASY VI folder (the 2015 release).",
                     "Pick a mod preset, or play the original game.",
-                    "Press Play. The first start builds the game on this device: 4 to 5 minutes, once."};
+                    "Press Play to build the game on this device."};
             for (int i = 0; i < steps.length; i++) {
                 TextView t = Ff6Menu.text(this, (i + 1) + ".  " + steps[i], 15, Ff6Menu.LABEL, false);
                 t.setPadding(dp(8), dp(8), 0, 0);
@@ -2132,7 +2131,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 boolean built = DeviceBuild.hasLibrary(this);
                 checkItem(contents, "2", Ff6Menu.GOLD, built ? "Check the game build" : "Build the game",
                         built ? "Already built on this device: a few seconds."
-                        : "4 to 5 minutes, once. When it starts, choose Fast (screen on) or Screen off.");
+                        : "Build time depends on this device. Choose Fast or Screen off when it starts.");
                 checkItem(contents, "3", Ff6Menu.GOLD, "Start FINAL FANTASY VI", "Your saves stay in your game folder.");
                 long free = freeSpace();
                 if (!built && free < SETUP_BYTES) {
@@ -2641,8 +2640,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     }
 
     /**
-     * A build that compiles (minutes of work) asks once how to run: Fast, every core with the
-     * screen kept on, or Screen off, slower, with the screen black until the system turns it off.
+     * A build that compiles asks once whether to keep the screen on or let it sleep.
      * A Screen off build ends without lighting the screen or starting the game: the black cover
      * stays until a tap, and the game waits for Start (startReady).
      */
@@ -2657,13 +2655,10 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             return;
         }
         if (job.compiling && fast == null && resumed && !isFinishing() && (buildDialog == null || !buildDialog.isShowing())) {
-            int cores = Runtime.getRuntime().availableProcessors();
-            // the minutes are a first build's (NOTES M5); a rebuild of a few files takes far less
             buildDialog = Ff6Menu.show(Ff6Menu.dialog(this).setTitle("How should the game build?")
-                    .setMessage("Fast" + (job.firstBuild ? ", about 4 minutes" : "") + ": uses all " + cores
-                            + " processor cores and keeps the screen on until the game is ready. The fan may get loud."
-                            + "\n\nScreen off" + (job.firstBuild ? ", about 5 minutes" : "") + ": turns the screen off "
-                            + "and builds more slowly. The game then waits for you: press Start when you are back.")
+                    .setMessage("Fast adjusts the build to this device's CPU and memory and keeps the screen on."
+                            + "\n\nScreen off limits the background workload and lets the display sleep. "
+                            + "Press Start when you return.")
                     .setPositiveButton("Fast", (d, w) -> PlayJob.get().chooseBuild(this, true))
                     .setNegativeButton("Screen off", (d, w) -> {
                         PlayJob.get().chooseBuild(this, false);

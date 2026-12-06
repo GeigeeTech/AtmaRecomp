@@ -148,7 +148,32 @@ def cmd_catalog_seeds(exe, seeds_path, catalog):
     print(f"[*] {catalog}: {len(doc['functions'])} functions")
 
 
-def rebuild(md, img, base, fd):
+def decode_block(md, image, reference, start, delta):
+    if reference is None:
+        yield from md.disasm(image, start)
+        return
+    # The catalog was discovered in the reference image. A relocation can change an opcode
+    # in bytes that discovery misread as code. Preserve that decode and apply relocations only
+    # to complete 32-bit operands. Relative branches already use the new VA passed to Capstone.
+    for ins in md.disasm(reference, start):
+        offset = ins.address - start
+        original = bytes(ins.bytes)
+        relocated = image[offset:offset + ins.size]
+        if original == relocated:
+            yield ins
+            continue
+        code = bytearray(original)
+        for at, width in ((ins.disp_offset, ins.disp_size), (ins.imm_offset, ins.imm_size)):
+            if width != 4 or at + width > ins.size:
+                continue
+            old = int.from_bytes(original[at:at + width], "little")
+            new = int.from_bytes(relocated[at:at + width], "little")
+            if ((new - old) & 0xFFFFFFFF) == delta:
+                code[at:at + width] = relocated[at:at + width]
+        yield next(md.disasm(code, ins.address, count=1)) if code != original else ins
+
+
+def rebuild(md, img, base, fd, reference=None, delta=0):
     """A disasm32.Function with full capstone operands, from a catalog entry."""
     f = Function(address=fd["address"], end=fd["end"], size=fd["size"],
                  name=f"sub_{fd['address']:08X}", is_thunk=fd["is_thunk"],
@@ -157,7 +182,9 @@ def rebuild(md, img, base, fd):
     f.calls_to = set(fd["calls_to"])
     for s, e, succ, ex in fd["blocks"]:
         b = BasicBlock(start=s, end=e, successors=list(succ), is_exit=bool(ex))
-        for ins in md.disasm(img[s - base:e - base], s):
+        first, last = s - base, e - base
+        ref = reference[first:last] if reference is not None else None
+        for ins in decode_block(md, img[first:last], ref, s, delta):
             b.instructions.append(Instruction(ins.address, ins.size, ins.mnemonic,
                                               ins.op_str, bytes(ins.bytes),
                                               list(ins.operands)))
@@ -477,7 +504,7 @@ def whole(path):
     os.replace(path + ".tmp", path)
 
 
-def lift_setup(exe, catalog, prefix="", manifests=None, names_path=None):
+def lift_setup(exe, catalog, prefix="", manifests=None, names_path=None, reference_exe=None):
     """Everything needed to lift one module, loaded once before `serve` forks its workers."""
     import pefile
     from types import SimpleNamespace
@@ -487,6 +514,11 @@ def lift_setup(exe, catalog, prefix="", manifests=None, names_path=None):
     pe = pefile.PE(exe, fast_load=True)
     base = pe.OPTIONAL_HEADER.ImageBase
     img = pe.get_memory_mapped_image()
+    reference, delta = None, 0
+    if reference_exe is not None:
+        reference_pe = pefile.PE(reference_exe, fast_load=True)
+        reference = reference_pe.get_memory_mapped_image()
+        delta = (base - reference_pe.OPTIONAL_HEADER.ImageBase) & 0xFFFFFFFF
     cat = json.load(gzip.open(catalog, "rt") if catalog.endswith(".gz") else open(catalog))
     fds = cat["functions"]
     names = {}
@@ -499,11 +531,13 @@ def lift_setup(exe, catalog, prefix="", manifests=None, names_path=None):
     hooks = read_va_list(os.path.join(cfg, f"{prefix}hooks.txt"))
     md = Cs(CS_ARCH_X86, CS_MODE_32)
     md.detail = True
-    region_of, region_entries, region_blocks, region_jumps = find_regions(fds, overrides, excluded, img, base, md)
+    region_of, region_entries, region_blocks, region_jumps = find_regions(
+        fds, overrides, excluded, reference if reference is not None else img, base, md)
     patch_sites, code_variants = manifest_patches(manifests, img, base, md, fds)
     lifter = Lifter(iat_map=iat, func_names={}, lifted={fd["address"] for fd in fds}, precise_carry=True,
                     hook_sites=set(hooks), patch_sites=patch_sites, code_variants=code_variants)
     return SimpleNamespace(module=os.path.basename(exe), prefix=prefix, iat=iat, img=img, base=base,
+                           reference=reference, delta=delta,
                            fds=fds, names=names, overrides=overrides, excluded=excluded,
                            region_of=region_of, region_entries=region_entries, region_blocks=region_blocks,
                            region_jumps=region_jumps, md=md,
@@ -553,7 +587,7 @@ def lift_one(job, fd, tally):
         else:
             if a in job.region_entries:     # the body of the whole region
                 fd = dict(fd, blocks=job.region_blocks[a], jump_targets=job.region_jumps[a])
-            f = rebuild(job.md, job.img, job.base, fd)
+            f = rebuild(job.md, job.img, job.base, fd, job.reference, job.delta)
             code = job.lifter.lift_function(f)
             if a in job.region_entries:
                 code, unlabeled = make_region(code, a, job.region_entries[a])
@@ -792,7 +826,8 @@ def cmd_lift(exe, catalog, outdir, split=400, names_path=None, prefix="", manife
     write_stats(outdir, prefix, len(entries), idx, tally, time.time() - t0)
 
 
-def cmd_serve(exe, catalog, outdir, prefix="", manifests=None, chunk_bytes=3 << 20, names_path=None):
+def cmd_serve(exe, catalog, outdir, prefix="", manifests=None, chunk_bytes=3 << 20, names_path=None,
+              reference_exe=None):
     """The on-device build's lift (tools/build_on_device.py): read the module once, then lift each
     file the build names on stdin ("lift K") in a worker forked from this process, so the workers
     share the catalog and lifter instead of loading them each. Prints "@plan N c0 .. cN-1" (each
@@ -804,7 +839,7 @@ def cmd_serve(exe, catalog, outdir, prefix="", manifests=None, chunk_bytes=3 << 
     import select
     import signal
     import traceback
-    job = lift_setup(exe, catalog, prefix, manifests, names_path)
+    job = lift_setup(exe, catalog, prefix, manifests, names_path, reference_exe)
     fds = job.fds
     os.makedirs(outdir, exist_ok=True)
     write_if_changed(outdir, f"{prefix}recomp_funcs.h", funcs_header(job))
@@ -923,6 +958,7 @@ if __name__ == "__main__":
         prefix = a[a.index("--prefix") + 1] if "--prefix" in a else ""
         manifests = a[a.index("--manifests") + 1].split(",") if "--manifests" in a else None
         chunk_bytes = int(a[a.index("--chunk-bytes") + 1]) if "--chunk-bytes" in a else 3 << 20
-        cmd_serve(a[1], a[2], a[3], prefix, manifests, chunk_bytes)
+        reference = a[a.index("--reference-exe") + 1] if "--reference-exe" in a else None
+        cmd_serve(a[1], a[2], a[3], prefix, manifests, chunk_bytes, reference_exe=reference)
     else:
         sys.exit(__doc__)

@@ -84,6 +84,7 @@ set_source_files_properties("${FF6_ROOT}/src/gfx/ff6_gl4es.c" PROPERTIES
 target_link_libraries(ff6engine PRIVATE SDL2::SDL2 GL)
 
 if(FF6_DESKTOP_LIFT)
+  target_compile_definitions(ff6engine PRIVATE FF6_DESKTOP_LIFT)
   foreach(prefix "" msvcp120_ ftgl_)
     if(NOT EXISTS "${GEN}/${prefix}recomp_dispatch.c")
       message(FATAL_ERROR "Missing ${prefix}recomp_dispatch.c in gen/ for FF6_DESKTOP_LIFT")
