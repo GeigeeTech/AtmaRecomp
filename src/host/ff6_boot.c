@@ -163,6 +163,7 @@ int ff6_boot_and_run(const char *game_dir, const char *mods_profile) {
     ff6_companion_install();
     ff6_battle_auto_install();
     ff6_gl_install_widescreen();
+    ff6_sdl_install_text_input();
     ff6_log("calling lifted entry 0x%08X", recomp_host_entry());
     uint32_t rc = recomp_host_run();
     ff6_log("entry returned 0x%08X", rc);

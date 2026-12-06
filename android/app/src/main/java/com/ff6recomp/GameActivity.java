@@ -82,6 +82,8 @@ public final class GameActivity extends SDLActivity {
     /** The launcher's touch-controls setting: "1" always, "0" never, absent without a controller. */
     static final String EXTRA_TOUCH_CONTROLS = "touch_controls";
     private static final String FIRST_FRAME = "first frame presented";
+    private static final int HIDE_GAME_KEYBOARD = 0x8000;  // src/hle/ff6_sdl2.c
+    private static final int SDL_TEXTEDIT_HIDE = 3;        // SDLActivity.COMMAND_TEXTEDIT_HIDE
     /** The launcher's gold (Ff6Menu's titles), for the cover and the corner notice. */
     private static final int GOLD = 0xFFF2CF6E;
     private static final String[] AUTOLOAD_ENDED = {"autoload: the save is loaded", "autoload: no game after"};
@@ -346,6 +348,13 @@ public final class GameActivity extends SDLActivity {
     protected SDLSurface createSDLSurface(Context context) {
         return new GameSurface(context, AspectRatio.read(getIntent().getStringExtra(ASPECT_RATIO)),
                 getIntent().getIntExtra(GameSettings.RESOLUTION.key, 100) / 100f);
+    }
+
+    @Override
+    protected boolean onUnhandledMessage(int command, Object param) {
+        if (command != HIDE_GAME_KEYBOARD) return super.onUnhandledMessage(command, param);
+        if (mScreenKeyboardShown) SDLActivity.sendMessage(SDL_TEXTEDIT_HIDE, 0);
+        return true;
     }
 
     @Override
