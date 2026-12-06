@@ -206,6 +206,10 @@ static void su_GetUserDataFolder(void) {
     RET(1, 2);
 }
 
+/* ISteamUtils::ShowGamepadTextInput returns false when the Big Picture overlay is absent.
+ * The game's name-entry screen continues using its own input controls. */
+static void utils_ShowGamepadTextInput(void) { RET(0, 5); }
+
 /* ISteamRemoteStorage, interface version 012 (steam_api.dll's), __thiscall: 0 FileWrite,
  * 1 FileRead, 2 FileForget, 3 FileDelete, 4 FileShare, 5 SetSyncPlatforms, 6-9 FileWriteStream*,
  * 10 FileExists, 11 FilePersisted, 12 GetFileSize, 13 GetFileTimestamp, 14 GetSyncPlatforms,
@@ -379,6 +383,7 @@ const win32hle_shim ff6_steam[] = {
     { "steam_api.dll!ISteamUser[1]",    su_BLoggedOn },
     { "steam_api.dll!ISteamUser[2]",    su_GetSteamID },
     { "steam_api.dll!ISteamUser[6]",    su_GetUserDataFolder },
+    { "steam_api.dll!ISteamUtils[20]",  utils_ShowGamepadTextInput },
     { "steam_api.dll!ISteamUserStats[0]",  stats_request },
     { "steam_api.dll!ISteamUserStats[1]",  stats_get_value },
     { "steam_api.dll!ISteamUserStats[2]",  stats_get_value },

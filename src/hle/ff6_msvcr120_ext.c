@@ -72,6 +72,19 @@ static void x_lc_locale_name(void) {                             /* wchar_t *[6]
     if (!a) a = GVA(guest_calloc(6, 4));
     RET(a, 0);
 }
+
+static void x_GetLocaleInfoEx(void) {                            /* (locale, type, dst, count) */
+    /* _Getdateorder asks for LOCALE_ILDATE. Match the time table's month-first long date. */
+    if (A32(1) != 0x22) RET(0, 0);
+    int count = (int32_t)A32(3);
+    if (!count) RET(2, 0);                                      /* includes the UTF-16 terminator */
+    if (!A32(2) || count < 2) RET(0, 0);
+    uint16_t *dst = GPTR(A32(2));
+    dst[0] = '0';
+    dst[1] = 0;
+    RET(2, 0);
+}
+
 /* _pctype: MSVC character classes for the "C" locale, indexable from -1 (EOF). */
 static void x_pctype(void) {
     static uint32_t t;
@@ -121,27 +134,53 @@ static void x_Getdays(void)    { RET(colon_list(k_days, 14, 0), 0); }
 static void x_Getmonths(void)  { RET(colon_list(k_months, 24, 0), 0); }
 static void x_W_Getdays(void)  { RET(colon_list(k_days, 14, 1), 0); }
 static void x_W_Getmonths(void){ RET(colon_list(k_months, 24, 1), 0); }
-/* __lc_time_data: wday_abbr[7], wday[7], month_abbr[12], month[12], ampm[2], ww_sdatefmt,
- * ww_ldatefmt, ww_timefmt, ww_caltype, refcount, then the same 43 names as wchar_t*, ... */
-static uint32_t lc_time(void) {
-    static uint32_t t;
-    if (t) return t;
-    uint32_t *p = guest_calloc(128, 4);
+/* The 32-bit MSVCR120 date/time table stores guest pointers. _Timevec frees the
+ * result as one allocation, so the narrow and wide strings belong to that block. */
+static void x_Gettnames(void) {
+    enum { TIME_NAME_COUNT = 43 };
+    struct lc_time_data {
+        uint32_t narrow[TIME_NAME_COUNT];
+        int32_t calendar_type, refcount;
+        uint32_t wide[TIME_NAME_COUNT], locale_name;
+    };
+    static const uint16_t locale_name[] = {'e', 'n', '-', 'U', 'S', 0};
+    const char *names[TIME_NAME_COUNT];
     int k = 0;
-    for (int i = 0; i < 14; i += 2) p[k++] = gstr(k_days[i]);
-    for (int i = 1; i < 14; i += 2) p[k++] = gstr(k_days[i]);
-    for (int i = 0; i < 24; i += 2) p[k++] = gstr(k_months[i]);
-    for (int i = 1; i < 24; i += 2) p[k++] = gstr(k_months[i]);
-    p[k++] = gstr("AM"); p[k++] = gstr("PM");
-    p[k++] = gstr("MM/dd/yy"); p[k++] = gstr("dddd, MMMM dd, yyyy"); p[k++] = gstr("HH:mm:ss");
-    p[k++] = 1; p[k++] = 1;                                       /* caltype, refcount */
-    int w = k;
-    for (int i = 0; i < 43 + 3; i++) p[w + i] = gwstr((const char *)GPTR(p[i]));
-    t = GVA(p);
-    return t;
+    for (int i = 0; i < 14; i += 2) names[k++] = k_days[i];
+    for (int i = 1; i < 14; i += 2) names[k++] = k_days[i];
+    for (int i = 0; i < 24; i += 2) names[k++] = k_months[i];
+    for (int i = 1; i < 24; i += 2) names[k++] = k_months[i];
+    names[k++] = "AM";
+    names[k++] = "PM";
+    names[k++] = "MM/dd/yy";
+    names[k++] = "dddd, MMMM dd, yyyy";
+    names[k++] = "HH:mm:ss";
+
+    size_t lengths[TIME_NAME_COUNT], narrow_bytes = 0;
+    for (int i = 0; i < TIME_NAME_COUNT; i++) {
+        lengths[i] = strlen(names[i]) + 1;
+        narrow_bytes += lengths[i];
+    }
+    size_t padded_bytes = (narrow_bytes + 1) & ~(size_t)1;
+    struct lc_time_data *data = guest_malloc(sizeof *data + padded_bytes
+                                            + narrow_bytes * sizeof(uint16_t) + sizeof locale_name);
+    if (!data) RET(0, 0);
+    data->calendar_type = 1;                                     /* Gregorian */
+    data->refcount = 0;
+    char *narrow = (char *)(data + 1);
+    uint16_t *wide = (uint16_t *)(narrow + padded_bytes);
+    for (int i = 0; i < TIME_NAME_COUNT; i++) {
+        data->narrow[i] = GVA(narrow);
+        data->wide[i] = GVA(wide);
+        memcpy(narrow, names[i], lengths[i]);
+        for (size_t j = 0; j < lengths[i]; j++) wide[j] = (unsigned char)names[i][j];
+        narrow += lengths[i];
+        wide += lengths[i];
+    }
+    data->locale_name = GVA(wide);
+    memcpy(wide, locale_name, sizeof locale_name);
+    RETP(data, 0);
 }
-static void x_Gettnames(void)   { RET(lc_time(), 0); }
-static void x_W_Gettnames(void) { RET(lc_time(), 0); }
 static void x_Strftime(void) {                                    /* (buf, max, fmt, tm, lc_time) */
     struct tm tm;
     const int32_t *g = GPTR(A32(3));
@@ -412,9 +451,10 @@ const win32hle_shim ff6_msvcr120_ext[] = {
     { "___lc_locale_name_func", x_lc_locale_name }, { "___mb_cur_max_func", x_mb_cur_max },
     { "__pctype_func", x_pctype }, { "localeconv", x_localeconv },
     { "_Getdays", x_Getdays }, { "_Getmonths", x_Getmonths }, { "_Gettnames", x_Gettnames },
-    { "_W_Getdays", x_W_Getdays }, { "_W_Getmonths", x_W_Getmonths }, { "_W_Gettnames", x_W_Gettnames },
+    { "_W_Getdays", x_W_Getdays }, { "_W_Getmonths", x_W_Getmonths }, { "_W_Gettnames", x_Gettnames },
     { "_Strftime", x_Strftime },
     { "__crtCompareStringA", x_CompareStringA }, { "__crtLCMapStringA", x_LCMapStringA },
+    { "__crtGetLocaleInfoEx", x_GetLocaleInfoEx },
     { "strlen", x_strlen }, { "strcmp", x_strcmp }, { "memcmp", x_memcmp }, { "strcspn", x_strcspn },
     { "wcslen", x_wcslen }, { "_wcsdup", x_wcsdup }, { "wcscpy_s", x_wcscpy_s },
     { "isupper", x_isupper }, { "islower", x_islower }, { "isspace", x_isspace }, { "isdigit", x_isdigit },

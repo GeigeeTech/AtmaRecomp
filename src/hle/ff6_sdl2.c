@@ -16,8 +16,7 @@
  * release the machine lock, so other guest threads run meanwhile.
  *
  * SDL_malloc'd memory is guest memory (the game frees it with SDL_free, or passes it around as
- * a guest pointer). Text input (SDL_Start/StopTextInput) would raise Android's on-screen keyboard;
- * name entry comes with M3, so they do nothing for now.
+ * a guest pointer). Character name entry uses SDL's Android keyboard and text events.
  */
 #include <ctype.h>
 #include <stdatomic.h>
@@ -27,6 +26,7 @@
 #include "ff6_hle.h"
 #include "ff6_boot.h"
 #include "ff6_gfx.h"
+#include "ff6_mods.h"
 
 /* ---- handles -------------------------------------------------------------------------------- */
 enum { H_WINDOW, H_CONTEXT, H_PAD, H_JOY, H_KINDS };
@@ -664,8 +664,28 @@ static void s_PollEvent(void) {                               /* (SDL_Event *) *
     }
     RET((uint32_t)got, 0);
 }
-static void s_StartTextInput(void) { RET(0, 0); }
-static void s_StopTextInput(void)  { RET(0, 0); }
+static void s_StartTextInput(void) { SDL_StartTextInput(); RET(0, 0); }
+
+static void stop_text_input(void) {
+    SDL_StopTextInput();
+#ifdef __ANDROID__
+    /* SDL skips the Android hide command if its window has lost input focus. The IME can
+     * still be up on the Thor's other display. Let GameActivity dismiss it in that case. */
+    if (g_window && !(SDL_GetWindowFlags(g_window) & SDL_WINDOW_INPUT_FOCUS))
+        SDL_AndroidSendMessage(0x8000, 0); /* GameActivity.HIDE_GAME_KEYBOARD */
+#endif
+}
+
+static void s_StopTextInput(void) { stop_text_input(); RET(0, 0); }
+
+static void confirm_name(void) {
+    recomp_lookup(0x004D3080u)();                  /* commit the name in the original game */
+    stop_text_input();                            /* before the name-entry screen fades out */
+}
+
+void ff6_sdl_install_text_input(void) {
+    ff6_callsite_install(0x004D2EA1u, confirm_name);
+}
 
 /* ---- controllers ---------------------------------------------------------------------------- */
 static void s_IsGameController(void) { RET(SDL_IsGameController((int)A32(0)), 0); }

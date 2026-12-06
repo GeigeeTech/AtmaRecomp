@@ -29,6 +29,7 @@ extern const win32hle_shim ff6_msvcr120[];
 extern const win32hle_shim ff6_msvcr120_ext[];
 extern const win32hle_shim ff6_msvcp120[];
 extern const win32hle_shim ff6_sdl2[];
+void ff6_sdl_install_text_input(void);
 void ff6_set_touch_buttons(int buttons);
 /* Game thread, GL context current: 1 swaps at the interval the game asked for, 0 never waits. */
 void ff6_sdl_vsync(int on);
