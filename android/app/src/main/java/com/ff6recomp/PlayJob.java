@@ -33,7 +33,6 @@ final class PlayJob {
     static final String RUNNING_PREF = "play_running";
     /** How long the last full build took, for the estimate before this one has a pace. */
     private static final String FULL_BUILD_MS = "full_build_ms";
-    private static final long DEFAULT_FULL_BUILD_MS = 5 * 60_000;      // a Screen off first build (NOTES M5)
 
     /** What Play was asked for. finishSetup: this Play ends the first-run setup. */
     record Request(String game, Set<String> selection, String autoload, boolean finishSetup) {}
@@ -92,9 +91,7 @@ final class PlayJob {
     private boolean launcherVisible;
     /** The last request, for Retry. */
     private Request last;
-    /** How this job's build runs, as chosen in the launcher once it starts compiling: true, every
-     *  core with the screen kept on; false, 4 compiles at once with the screen off; null, not
-     *  chosen yet (run as false). */
+    /** Fast keeps the screen on. Screen off and the default use the background worker budget. */
     private volatile Boolean fastBuild;
 
     static PlayJob get() {
@@ -289,7 +286,7 @@ final class PlayJob {
                         needed / 1073741824.0, free / 1073741824.0));
             }
             long buildStarted = SystemClock.elapsedRealtime();
-            long prior = prefs.getLong(FULL_BUILD_MS, DEFAULT_FULL_BUILD_MS);
+            long prior = prefs.getLong(FULL_BUILD_MS, 0);
             estimate(w, w.firstBuild ? prior : 0, buildStarted);
             post(w, true);
             boolean[] full = {false};

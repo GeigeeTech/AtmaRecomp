@@ -1,5 +1,6 @@
 package com.ff6recomp;
 
+import android.app.ActivityManager;
 import android.content.Context;
 import android.util.Log;
 
@@ -38,6 +39,9 @@ final class DeviceBuild {
     private static final Pattern COMPILED = Pattern.compile("Compiling game \\((\\d+)/(\\d+)\\)");
     /** Estimated build progress after translation. */
     private static final int TRANSLATED = 30;
+    private static final long SYSTEM_MEMORY_RESERVE = 1024L << 20;
+    private static final long MEMORY_PER_WORKER = 768L << 20;
+    private static final int WORKER_KILLED = 75; // tools/build_on_device.py
 
     /**
      * Where the build is, for the launcher: what it is doing, a detail line, its share done
@@ -56,10 +60,19 @@ final class DeviceBuild {
         return new File(context.getFilesDir(), "device-build");
     }
 
-    /** How many compiles the build script runs at once; it reads this again as it goes, so a
-     *  choice made while it runs counts. Every core for a fast build (the screen on), or 4. */
+    static int workerBudget(int processors, long totalMemory, boolean lowRam, boolean fast) {
+        int cpuBudget = Math.max(1, fast ? processors : processors / 2);
+        long memoryBudget = Math.max(1, (totalMemory - SYSTEM_MEMORY_RESERVE) / MEMORY_PER_WORKER);
+        return lowRam ? 1 : (int) Math.min(cpuBudget, memoryBudget);
+    }
+
+    /** Upper bound for the build. The build process also checks its own CPU affinity and free RAM. */
     static void jobs(Context context, boolean fast) {
-        int jobs = fast ? Math.max(4, Runtime.getRuntime().availableProcessors()) : 4;
+        ActivityManager manager = context.getSystemService(ActivityManager.class);
+        ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
+        if (manager != null) manager.getMemoryInfo(memory);
+        int jobs = workerBudget(Runtime.getRuntime().availableProcessors(), memory.totalMem,
+                manager != null && manager.isLowRamDevice(), fast);
         File dir = workDir(context);
         try {
             Files.createDirectories(dir.toPath());
@@ -105,6 +118,8 @@ final class DeviceBuild {
                     TRANSLATED + (int) ((99 - TRANSLATED) * Math.min(done, total) / total), false);
         }
         if (status.startsWith("Linking")) return new Step("Linking the game", "Almost there", 99, false);
+        if (status.startsWith("Retrying with one worker"))
+            return new Step("Retrying with one worker", "Completed build files will be reused.", -1, false);
         if (status.startsWith("Verifying")) return new Step("Checking your game files", "", -1, false);
         if (status.startsWith("Preparing the build kit")) return new Step("Unpacking the build tools", "", -1, false);
         if (status.startsWith("Removing old build kits")) return new Step("Removing old build tools", "", -1, false);
@@ -214,6 +229,29 @@ final class DeviceBuild {
         env.put("HOME", work.toString());
         env.put("TMPDIR", context.getCacheDir().getPath());
         command.directory(work.toFile()).redirectErrorStream(true).redirectOutput(log);
+        int exit = runCommand(command, work, cancel, progress);
+        if (exit == WORKER_KILLED) {
+            progress.accept(step("Retrying with one worker"));
+            Files.deleteIfExists(work.resolve("error"));
+            Files.deleteIfExists(work.resolve("progress"));
+            env.put("FF6_BUILD_SERIAL", "1");
+            command.redirectOutput(ProcessBuilder.Redirect.appendTo(log));
+            exit = runCommand(command, work, cancel, progress);
+        }
+        if (exit != 0) {
+            String error = read(work.resolve("error"));
+            throw new IOException((error.isEmpty() ? "The device build failed." : error)
+                    + " Open Game Files to see the build log.");
+        }
+        String result = read(work.resolve("result"));
+        if (!result.matches("libff6game-[0-9a-f]{64}\\.so") || !Files.isRegularFile(work.resolve(result))) {
+            throw new IOException("The build did not produce a game library.");
+        }
+        return work.resolve(result).toFile();
+    }
+
+    private static int runCommand(ProcessBuilder command, Path work, ModsPrep.Progress cancel,
+                                  Consumer<Step> progress) throws IOException {
         cancel.check();
         Process process = command.start();
         try {
@@ -243,16 +281,7 @@ final class DeviceBuild {
                 }
             }
         }
-        if (process.exitValue() != 0) {
-            String error = read(work.resolve("error"));
-            throw new IOException((error.isEmpty() ? "The device build failed." : error)
-                    + " Open Game Files to see the build log.");
-        }
-        String result = read(work.resolve("result"));
-        if (!result.matches("libff6game-[0-9a-f]{64}\\.so") || !Files.isRegularFile(work.resolve(result))) {
-            throw new IOException("The build did not produce a game library.");
-        }
-        return work.resolve(result).toFile();
+        return process.exitValue();
     }
 
     private static String read(Path file) throws IOException {

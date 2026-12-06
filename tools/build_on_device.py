@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Lift the verified Steam files and link the game inside FF6Recomp's private Android storage."""
 
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import fcntl
 import hashlib
@@ -39,9 +40,16 @@ CHUNK_BYTES = 3 << 20
 # when a change here alters the lifted C, e.g. the lifter's arguments or the ftgl.dll rebase.
 LIFT_FORMAT = "1"
 RUN_LIFT = Path(__file__).with_name("run_lift.py")
+AVAILABLE_MEMORY_RESERVE = 512 << 20
+AVAILABLE_MEMORY_PER_WORKER = 640 << 20
+WORKER_KILLED = 75  # DeviceBuild.WORKER_KILLED
 children = set()
 lift_servers = set()
 stopping = Event()
+
+
+class BuildWorkerKilled(RuntimeError):
+    """A build child was killed by the OS. The launcher can try again with one worker."""
 
 
 def key(*items):
@@ -84,7 +92,10 @@ def run(args):
         try:
             if stopping.is_set():
                 child.kill()
-            if child.wait():
+            status = child.wait()
+            if status in (-signal.SIGKILL, 128 + signal.SIGKILL):
+                raise BuildWorkerKilled(f"Android stopped {args[1]} while building. Available memory may be low.")
+            if status:
                 raise RuntimeError(f"{args[1]} failed while building {Path(args[-1]).name}")
         finally:
             children.discard(child)
@@ -122,6 +133,23 @@ class Slots:
         self.running = 0
         self.lifts = []
         self.order = 0
+        self.next_memory_check = 0
+        self.memory_limit = None
+
+    def limit(self):
+        now = monotonic()
+        if now >= self.next_memory_check:
+            self.next_memory_check = now + 1
+            available = available_memory()
+            if available is not None:
+                extra = max(0, (available - AVAILABLE_MEMORY_RESERVE) // AVAILABLE_MEMORY_PER_WORKER)
+                self.memory_limit = max(1, self.running + extra)
+        requested = job_limit(self.work)
+        return min(requested, self.memory_limit) if self.memory_limit is not None else requested
+
+    def budget(self):
+        with self.cond:
+            return self.limit()
 
     def add(self, server, costs):
         with self.cond:
@@ -135,7 +163,7 @@ class Slots:
             self._pump()
 
     def _pump(self):
-        limit = job_limit(self.work)
+        limit = self.limit()
         while self.lifts and self.running < limit and not stopping.is_set():
             _, _, k, server = heapq.heappop(self.lifts)
             self.running += 1
@@ -144,7 +172,7 @@ class Slots:
 
     def take(self):
         with self.cond:
-            while not stopping.is_set() and (self.lifts or self.running >= job_limit(self.work)):
+            while not stopping.is_set() and (self.lifts or self.running >= self.limit()):
                 self.cond.wait(1)
             if stopping.is_set():
                 raise InterruptedError("Build canceled")
@@ -164,6 +192,7 @@ class LiftServer:
         self.name, self.prefix, self.gen, self.slots = name, prefix, gen, slots
         self.total = self.left = None
         self.error = None
+        self.killed = False
         self.finished = self.exited = False
         self.lock = Lock()
         self.process = subprocess.Popen([str(arg) for arg in args], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -196,6 +225,7 @@ class LiftServer:
                     if not self.left:
                         self.send("finish")
                 elif line.startswith("@fail "):
+                    self.killed |= line.strip().endswith(f"worker ended with signal {signal.SIGKILL}")
                     self.error = self.error or line[6:].strip()
                 elif line.startswith("@finished"):
                     self.finished = True
@@ -205,85 +235,132 @@ class LiftServer:
         except Exception as error:  # noqa: BLE001
             self.error = self.error or repr(error)
         finally:
-            self.process.wait()
+            self.killed |= self.process.wait() == -signal.SIGKILL
             lift_servers.discard(self.process)
             self.exited = True
             changed.set()
 
 
+def lift_modules(cfg):
+    for name, (prefix, sha1) in MODULES.items():
+        yield name, prefix, sha1, 0x10100000 if name == "ftgl.dll" else None, ()
+        if prefix:
+            fallback = "fallback_" + prefix
+            base = int(read(cfg / (fallback + "base")), 0)
+            inputs = ("base", "catalog.json.gz", "exclude.txt", "hooks.txt", "overrides.txt")
+            stamp = tuple(digest(path) for kind in inputs if (path := cfg / (fallback + kind)).is_file())
+            yield name, fallback, sha1, base, stamp
+
+
 def lift(game, cfg, work, variants, version, native, slots, report, on_source):
-    """Lift every module whose stamp is out of date, all at once (a LiftServer each), and return
-    the C files of all three."""
-    servers, done = [], []
+    """Lift every module and address variant with an outdated stamp, then return their C files."""
+    pending = deque()
+    active = []
     changed = Event()
+    modules = list(lift_modules(cfg))
     try:
-        for name, (prefix, sha1) in MODULES.items():
+        for name, prefix, sha1, base, fallback_stamp in modules:
             exe = game / name
             patches = variants if not prefix else ()
-            module_key = key(version, LIFT_FORMAT, str(CHUNK_BYTES), sha1, *(p.stem for p in patches))
+            module_key = key(version, LIFT_FORMAT, str(CHUNK_BYTES), sha1, *fallback_stamp,
+                             *(p.stem for p in patches))
             directory = work / (prefix or "ff6")
             directory.mkdir(exist_ok=True)
             gen = directory / "gen"
             stamp = directory / "lifted"
+            if fallback_stamp:
+                gen.mkdir(exist_ok=True)
+                layout = gen / (prefix + "recomp_layout.c")
+                source = f"#include <stdint.h>\nconst uint32_t {prefix}image_base = 0x{base:08X}u;"
+                if read(layout) != source:
+                    publish(layout, source + "\n")
             if read(stamp) == module_key and (gen / (prefix + "recomp_dispatch.c")).is_file():
                 continue
-            if name == "ftgl.dll":
-                rebased = directory / "ftgl.dll"
-                rebase(exe, 0x10100000, rebased)
+            reference = exe if fallback_stamp else None
+            if reference and name == "ftgl.dll":
+                reference = directory / "reference.dll"
+                rebase(exe, 0x10100000, reference)
+            if base is not None:
+                rebased = directory / name
+                rebase(exe, base, rebased)
                 exe = rebased
             args = [native / "libpyrun.so", "-u", "-B", RUN_LIFT, "serve", exe, cfg / f"{prefix}catalog.json.gz", gen,
                     "--chunk-bytes", CHUNK_BYTES]
             if prefix:
                 args += ["--prefix", prefix]
+            if reference:
+                args += ["--reference-exe", reference]
             if patches:
                 args += ["--manifests", ",".join(str(path) for path in patches)]
-            servers.append(LiftServer(name, prefix, gen, args, slots, on_source, changed))
-            done.append((gen, prefix, stamp, module_key, name))
-        if servers:
-            what = "FF6.exe" if any(server.name == "FF6.exe" for server in servers) else \
-                " and ".join(server.name for server in servers)
-            report(f"Translating {what}…")
+            label = f"{name} fallback" if fallback_stamp else name
+            pending.append((label, prefix, gen, args, stamp, module_key))
 
-            def check():
-                for server in servers:
-                    if server.error or server.exited and not server.finished:
-                        raise RuntimeError(f"Could not lift {server.name}: {server.error or 'the lifter stopped'}."
-                                           " See the build log.")
-
-            while not all(server.exited for server in servers):
+        finished_parts = 0
+        last_progress = None
+        while pending or active:
+            if stopping.is_set():
+                raise InterruptedError("Build canceled")
+            for server, stamp, module_key in active[:]:
+                if server.killed:
+                    raise BuildWorkerKilled(f"Android stopped translation of {server.name}. Available memory may be low.")
+                if server.error or server.exited and not server.finished:
+                    raise RuntimeError(f"Could not lift {server.name}: {server.error or 'the lifter stopped'}."
+                                       " See the build log.")
+                if server.exited:
+                    stats = json.loads(read(server.gen / (server.prefix + "lift_stats.json")))
+                    if stats["lift_failures"]:
+                        raise RuntimeError(f"Could not lift {server.name}. See the build log for the failed functions.")
+                    publish(stamp, module_key)
+                    finished_parts += server.total
+                    active.remove((server, stamp, module_key))
+            # Each server retains a decoded catalog in memory in addition to its workers.
+            catalog_limit = max(1, slots.budget() // 2)
+            while pending and len(active) < catalog_limit:
+                label, prefix, gen, args, stamp, module_key = pending.popleft()
+                server = LiftServer(label, prefix, gen, args, slots, on_source, changed)
+                active.append((server, stamp, module_key))
+            if active:
+                servers = [server for server, _, _ in active]
+                what = "FF6.exe" if any(server.name == "FF6.exe" for server in servers) else \
+                    " and ".join(server.name for server in servers)
+                message = f"Translating {what}…"
+                if all(server.total is not None for server in servers):
+                    total = finished_parts + sum(server.total for server in servers)
+                    message = f"Translating {what} ({total - sum(server.left for server in servers)}/{total})"
+                if message != last_progress:
+                    report(message)
+                    last_progress = message
+                slots.pump()
                 changed.wait(1)
                 changed.clear()
-                if stopping.is_set():
-                    raise InterruptedError("Build canceled")
-                check()
-                slots.pump()   # the launcher may have raised the limit
-                if all(server.total is not None for server in servers):
-                    total = sum(server.total for server in servers)
-                    report(f"Translating {what} ({total - sum(server.left for server in servers)}/{total})")
-            # The last lifter can stop between two checks: never stamp a module it did not finish.
-            check()
     except BaseException:
         terminate(None, None)
         raise
-    for gen, prefix, stamp, module_key, name in done:
-        stats = json.loads(read(gen / (prefix + "lift_stats.json")))
-        if stats["lift_failures"]:
-            raise RuntimeError(f"Could not lift {name}. See the build log for the failed functions.")
-        publish(stamp, module_key)
     sources = []
-    for name, (prefix, _) in MODULES.items():
+    for _, prefix, _, _, _ in modules:
         sources.extend(sorted((work / (prefix or "ff6") / "gen").glob(prefix + "recomp_*.c")))
     return sources
 
 
 def job_limit(work):
-    """CPU slots: what the launcher asks for in the "jobs" file (every core for a fast build with
-    the screen on), re-read as the build goes, or 4 until it says."""
+    if os.environ.get("FF6_BUILD_SERIAL") == "1":
+        return 1
     try:
-        wanted = int(read(work / "jobs") or 4)
-    except ValueError:
-        wanted = 4
-    return max(1, min(os.cpu_count() or 1, wanted))
+        wanted = int(read(work / "jobs"))
+    except (OSError, ValueError):
+        wanted = 1
+    return max(1, min(os.process_cpu_count() or 1, wanted))
+
+
+def available_memory():
+    try:
+        with open("/proc/meminfo", encoding="ascii") as info:
+            for line in info:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) << 10
+    except (OSError, ValueError):
+        pass
+    return None
 
 
 def objects_dir(kit, work):
@@ -317,7 +394,7 @@ def build_objects(kit, native, game, work, variants, report):
             slots.give()
 
     jobs = {}
-    with ThreadPoolExecutor(max_workers=os.cpu_count() or 1) as executor:
+    with ThreadPoolExecutor(max_workers=os.process_cpu_count() or 1) as executor:
         def enqueue(path):
             source = Path(path)
             if source in jobs or stopping.is_set():
@@ -388,11 +465,12 @@ def build(kit, native, game, work, profile):
     version = key(kit.name, digest(native / "libSDL2.so"), *(path.stem for path in known))
     output = work / f"libff6game-{version}.so"
     if not output.is_file():
+        print(f"Build worker limit: {Slots(work).limit()} (CPU and memory budget)", flush=True)
         compiled = build_objects(kit, native, game, work, known, report)
         report("Linking game…")
         temp = output.with_suffix(f".{os.getpid()}.tmp")
         try:
-            link(kit, native, compiled, temp, job_limit(work))
+            link(kit, native, compiled, temp, Slots(work).limit())
             temp.chmod(0o400)
             temp.replace(output)
         finally:
@@ -424,6 +502,10 @@ def main():
             raise SystemExit("Another game build is running") from None
         try:
             build(kit, native, game, work, profile)
+        except BuildWorkerKilled as error:
+            publish(work / "error", str(error))
+            print(error, flush=True)
+            raise SystemExit(WORKER_KILLED) from None
         except Exception as error:
             publish(work / "error", str(error))
             raise

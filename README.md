@@ -98,7 +98,7 @@ launches reuse the result. A newly selected executable code patch can trigger a 
 4. Press **Play**. It downloads the mods you chose that are not on the device yet, then builds
    the game. The first build takes several minutes depending on the device. When it starts,
    choose how it runs:
-   - **Fast** uses every processor core and keeps the screen on.
+   - **Fast** adjusts the number of workers to the device's CPU and available memory and keeps the screen on.
    - **Screen off** lets the display sleep during the build. When it finishes, the
      game waits for you to press **Start**.
 

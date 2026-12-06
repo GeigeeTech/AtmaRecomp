@@ -18,10 +18,17 @@
 /* Register every FF6 shim table. Call before recomp_host_init(). */
 void ff6_hle_register(void);
 
-/* Load a second lifted module (src/host/ff6_modules.c): map, bind, link FF6.exe's imports of it
- * to its exports (except the names in `keep`), run its DllMain. 0 on success. */
-int ff6_load_module(const char *file, uint32_t preferred, uint32_t span,
-                    const recomp_dispatch_entry_t *table, uint32_t count,
+/* The DLL's mapped base and the lift compiled for that address. */
+typedef struct {
+    uint32_t base;
+    const recomp_dispatch_entry_t *table;
+    uint32_t count;
+} ff6_module_layout;
+
+const ff6_module_layout *ff6_reserve_module(const char *file, uint32_t span,
+                                          const ff6_module_layout *layouts, size_t count);
+/* Populate the reservation, bind imports and exports, then run DllMain. 0 on success. */
+int ff6_load_module(const char *file, const ff6_module_layout *layout, uint32_t span,
                     uint32_t exe_base, const win32hle_shim *keep);
 
 extern const win32hle_shim ff6_kernel32[];

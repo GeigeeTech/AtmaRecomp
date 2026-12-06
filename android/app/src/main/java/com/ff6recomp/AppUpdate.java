@@ -17,7 +17,7 @@ record AppUpdate(String tag) {
     private static final String REPO = "GeigeeTech/AtmaRecomp";
     private static final String API = "https://api.github.com/repos/" + REPO + "/releases/latest";
     private static final int MAX_RESPONSE_BYTES = 1024 * 1024;
-    private static final Pattern VERSION = Pattern.compile("[vV]?([0-9]{1,9})\\.([0-9]{1,9})\\.([0-9]{1,9})");
+    private static final Pattern VERSION = Pattern.compile("[vV]?([0-9]{1,9})\\.([0-9]{1,9})\\.([0-9]{1,9})(-NonThorFix)?");
 
     String releaseUrl() {
         return "https://github.com/" + REPO + "/releases/tag/" + tag;
@@ -59,10 +59,10 @@ record AppUpdate(String tag) {
         if (installed == null) return false;
         Matcher latest = VERSION.matcher(tag), current = VERSION.matcher(installed);
         if (!latest.matches() || !current.matches()) return false;
-        for (int i = 1; i <= latest.groupCount(); i++) {
+        for (int i = 1; i <= 3; i++) {
             int comparison = Integer.compare(Integer.parseInt(latest.group(i)), Integer.parseInt(current.group(i)));
             if (comparison != 0) return comparison > 0;
         }
-        return false;
+        return latest.group(4) != null && current.group(4) == null;
     }
 }

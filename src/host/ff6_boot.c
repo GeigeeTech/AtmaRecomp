@@ -35,6 +35,17 @@ extern const uint32_t msvcp120_recomp_dispatch_count;
 /* ftgl.dll's lift (gen/ftgl_recomp_dispatch.c), made from a copy rebased to 0x10100000. */
 extern const recomp_dispatch_entry_t ftgl_recomp_dispatch_table[];
 extern const uint32_t ftgl_recomp_dispatch_count;
+#ifndef FF6_DESKTOP_LIFT
+extern const recomp_dispatch_entry_t fallback_msvcp120_recomp_dispatch_table[];
+extern const uint32_t fallback_msvcp120_recomp_dispatch_count, fallback_msvcp120_image_base;
+extern const recomp_dispatch_entry_t fallback_ftgl_recomp_dispatch_table[];
+extern const uint32_t fallback_ftgl_recomp_dispatch_count, fallback_ftgl_image_base;
+#endif
+
+#define MSVCP120_BASE 0x10000000u
+#define MSVCP120_SPAN 0x71000u
+#define FTGL_BASE     0x10100000u
+#define FTGL_SPAN     0x7E000u
 
 /* FF6.exe: image base 0x00400000, SizeOfImage 0x01A14000 (ends 0x01E14000). */
 #define FF6_IMAGE_LO   0x00400000u
@@ -107,6 +118,14 @@ static int pick_layout(uint32_t *alo, uint32_t *ahi) {
     return 0;
 }
 
+/* Reproduce a device with either preferred DLL range already occupied (files/env.txt). */
+static void test_dll_conflict(uint32_t base, uint32_t span) {
+    void *p = mmap(GPTR(base), span, PROT_NONE,
+                   MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+    if (p == GPTR(base)) ff6_log("DLL collision test: reserved 0x%08X-0x%08X", base, base + span);
+    else if (p != MAP_FAILED) munmap(p, span);
+}
+
 int ff6_boot_and_run(const char *game_dir, const char *mods_profile) {
     if (chdir(game_dir) != 0) {
         ff6_log("cannot open the game folder %s: %s", game_dir, strerror(errno));
@@ -124,6 +143,31 @@ int ff6_boot_and_run(const char *game_dir, const char *mods_profile) {
         return 67;
     }
     munmap(probe, FF6_IMAGE_SIZE);
+
+    const ff6_module_layout msvcp120_layouts[] = {
+        {MSVCP120_BASE, msvcp120_recomp_dispatch_table, msvcp120_recomp_dispatch_count},
+#ifndef FF6_DESKTOP_LIFT
+        {fallback_msvcp120_image_base, fallback_msvcp120_recomp_dispatch_table, fallback_msvcp120_recomp_dispatch_count},
+#endif
+    };
+    const ff6_module_layout ftgl_layouts[] = {
+        {FTGL_BASE, ftgl_recomp_dispatch_table, ftgl_recomp_dispatch_count},
+#ifndef FF6_DESKTOP_LIFT
+        {fallback_ftgl_image_base, fallback_ftgl_recomp_dispatch_table, fallback_ftgl_recomp_dispatch_count},
+#endif
+    };
+    const char *test_conflict = getenv("FF6_TEST_DLL_CONFLICT");
+    if (test_conflict && !strcmp(test_conflict, "1")) {
+        test_dll_conflict(MSVCP120_BASE, MSVCP120_SPAN);
+        test_dll_conflict(FTGL_BASE, FTGL_SPAN);
+    }
+    /* Reserve the selected addresses before picking a guest heap that might cover them. */
+    const ff6_module_layout *msvcp120 = ff6_reserve_module("msvcp120.dll", MSVCP120_SPAN, msvcp120_layouts,
+                                                         sizeof msvcp120_layouts / sizeof *msvcp120_layouts);
+    if (!msvcp120) return 72;
+    const ff6_module_layout *ftgl = ff6_reserve_module("ftgl.dll", FTGL_SPAN, ftgl_layouts,
+                                                     sizeof ftgl_layouts / sizeof *ftgl_layouts);
+    if (!ftgl) return 73;
 
     uint32_t arena_lo, arena_hi;
     if (pick_layout(&arena_lo, &arena_hi) != 0) return 70;
@@ -144,18 +188,13 @@ int ff6_boot_and_run(const char *game_dir, const char *mods_profile) {
     ff6_log("data imports given memory: %d", data);
     ff6_mods_patch_exe(FF6_IMAGE_LO);   /* Atma Weapon's .dif/.ips patches to ff6.exe */
     ff6_mods_install_hooks();
-    /* The C++ library, lifted from the game folder's msvcp120.dll (image 0x10000000-0x10071000).
-     * Its mutex/condition functions stay FF6 shims (the DLL builds them on ConcRT). */
-    if (ff6_load_module("msvcp120.dll", 0x10000000u, 0x71000u, msvcp120_recomp_dispatch_table,
-                        msvcp120_recomp_dispatch_count, FF6_IMAGE_LO, ff6_msvcp120) != 0) {
+    /* Keep the C++ library's mutex and condition functions on the FF6 shims. */
+    if (ff6_load_module("msvcp120.dll", msvcp120, MSVCP120_SPAN, FF6_IMAGE_LO, ff6_msvcp120) != 0) {
         ff6_log("could not load msvcp120.dll from the game folder");
         return 72;
     }
-    /* The text renderer (FTGL with FreeType built in, image 0x10100000-0x1017E000 once rebased:
-     * its own base, 0x10000000, is msvcp120.dll's). Its imports are OpenGL 1.x (src/hle/ff6_opengl32.c), the
-     * CRT and msvcp120's throw helpers: all shims. */
-    if (ff6_load_module("ftgl.dll", 0x10100000u, 0x7E000u, ftgl_recomp_dispatch_table,
-                        ftgl_recomp_dispatch_count, FF6_IMAGE_LO, NULL) != 0) {
+    /* FTGL's OpenGL, CRT and C++ throw-helper imports use FF6 shims. */
+    if (ff6_load_module("ftgl.dll", ftgl, FTGL_SPAN, FF6_IMAGE_LO, NULL) != 0) {
         ff6_log("could not load ftgl.dll from the game folder");
         return 73;
     }

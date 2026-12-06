@@ -8,7 +8,7 @@
  * 0x10000000, so it is lifted from a copy rebased to 0x10100000 (tools/ff6_rebase.py) and mapped
  * there with its relocations applied.
  *
- * Loading one: map it at its load base (checked free first: the mapping is MAP_FIXED), bind
+ * Loading one: reserve an available address with a matching lift, bind
  * its imports to the shims (unknown ones to self-naming stubs), give its data imports memory,
  * register its dispatch table (pcrecomp patch 0025), point FF6.exe's imports of it at its real
  * exports -- functions and data (vtables, locale::id objects) alike -- except the names FF6
@@ -58,7 +58,7 @@ static uint32_t export_rva(uint32_t base, const char *name) {
 /* recomp_pe_map, but at `base` instead of the header's ImageBase: sections copied to their VAs,
  * the rest zero (.bss), base relocations applied for the difference. The lift of a rebased
  * module was made from a copy relocated the same way (tools/ff6_rebase.py). */
-static int map_at(const char *path, uint32_t base, pe_image *img) {
+static int map_at(const char *path, uint32_t base, uint32_t reserved_span, pe_image *img) {
     FILE *f = fopen(path, "rb");
     if (!f) { ff6_log("%s: cannot open it", path); return -1; }
     fseek(f, 0, SEEK_END);
@@ -74,9 +74,8 @@ static int map_at(const char *path, uint32_t base, pe_image *img) {
     }
     pe_opt_header32 *opt = &nt->OptionalHeader;
     uint32_t span = (opt->SizeOfImage + 0xFFFu) & ~0xFFFu;
-    void *p = mmap((void *)(uintptr_t)base, span, PROT_READ | PROT_WRITE,
-                   MAP_FIXED | MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-    if (p == MAP_FAILED) { free(file); return -1; }
+    if (!span || span > reserved_span) { free(file); return -1; }
+    void *p = GPTR(base);
     memcpy(p, file, opt->SizeOfHeaders);
     pe_section_header *sec = (pe_section_header *)((uint8_t *)opt + nt->FileHeader.SizeOfOptionalHeader);
     for (int i = 0; i < nt->FileHeader.NumberOfSections; i++) {
@@ -114,26 +113,34 @@ uint32_t *ff6_iat_slot(uint32_t exe_base, const char *dll, const char *name) {
     return NULL;
 }
 
-int ff6_load_module(const char *file, uint32_t preferred, uint32_t span,
-                    const recomp_dispatch_entry_t *table, uint32_t count,
-                    uint32_t exe_base, const win32hle_shim *keep) {
-    void *probe = mmap((void *)(uintptr_t)preferred, span, PROT_NONE,
+const ff6_module_layout *ff6_reserve_module(const char *file, uint32_t span,
+                                          const ff6_module_layout *layouts, size_t count) {
+    for (size_t i = 0; i < count; i++) {
+        uint32_t base = layouts[i].base;
+        void *p = mmap(GPTR(base), span, PROT_READ | PROT_WRITE,
                        MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
-    if (probe == MAP_FAILED || (uintptr_t)probe != preferred) {
-        ff6_log("%s: its range 0x%08X-0x%08X is in use (%s)", file, preferred, preferred + span,
-                probe == MAP_FAILED ? strerror(errno) : "moved");
-        if (probe != MAP_FAILED) munmap(probe, span);
-        return -1;
+        if (p == GPTR(base)) {
+            if (i) ff6_log("%s: using fallback address 0x%08X", file, base);
+            return &layouts[i];
+        }
+        ff6_log("%s: cannot reserve 0x%08X-0x%08X (%s)", file, base, base + span,
+                p == MAP_FAILED ? strerror(errno) : "moved");
+        if (p != MAP_FAILED) munmap(p, span);
     }
-    munmap(probe, span);
+    ff6_log("%s: no free address with a matching game build", file);
+    return NULL;
+}
+
+int ff6_load_module(const char *file, const ff6_module_layout *layout, uint32_t span,
+                    uint32_t exe_base, const win32hle_shim *keep) {
     pe_image img;
-    if (map_at(file, preferred, &img) != 0) {
-        ff6_log("%s: could not map it at 0x%08X", file, preferred);
+    if (map_at(file, layout->base, span, &img) != 0) {
+        ff6_log("%s: could not map it at 0x%08X", file, layout->base);
         return -1;
     }
     int unresolved = recomp_pe_bind(&img, hle_resolve_or_stub);
     int data = ff6_bind_data_imports(img.base, file);
-    hle_add_dispatch_table(table, count);
+    hle_add_dispatch_table(layout->table, layout->count);
 
     /* FF6.exe's imports from this DLL -> its exports */
     const unsigned char *h = GPTR(exe_base);

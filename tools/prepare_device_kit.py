@@ -26,6 +26,26 @@ PCRECOMP_TOOLS = {
     "disasm": ("disasm32.py",),
     "lift": ("lift32.py", "simd32.py"),
 }
+DLL_FALLBACKS = {"msvcp120_": 0x04000000, "ftgl_": 0x04100000}
+
+
+def fallback_catalog(module, base):
+    old = module["image_base"]
+    delta = base - old
+
+    def moved(address):
+        # Each DLL occupies less than 1 MiB. Ignore out-of-image targets from discovery.
+        return address + delta if old <= address < old + 0x100000 else address
+
+    functions = []
+    for fn in module["functions"]:
+        functions.append(dict(fn, address=moved(fn["address"]), end=moved(fn["end"]),
+                              calls_to=[moved(a) for a in fn["calls_to"]],
+                              jump_targets=[moved(a) for a in fn["jump_targets"]],
+                              blocks=[[moved(s), moved(e), [moved(a) for a in successors], exits]
+                                      for s, e, successors, exits in fn["blocks"]]))
+    return dict(module, image_base=base, code_start=moved(module["code_start"]),
+                code_end=moved(module["code_end"]), functions=functions)
 
 
 def digest(path):
@@ -113,6 +133,23 @@ def package(apk, output, archives):
         for prefix, module in (("", catalog), ("msvcp120_", dlls["msvcp120.dll"]), ("ftgl_", dlls["ftgl.dll"])):
             data = json.dumps(module, separators=(",", ":")).encode()
             add(f"lift/config/{prefix}catalog.json.gz", gzip.compress(data, compresslevel=6, mtime=0), lift_key)
+            if prefix in DLL_FALLBACKS:
+                # The alternate lift has its own stamp. Preserve cached preferred-address lifts.
+                base = DLL_FALLBACKS[prefix]
+                alt = f"lift/config/fallback_{prefix}"
+                data = json.dumps(fallback_catalog(module, base), separators=(",", ":")).encode()
+                add(f"{alt}catalog.json.gz", gzip.compress(data, compresslevel=6, mtime=0))
+                add(f"{alt}base", f"0x{base:08X}".encode("ascii"))
+                for name in ("exclude.txt", "hooks.txt", "overrides.txt"):
+                    source = config / (prefix + name)
+                    if source.is_file():
+                        delta = base - module["image_base"]
+                        lines = []
+                        for line in source.read_text(encoding="utf-8").splitlines():
+                            parts = line.split("#", 1)[0].split(None, 1)
+                            if parts:
+                                lines.append(f"{int(parts[0], 16) + delta:08X} " + " ".join(parts[1:]))
+                        add(alt + name, "\n".join(lines).encode())
         for source in sorted((pcrecomp / "runtime/recomp32").glob("*.h")):
             add("include/" + source.name, source.read_bytes(), compile_key)
         add("include/portable_guest.h", (ROOT / "src/host/portable_guest.h").read_bytes(), compile_key)
