@@ -1283,3 +1283,49 @@ five comments to get them.
 - The test logs were deleted afterwards (the folder did not exist before), and the save was
   restored by sha256.
 - The pre-filled form itself can only be seen once the templates are on `main`.
+
+## 2026-12-08 0.1.5: msvcp120.dll / ftgl.dll backup addresses that clear ART's heap (issues #1, #3)
+
+**Symptom.** On a Pixel 5 (#1) and a MediaTek Helio G99 phone (#3) the game exits with code 72:
+`msvcp120.dll: its range 0x10000000-0x10071000 is in use (File exists)`. FF6.exe itself loads.
+
+**Cause.** The lifted DLLs hold absolute addresses, so each one only runs where its lift was
+compiled. On those devices Android already uses 0x10000000 in the game process, almost certainly
+ART's Java heap (the `:game` process is forked from zygote and inherits it).
+- The Thor (Android 13, CC collector) has `[anon:dalvik-main space (region space)]` at
+  0x12C00000-0x32C00000, ART's usual place, so 0x10000000 just below it is free.
+- #1's biggest free block in [0x02000000, 0x80000000) starts exactly at 0x22000000: a 512 MB heap
+  from 0x02000000, the start `ff6_jni.c` notes for Android 16. That also covers 0x04000000.
+- #3's starts at 0x4A000000.
+- ART ships through Google Play system updates, so the layout can change without an Android update.
+
+**Why v0.1.4-NonThorFix did not reach or help them.**
+- It was a GitHub prerelease. `releases/latest`, which the in-app update check reads, stayed on
+  v0.1.4, and v0.1.4's version pattern doesn't match a `-NonThorFix` tag anyway.
+- Its backup addresses (0x04000000, 0x04100000) were tested only on the Thor with the usual range
+  blocked on purpose (`FF6_TEST_DLL_CONFLICT=1`). A heap starting at 0x02000000 covers them.
+
+**Change.**
+- `tools/prepare_device_kit.py` `DLL_FALLBACKS`: msvcp120 at 0x01E20000-0x01E91000, ftgl at
+  0x01EA0000-0x01F1E000. That is the gap between FF6.exe's end (0x01E14000) and 0x02000000.
+  - Every device that runs the game already has FF6.exe's range free.
+  - The guest heap never goes below `FF6_LAYOUT_MIN` (0x02000000).
+  - Nothing else maps there: only FF6.exe, the DLLs and the heap arena are fixed mappings.
+- `ff6_reserve_module` now logs the `/proc/self/maps` lines holding a taken range (address, perms,
+  name, at most 4), e.g. `[anon:dalvik-main space (region space)]`. The next report names the owner.
+- `ff6_module_range()` gives the loaded DLLs' real ranges. `ff6_debug.c` (FF6_FTGL_DEBUG, memfind)
+  used to hardcode 0x10000000-0x1017E000, which was wrong at a backup address and also counted
+  the unmapped gap 0x10071000-0x10100000 as readable.
+- Version 0.1.5 (versionCode 8). Publish it as a full release with a plain `v0.1.5` tag, so v0.1.4
+  and NonThorFix installs both get the update prompt.
+
+**Checked on the Thor.**
+- First Play after the update: only the two backup lifts were rebuilt (70 s). The build log shows
+  `rebased 0x10000000 -> 0x01E20000: 8477 relocations` and `-> 0x01EA0000: 4485`.
+- Normal start: both DLLs at 0x10000000 / 0x10100000, first frame.
+- With `FF6_TEST_DLL_CONFLICT=1` (env.txt removed as soon as the game process started):
+  `using fallback address 0x01E20000` / `0x01EA0000`, both DllMains return 1, and the title
+  screen's copyright line (FTGL text) draws.
+- The save was restored by sha256 afterwards.
+- Still unproven on a device whose ART heap really covers 0x10000000. Ask #1 and #3 for a 0.1.5
+  game log.
