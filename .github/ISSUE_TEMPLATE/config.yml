@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Known limitations
+    url: https://github.com/GeigeeTech/AtmaRecomp#known-limitations
+    about: What doesn't work yet and is already being worked on. Worth a look before you report.
+  - name: Latest release
+    url: https://github.com/GeigeeTech/AtmaRecomp/releases/latest
+    about: Your problem may already be fixed. Update, and report it if it still happens.
+  - name: A problem in Atma Weapon's own content (story text, balance, sprites)
+    url: https://www.nexusmods.com/finalfantasy6/mods/2
+    about: If it happens on PC too, it belongs to the Atma Weapon team on Nexus Mods.

@@ -1,0 +1,33 @@
+name: Suggest an idea
+description: A new feature, or a change that would make AtmaRecomp better to play.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea. Only the first field is required.
+
+        **Title:** the idea in a few words, for example *"Let me move the touch buttons"*.
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: What would you like AtmaRecomp to do?
+      placeholder: Let me drag the touch buttons to where my thumbs rest.
+    validations:
+      required: true
+
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it would help
+      description: Optional. What you are trying to do, and what gets in the way today.
+      placeholder: On my phone the D-pad sits under my palm.
+
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      description: Optional. Useful when the idea is about controls, screens or performance.
+      placeholder: Pixel 8, Android 15

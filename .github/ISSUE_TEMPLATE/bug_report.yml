@@ -1,0 +1,84 @@
+name: Report a problem
+description: A crash, a freeze, a build that fails, or something that looks or sounds wrong.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. The fields marked with a red star are required. With them we can start
+        on a fix instead of asking you questions first.
+
+        **Quickest way:** in AtmaRecomp, open **Game Files** and tap **Report a problem**. It saves
+        both logs to the **Download/AtmaRecomp** folder and opens this form with your device and
+        version filled in.
+
+        Or save the logs yourself: **Game Files** → **Download game log**, then **Download build log**.
+
+        > [!IMPORTANT]
+        > The game log starts over each time the game starts. Save it right after the problem
+        > happens, before you play again.
+
+        **Title:** say what went wrong and where, for example *"Crash before Terra's name screen"*.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: >-
+        What you did, what you expected, and what happened instead. Say where you were in the
+        game and whether it happens every time.
+      placeholder: |
+        I opened the menu with Y in Narshe and the music stuttered for about a second.
+        It happens every time I open the menu.
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      description: >-
+        The model and Android version, from Android's Settings → About. Add the chip if you
+        know it. Report a problem in the app fills this in.
+      placeholder: AYN Thor Pro, Android 13, Snapdragon 8 Gen 2
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: AtmaRecomp version
+      description: Shown at the bottom of the launcher's Settings page. Report a problem in the app fills this in.
+      placeholder: "0.1.4"
+    validations:
+      required: true
+
+  - type: textarea
+    id: game-log
+    attributes:
+      label: Game log
+      description: >-
+        Attach the "AtmaRecomp game log" file from Download/AtmaRecomp: drag it into this box,
+        or use "Paste, drop, or click to add files" under it. If the game never started, write
+        "No game log".
+      placeholder: Attach the game log file here.
+    validations:
+      required: true
+
+  - type: textarea
+    id: build-log
+    attributes:
+      label: Build log
+      description: >-
+        Attach the "AtmaRecomp build log" file the same way. If the launcher says the build log
+        is empty, write "Empty".
+      placeholder: Attach the build log file here.
+    validations:
+      required: true
+
+  - type: textarea
+    id: media
+    attributes:
+      label: Screenshots or video
+      description: Optional. They help with anything you can see or hear.
+      placeholder: Drop pictures or a short video here.
