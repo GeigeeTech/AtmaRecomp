@@ -42,6 +42,8 @@ extern const recomp_dispatch_entry_t fallback_ftgl_recomp_dispatch_table[];
 extern const uint32_t fallback_ftgl_recomp_dispatch_count, fallback_ftgl_image_base;
 #endif
 
+/* Preferred DLL addresses. When Android already uses them, the second lifts sit in the gap after
+ * FF6.exe (0x01E20000, 0x01EA0000: tools/prepare_device_kit.py, DLL_FALLBACKS). */
 #define MSVCP120_BASE 0x10000000u
 #define MSVCP120_SPAN 0x71000u
 #define FTGL_BASE     0x10100000u

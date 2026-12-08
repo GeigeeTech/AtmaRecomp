@@ -8,6 +8,10 @@
  * 0x10000000, so it is lifted from a copy rebased to 0x10100000 (tools/ff6_rebase.py) and mapped
  * there with its relocations applied.
  *
+ * Some devices already use those addresses (ART's Java heap starts as low as 0x02000000), so each
+ * DLL also has a second lift for the gap right after FF6.exe (tools/prepare_device_kit.py,
+ * DLL_FALLBACKS). Lifted code holds absolute addresses, so only addresses with a lift can be used.
+ *
  * Loading one: reserve an available address with a matching lift, bind
  * its imports to the shims (unknown ones to self-naming stubs), give its data imports memory,
  * register its dispatch table (pcrecomp patch 0025), point FF6.exe's imports of it at its real
@@ -113,6 +117,41 @@ uint32_t *ff6_iat_slot(uint32_t exe_base, const char *dll, const char *name) {
     return NULL;
 }
 
+/* Log what already holds part of [lo, hi): the /proc/self/maps lines, e.g.
+ * "[anon:dalvik-main space (region space)]" for ART's Java heap. A bug report then names the
+ * owner, and the next fallback address can be picked from real device layouts. */
+static void log_owners(const char *file, uint32_t lo, uint32_t hi) {
+    FILE *f = fopen("/proc/self/maps", "r");
+    if (!f) return;
+    char line[512];
+    int shown = 0, more = 0;
+    while (fgets(line, sizeof line, f)) {
+        line[strcspn(line, "\n")] = 0;
+        unsigned long long a, b;
+        char perms[8] = "";
+        int name = 0;
+        if (sscanf(line, "%llx-%llx %7s %*s %*s %*s %n", &a, &b, perms, &name) < 2) continue;
+        if (b <= lo || a >= hi) continue;
+        if (shown == 4) { more++; continue; }
+        shown++;
+        ff6_log("%s:   0x%08llX-0x%08llX %s %s", file, a, b, perms,
+                name > 0 && line[name] ? line + name : "(anonymous)");
+    }
+    fclose(f);
+    if (more) ff6_log("%s:   and %d more mappings", file, more);
+}
+
+/* The loaded modules' guest ranges, for code that checks whether a guest pointer is readable. */
+static struct { uint32_t lo, hi; } g_modules[4];
+static int g_module_count;
+
+int ff6_module_range(int i, uint32_t *lo, uint32_t *hi) {
+    if (i < 0 || i >= g_module_count) return 0;
+    *lo = g_modules[i].lo;
+    *hi = g_modules[i].hi;
+    return 1;
+}
+
 const ff6_module_layout *ff6_reserve_module(const char *file, uint32_t span,
                                           const ff6_module_layout *layouts, size_t count) {
     for (size_t i = 0; i < count; i++) {
@@ -123,9 +162,11 @@ const ff6_module_layout *ff6_reserve_module(const char *file, uint32_t span,
             if (i) ff6_log("%s: using fallback address 0x%08X", file, base);
             return &layouts[i];
         }
+        int err = errno;
         ff6_log("%s: cannot reserve 0x%08X-0x%08X (%s)", file, base, base + span,
-                p == MAP_FAILED ? strerror(errno) : "moved");
+                p == MAP_FAILED ? strerror(err) : "moved");
         if (p != MAP_FAILED) munmap(p, span);
+        else if (err == EEXIST) log_owners(file, base, base + span);
     }
     ff6_log("%s: no free address with a matching game build", file);
     return NULL;
@@ -137,6 +178,10 @@ int ff6_load_module(const char *file, const ff6_module_layout *layout, uint32_t 
     if (map_at(file, layout->base, span, &img) != 0) {
         ff6_log("%s: could not map it at 0x%08X", file, layout->base);
         return -1;
+    }
+    if (g_module_count < (int)(sizeof g_modules / sizeof *g_modules)) {
+        g_modules[g_module_count].lo = layout->base;
+        g_modules[g_module_count++].hi = layout->base + span;
     }
     int unresolved = recomp_pe_bind(&img, hle_resolve_or_stub);
     int data = ff6_bind_data_imports(img.base, file);

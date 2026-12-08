@@ -24,11 +24,18 @@ static uint32_t g_real_ftfont_ctor;
 
 /* Readable guest memory only: FF6.exe's image, the lifted DLLs, the guest heap arena (all of it
  * is mapped, MAP_NORESERVE). Anything else (a stray value taken for a pointer) is not touched. */
+/* p is inside a loaded DLL (msvcp120.dll, ftgl.dll: code and vtables), wherever it was mapped. */
+static int in_dll(uint32_t p, uint32_t margin) {
+    uint32_t lo, hi;
+    for (int i = 0; ff6_module_range(i, &lo, &hi); i++)
+        if (p >= lo && p < hi - margin) return 1;
+    return 0;
+}
+
 static int gok(uint32_t p) {
     static uint32_t lo, hi;
     if (!hi) guest_alloc_arena(&lo, &hi);
-    return (p >= 0x00400000u && p < 0x01E14000u - 64) || (p >= 0x10000000u && p < 0x1017E000u - 64)
-        || (p >= lo && p < hi - 64);
+    return (p >= 0x00400000u && p < 0x01E14000u - 64) || in_dll(p, 64) || (p >= lo && p < hi - 64);
 }
 
 static void spy_FTTextureFont(void) {                         /* __thiscall(const char *path) */
@@ -44,7 +51,7 @@ static void spy_FTTextureFont(void) {                         /* __thiscall(cons
             uint32_t d = MEM32(roots[r] + k);
             uint32_t cand[2] = { d, gok(d) ? MEM32(d) : 0 };
             for (int c = 0; c < 2 && !face; c++) {
-                if (!gok(cand[c]) || cand[c] >= 0x10000000u && cand[c] < 0x10200000u) continue;   /* not code/vtables */
+                if (!gok(cand[c]) || in_dll(cand[c], 0)) continue;   /* not code/vtables */
                 uint32_t fam = MEM32(cand[c] + 20);
                 if (!gok(fam)) continue;
                 const unsigned char *t = GPTR(fam);
@@ -352,7 +359,7 @@ void ff6_debug_frame(void) {
     if (!req || frame % 60) return;
     FILE *f = fopen(req, "r");
     if (!f) return;
-    uint32_t alo, ahi;
+    uint32_t alo, ahi, dlo, dhi;
     guest_alloc_arena(&alo, &ahi);
     char line[1024];
     while (fgets(line, sizeof line, f)) {
@@ -377,7 +384,7 @@ void ff6_debug_frame(void) {
         line[strcspn(line, "\r\n")] = 0;
         ff6_log("memfind: [%s]", line);
         scan_range(0x00400000u, 0x01E14000u, pat, n, &hits);
-        scan_range(0x10000000u, 0x10200000u, pat, n, &hits);
+        for (int m = 0; ff6_module_range(m, &dlo, &dhi); m++) scan_range(dlo, dhi, pat, n, &hits);
         scan_range(alo, ahi, pat, n, &hits);
         ff6_log("memfind: %d hit%s%s", hits, hits == 1 ? "" : "s", hits >= 32 ? " (stopped at 32)" : "");
     }

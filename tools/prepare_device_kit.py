@@ -26,7 +26,10 @@ PCRECOMP_TOOLS = {
     "disasm": ("disasm32.py",),
     "lift": ("lift32.py", "simd32.py"),
 }
-DLL_FALLBACKS = {"msvcp120_": 0x04000000, "ftgl_": 0x04100000}
+# Second lifts for devices where Android already uses 0x10000000 (ART's Java heap). They go in the
+# gap between FF6.exe's end (0x01E14000) and 0x02000000: the game needs FF6.exe's range free
+# anyway, and the lowest ART heap start seen is 0x02000000, which also covers 0x04000000.
+DLL_FALLBACKS = {"msvcp120_": 0x01E20000, "ftgl_": 0x01EA0000}
 
 
 def fallback_catalog(module, base):

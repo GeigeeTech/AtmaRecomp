@@ -30,6 +30,8 @@ const ff6_module_layout *ff6_reserve_module(const char *file, uint32_t span,
 /* Populate the reservation, bind imports and exports, then run DllMain. 0 on success. */
 int ff6_load_module(const char *file, const ff6_module_layout *layout, uint32_t span,
                     uint32_t exe_base, const win32hle_shim *keep);
+/* The i-th loaded DLL's guest range [*lo, *hi) (wherever it was mapped); 0 past the last one. */
+int ff6_module_range(int i, uint32_t *lo, uint32_t *hi);
 
 extern const win32hle_shim ff6_kernel32[];
 extern const win32hle_shim ff6_msvcr120[];
