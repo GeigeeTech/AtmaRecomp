@@ -1756,6 +1756,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         refreshSteamAccount();
         setting(list, setupDone() ? "Run setup again" : "Run setup", "", v -> goTo(GAME));
         TextView size = setting(list, "Repair game files", "", v -> confirmRepair());
+        setting(list, "Report a problem", "On GitHub", v -> reportProblem());
         setting(list, "Download build log", "", v -> downloadLog("Build log", DeviceBuild.logFile(this)));
         setting(list, "Download game log", "", v -> downloadLog("Game log", GameActivity.logFile(this)));
         TextView about = Ff6Menu.text(this, "Repair deletes the downloaded mods and their extracted files, so the original "
@@ -1872,51 +1873,133 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         updateState();
     }
 
-    /** A copy of a log in Download/AtmaRecomp for a bug report. */
+    /** A copy of a log in Download/AtmaRecomp for a bug report, the app and device at its top. */
     private void downloadLog(String title, File file) {
         if (!file.isFile() || file.length() == 0) {
             report("The " + title.toLowerCase(Locale.US) + " is empty: nothing to download yet.", false);
             return;
         }
-        String appName = getString(R.string.app_name);
-        String directory = android.os.Environment.DIRECTORY_DOWNLOADS + "/" + appName;
-        String name = appName + " " + title.toLowerCase(Locale.US) + " "
-                + new java.text.SimpleDateFormat("yyyy-MM-dd HHmmss", Locale.US).format(new Date()) + ".txt";
         background(io, () -> {
-            String failure = null;
-            android.content.ContentResolver cr = getContentResolver();
-            Uri uri = null;
+            String saved = null, failure = null;
             try {
-                android.content.ContentValues v = new android.content.ContentValues();
-                v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
-                v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "text/plain");
-                v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, directory);
-                v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
-                uri = cr.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-                if (uri == null) throw new IOException("Android did not create the file.");
-                try (java.io.InputStream in = new java.io.FileInputStream(file);
-                     java.io.OutputStream out = cr.openOutputStream(uri)) {
-                    if (out == null) throw new IOException("Android did not open the file.");
-                    byte[] buf = new byte[1 << 16];
-                    for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
-                }
-                v.clear();
-                v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0);
-                cr.update(uri, v, null, null);
+                saved = saveLog(title, file);
             } catch (IOException | RuntimeException error) {
                 failure = PlayJob.describe(error);
-                if (uri != null) try { cr.delete(uri, null, null); } catch (RuntimeException ignored) { }
             }
-            String readFailure = failure;
-            runOnUiThread(() -> report(readFailure == null ? title + " saved to " + directory + "/" + name + "."
+            String name = saved, readFailure = failure;
+            runOnUiThread(() -> report(readFailure == null ? title + " saved to " + logFolder() + "/" + name + "."
                     : "Could not save the " + title.toLowerCase(Locale.US) + ". " + readFailure, readFailure != null));
         });
+    }
+
+    /** Download/AtmaRecomp: where logs are saved for a report. */
+    private String logFolder() {
+        return android.os.Environment.DIRECTORY_DOWNLOADS + "/" + getString(R.string.app_name);
+    }
+
+    /** IO thread: the log in Download/AtmaRecomp under a dated name, after BugReport's header (the
+     *  app, the device, the chip and GPU). Returns the file's name. */
+    private String saveLog(String title, File file) throws IOException {
+        String name = getString(R.string.app_name) + " " + title.toLowerCase(Locale.US) + " "
+                + new java.text.SimpleDateFormat("yyyy-MM-dd HHmmss", Locale.US).format(new Date()) + ".txt";
+        android.content.ContentResolver cr = getContentResolver();
+        Uri uri = null;
+        try {
+            android.content.ContentValues v = new android.content.ContentValues();
+            v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
+            v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "text/plain");
+            v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, logFolder());
+            v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
+            uri = cr.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+            if (uri == null) throw new IOException("Android did not create the file.");
+            try (java.io.InputStream in = new java.io.FileInputStream(file);
+                 java.io.OutputStream out = cr.openOutputStream(uri)) {
+                if (out == null) throw new IOException("Android did not open the file.");
+                out.write(BugReport.header(this, title, file).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                byte[] buf = new byte[1 << 16];
+                for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+            }
+            v.clear();
+            v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0);
+            cr.update(uri, v, null, null);
+            return name;
+        } catch (IOException | RuntimeException error) {
+            if (uri != null) try { cr.delete(uri, null, null); } catch (RuntimeException ignored) { }
+            throw error;
+        }
+    }
+
+    /** Report a problem: both logs saved to Download/AtmaRecomp (each with the device at its top),
+     *  then GitHub's form with the device and version filled in, where the player attaches them. */
+    private void reportProblem() {
+        report("Saving the logs for your report…", false);
+        String[] titles = {"Game log", "Build log"}, none = {"No game log", "Empty"};
+        File[] files = {GameActivity.logFile(this), DeviceBuild.logFile(this)};
+        background(io, () -> {
+            List<String> lines = new ArrayList<>();
+            boolean savedAny = false;
+            for (int i = 0; i < files.length; i++) {
+                String kind = titles[i].toLowerCase(Locale.US);
+                if (!files[i].isFile() || files[i].length() == 0) {
+                    lines.add("• No " + kind + " yet. Write \"" + none[i] + "\" in its box.");
+                    continue;
+                }
+                try {
+                    String name = saveLog(titles[i], files[i]);
+                    savedAny = true;
+                    lines.add("• " + name + (i == 0 ? "\n   from your last play, " + ago(files[i].lastModified()) : ""));
+                } catch (IOException | RuntimeException error) {
+                    lines.add("• Could not save the " + kind + ". " + PlayJob.describe(error));
+                }
+            }
+            Uri link = BugReport.formLink(this);
+            boolean saved = savedAny;
+            runOnUiThread(() -> {
+                report("", false);
+                showReportDialog(lines, saved, link);
+            });
+        });
+    }
+
+    /** "just now", "12 minutes ago", "today at 2:40 PM", "yesterday at 1:28 AM", "Dec 5 at 9:02 PM":
+     *  enough for the player to tell whether the log is from the play that went wrong. */
+    private String ago(long time) {
+        long minutes = (System.currentTimeMillis() - time) / 60_000;
+        if (minutes < 1) return "just now";
+        if (minutes < 60) return minutes == 1 ? "a minute ago" : minutes + " minutes ago";
+        String clock = DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date(time));
+        if (android.text.format.DateUtils.isToday(time)) return "today at " + clock;
+        if (android.text.format.DateUtils.isToday(time + 86_400_000L)) return "yesterday at " + clock;
+        return android.text.format.DateUtils.formatDateTime(this, time, android.text.format.DateUtils.FORMAT_SHOW_DATE
+                | android.text.format.DateUtils.FORMAT_ABBREV_MONTH) + " at " + clock;
+    }
+
+    private void showReportDialog(List<String> lines, boolean saved, Uri link) {
+        String message = (saved ? "Saved in " + logFolder() + ":\n" : "") + String.join("\n", lines)
+                + "\n\nGitHub opens next, with your device and version filled in. Say what happened"
+                + (saved ? ", then attach the saved files from " + logFolder() + "." : ".")
+                + " You need a free GitHub account.";
+        showDialog(Ff6Menu.dialog(this).setTitle("Report a problem")
+                .setMessage(message)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton("Open GitHub", (d, w) -> {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, link).addCategory(Intent.CATEGORY_BROWSABLE));
+                    } catch (ActivityNotFoundException unavailable) {
+                        getSystemService(ClipboardManager.class).setPrimaryClip(
+                                ClipData.newPlainText("Report a problem", link.toString()));
+                        showDialog(Ff6Menu.dialog(this).setTitle("No web browser")
+                                .setMessage("The form's link is copied. Open it in a browser:\n" + link)
+                                .setPositiveButton(android.R.string.ok, null));
+                    }
+                }));
     }
 
     /** A log's end in a scrolling dialog, with Copy for a bug report. */
     private void showLog(String title, File file) {
         background(io, () -> {
             String text = file.isFile() ? GameActivity.tail(file, 24 * 1024).trim() : "";
+            String header = text.isEmpty() ? "" : BugReport.header(this, title, file);
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
                 TextView t = Ff6Menu.text(this, text.isEmpty() ? "Nothing here yet." : text, 11, Ff6Menu.TEXT, false);
@@ -1930,7 +2013,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 AlertDialog.Builder b = Ff6Menu.dialog(this).setTitle(title).setView(sv)
                         .setPositiveButton("Close", null);
                 if (!text.isEmpty()) b.setNeutralButton("Copy", (d, w) -> {
-                    getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText(title, text));
+                    getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText(title, header + text));
                     report(title + " copied.", false);
                 });
                 showDialog(b);

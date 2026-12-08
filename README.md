@@ -153,7 +153,11 @@ ratio stay in the launcher's Settings because they need a restart. Device sleep 
     clears downloaded mods and keeps saves.
   - **Download from Steam…**, **Repair from Steam**, **Steam achievements**, and **Steam Cloud saves**.
   - **Sign in to Steam** becomes **Sign out of Steam** while the session is active.
-  - **Download build log** and **Download game log**.
+  - **Report a problem** saves both logs to Download/AtmaRecomp and opens the
+    [GitHub form](https://github.com/GeigeeTech/AtmaRecomp/issues/new/choose) with your device and
+    version filled in; attach the two files there.
+  - **Download build log** and **Download game log**. Each saved log starts with the app version,
+    device, Android version, chip, GPU, memory and screens.
 
 ## Steam features
 

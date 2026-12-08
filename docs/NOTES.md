@@ -1241,3 +1241,45 @@ side swipe to have access to the settings while playing the game."
   passed input-sequence checks.
 - An unsuccessful or unfinished Leave autosave returns to the game with **Stay** and **Leave
   anyway**. A forced write failure confirmed that the previous save remained intact.
+
+## 2026-12-08 Bug reports: GitHub issue forms, log headers, Report a problem
+
+**Why.** The first four issues had no logs and no version, and half had no device. Issue #1 took
+five comments to get them.
+
+**GitHub** (`.github/ISSUE_TEMPLATE/`; live once pushed to `main`):
+- `bug_report.yml`, "Report a problem" (label `bug`). Required: What happened?, Device,
+  AtmaRecomp version, Game log, Build log. Optional: screenshots or video.
+  - The log fields take attachments. A pasted log would pass GitHub's 65,536-character body limit,
+    and a `render:` code field can't take files.
+  - "No game log" and "Empty" are accepted, because the launcher refuses to save an empty log.
+  - It warns that the game log starts over at each game start (`ff6_game_jni.c` opens it with
+    `O_TRUNC`).
+- `feature_request.yml`, "Suggest an idea" (label `enhancement`): only the idea is required.
+- `config.yml`: blank issues off. Links to Known limitations, the latest release, and Atma
+  Weapon's Nexus page for problems in the mod's own content that also happen on PC.
+
+**App** (`BugReport.java`, `MainActivity`):
+- Every saved log (Download game log, Download build log, Report a problem, and Copy in the build
+  log viewer) starts with a header:
+  - the app version and package;
+  - the model, firmware, Android version and security patch;
+  - the chip (`Build.SOC_MANUFACTURER`/`SOC_MODEL`), CPU cores, page size and ABI;
+  - the GPU and its GL version;
+  - memory and every screen's mode.
+  - The GPU comes from a throwaway 1x1 pbuffer EGL context on the IO thread. There is no
+    `eglTerminate`: the display is the whole process's.
+- **Game Files → Report a problem:** saves both logs, then a dialog lists the saved file names and
+  says when the game log was last written ("from your last play, yesterday at 1:28 AM"). Open
+  GitHub opens `issues/new?template=bug_report.yml&device=…&version=…`. GitHub fills form fields
+  from query parameters named after their `id`. Without a browser, the link is copied.
+
+**Checked on the Thor:**
+- The header reads: AYN Thor, firmware Thor_V1.0.0.377, Android 13, QTI QCS8550, Adreno (TM) 740,
+  14.9 GB, 1080x1920 and 1080x1240 at 120 Hz.
+- The game log (1.9 MB) is far under GitHub's 25 MB attachment limit.
+- Firefox opened GitHub's sign-in page, with `return_to` carrying the form link. Back closed its
+  tab.
+- The test logs were deleted afterwards (the folder did not exist before), and the save was
+  restored by sha256.
+- The pre-filled form itself can only be seen once the templates are on `main`.

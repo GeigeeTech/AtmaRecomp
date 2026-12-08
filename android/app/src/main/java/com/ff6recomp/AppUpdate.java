@@ -14,7 +14,8 @@ import java.util.regex.Pattern;
 
 /** The latest published stable GitHub release, when it is newer than this installation. */
 record AppUpdate(String tag) {
-    private static final String REPO = "GeigeeTech/AtmaRecomp";
+    /** The project on GitHub (also BugReport's issue form). */
+    static final String REPO = "GeigeeTech/AtmaRecomp";
     private static final String API = "https://api.github.com/repos/" + REPO + "/releases/latest";
     private static final int MAX_RESPONSE_BYTES = 1024 * 1024;
     private static final Pattern VERSION = Pattern.compile("[vV]?([0-9]{1,9})\\.([0-9]{1,9})\\.([0-9]{1,9})(-NonThorFix)?");
