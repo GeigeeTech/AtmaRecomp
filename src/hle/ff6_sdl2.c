@@ -422,9 +422,12 @@ static void s_GL_SwapWindow(void) {
     SDL_Window *w = h_get(H_WINDOW, A32(0));
     ff6_gl_pre_swap();
     static int unshown;
-    if (g_present_every > 1 && ++unshown < g_present_every) {
+    const int shown = !(g_present_every > 1 && ++unshown < g_present_every);
+    ff6_gl_side_fill(shown);
+    if (!shown) {
         /* drawn but not shown: the next frame draws over it (ff6_sdl_present_every) */
     } else {
+        ff6_gl_pre_swap();                  /* the side fill's draws */
         unshown = 0;
         int d = mach_release_all();
         SDL_GL_SwapWindow(w);

@@ -1,10 +1,18 @@
 /*
  * XAudio2 2.7 for FF6's software mixer. The game submits one PCM source voice
- * and refills it from OnBufferEnd. A worker writes those buffers to AAudio and
- * dispatches the x86 callback under the guest machine lock.
+ * and refills it from OnBufferEnd. A writer thread feeds those buffers to AAudio;
+ * a second thread runs the x86 OnBufferEnd callback under the guest machine lock.
+ *
+ * Two threads, because the callback must wait for the machine: the game thread holds it for a
+ * whole frame, and a scene change or a menu opening makes frames of 100-400 ms. A writer that also
+ * ran the callback stopped feeding AAudio while it waited, so the music broke up even with
+ * buffers queued. Now the writer keeps playing what is queued, and the game thread lets the
+ * callback in during long frames (ff6_yield_machine, from loop back-edges and slow shims), so the
+ * mixer keeps the queue filled.
  */
 #include <aaudio/AAudio.h>
 #include <pthread.h>
+#include <sched.h>
 #include <stdatomic.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -32,6 +40,11 @@ typedef struct {
     pthread_mutex_t lock;
     pthread_cond_t changed;
     pthread_t worker;
+    pthread_t caller;               /* runs OnBufferEnd for the buffers in `ended` */
+    pthread_cond_t ended_changed;
+    bool caller_started;
+    unsigned ended_head, ended_count;
+    uint32_t ended[QUEUE_SIZE];     /* contexts of buffers written out, waiting for OnBufferEnd */
     AAudioStream *stream;
     uint32_t object;
     uint32_t callback;
@@ -136,6 +149,81 @@ static void finish_buffer(source_voice *voice, uint32_t context) {
     mach_leave();
 }
 
+/* Threads blocked on the machine that the game thread should let in during a long frame: the
+ * OnBufferEnd caller. */
+static atomic_int g_machine_waiters;
+
+/* The game thread, holding the machine (lifted loops every RECOMP_YIELD_EVERY back-edges, and some
+ * slow shims): if the audio callback is waiting, give the machine up until it has it, then take
+ * it back (after the callback). A Windows thread could be preempted anywhere, so the game expects
+ * its audio callback to run in the middle of a frame. */
+void ff6_yield_machine(void) {
+    if (!atomic_load_explicit(&g_machine_waiters, memory_order_relaxed)) return;
+    int depth = mach_release_all();
+    if (!depth) return;
+    struct timespec start, now;
+    clock_gettime(CLOCK_MONOTONIC, &start);
+    while (atomic_load(&g_machine_waiters)) {
+        sched_yield();
+        clock_gettime(CLOCK_MONOTONIC, &now);
+        if ((now.tv_sec - start.tv_sec) * 1000000000L + (now.tv_nsec - start.tv_nsec) > 2000000L) break;
+    }
+    mach_reacquire(depth);
+}
+
+/* Run OnBufferEnd for every written-out buffer, oldest first. The caller holds the machine. */
+static void deliver_ended(source_voice *voice) {
+    for (;;) {
+        pthread_mutex_lock(&voice->lock);
+        if (!voice->ended_count) {
+            pthread_mutex_unlock(&voice->lock);
+            return;
+        }
+        uint32_t context = voice->ended[voice->ended_head];
+        voice->ended_head = (voice->ended_head + 1) % QUEUE_SIZE;
+        voice->ended_count--;
+        pthread_mutex_unlock(&voice->lock);
+        finish_buffer(voice, context);
+    }
+}
+
+static void *call_back(void *arg) {
+    source_voice *voice = arg;
+    pthread_mutex_lock(&voice->lock);
+    while (!voice->closing) {
+        if (!voice->ended_count) {
+            pthread_cond_wait(&voice->ended_changed, &voice->lock);
+            continue;
+        }
+        pthread_mutex_unlock(&voice->lock);
+        atomic_fetch_add(&g_machine_waiters, 1);
+        mach_enter();
+        atomic_fetch_sub(&g_machine_waiters, 1);
+        deliver_ended(voice);          /* popped only while holding the machine: in order with flushes */
+        mach_leave();
+        pthread_mutex_lock(&voice->lock);
+    }
+    pthread_mutex_unlock(&voice->lock);
+    mach_thread_cleanup();
+    return NULL;
+}
+
+/* Underruns (AAudio's xrun count), for the log: when the music broke up and how much was queued. */
+static void report_underruns(source_voice *voice) {
+    static int32_t seen;
+    static int logged;
+    int32_t xruns = AAudioStream_getXRunCount(voice->stream);
+    if (xruns <= seen) return;
+    seen = xruns;
+    if (logged < 20 || xruns % 50 == 0) {
+        logged++;
+        int queued = 0;
+        for (unsigned i = 0; i < voice->count; i++) queued += voice->queue[(voice->head + i) % QUEUE_SIZE].frames;
+        ff6_log("XAudio2: underrun (%d so far): %u buffers, %d ms queued, %u callbacks waiting", (int)xruns,
+                voice->count, queued * 1000 / AAudioStream_getSampleRate(voice->stream), voice->ended_count);
+    }
+}
+
 static void *write_audio(void *arg) {
     source_voice *voice = arg;
     bool started = false, reported_pcm = false;
@@ -213,17 +301,17 @@ static void *write_audio(void *arg) {
         voice->writing = false;
         if (voice->draining) pthread_cond_broadcast(&voice->changed);
         if (result < 0) break;
+        report_underruns(voice);
         voice->written += result;
         if (voice->written != buffer->frames) continue;
-        uint32_t context = buffer->context;
+        voice->ended[(voice->ended_head + voice->ended_count) % QUEUE_SIZE] = buffer->context;
+        voice->ended_count++;
+        pthread_cond_signal(&voice->ended_changed);
         free(buffer->pcm);
         *buffer = (audio_buffer){0};
         voice->head = (voice->head + 1) % QUEUE_SIZE;
         voice->count--;
         voice->written = 0;
-        pthread_mutex_unlock(&voice->lock);
-        finish_buffer(voice, context);
-        pthread_mutex_lock(&voice->lock);
     }
     if (result < 0) {
         voice->failed = true;
@@ -276,6 +364,7 @@ static void free_voice(source_voice *voice) {
     if (voice->stream) AAudioStream_close(voice->stream);
     for (unsigned i = 0; i < QUEUE_SIZE; i++) free(voice->queue[i].pcm);
     pthread_cond_destroy(&voice->changed);
+    pthread_cond_destroy(&voice->ended_changed);
     pthread_mutex_destroy(&voice->lock);
     guest_free(GPTR(voice->object));
     free(voice);
@@ -315,9 +404,11 @@ static void source_destroy(void) {
         pthread_mutex_lock(&voice->lock);
         voice->closing = true;
         pthread_cond_signal(&voice->changed);
+        pthread_cond_signal(&voice->ended_changed);
         pthread_mutex_unlock(&voice->lock);
         int depth = mach_release_all();
         pthread_join(voice->worker, NULL);
+        if (voice->caller_started) pthread_join(voice->caller, NULL);
         mach_reacquire(depth);
         free_voice(voice);
     }
@@ -357,6 +448,10 @@ static void source_submit(void) {
         unsigned tail = (voice->head + voice->count) % QUEUE_SIZE;
         voice->queue[tail] = (audio_buffer){pcm, (int)(b[1] / voice->frame_bytes), b[8]};
         voice->count++;
+        static unsigned submits, most;
+        if (voice->count > most) most = voice->count;
+        if (++submits == 600)
+            ff6_log("XAudio2: the game submits %u-frame buffers, up to %u queued so far", b[1] / voice->frame_bytes, most);
         pthread_cond_signal(&voice->changed);
     }
     pthread_mutex_unlock(&voice->lock);
@@ -387,6 +482,7 @@ static void source_flush(void) {
     voice->draining = false;
     pthread_cond_broadcast(&voice->changed);
     pthread_mutex_unlock(&voice->lock);
+    deliver_ended(voice);               /* the buffers already played come first */
     for (unsigned i = 0; i < removed; i++) finish_buffer(voice, contexts[i]);
     RET(0, 1);
 }
@@ -426,15 +522,28 @@ static void create_source(void) {
     }
     pthread_mutex_init(&voice->lock, NULL);
     pthread_cond_init(&voice->changed, NULL);
+    pthread_cond_init(&voice->ended_changed, NULL);
     voice->frame_bytes = channels * 2;
     voice->callback = A32(5);
     voice->engine_running = engine_running;
     uint32_t status = open_audio(voice, (int)rate, (int)channels);
+    if (!status && pthread_create(&voice->caller, NULL, call_back, voice)) {
+        ff6_log("XAudio2: could not start the callback thread");
+        status = OUT_OF_MEMORY;
+    }
+    if (!status) voice->caller_started = true;
     if (!status && pthread_create(&voice->worker, NULL, write_audio, voice)) {
         ff6_log("XAudio2: could not start the AAudio writer");
         status = OUT_OF_MEMORY;
     }
     if (status) {
+        if (voice->caller_started) {
+            pthread_mutex_lock(&voice->lock);
+            voice->closing = true;
+            pthread_cond_signal(&voice->ended_changed);
+            pthread_mutex_unlock(&voice->lock);
+            pthread_join(voice->caller, NULL);
+        }
         free_voice(voice);
         RET(status, 8);
     }

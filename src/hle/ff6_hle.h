@@ -61,6 +61,11 @@ void ff6_debug_install(uint32_t exe_base);
 void ff6_debug_frame(void);                 /* once per presented frame (FF6_MEMFIND) */
 void ff6_companion_install(void);            /* in-game Continue hook */
 void ff6_gl_install_widescreen(void);
+/* The Auto-Dash icon, shown only for a few seconds after Auto-Dash is turned on or off. */
+void ff6_gl_install_dash_icon(void);
+/* At each frame's end, before the swap: with Widescreen on, a 3:2 screen's side bars get a blurred,
+ * dimmed copy of the picture (only when shown, 1). Also ends the frame's widescreen bookkeeping. */
+void ff6_gl_side_fill(int shown);
 void ff6_autosave_background(void);
 int ff6_companion_autosaves(void);            /* autosaves written so far (any thread) */
 int ff6_battle_speed(void);                    /* the chosen battle speed, 1-4 (any thread) */
@@ -106,6 +111,9 @@ void ff6_pause(int on);                       /* the game thread and its sound w
 void ff6_audio_pause(int on);                 /* the sound stops where it is (ff6_xaudio2.c) */
 void ff6_audio_background(int on);            /* independent Android lifecycle pause */
 void ff6_audio_volume(int percent);           /* Game volume from now on (ff6_xaudio2.c) */
+/* On the game thread, holding the machine: let the waiting audio callback run first (ff6_xaudio2.c).
+ * Cheap when nothing waits. Called from lifted loops (recomp_yield_hook) and slow shims. */
+void ff6_yield_machine(void);
 void ff6_autosave_minutes(int minutes);       /* the autosave interval from now on, 0 off (ff6_companion.c) */
 void ff6_leave_save(void);                    /* an autosave before the game leaves (ff6_companion.c) */
 void ff6_cancel_leave_save(void);             /* cancel a request before writing starts */
