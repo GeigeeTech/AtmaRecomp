@@ -199,7 +199,7 @@ static void c_fclose(void) {
         }
     RET(0xFFFFFFFFu, 0);
 }
-static void c_fread(void)  { FILE *f = host_file(A32(3)); RET(f ? (uint32_t)fread(GPTR(A32(0)), A32(1), A32(2), f) : 0, 0); }
+static void c_fread(void)  { ff6_yield_machine(); FILE *f = host_file(A32(3)); RET(f ? (uint32_t)fread(GPTR(A32(0)), A32(1), A32(2), f) : 0, 0); }
 static void c_fwrite(void) {
     if (is_console(A32(3))) {
         size_t n = (size_t)A32(1) * A32(2);

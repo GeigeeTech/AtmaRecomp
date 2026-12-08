@@ -37,6 +37,7 @@
 #include <string.h>
 #include <unistd.h>
 #include "recomp_types.h"
+#include "guest_alloc.h"
 #include "ff6_boot.h"
 #include "ff6_hle.h"
 #include "ff6_mods.h"
@@ -203,6 +204,23 @@ static unsigned party_number(uint8_t bits) {
     return bits == 4 ? 3u : bits;
 }
 
+/* Window Pattern (Config), for the companion's colors: the party object (0x00476040, 0x3CC bytes
+ * on the guest heap) keeps it at +0x312, live as the player changes it (the SNES copy at $1D4E is
+ * refreshed only when the game syncs it). 0-5 are the stock window recolored in hue (0x0056A7B0
+ * and its table at 0x01254620: +0, +60, +140, +110, -90 degrees, then gray); 6-11 are the
+ * Common_Bg_Wallpaper_a-f pictures (0x005CA460). -1 before the party object exists. */
+#define PARTY_OBJECT 0x01430C24u
+#define PARTY_OBJECT_SIZE 0x3CCu
+#define WINDOW_PATTERN 0x312u
+static int window_pattern(void) {
+    static uint32_t lo, hi;
+    if (!hi) guest_alloc_arena(&lo, &hi);
+    const uint32_t p = MEM32(PARTY_OBJECT);
+    if (p < lo || p + PARTY_OBJECT_SIZE > hi) return -1;
+    const unsigned w = MEM8(p + WINDOW_PATTERN);
+    return w < 12 ? (int)w : -1;
+}
+
 static void build(unsigned frame) {
     char s[sizeof g_snap];
     int n = 0, cap = sizeof s, members = 0, battle = in_battle();
@@ -225,12 +243,12 @@ static void build(unsigned frame) {
                   "\"x\":%d,\"y\":%d,\"dir\":%d,\"gil\":%u,\"steps\":%u,\"time\":%u,"
                   "\"speed\":%d,\"battleSpeed\":%d,\"auto\":%d,\"encounters\":%d,"
                   "\"saveRequest\":%d,\"saveRevision\":%u,\"saveError\":\"%s\","
-                  "\"loadRequest\":%d,\"loadError\":\"%s\",\"menu\":%d,\"cparty\":%u,\"chars\":[",
+                  "\"loadRequest\":%d,\"loadError\":\"%s\",\"menu\":%d,\"cparty\":%u,\"win\":%d,\"chars\":[",
                   members > 0, battle ? "battle" : map <= 1 ? "world" : "field", frame,
                   MEM16(SNES(0x82)) & 0x3FF, x, y, direction, gil, steps, seconds, g_speed,
                   atomic_load(&g_battle_speed), ff6_battle_auto_enabled(), g_encounters,
                   g_done_save, g_save_revision, g_save_error, g_done_load, g_load_error, g_menu_open > 0,
-                  MEM8(SNES(CURRENT_PARTY)) & 7);
+                  MEM8(SNES(CURRENT_PARTY)) & 7, window_pattern());
     members = 0;
     for (int i = 0; i < 16 && n < cap - 512; i++) {
         uint32_t r = SNES(0x1600 + 37 * i);

@@ -8,6 +8,7 @@ import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
@@ -89,7 +90,20 @@ final class CompanionView extends View {
             TEXT = Ff6Menu.TEXT, DIM = 0xFFB1B9D5, GOLD = Ff6Menu.GOLD,
             GOLD_A = 0xFFEACB6E, GOLD_B = 0xFFB98E2E, GOLD_INK = 0xFF2B1D02,
             HP_BAR = Ff6Menu.HP, HP_LOW = 0xFFFFB347, HP_CRIT = Ff6Menu.ERROR, MP_BAR = Ff6Menu.MP,
-            BAR_BACK = Ff6Menu.BACKDROP, PRESSED = 0xE82C3C8C, ROW_LINE = 0xFF344263;
+            BAR_BACK = Ff6Menu.BACKDROP, PRESSED = 0xE82C3C8C, ROW_LINE = 0xFF344263,
+            FACE_TOP = 0xFF3A4EA8, FACE_BOTTOM = 0xFF141C58, DECK_TOP = 0xFF4A4A78, DECK_BOTTOM = 0xFF1E1A3C,
+            NOTE_BACK = 0xE0101830;
+    /** Config > Window Pattern 1-6 as the game recolors its blue window (0x0056A7B0): a hue turn in
+     *  degrees, and Pattern 6 gray. Patterns 7-12 (the snapshot's 6-11) are the wallpapers. */
+    private static final int[] PATTERN_HUE = {0, 60, 140, 110, -90};
+    private static final int PATTERN_GRAY = 5, PATTERN_WALLPAPERS = 6;
+
+    /** The window colors in use: the stock blue turned to the player's Window Pattern (theme()). */
+    private int winTop = WIN_TOP, winBottom = WIN_BOTTOM, pressedTop = PRESSED, rowLine = ROW_LINE,
+            barBack = BAR_BACK, backdrop = Ff6Menu.BACKDROP, faceTop = FACE_TOP, faceBottom = FACE_BOTTOM,
+            deckTop = DECK_TOP, deckBottom = DECK_BOTTOM, noteBack = NOTE_BACK;
+    private int themePattern = -1;
+    private Wallpaper themeWallpaper, backdropWallpaper;
 
     private final SnapshotSource snapshots;
     private final Session session;
@@ -122,12 +136,60 @@ final class CompanionView extends View {
         CompanionArt art;
         int tab = TAB_AUTO, member = -1;
         private boolean loading;
+        private Context context;
+        private String gameDir, profile;
+        private Wallpaper wallpaper;                // the last one asked for (one at a time: 2 MB each)
+        private int wallpaperLoading = -1, wallpaperFailed;     // failed: a bit per index, not tried again
 
-        void load(String gameDir, String profile) {
+        void load(Context context, String gameDir, String profile) {
             if (loading) return;
             loading = true;
+            this.context = context.getApplicationContext();
+            this.gameDir = gameDir;
+            this.profile = profile;
             art = new CompanionArt(gameDir, profile);
             new Thread(() -> data = CompanionData.load(gameDir), "FF6 companion data").start();
+        }
+
+        /** Config's wallpaper `index` (0-5: Window Patterns 7-12), or null while it loads (then
+         *  `ready` runs on the main thread) or when the game has none to read. */
+        synchronized Wallpaper wallpaper(int index, Runnable ready) {
+            if (wallpaper != null && wallpaper.index == index) return wallpaper;
+            if (context == null || wallpaperLoading == index || (wallpaperFailed & 1 << index) != 0) return null;
+            wallpaperLoading = index;
+            new Thread(() -> {
+                Bitmap b = LauncherWallpaper.load(context, gameDir, profile, index);
+                Wallpaper w = b == null ? null : new Wallpaper(index, b);
+                synchronized (this) {
+                    if (wallpaperLoading == index) wallpaperLoading = -1;
+                    if (w != null) wallpaper = w;
+                    else wallpaperFailed |= 1 << index;
+                }
+                if (w != null) new android.os.Handler(android.os.Looper.getMainLooper()).post(ready);
+            }, "FF6 companion wallpaper").start();
+            return null;
+        }
+    }
+
+    /** A wallpaper picture and its average color (the windows over it take its hue). */
+    static final class Wallpaper {
+        final int index, average;
+        final Bitmap image;
+
+        Wallpaper(int index, Bitmap image) {
+            this.index = index;
+            this.image = image;
+            Bitmap small = Bitmap.createScaledBitmap(image, 32, 16, true);
+            int[] px = new int[32 * 16];
+            small.getPixels(px, 0, 32, 0, 0, 32, 16);
+            if (small != image) small.recycle();
+            long r = 0, g = 0, b = 0;
+            for (int p : px) {
+                r += Color.red(p);
+                g += Color.green(p);
+                b += Color.blue(p);
+            }
+            average = Color.rgb((int) (r / px.length), (int) (g / px.length), (int) (b / px.length));
         }
     }
 
@@ -294,6 +356,72 @@ final class CompanionView extends View {
         return a == null ? new JSONArray() : a;
     }
 
+    /** The windows follow the game's Window Pattern ("win") as the player changes it in Config:
+     *  Patterns 1-5 turn the blue's hue as the game does, 6 is gray, and 7-12 put that wallpaper
+     *  behind the panel with the windows in its color. */
+    private void theme() {
+        int pattern = state.optInt("win", -1);
+        Wallpaper wall = null;
+        if (pattern >= PATTERN_WALLPAPERS && pattern < PATTERN_WALLPAPERS + LauncherWallpaper.COUNT) {
+            wall = session.wallpaper(pattern - PATTERN_WALLPAPERS, this::invalidate);
+        }
+        if (pattern == themePattern && wall == themeWallpaper) return;
+        themePattern = pattern;
+        themeWallpaper = wall;
+        float turn = 0, see = 1;                  // see: how much of the windows' own color covers the picture
+        boolean gray = pattern == PATTERN_GRAY;
+        if (pattern >= 0 && pattern < PATTERN_HUE.length) turn = PATTERN_HUE[pattern];
+        else if (wall != null) {
+            turn = hueOf(wall.average) - hueOf(WIN_TOP);
+            see = 0.72f;
+        }
+        winTop = recolor(WIN_TOP, turn, gray, see);
+        winBottom = recolor(WIN_BOTTOM, turn, gray, see);
+        pressedTop = recolor(PRESSED, turn, gray, see);
+        rowLine = recolor(ROW_LINE, turn, gray, 1);
+        barBack = recolor(BAR_BACK, turn, gray, 1);
+        backdrop = recolor(Ff6Menu.BACKDROP, turn, gray, 1);
+        faceTop = recolor(FACE_TOP, turn, gray, 1);
+        faceBottom = recolor(FACE_BOTTOM, turn, gray, 1);
+        deckTop = recolor(DECK_TOP, turn, gray, 1);
+        deckBottom = recolor(DECK_BOTTOM, turn, gray, 1);
+        noteBack = recolor(NOTE_BACK, turn, gray, 1);
+    }
+
+    /** `color` turned `degrees` in hue (or gray as the game makes Pattern 6: (max + min) / 2),
+     *  its alpha times `opacity`. */
+    private static int recolor(int color, float degrees, boolean gray, float opacity) {
+        int a = Math.round(Color.alpha(color) * opacity);
+        if (gray) {
+            int r = Color.red(color), g = Color.green(color), b = Color.blue(color);
+            int l = (Math.max(r, Math.max(g, b)) + Math.min(r, Math.min(g, b))) / 2;
+            return Color.argb(a, l, l, l);
+        }
+        float[] hsv = new float[3];
+        Color.colorToHSV(color, hsv);
+        hsv[0] = ((hsv[0] + degrees) % 360 + 360) % 360;
+        return Color.HSVToColor(a, hsv);
+    }
+
+    private static float hueOf(int color) {
+        float[] hsv = new float[3];
+        Color.colorToHSV(color, hsv);
+        return hsv[0];
+    }
+
+    /** The panel's background: the theme's dark color, or the wallpaper (cropped to fill, dimmed). */
+    private void drawBackdrop(Canvas c, float w, float h) {
+        c.drawColor(backdrop);
+        Wallpaper wall = themeWallpaper;
+        if (wall == null) return;
+        Bitmap b = wall.image;
+        float scale = Math.max(w / b.getWidth(), h / b.getHeight());
+        float sw = w / scale, sh = h / scale, sx = (b.getWidth() - sw) / 2, sy = (b.getHeight() - sh) / 2;
+        c.drawBitmap(b, new Rect(Math.round(sx), Math.round(sy), Math.round(sx + sw), Math.round(sy + sh)),
+                new RectF(0, 0, w, h), bitmapPaint);
+        c.drawColor(0x73000000);                  // dimmed, for the text over it
+    }
+
     void note(String message) {
         note = message;
         noteUntil = SystemClock.uptimeMillis() + 2200;
@@ -309,7 +437,8 @@ final class CompanionView extends View {
         hits.clear();
         mapRect.setEmpty();
         listRect.setEmpty();
-        c.drawColor(Ff6Menu.BACKDROP);
+        theme();
+        drawBackdrop(c, w, h);
         if (!ready()) {
             label(c, "Companion", w / 2, h / 2 - 18 * u, 46 * u, GOLD, Paint.Align.CENTER, title);
             label(c, "Start or load a game to see your party.", w / 2, h / 2 + 35 * u,
@@ -433,7 +562,7 @@ final class CompanionView extends View {
             float nw = text.measureText(note) + 48 * u;
             RectF r = new RectF(panel.centerX() - nw / 2, panel.bottom - 76 * u, panel.centerX() + nw / 2, panel.bottom - 20 * u);
             paint.setShader(null);
-            paint.setColor(0xE0101830);
+            paint.setColor(noteBack);
             c.drawRoundRect(r, 14 * u, 14 * u, paint);
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(2 * u);
@@ -586,7 +715,7 @@ final class CompanionView extends View {
         if (portrait != null) {
             portrait.draw(c, r, bitmapPaint);
         } else {
-            paint.setShader(new LinearGradient(0, r.top, 0, r.bottom, 0xFF3A4EA8, 0xFF141C58, Shader.TileMode.CLAMP));
+            paint.setShader(new LinearGradient(0, r.top, 0, r.bottom, faceTop, faceBottom, Shader.TileMode.CLAMP));
             c.drawRoundRect(r, 8 * u, 8 * u, paint);
             paint.setShader(null);
             String n = memberName(o);
@@ -1156,7 +1285,7 @@ final class CompanionView extends View {
     private void window(Canvas c, RectF r, float u, boolean lit) {
         float rad = 12 * u;
         paint.setStyle(Paint.Style.FILL);
-        paint.setShader(new LinearGradient(0, r.top, 0, r.bottom, lit ? PRESSED : WIN_TOP, WIN_BOTTOM, Shader.TileMode.CLAMP));
+        paint.setShader(new LinearGradient(0, r.top, 0, r.bottom, lit ? pressedTop : winTop, winBottom, Shader.TileMode.CLAMP));
         c.drawRoundRect(r, rad, rad, paint);
         paint.setShader(null);
         paint.setStyle(Paint.Style.STROKE);
@@ -1174,7 +1303,7 @@ final class CompanionView extends View {
         float rad = 12 * u;
         paint.setStyle(Paint.Style.FILL);
         if (selected) paint.setShader(new LinearGradient(0, r.top, 0, r.bottom, GOLD_A, GOLD_B, Shader.TileMode.CLAMP));
-        else paint.setShader(new LinearGradient(0, r.top, 0, r.bottom, hot ? PRESSED : WIN_TOP, WIN_BOTTOM, Shader.TileMode.CLAMP));
+        else paint.setShader(new LinearGradient(0, r.top, 0, r.bottom, hot ? pressedTop : winTop, winBottom, Shader.TileMode.CLAMP));
         c.drawRoundRect(r, rad, rad, paint);
         paint.setShader(null);
         paint.setStyle(Paint.Style.STROKE);
@@ -1187,8 +1316,8 @@ final class CompanionView extends View {
     private void deckButton(Canvas c, RectF r, boolean on, boolean hot, float u) {
         float rad = 12 * u;
         paint.setStyle(Paint.Style.FILL);
-        paint.setShader(new LinearGradient(0, r.top, 0, r.bottom, hot ? PRESSED : on ? 0xFF4A4A78 : WIN_TOP,
-                on ? 0xFF1E1A3C : WIN_BOTTOM, Shader.TileMode.CLAMP));
+        paint.setShader(new LinearGradient(0, r.top, 0, r.bottom, hot ? pressedTop : on ? deckTop : winTop,
+                on ? deckBottom : winBottom, Shader.TileMode.CLAMP));
         c.drawRoundRect(r, rad, rad, paint);
         paint.setShader(null);
         paint.setStyle(Paint.Style.STROKE);
@@ -1319,7 +1448,7 @@ final class CompanionView extends View {
 
     private void rowLine(Canvas c, float left, float right, float y, float u) {
         paint.setShader(null);
-        paint.setColor(ROW_LINE);
+        paint.setColor(rowLine);
         c.drawRect(left, y - u, right, y + u, paint);
     }
 
@@ -1339,7 +1468,7 @@ final class CompanionView extends View {
         f = Math.max(0, Math.min(1, f));
         paint.setShader(null);
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(BAR_BACK);
+        paint.setColor(barBack);
         c.drawRoundRect(new RectF(x, y, x + w, y + h), h / 2, h / 2, paint);
         if (f > 0) {
             paint.setColor(color);
