@@ -36,8 +36,10 @@ import java.util.Map;
  *
  * Tabs: Overview (the touch battle menu in combat; the map on the
  * world map; items in fields: tap one, then who gets it, and the game uses it), Party (a member's
- * stats, gear and esper), Map (the route walked this session), Items, Key items and Extras (the
- * boosters and the collections the game keeps: espers, Bushido, Blitzes, Lores, Rages, Dances).
+ * stats, gear and esper), Map (CompanionMap: the world in the game's art with the story's next
+ * goal and the way there; floor plans with exits and chests in towns and dungeons), Items, Key
+ * items and Extras (the boosters and the collections the game keeps: espers, Bushido, Blitzes,
+ * Lores, Rages, Dances).
  *
  * The game thread writes a JSON snapshot ten times a second (src/host/ff6_companion.c); this view
  * polls it on the UI thread and redraws when it changes. It shares the launcher's navy panels,
@@ -115,12 +117,12 @@ final class CompanionView extends View {
     private final ScaleGestureDetector pinch;
     private final int touchSlop;
     private final RectF mapRect = new RectF(), listRect = new RectF();
+    private final CompanionMap mapView;
     private String last = "";
     private JSONObject state = new JSONObject();
-    private int map = -1, tileX, tileY, facing, inspectedMap = -1;
-    private float centerX, centerY, zoom = 1, scroll, contentH, unit = 1;
+    private float scroll, contentH;
     private float downX, downY, lastX, lastY;
-    private boolean follow = true, mapGesture, listGesture, dragged, partyHidden;
+    private boolean mapGesture, listGesture, dragged, partyHidden;
     private Hit pressed;
     private String note;
     private long noteUntil;
@@ -131,19 +133,44 @@ final class CompanionView extends View {
     static final class Session {
         final Map<Integer, Route> routes = new LinkedHashMap<>();
         volatile CompanionData data = new CompanionData();
+        /** The embedded ROM's map data (MapData), once read. */
+        volatile MapData maps;
         CompanionArt art;
+        WorldArt world;
+        /** Finds routes and draws floor plans for the map, off the UI thread. */
+        final java.util.concurrent.ExecutorService router = java.util.concurrent.Executors.newSingleThreadExecutor();
         int tab = TAB_AUTO, member = -1;
+        /** The map's destination the player picked (world, x, y), or null for the guide's goals. */
+        float[] custom;
+        String customName;
+        int goalIndex;
         private boolean loading;
 
-        void load(String gameDir, String profile) {
+        void load(String gameDir, String profile, java.io.File cache) {
             if (loading) return;
             loading = true;
             art = new CompanionArt(gameDir, profile);
-            new Thread(() -> data = CompanionData.load(gameDir), "FF6 companion data").start();
+            world = new WorldArt(art, cache);
+            CompanionArt files = art;
+            new Thread(() -> {
+                data = CompanionData.load(gameDir);
+                maps = readMaps(files);
+            }, "FF6 companion data").start();
+        }
+
+        /** A selected mod's patched ROM first (its tables where the Steam build keeps them), else main.obb's. */
+        private static MapData readMaps(CompanionArt files) {
+            try (ObbReader r = files.openObb()) {
+                MapData d = MapData.fromGzip(files.bytes("misc/rom.bin.gz", r), StoryGuide.PORTALS);
+                if (d == null && r != null) d = MapData.fromGzip(r.read("misc/rom.bin.gz"), StoryGuide.PORTALS);
+                return d;
+            } catch (java.io.IOException | RuntimeException | OutOfMemoryError e) {
+                return null;
+            }
         }
     }
 
-    private static final class Route {
+    static final class Route {
         final BitSet tiles = new BitSet(256 * 256);
         int x, y;
 
@@ -182,9 +209,26 @@ final class CompanionView extends View {
         prefs = c.getSharedPreferences("ff6companion", Context.MODE_PRIVATE);
         partyHidden = prefs.getBoolean("party_hidden", false);
         touchSlop = ViewConfiguration.get(c).getScaledTouchSlop();
+        mapView = new CompanionMap(session, new CompanionMap.Host() {
+            @Override public void redraw() {
+                postInvalidateOnAnimation();
+            }
+
+            @Override public void hit(RectF r, Runnable run) {
+                hits.add(new Hit(r, run, true));
+            }
+
+            @Override public boolean pressed(RectF r) {
+                return pressedOn(r);
+            }
+
+            @Override public void note(String message) {
+                CompanionView.this.note(message);
+            }
+        }, prefs);
         pinch = new ScaleGestureDetector(c, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
             @Override public boolean onScale(ScaleGestureDetector detector) {
-                changeZoom(detector.getScaleFactor(), detector.getFocusX(), detector.getFocusY());
+                mapView.zoom(detector.getScaleFactor(), detector.getFocusX(), detector.getFocusY());
                 return true;
             }
         });
@@ -260,37 +304,8 @@ final class CompanionView extends View {
             String result = state.optString("bmNote");
             if (done == battleRequest && !result.isEmpty()) note(result);
         }
-        updateRoute();
+        mapView.update(state);
         invalidate();
-    }
-
-    private void updateRoute() {
-        if (!ready() || battle()) return;
-        int x = state.optInt("x", -1), y = state.optInt("y", -1);
-        if (x < 0 || y < 0 || x > 255 || y > 255) return;
-        int next = state.optInt("map");
-        if (next != map) {
-            map = next;
-            inspectedMap = -1;
-            follow = true;
-        }
-        tileX = x;
-        tileY = y;
-        facing = state.optInt("dir");
-        Route route = session.routes.computeIfAbsent(map, ignored -> new Route());
-        if (!route.tiles.isEmpty() && Math.abs(route.x - x) + Math.abs(route.y - y) <= 4) {
-            int fromX = route.x, fromY = route.y;
-            if (fromX == x) {
-                for (int i = Math.min(fromY, y); i < Math.max(fromY, y); i++) route.visit(x, i);
-            } else if (fromY == y) {
-                for (int i = Math.min(fromX, x); i < Math.max(fromX, x); i++) route.visit(i, y);
-            }
-        }
-        route.visit(x, y);
-        if (follow) {
-            centerX = x;
-            centerY = y;
-        }
     }
 
     private boolean ready() {
@@ -351,7 +366,6 @@ final class CompanionView extends View {
     @Override
     protected void onDraw(Canvas c) {
         float w = getWidth(), h = getHeight(), u = Math.min(w, h) / 1080f, pad = 14 * u, gap = 12 * u;
-        unit = u;
         hits.clear();
         mapRect.setEmpty();
         listRect.setEmpty();
@@ -387,7 +401,8 @@ final class CompanionView extends View {
         float tx = right - gilW - 40 * u - Math.max(text.measureText(time), 130 * u);
         label(c, "Time", tx, head.top + 36 * u, 22 * u, LABEL, Paint.Align.LEFT, regular);
         label(c, time, tx, head.top + 76 * u, 32 * u, TEXT, Paint.Align.LEFT, regular);
-        String where = battle ? "Battle" : session.data.place(state.optInt("map"));
+        int here = mapView.current();
+        String where = battle ? "Battle" : session.data.place(here >= 0 ? here : state.optInt("map"));
         float whereWidth = tx - head.left - 42 * u;
         label(c, ellipsize(where, whereWidth, 38 * u, title), head.left + 22 * u, head.centerY() + 13 * u,
                 38 * u, GOLD, Paint.Align.LEFT, title);
@@ -1092,7 +1107,7 @@ final class CompanionView extends View {
             float y = start + i * rh;
             int id = visited.get(count - 1 - i);
             label(c, session.data.place(id), in.left, y + rh / 2 + 9 * u, 27 * u, TEXT, Paint.Align.LEFT, regular);
-            label(c, id == map ? "Here" : "Show route", in.right, y + rh / 2 + 9 * u, 24 * u, LABEL, Paint.Align.RIGHT, regular);
+            label(c, id == mapView.current() ? "Here" : "Show route", in.right, y + rh / 2 + 9 * u, 24 * u, LABEL, Paint.Align.RIGHT, regular);
             rowLine(c, in.left, in.right, y + rh, u);
             RectF row = new RectF(in.left, y, in.right, y + rh);
             if (row.intersect(listRect)) hits.add(new Hit(row, () -> viewRoute(id), false));
@@ -1102,100 +1117,14 @@ final class CompanionView extends View {
 
     private void viewRoute(int id) {
         show(TAB_MAP);
-        if (id == map) {
-            recenter();
-            return;
-        }
-        Route route = session.routes.get(id);
-        inspectedMap = id;
-        centerX = route.x;
-        centerY = route.y;
-        follow = false;
+        mapView.inspect(id);
     }
 
+    /** The map fills the panel edge to edge. */
     private void drawMap(Canvas c, RectF in, float u) {
-        int shown = inspectedMap >= 0 ? inspectedMap : map;
-        Route route = session.routes.get(shown);
-        label(c, session.data.place(shown), in.left, in.top + 30 * u, 30 * u, TEXT, Paint.Align.LEFT, bold);
-        if (route == null) {
-            empty(c, in, "Your route appears as you walk", u);
-            return;
-        }
-        String position = inspectedMap >= 0 ? "Last visited tile " + route.x + ", " + route.y
-                : "Area " + map + "  ·  Tile " + tileX + ", " + tileY;
-        label(c, position, in.left, in.top + 64 * u, 24 * u, LABEL, Paint.Align.LEFT, regular);
-        if (!follow) {
-            RectF r = new RectF(in.right - 170 * u, in.top, in.right, in.top + 64 * u);
-            deckButton(c, r, false, pressedOn(r), u);
-            label(c, "Recenter", r.centerX(), r.centerY() + 9 * u, 26 * u, TEXT, Paint.Align.CENTER, bold);
-            hits.add(new Hit(r, this::recenter, true));
-        }
-        mapRect.set(in.left, in.top + 84 * u, in.right, in.bottom);
-        c.save();
-        c.clipRect(mapRect);
-        c.drawColor(0xFF0B122B);
-        float size = tileSize(), mx = mapRect.centerX(), my = mapRect.centerY();
-        float dx = mx - centerX * size, dy = my - centerY * size;
-        paint.setShader(null);
-        paint.setColor(0xFF23335C);
-        paint.setStrokeWidth(Math.max(1, u));
-        for (float gx = mapRect.left + ((dx - mapRect.left - size / 2) % size); gx < mapRect.right; gx += size) {
-            c.drawLine(gx, mapRect.top, gx, mapRect.bottom, paint);
-        }
-        for (float gy = mapRect.top + ((dy - mapRect.top - size / 2) % size); gy < mapRect.bottom; gy += size) {
-            c.drawLine(mapRect.left, gy, mapRect.right, gy, paint);
-        }
-        int minX = Math.max(0, (int) Math.floor((mapRect.left - dx) / size));
-        int maxX = Math.min(255, (int) Math.ceil((mapRect.right - dx) / size));
-        int minY = Math.max(0, (int) Math.floor((mapRect.top - dy) / size));
-        int maxY = Math.min(255, (int) Math.ceil((mapRect.bottom - dy) / size));
-        paint.setColor(0xFF416E99);
-        for (int row = minY; row <= maxY; row++) {
-            for (int tile = route.tiles.nextSetBit(row * 256 + minX);
-                 tile >= 0 && tile <= row * 256 + maxX; tile = route.tiles.nextSetBit(tile + 1)) {
-                float px = dx + (tile % 256) * size, py = dy + row * size;
-                c.drawRect(px - size * 0.44f, py - size * 0.44f, px + size * 0.44f, py + size * 0.44f, paint);
-            }
-        }
-        if (shown == map) {
-            float px = dx + tileX * size, py = dy + tileY * size, radius = Math.max(12 * u, size * 0.35f);
-            c.save();
-            c.rotate(90 * facing, px, py);
-            Path arrow = new Path();
-            arrow.moveTo(px, py - radius);
-            arrow.lineTo(px + radius * 0.8f, py + radius);
-            arrow.lineTo(px, py + radius * 0.6f);
-            arrow.lineTo(px - radius * 0.8f, py + radius);
-            arrow.close();
-            paint.setColor(0xFFFFD987);
-            c.drawPath(arrow, paint);
-            c.restore();
-        }
-        label(c, "Drag to look around, pinch to zoom", mapRect.left + 12 * u, mapRect.bottom - 14 * u, 22 * u, LABEL,
-                Paint.Align.LEFT, regular);
-        c.restore();
-    }
-
-    private float tileSize() {
-        return 32 * unit * zoom;
-    }
-
-    private void changeZoom(float factor, float x, float y) {
-        if (mapRect.isEmpty()) return;
-        float before = tileSize();
-        zoom = Math.max(0.45f, Math.min(4f, factor * zoom));
-        centerX += (x - mapRect.centerX()) * (1 / before - 1 / tileSize());
-        centerY += (y - mapRect.centerY()) * (1 / before - 1 / tileSize());
-        follow = false;
-        invalidate();
-    }
-
-    private void recenter() {
-        inspectedMap = -1;
-        centerX = tileX;
-        centerY = tileY;
-        follow = true;
-        invalidate();
+        RectF area = new RectF(in.left - 14 * u, in.top - 10 * u, in.right + 14 * u, in.bottom + 10 * u);
+        mapView.draw(c, area, u);
+        mapRect.set(area);
     }
 
     // ---- shapes and text ----------------------------------------------------------------------
@@ -1410,10 +1339,10 @@ final class CompanionView extends View {
                 downX = lastX = e.getX(i);
                 downY = lastY = e.getY(i);
                 dragged = false;
-                mapGesture = mapRect.contains(downX, downY);
+                pressed = hitAt(downX, downY);              // the map's own buttons first
+                mapGesture = pressed == null && mapRect.contains(downX, downY);
                 listGesture = listRect.contains(downX, downY);
                 if (mapGesture) pinch.onTouchEvent(e);
-                pressed = mapGesture ? null : hitAt(downX, downY);
                 if (pressed != null) invalidate();
                 return true;
             }
@@ -1427,6 +1356,9 @@ final class CompanionView extends View {
                 if (!dragged && h != null && h.rect.contains(e.getX(i), e.getY(i))) {
                     if (h.feedback) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     h.run.run();
+                    performClick();
+                } else if (!dragged && mapGesture) {
+                    mapView.tap(e.getX(i), e.getY(i));
                     performClick();
                 }
                 mapGesture = listGesture = false;
@@ -1450,10 +1382,7 @@ final class CompanionView extends View {
                 }
                 if (dragged && e.getPointerCount() == 1 && !pinch.isInProgress()) {
                     if (mapGesture) {
-                        follow = false;
-                        centerX = Math.max(0, Math.min(255, centerX - (x - lastX) / tileSize()));
-                        centerY = Math.max(0, Math.min(255, centerY - (y - lastY) / tileSize()));
-                        invalidate();
+                        mapView.pan(x - lastX, y - lastY);
                     } else if (listGesture) {
                         scroll = Math.max(0, scroll - y + lastY);
                         invalidate();

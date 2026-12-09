@@ -27,7 +27,7 @@ final class CompanionData {
         if (gameDir == null || gameDir.isEmpty()) return data;
         try (RandomAccessFile exe = new RandomAccessFile(new File(gameDir, "FF6.exe"), "r")) {
             data.names = names(exe, ITEM_TEXT, 0x18000, 390);
-            data.places = names(exe, LOCATION_TEXT, 0x26000, 416);
+            data.places = names(exe, LOCATION_TEXT, 0x26000, 432);
             data.monsters = names(exe, MONSTER_TEXT, 0x40000, 420);
             data.keyItems = names(exe, KEY_ITEM_TEXT, 0x2000, 19);
             data.commands = names(exe, COMMAND_TEXT, 0x2000, 0x1E);

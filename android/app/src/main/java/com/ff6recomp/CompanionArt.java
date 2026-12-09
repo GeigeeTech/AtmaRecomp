@@ -106,19 +106,37 @@ final class CompanionArt {
     }
 
     private Bitmap load(String name) {
-        try {
-            for (File dir : overlays) {
-                File f = new File(dir, "obb/" + name);
-                if (f.isFile()) return BitmapFactory.decodeFile(f.getPath());
-            }
-            if (obb == null || !obb.isFile()) return null;
-            try (ObbReader r = new ObbReader(obb)) {
-                byte[] png = r.read(name);
-                return png == null ? null : BitmapFactory.decodeByteArray(png, 0, png.length);
-            }
+        try (ObbReader r = openObb()) {
+            byte[] png = bytes(name, r);
+            return png == null ? null : BitmapFactory.decodeByteArray(png, 0, png.length);
         } catch (IOException | RuntimeException e) {
             return null;
         }
+    }
+
+    /** main.obb for reading several files (bytes()), or null when there is none. */
+    ObbReader openObb() throws IOException {
+        return obb == null || !obb.isFile() ? null : new ObbReader(obb);
+    }
+
+    /** obb/`name` from the highest-priority selected mod that replaces it, else from main.obb
+     *  through `reader` (openObb()); null when neither has it. */
+    byte[] bytes(String name, ObbReader reader) throws IOException {
+        for (File dir : overlays) {
+            File f = new File(dir, "obb/" + name);
+            if (f.isFile()) return Files.readAllBytes(f.toPath());
+        }
+        return reader == null ? null : reader.read(name);
+    }
+
+    /** Changes when the files bytes() reads under `folder` may have: main.obb, or a mod's copies. */
+    String sourceKey(String folder) {
+        long h = obb == null ? 0 : obb.length() * 31 + obb.lastModified();
+        for (File dir : overlays) {
+            File f = new File(dir, "obb/" + folder);
+            if (f.exists()) h = h * 31 + f.getPath().hashCode() * 17L + f.lastModified();
+        }
+        return Long.toHexString(h);
     }
 
     void close() {
