@@ -49,6 +49,9 @@ See the [engineering log](docs/NOTES.md) for development and device testing note
   into its own file, so your Continue slot and numbered files are never touched.
 - Widescreen (16:9) on the field and the world map. Battles and menus keep the game's 3:2.
 - Random battles at None, Half, Normal or Double the game's rate.
+- All 12 languages in your copy of the game: Japanese, English, German, French, Italian, Spanish,
+  Simplified and Traditional Chinese, Korean, Thai, Russian and Brazilian Portuguese. Choose one
+  in Settings or while you play; the companion's names follow it.
 - A pre-game mod launcher with Atma Weapon's presets, gameplay and graphics options, and
   previews for the game's 75 songs. The catalog is bundled with the launcher.
 - Atma Weapon's mods applied without changing your game folder, including `.7z` and `.zip` archives
@@ -126,8 +129,8 @@ three minutes, the screens are allowed to turn off (Settings → Screens turn of
 
 **Settings while you play.** Swipe in from the left or right edge of the screen, or press L3, and
 the game pauses under a settings panel:
-- game speed, battle speed, random battles, autosave, game volume, frame rate counter, screen timeout, touch
-  controls, second-screen companion, and controller bindings;
+- game speed, battle speed, random battles, autosave, game volume, language, frame rate counter, screen
+  timeout, touch controls, second-screen companion, and controller bindings;
 - each change applies at once and is kept for the next time;
 - **Resume** (or B, Start, L3, a tap beside the panel, another swipe) carries on;
 - **Leave game** autosaves first where saving is available. If the save fails or takes too long,
@@ -144,6 +147,8 @@ ratio stay in the launcher's Settings because they need a restart. Device sleep 
   about 4 s, behind a quiet "Loading your save" screen that names it.
 - **Settings:** each row says what it does. ◀ ▶ change the value; A opens the list of choices.
   Changes apply the next time the game starts.
+  - **Language:** Game language, one of the 12 the game has. Menus, dialogue and names (also on
+    the second screen) use it.
   - **Display:** Aspect ratio (Original 3:2, Widescreen 16:9 or Fill screen), Resolution (Lowest
     to Full; lower is cooler and easier on the battery), Frame rate counter, Screens turn off
     (after 3, 10 or 30 minutes without input, or Never).

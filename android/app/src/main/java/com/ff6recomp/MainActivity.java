@@ -855,13 +855,14 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         CompanionArt knownArt = art;
         String profile = profilePath();
         boolean access = canAccessGame();
+        int language = GameSettings.LANGUAGE.get(prefs);
         background(io, () -> {
             CompanionData n = knownNames;
             CompanionArt a = knownArt;
             SaveStates.Save newest = null;
             String line = "";
             try {
-                if (n == null) n = CompanionData.load(game);
+                if (n == null || n.language != language) n = CompanionData.load(game, language);
                 if (a == null) a = new CompanionArt(game, profile);
                 newest = access ? SaveStates.latest(this, game) : null;
                 line = (!access ? "" : newest == null ? "New game\n"
@@ -878,7 +879,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                     if (readArt != null && readArt != art) readArt.close();
                     return;
                 }
-                if (names == null) names = readNames;
+                if (readNames != null && (names == null || names.language != readNames.language)) names = readNames;
                 if (art == null) art = readArt;
                 else if (readArt != art && readArt != null) readArt.close();
                 latest = read;
@@ -926,12 +927,13 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         list.addView(Ff6Menu.text(this, "Reading your saves…", 15, Ff6Menu.LABEL, false));
         String game = gamePath;
         CompanionData knownNames = names;
+        int language = GameSettings.LANGUAGE.get(prefs);
         background(io, () -> {
             List<SaveStates.Save> all = new ArrayList<>();
             CompanionData n = knownNames;
             String failure = null;
             try {
-                if (n == null) n = CompanionData.load(game);
+                if (n == null || n.language != language) n = CompanionData.load(game, language);
                 SaveStates.Save auto = SaveStates.autosave(this);
                 if (auto != null) all.add(auto);
                 // the quicksave (Continue, the last slot) beside the autosave, not under five Files
@@ -946,7 +948,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             String readFailure = failure;
             runOnUiThread(() -> {
                 if (isDestroyed() || page != PAGE_STATES || !list.isAttachedToWindow()) return;
-                if (names == null) names = readNames;
+                if (readNames != null && (names == null || names.language != readNames.language)) names = readNames;
                 list.removeAllViews();
                 if (readFailure != null) {
                     list.addView(Ff6Menu.text(this, "Could not read your saves. " + readFailure, 15, Ff6Menu.ERROR, false));
@@ -1241,6 +1243,10 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         scroll.addView(list);
         col.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         pageHost.addView(col);
+
+        section(list, "Language");
+        option(list, "Game language", "Menus, dialogue and names. The in-game settings change it while you play",
+                choice(GameSettings.LANGUAGE));
 
         section(list, "Display");
         option(list, "Aspect ratio", "The picture's shape on the screen", aspectOptions());

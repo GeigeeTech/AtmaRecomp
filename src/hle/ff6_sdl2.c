@@ -437,6 +437,7 @@ static void s_GL_SwapWindow(void) {
     }
     frame_rate();
     ff6_debug_frame();
+    ff6_language_frame();
     ff6_companion_frame();
     wait_while_paused();
     RET(0, 0);

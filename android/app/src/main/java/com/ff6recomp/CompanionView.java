@@ -145,17 +145,34 @@ final class CompanionView extends View {
         String customName;
         int goalIndex;
         private boolean loading;
+        private String gameDir;
+        /** The game's language the names are read in (GameSettings.LANGUAGE). */
+        private volatile int language;
 
-        void load(String gameDir, String profile, java.io.File cache) {
+        void load(String gameDir, String profile, java.io.File cache, int language) {
             if (loading) return;
             loading = true;
+            this.gameDir = gameDir;
+            this.language = language;
             art = new CompanionArt(gameDir, profile);
             world = new WorldArt(art, cache);
             CompanionArt files = art;
             new Thread(() -> {
-                data = CompanionData.load(gameDir);
+                CompanionData names = CompanionData.load(gameDir, language);
+                if (this.language == language) data = names;
                 maps = readMaps(files);
             }, "FF6 companion data").start();
+        }
+
+        /** The language the game shows now (the snapshot's "lang"): the names again when it changed. */
+        void language(int language) {
+            if (!loading || language == this.language || GameSettings.LANGUAGE.index(language) < 0) return;
+            this.language = language;
+            String dir = gameDir;
+            new Thread(() -> {
+                CompanionData names = CompanionData.load(dir, language);
+                if (this.language == language) data = names;
+            }, "FF6 companion names").start();
         }
 
         /** A selected mod's patched ROM first (its tables where the Steam build keeps them), else main.obb's. */
@@ -298,6 +315,7 @@ final class CompanionView extends View {
         } catch (org.json.JSONException e) {
             state = new JSONObject();
         }
+        if (state.has("lang")) session.language(state.optInt("lang"));
         int done = state.optInt("bmDone");
         if (done != battleDone) {                   // a battle menu request finished
             battleDone = done;

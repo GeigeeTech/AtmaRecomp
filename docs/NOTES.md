@@ -1786,3 +1786,61 @@ Each restart loaded 21613 s at the save's place.
 
 **The game rewrites `userdata/data` on every Continue load.** It changes only the revision and
 the CRC; the Continue slot itself is unchanged. During the tests the revision went up by 8.
+
+## 2026-12-09 Language: the game's 12 languages
+
+**The request:** a Settings option for the game's language. FF6.exe carries the text of 12.
+
+**The text** (FF6.exe, SHA-1 235bc6bf...):
+- One table, "TXET" at file 0x7D2C1C: 13 languages, 8,838 messages (0x2286), a 6,535,345-byte
+  text block from 0x843041 and, between them, 114,948 offsets that do not point straight at
+  strings (not decoded; not needed here).
+- Every text is 13 records, each starting with U+0235 (C8 B5) and ending with a NUL, so records
+  split on `00 C8 B5`. The order: 0 Japanese, 1 English, 2 empty everywhere, 3 German, 4 French,
+  5 Italian, 6 Spanish, 7 Simplified Chinese, 8 Traditional Chinese, 9 Korean, 10 Thai,
+  11 Russian, 12 Brazilian Portuguese ("tela de título").
+- The renderer treats C8B5 as a code (0x005BF24C). Message numbers go through 0x005C5460 (tables
+  0x01270A10 and 0x01272F18) to 0..0x2285.
+- The mobile version's language picker is in there too ("Select Language", "Play game in
+  English?"), with prompts only for the first six languages. Nothing on PC shows it.
+- No Windows locale or Steam language call: FF6.exe imports neither GetUserDefault*/GetLocaleInfo
+  nor SteamApps.
+
+**What picks the language: `userdata/settings.bin` +0x3C.**
+- The file is the 2015 launcher's settings: 16 ints (800, 600, ...), then the input maps (see
+  "per-device map" above). Defaults (0x005CBDC0) have +0x3C = 1, English.
+- It is read into the settings singleton ([0x01CA962C], made by 0x005CBC60) at 0x00460C4C
+  (`sub_005CBB30`) and written back by 0x00460F00 (`sub_005CBCA0`).
+- 13 places compare +0x3C with 0 (Japanese) as they draw, e.g. 0x00472324 and 0x00498D6B; the
+  title logo is `IMG_Title_JP` or `IMG_Title_US`.
+- `0x00549880` hands it out. The text manager (made by 0x005C47D0, [0x01CA88DC]) copies it to
+  its +0x28 (handed out by 0x005C5CD0, 17 callers) and to its windows' +0x14, clearing their +0x24:
+  the window at +0x38 and those in the vector at +0x1C..+0x20 (0x28-byte entries, the window at
+  +8). A window made later takes +0x28 (0x005C4BAB).
+
+**The font has them all.** The game draws its text with `obb/font/Arial-Bold.ttf`, the only font
+path in FF6.exe (the other five files in obb/font are unused). Its cmap has 39,262 characters, and
+every character in every language's records is among them (checked on the PC against the exe).
+
+**What was built:**
+- `src/host/ff6_language.c`:
+  - `FF6_LANGUAGE` goes into settings +0x3C right after the settings.bin read (a callsite hook on
+    0x00460C4C), before the text manager exists. The game then keeps it in settings.bin.
+  - While playing, `FF6_PANEL_LANGUAGE` (8) → `ff6_set_language` → on the next frame, on the game
+    thread: settings +0x3C, the text manager's +0x28 and its windows, as 0x005C47D0 does. Text
+    the game builds from then on is in the new language.
+  - The snapshot has `"lang"`.
+- `GameSettings.LANGUAGE`: key "language", default 1 (English), the game's order, each language
+  named in itself. Launcher Settings → Language → Game language. The in-game sheet's "Language"
+  row sits after Game volume, not first: the sheet opens on its first row, where ◀ ▶ would switch
+  the language by accident. The Load restart carries it; Restore default settings resets it.
+- Names on the second screen and in the launcher's save lists
+  (`CompanionData.load(gameDir, language)`): from the English offsets, a language's record of
+  entry n is 13n + language - 1, and Japanese is the record just before English (read from 1 KB
+  earlier). An empty name stays English. The companion reads them again when the snapshot's
+  `"lang"` changes; the launcher when its cached names are in another language.
+
+**Tested on the Thor** (the player's Narshe save):
+- German from the launcher: "language: German (3), settings.bin had another"; the moogle hint
+  banner was in German.
+- Spanish, the player's own test from the launcher: NPC dialogue in Spanish.
