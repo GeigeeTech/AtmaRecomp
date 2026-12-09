@@ -35,6 +35,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 #include "recomp_types.h"
 #include "guest_alloc.h"
@@ -96,7 +97,10 @@ static char g_snap[16384] = "{}";
 #define CONTINUE_MODE 9
 #define FIELD_CHECK_RESTART 0x006F60DAu
 #define FIELD_INIT 0x006F64D4u
+/* The scene initializer reads the Continue slot twice: once at CONTINUE_READ, and again at
+ * CONTINUE_READ_YES once the prompt's answer ($0205) is Yes (0). Both go through continue_read. */
 #define CONTINUE_READ 0x00827CEEu
+#define CONTINUE_READ_YES 0x0082812Du
 #define CONTINUE_PROMPT 0x00827E1Cu
 #define FIELD_SCROLL_INIT 0x007AD0E1u
 #define SAVED_MAP SNES(0x1F64)
@@ -105,7 +109,17 @@ static char g_snap[16384] = "{}";
 #define FIELD_SCROLL_TILE SNES(0x0541)
 #define FIELD_SCROLL_BOUNDS SNES(0x062C)
 
+/* Load anywhere. The field reloads in place where the game would let the player open its menu
+ * (the same rule as its Quicksave): no scene running, the party standing still. Anywhere else (a
+ * battle, a menu, the world map, the title) the panel's request is answered "restart" at once, and
+ * on the field after LOAD_WAIT_MS (a scene, a door): GameActivity then starts the game again
+ * straight into the save, through the title's Continue as the launcher's Save States does. */
+#define LOAD_WAIT_MS 1000.0
+
 static int g_next_load, g_want_load;
+static int g_load_seen;                    /* the request load_frame is timing */
+static double g_load_seen_ms;
+static unsigned g_field_check_at;          /* g_frames + 1 when the field loop last tested $59 */
 static unsigned char g_pending_slot[CONTINUE_SIZE];  /* protected by g_lock */
 static int g_active_load, g_done_load;
 static unsigned char g_load_slot[CONTINUE_SIZE];     /* game thread only */
@@ -473,10 +487,19 @@ int ff6_companion_playing(void) {
     return playing() && ff6_companion_party_ready();
 }
 
+static int menu_allowed(void);
+
+/* The field can restart into a save now: see LOAD_WAIT_MS. */
+static int reload_here(void) {
+    return menu_allowed() && !g_menu_open && !in_battle() && !g_launch_swapped && !g_continue_prompt_open &&
+           ff6_companion_party_ready();
+}
+
 /* Runs before the field loop tests its restart flag, outside its update and draw calls. */
 static void field_check_restart(void) {
+    g_field_check_at = g_frames + 1;
     pthread_mutex_lock(&g_lock);
-    if (g_want_load && !g_active_load && !in_battle() && ff6_companion_party_ready()) {
+    if (g_want_load && !g_active_load && reload_here()) {
         g_active_load = g_want_load;
         memcpy(g_load_slot, g_pending_slot, CONTINUE_SIZE);
         g_want_load = 0;
@@ -544,7 +567,7 @@ static void continue_read(void) {
         g_launch_ready = 0;
         g_launch_swapped = 1;
         recomp_lookup(0x004E4510u)();
-        ff6_log("autosave: the title's Continue reads the autosave (guest result 0x%08X)", g_eax);
+        ff6_log("autosave: the title's Continue reads the chosen slot (guest result 0x%08X)", g_eax);
         return;
     }
     if (!g_active_load) {
@@ -563,8 +586,10 @@ static void continue_read(void) {
 
 static void continue_prompt(void) {
     if (g_active_load && g_load_read) {
-        /* The panel has already chosen and restored its snapshot. A zero menu result also
-         * skips the initializer's later read from the live Continue slot. */
+        /* The panel has already chosen and restored its snapshot. Yes (0) without the prompt:
+         * the initializer reads the slot again (CONTINUE_READ_YES), and continue_read gives it
+         * the panel's snapshot once more. Before that second read was hooked it got the
+         * container's own Continue, so a reload brought back the player's quicksave instead. */
         MEM8(CONTINUE_SELECTION) = 0;
         RET(0, 0);
     }
@@ -654,6 +679,7 @@ void ff6_companion_install(void) {
     ff6_callsite_install(FIELD_CHECK_RESTART, field_check_restart);
     ff6_callsite_install(FIELD_INIT, field_init);
     ff6_callsite_install(CONTINUE_READ, continue_read);
+    ff6_callsite_install(CONTINUE_READ_YES, continue_read);
     ff6_callsite_install(CONTINUE_PROMPT, continue_prompt);
     ff6_callsite_install(FIELD_SCROLL_INIT, field_scroll_init);
     ff6_callsite_install(MENU_SESSION, menu_session);
@@ -894,6 +920,40 @@ static void encounters_frame(void) {
     last = set;
 }
 
+static double now_ms(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return t.tv_sec * 1e3 + t.tv_nsec / 1e6;
+}
+
+/* A load the field has not taken (field_check_restart): answered "restart" where the field cannot
+ * reload in place (LOAD_WAIT_MS). Returns 1 when it answered. */
+static int load_frame(void) {
+    const char *why = NULL;
+    pthread_mutex_lock(&g_lock);
+    int want = g_active_load ? 0 : g_want_load;
+    if (want) {
+        if (g_load_seen != want) {
+            g_load_seen = want;
+            g_load_seen_ms = now_ms();
+        }
+        int field = g_field_check_at && g_frames + 1 - g_field_check_at <= 2;
+        why = in_battle() ? "a battle"
+            : g_menu_open ? "a menu"
+            : !playing() || !ff6_companion_party_ready() ? "no game in play"
+            : !field && (MEM16(SAVED_MAP) & 0x1ffu) <= 1 ? "the world map"
+            : now_ms() - g_load_seen_ms >= LOAD_WAIT_MS ? (field ? "a scene" : "not the field") : NULL;
+        if (why) {
+            g_want_load = 0;
+            g_done_load = want;
+            g_load_error = "restart";
+        }
+    }
+    pthread_mutex_unlock(&g_lock);
+    if (why) ff6_log("companion: no field reload in %s: the game restarts into the save", why);
+    return why != NULL;
+}
+
 /* Once per presented frame, on the game thread: the panel's settings, and a new snapshot ten
  * times a second at 60 fps. */
 static atomic_int g_can_save;
@@ -936,6 +996,7 @@ void ff6_companion_frame(void) {
         if (*g_save_error) ff6_log("companion: quicksave refused (%s)", g_save_error);
         build(frame);                           /* the panel learns at once */
     }
+    if (load_frame()) build(frame);
     if (++frame % (6 * g_speed)) return;
     build(frame);
 }

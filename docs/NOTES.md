@@ -1718,3 +1718,71 @@ setting (`src/host/ff6_companion.c`).
   when the field held it, so the in-game settings sheet keeps its focus.
 - The log says "text input: on (name entry)" / "text input: off" on each change.
 - Not yet seen on a later character's name screen (none in the current save).
+
+## 2026-12-09 Load anywhere
+
+The companion's Load (the newest kept state) now works everywhere. Before, it was refused in
+battle, and elsewhere it gave up after 3 s ("Return to the field to load a quicksave").
+
+**Two ways in** (`src/host/ff6_companion.c`, `GameActivity.restartInto`, `GameReload`):
+- **In place, on the field**, where the game would let the player open its menu (`menu_allowed`:
+  no event running, the party standing still), as before: `$59` restarts the field loop into
+  Continue mode 9. About 0.1 s.
+- **A restart everywhere else.** The game answers the request with `loadError` "restart":
+  - at once in a battle, a menu, on the world map (the field loop is not running) or with no game in
+    play (the title);
+  - on the field after 1 s (a scene, a door).
+  GameActivity then ends this game and `GameReload` (an activity in the launcher's process) starts
+  it again into the save through the title's Continue, behind the "Loading your save…" cover, at 8×
+  and muted. This is the same path as Save States.
+- **Measured on the Thor:** about 3.2 s from the tap to the save loaded.
+  - The decision takes under 0.15 s, and the old process is gone 30 ms after `GameReload` ends it.
+  - The new GameActivity shows 0.8 s later.
+  - The autoload takes 1.7 s after the first frame.
+  - Left to itself, the old process took 1.9 s to reach its own `onDestroy`, so `GameReload` ends it
+    at once. Its settings were written before (the keeper executor), and an autosave replaces its
+    file in one step.
+- **The restart keeps the session's settings as they are now**, including R3 and companion
+  changes: battle and game speed, random battles, autosave, volume, touch controls, FPS counter,
+  companion, and controller buttons go into the next intent.
+- **The player's quicksave stays in Continue.** The kept state is read from its own file
+  (`EXTRA_CONTINUE_FILE` → `FF6_CONTINUE_FILE`, autoload "a"), like the autosave. With no quicksave
+  there, it goes into Continue as on the Save States page (`SaveStates.prepareRestart`).
+- **With the in-game settings sheet open,** the game is paused and cannot answer, so the restart
+  starts at once. A request the game has not answered in 3 s restarts too.
+- **The companion's title screen** ("Start or load a game…") has a "Load save state" button, so
+  Load works before any game is loaded.
+
+**Bug found on the way: the field reload loaded the wrong save.** Since it was added (2026-12-01),
+the in-place reload restored the container's own Continue quicksave, not the chosen kept state.
+- **Why:** the scene initializer `sub_00827680` reads the Continue slot twice:
+  - at 0x00827CEE, hooked as `CONTINUE_READ`;
+  - again at 0x0082812D, when `$0205` (the prompt's answer) is Yes (0), followed by
+    `sub_004EF7F0`, which only applies settings from the container.
+- `continue_prompt` sets Yes without showing the prompt. The comment there assumed that skipped
+  the second read; it doesn't. The second read was not hooked, so it took the live slot, which
+  `continue_read` had already put back.
+- The 12-04 test could not see this: the kept state had just been made from that same slot.
+- **Now:** both call sites go through `continue_read` (`CONTINUE_READ_YES`).
+- **Seen on the Thor:**
+  - Before the fix, a field Load moved the party from map 20 to map 30 (79, 17) at 6:00:23, the
+    player's quicksave.
+  - After it, the party stayed on map 20 and the clock went from 21632 back to 21617 (the save's
+    21613 plus 4 s).
+
+**Tested on the Thor** (the player's Narshe save, 6:00:13):
+- Load at the title (×3), with the new button.
+- Load in the opening scene (the player's own test: "a scene" after 1 s).
+- Field in place.
+- With the game's main menu open ("a menu", 47 ms).
+- With the in-game settings sheet open.
+Each restart loaded 21613 s at the save's place.
+
+**Not seen yet:**
+- **In a battle and on the world map:** the save is in Narshe, which has no random battles. Both
+  take the same restart, chosen at once by `in_battle()` or by the map number with the field loop
+  not running.
+- **The fallback when the container has no valid Continue** (`loadIntoContinue`).
+
+**The game rewrites `userdata/data` on every Continue load.** It changes only the revision and
+the CRC; the Continue slot itself is unchanged. During the tests the revision went up by 8.

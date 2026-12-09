@@ -204,12 +204,25 @@ final class SaveStates {
      *  through the title's Continue as "a" while the player's quicksave stays in its slot; with
      *  no quicksave there, the autosave is put in that slot like a kept state. */
     static String prepare(Context ctx, String gameDir, Save save) throws IOException {
-        if (isAutosave(save)) {
-            byte[] c = readContainer(gameDir);
-            if (c != null && !gameSave(c, CONTINUE).empty) return "a:" + save.seconds;
-        }
+        if (isAutosave(save) && hasQuicksave(gameDir)) return "a:" + save.seconds;
         loadIntoContinue(ctx, gameDir, save);
         return autoload(save);
+    }
+
+    /** Load anywhere's restart (GameReload), once the game's process has ended: any kept state goes
+     *  through the title's Continue as "a" from its own file (GameActivity.EXTRA_CONTINUE_FILE), so
+     *  the player's quicksave stays in its slot, as with the in-place reload. With no quicksave
+     *  there, the state is put in that slot as the Save States page does. */
+    static String prepareRestart(Context ctx, String gameDir, Save save) throws IOException {
+        if (save.file != null && hasQuicksave(gameDir)) return "a:" + save.seconds;
+        loadIntoContinue(ctx, gameDir, save);
+        return autoload(save);
+    }
+
+    /** The container's Continue holds a quicksave: the title offers Continue. */
+    private static boolean hasQuicksave(String gameDir) {
+        byte[] c = readContainer(gameDir);
+        return c != null && !gameSave(c, CONTINUE).empty;
     }
 
     static List<Save> kept(Context ctx) {
@@ -217,25 +230,31 @@ final class SaveStates {
         File[] files = dir(ctx).listFiles((d, n) -> n.startsWith("state-") && n.endsWith(".ff6slot"));
         if (files == null) return list;
         for (File f : files) {
-            try {
-                long length = f.length();
-                if (length != CONTINUE_SIZE && length != FILE_SIZE) continue;
-                byte[] data = Files.readAllBytes(f.toPath());
-                // Older builds dropped the tail. Restore its zero padding only if the original CRC matches.
-                if (data.length == FILE_SIZE) data = Arrays.copyOf(data, CONTINUE_SIZE);
-                if (data.length != CONTINUE_SIZE) continue;
-                String name = f.getName().substring(6, f.getName().length() - 8);
-                int suffix = name.indexOf('-');
-                long time = Long.parseLong(suffix < 0 ? name : name.substring(0, suffix));
-                Save save = new Save("Save state", -1, f, data, time);
-                if (!save.empty) list.add(save);
-            } catch (IOException | NumberFormatException e) {
-                // not one of ours
-            }
+            Save save = readKept(f);
+            if (save != null) list.add(save);
         }
         list.sort(Comparator.comparingLong((Save s) -> s.savedAt)
                 .thenComparingLong(s -> s.file.lastModified()).reversed());
         return list;
+    }
+
+    /** One kept state ("state-<unix time>[-<n>].ff6slot"), or null if it is not one or is damaged. */
+    static Save readKept(File f) {
+        try {
+            long length = f.length();
+            if (length != CONTINUE_SIZE && length != FILE_SIZE) return null;
+            byte[] data = Files.readAllBytes(f.toPath());
+            // Older builds dropped the tail. Restore its zero padding only if the original CRC matches.
+            if (data.length == FILE_SIZE) data = Arrays.copyOf(data, CONTINUE_SIZE);
+            if (data.length != CONTINUE_SIZE) return null;
+            String name = f.getName().substring(6, f.getName().length() - 8);
+            int suffix = name.indexOf('-');
+            long time = Long.parseLong(suffix < 0 ? name : name.substring(0, suffix));
+            Save save = new Save("Save state", -1, f, data, time);
+            return save.empty ? null : save;
+        } catch (IOException | NumberFormatException | IndexOutOfBoundsException e) {
+            return null;                                         // not one of ours
+        }
     }
 
     /** Keep the Continue slot from this quicksave, or return null while the game is writing it. */

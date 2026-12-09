@@ -375,6 +375,15 @@ final class CompanionView extends View {
             label(c, "Companion", w / 2, h / 2 - 18 * u, 46 * u, GOLD, Paint.Align.CENTER, title);
             label(c, "Start or load a game to see your party.", w / 2, h / 2 + 35 * u,
                     26 * u, DIM, Paint.Align.CENTER, regular);
+            // Load anywhere, the title too: the latest save state
+            RectF r = new RectF(w / 2 - 150 * u, h / 2 + 90 * u, w / 2 + 150 * u, h / 2 + 194 * u);
+            deckButton(c, r, false, pressedOn(r), u);
+            deckIcon(c, CMD_LOAD, r.centerX(), r.top + 38 * u, TEXT, u);
+            String l = "Load save state";
+            label(c, l, r.centerX(), r.bottom - 20 * u, fit(l, r.width() - 16 * u, 26 * u, bold), TEXT,
+                    Paint.Align.CENTER, bold);
+            hits.add(new Hit(r, () -> command(CMD_LOAD), true));
+            drawNote(c, w / 2, r.bottom + 96 * u, u);
             return;
         }
         boolean battle = battle();
@@ -490,11 +499,16 @@ final class CompanionView extends View {
                 c.drawRoundRect(panel.right - 12 * u, ty, panel.right - 7 * u, ty + th, 3 * u, 3 * u, paint);
             }
         }
+        drawNote(c, panel.centerX(), panel.bottom - 20 * u, u);
+    }
+
+    /** The note (a command's answer) centred on cx, its bottom at bottom. */
+    private void drawNote(Canvas c, float cx, float bottom, float u) {
         if (note != null) {
             text.setTypeface(bold);
             text.setTextSize(28 * u);
             float nw = text.measureText(note) + 48 * u;
-            RectF r = new RectF(panel.centerX() - nw / 2, panel.bottom - 76 * u, panel.centerX() + nw / 2, panel.bottom - 20 * u);
+            RectF r = new RectF(cx - nw / 2, bottom - 56 * u, cx + nw / 2, bottom);
             paint.setShader(null);
             paint.setColor(noteBack);
             c.drawRoundRect(r, 14 * u, 14 * u, paint);

@@ -256,7 +256,9 @@ The journal book lists places visited this session. Tap a place to see its route
 The deck:
 - **Menu** opens the game's menu.
 - **Save** keeps a save state. It works only where the game would let you open its menu.
-- **Load** returns to the latest save state.
+- **Load** returns to the latest save state from anywhere: battles, menus, scenes, the world map
+  and the title. On a town or dungeon map it reloads in place. Anywhere else the game restarts
+  straight into the save behind a "Loading your save…" screen, which takes a few seconds.
 - **Speed** steps the speed for the scene, like R3: the battle speed in a battle, the game speed
   everywhere else (1×, 2×, 3×, 4×). It shows the current one.
 - **Battles** cycles the random-battle rate for this session.
