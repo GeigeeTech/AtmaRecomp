@@ -79,7 +79,14 @@ void ff6_companion_frame(void);             /* once per presented frame: the com
 int ff6_companion_state(char *out, int cap);  /* the latest snapshot (JSON), any thread */
 /* The companion panel's settings, from the UI thread; applied on the game thread. */
 enum { FF6_PANEL_SPEED = 1, FF6_PANEL_ENCOUNTERS = 2, FF6_PANEL_SAVE = 3, FF6_PANEL_BATTLE = 4, FF6_PANEL_AUTO = 5,
-       FF6_PANEL_SOUND = 6, FF6_PANEL_GAME_SPEED = 7 };
+       FF6_PANEL_SOUND = 6, FF6_PANEL_GAME_SPEED = 7, FF6_PANEL_LANGUAGE = 8 };
+/* The game's text language (src/host/ff6_language.c): FF6.exe's text slot, 0-12 but not 2
+ * (0 Japanese, 1 English, 3 German ... 12 Brazilian Portuguese). FF6_LANGUAGE sets it at start;
+ * FF6_PANEL_LANGUAGE's value changes it from the next frame. */
+void ff6_language_install(void);
+void ff6_set_language(int language);           /* any thread */
+int ff6_language(void);                        /* the language shown (any thread) */
+void ff6_language_frame(void);                 /* game thread, once per presented frame */
 /* FF6_PANEL_SPEED's value: a battle speed (1-4), or 0 for the next one; FF6_PANEL_GAME_SPEED's
  * the same for the game speed.
  * FF6_PANEL_ENCOUNTERS' value: random battles in percent of the game's own (0, 50, 100, 200);

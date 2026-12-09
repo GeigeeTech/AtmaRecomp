@@ -177,7 +177,7 @@ public final class GameActivity extends SDLActivity {
     /** The player could save now: not in a battle, a scene or a menu (as of the last frame). */
     private static native boolean nativeCanSave();
     private static final int PANEL_SPEED = 1, PANEL_ENCOUNTERS = 2;
-    private static final int PANEL_SAVE = 3, PANEL_BATTLE = 4, PANEL_GAME_SPEED = 7;
+    private static final int PANEL_SAVE = 3, PANEL_BATTLE = 4, PANEL_GAME_SPEED = 7, PANEL_LANGUAGE = 8;
     /** The touch controller's bit for Y (TouchControls, src/hle/ff6_sdl2.c): FF6's menu button. */
     private static final int TOUCH_Y = 1 << 7;
 
@@ -331,6 +331,7 @@ public final class GameActivity extends SDLActivity {
                 .putExtra(GameSettings.GAME_SPEED.key, setting(GameSettings.GAME_SPEED.key))
                 .putExtra(EXTRA_ENCOUNTERS, setting(EXTRA_ENCOUNTERS))
                 .putExtra(GameSettings.AUTOSAVE.key, setting(GameSettings.AUTOSAVE.key))
+                .putExtra(GameSettings.LANGUAGE.key, setting(GameSettings.LANGUAGE.key))
                 .putExtra(GameSettings.VOLUME.key, setting(GameSettings.VOLUME.key))
                 .putExtra(GameSettings.SCREEN_OFF.key, setting(GameSettings.SCREEN_OFF.key))
                 .putExtra(GameSettings.TOUCH_SIZE.key, setting(GameSettings.TOUCH_SIZE.key))
@@ -345,8 +346,9 @@ public final class GameActivity extends SDLActivity {
         if ("auto".equals(touch)) next.removeExtra(EXTRA_TOUCH_CONTROLS);
         else next.putExtra(EXTRA_TOUCH_CONTROLS, touch);
         android.util.Log.i(BuildInfo.LOG_TAG, "Load: restarting the game into the save of " + save.time());
+        int language = setting(GameSettings.LANGUAGE.key);
         keeper.execute(() -> {                          // after the in-game settings' last changes
-            String place = CompanionData.load(game).place(save.map);
+            String place = CompanionData.load(game, language).place(save.map);
             ui.post(() -> {
                 String label = place.isEmpty() ? save.time() : place + "  ·  " + save.time();
                 mLayout.addView(coverView(this, "Loading your save…", label), new ViewGroup.LayoutParams(-1, -1));
@@ -500,6 +502,9 @@ public final class GameActivity extends SDLActivity {
                 android.system.Os.setenv("FF6_BATTLE_SPEED", String.valueOf(getIntent().getIntExtra(GameSettings.BATTLE_SPEED.key, 1)), true);
             if (android.system.Os.getenv("FF6_GAME_SPEED") == null)
                 android.system.Os.setenv("FF6_GAME_SPEED", String.valueOf(getIntent().getIntExtra(GameSettings.GAME_SPEED.key, 1)), true);
+            if (android.system.Os.getenv("FF6_LANGUAGE") == null)
+                android.system.Os.setenv("FF6_LANGUAGE", String.valueOf(getIntent().getIntExtra(GameSettings.LANGUAGE.key,
+                        GameSettings.LANGUAGE.fallback)), true);
             if (android.system.Os.getenv("FF6_VOLUME") == null)
                 android.system.Os.setenv("FF6_VOLUME", String.valueOf(getIntent().getIntExtra(GameSettings.VOLUME.key, 100)), true);
             if (android.system.Os.getenv("FF6_ENCOUNTERS") == null)
@@ -753,7 +758,7 @@ public final class GameActivity extends SDLActivity {
             return i.getIntExtra(key, i.getBooleanExtra(EXTRA_AUTOSAVE, true) ? 1 : 0);
         if (key.equals(GameSettings.SCREEN_OFF.key)) return i.getIntExtra(key, (int) (IDLE_SCREEN_MS / 60_000));
         for (GameSettings.Choice c : new GameSettings.Choice[] {GameSettings.VOLUME, GameSettings.TOUCH_SIZE,
-                GameSettings.TOUCH_OPACITY, GameSettings.BATTLE_SPEED, GameSettings.GAME_SPEED}) {
+                GameSettings.TOUCH_OPACITY, GameSettings.BATTLE_SPEED, GameSettings.GAME_SPEED, GameSettings.LANGUAGE}) {
             if (c.key.equals(key)) return i.getIntExtra(key, c.fallback);
         }
         return 0;
@@ -771,6 +776,8 @@ public final class GameActivity extends SDLActivity {
             nativeCompanionSet(PANEL_ENCOUNTERS, value);
         } else if (key.equals(GameSettings.AUTOSAVE.key)) {
             nativeSetAutosave(value);
+        } else if (key.equals(GameSettings.LANGUAGE.key)) {
+            nativeCompanionSet(PANEL_LANGUAGE, value);    // the game's text from the next frame
         } else if (key.equals(GameSettings.VOLUME.key)) {
             nativeSetVolume(value);
         } else if (key.equals(EXTRA_COMPANION)) {
@@ -858,6 +865,7 @@ public final class GameActivity extends SDLActivity {
         items.add(new GameMenu.Item(GameSettings.AUTOSAVE.key, "Autosave", GameSettings.AUTOSAVE.values,
                 new String[] {"Every minute", "Every 5 min", "Every 10 min", "Off"}));
         items.add(GameMenu.Item.of(GameSettings.VOLUME, "Game volume"));
+        items.add(GameMenu.Item.of(GameSettings.LANGUAGE, "Language"));
         items.add(GameMenu.Item.toggle(GameSettings.SHOW_FPS, "Frame rate counter"));
         items.add(new GameMenu.Item(GameSettings.SCREEN_OFF.key, "Screens turn off", GameSettings.SCREEN_OFF.values,
                 new String[] {"After 3 min", "After 10 min", "After 30 min", "Never"}));

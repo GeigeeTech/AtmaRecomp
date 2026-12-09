@@ -202,6 +202,7 @@ int ff6_boot_and_run(const char *game_dir, const char *mods_profile) {
     }
     ff6_debug_install(FF6_IMAGE_LO);
     ff6_companion_install();
+    ff6_language_install();
     ff6_battle_auto_install();
     ff6_gl_install_widescreen();
     ff6_gl_install_dash_icon();

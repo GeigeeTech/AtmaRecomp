@@ -5,7 +5,7 @@ import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 
-/** Names read from the player's pinned 2015 FF6 executable. */
+/** Names read from the player's pinned 2015 FF6 executable, in the game's language. */
 final class CompanionData {
     // English entries of the game's 13-language text tables (file offsets in the pinned FF6.exe)
     private static final int ITEM_TEXT = 0xC9D3C1;          // items, Bushido, spells, espers, Blitzes...
@@ -14,53 +14,97 @@ final class CompanionData {
     private static final int KEY_ITEM_TEXT = 0xD38E7A;      // key items, Cider to Master's Crown
     private static final int COMMAND_TEXT = 0xCBF701;       // battle commands by SNES ID: Attack, Items...
     private static final int LANGUAGES = 13;
+    private static final int ENGLISH = 1;
+    /** Japanese (slot 0) comes before an entry's English record: read from this much earlier. */
+    private static final int BEFORE = 1024;
     private static final int ESPER_TEXT_INDEX = 336;
 
+    /** The text slot the names are in (GameSettings.LANGUAGE). */
+    final int language;
     private String[] names = new String[0];
     private String[] places = new String[0];
     private String[] monsters = new String[0];
     private String[] keyItems = new String[0];
     private String[] commands = new String[0];
 
+    CompanionData() {
+        this(ENGLISH);
+    }
+
+    private CompanionData(int language) {
+        this.language = language;
+    }
+
     static CompanionData load(String gameDir) {
-        CompanionData data = new CompanionData();
+        return load(gameDir, ENGLISH);
+    }
+
+    /** The names in one of the game's languages; a name it leaves empty stays English. */
+    static CompanionData load(String gameDir, int language) {
+        CompanionData data = new CompanionData(language);
         if (gameDir == null || gameDir.isEmpty()) return data;
         try (RandomAccessFile exe = new RandomAccessFile(new File(gameDir, "FF6.exe"), "r")) {
-            data.names = names(exe, ITEM_TEXT, 0x18000, 390);
-            data.places = names(exe, LOCATION_TEXT, 0x26000, 432);
-            data.monsters = names(exe, MONSTER_TEXT, 0x40000, 420);
-            data.keyItems = names(exe, KEY_ITEM_TEXT, 0x2000, 19);
-            data.commands = names(exe, COMMAND_TEXT, 0x2000, 0x1E);
+            data.names = names(exe, ITEM_TEXT, 0x18000, 390, language);
+            data.places = names(exe, LOCATION_TEXT, 0x26000, 432, language);
+            data.monsters = names(exe, MONSTER_TEXT, 0x40000, 420, language);
+            data.keyItems = names(exe, KEY_ITEM_TEXT, 0x2000, 19, language);
+            data.commands = names(exe, COMMAND_TEXT, 0x2000, 0x1E, language);
         } catch (IOException ignored) {
             // Keep the numeric labels when the executable cannot be read.
         }
         return data;
     }
 
-    private static String[] names(RandomAccessFile file, int offset, int bytes, int count)
+    private static String[] names(RandomAccessFile file, int offset, int bytes, int count, int language)
             throws IOException {
-        file.seek(offset);
-        byte[] block = new byte[bytes];
+        String[] english = names(file, offset, bytes, count, ENGLISH, null);
+        if (language == ENGLISH || language < 0 || language >= LANGUAGES) return english;
+        return names(file, offset, bytes, count, language, english);
+    }
+
+    /**
+     * Each entry is 13 records split by 00 C8 B5, in the game's order: Japanese, English, (empty),
+     * German ... Brazilian Portuguese. The table offsets are entry 0's English record, so from there
+     * a language's record of entry n is 13n + language - 1; Japanese is the one before English.
+     */
+    private static String[] names(RandomAccessFile file, int offset, int bytes, int count, int language,
+                                  String[] fallback) throws IOException {
+        int before = language == 0 ? BEFORE : 0;
+        file.seek(offset - before);
+        byte[] block = new byte[bytes + before];
         file.readFully(block);
         String[] result = new String[count];
-        int start = 0, record = 0;
-        for (int i = 0; i + 2 < block.length && record / LANGUAGES < count; i++) {
-            if (block[i] != 0 || (block[i + 1] & 0xff) != 0xc8 || (block[i + 2] & 0xff) != 0xb5) {
-                continue;
-            }
-            if (record % LANGUAGES == 0 && i - start <= 90) {
+        int start = before, record = 0, wanted = language - ENGLISH;
+        if (language == 0) {                        // start at entry 0's Japanese record
+            int p = before - 4;
+            while (p >= 0 && !split(block, p)) p--;
+            if (p < 0) return fallback != null ? fallback : result;
+            start = p + 3;
+            record = -1;
+        }
+        for (int i = start; i + 2 < block.length && (record - wanted) / LANGUAGES < count; i++) {
+            if (!split(block, i)) continue;
+            int entry = (record - wanted) / LANGUAGES;
+            if (record >= wanted && (record - wanted) % LANGUAGES == 0 && i - start <= 120) {
                 String value = new String(block, start, i - start, StandardCharsets.UTF_8)
                         .replaceFirst("^[\\u0000-\\u001f\\u022c\\u022e]+", "")   // key items' style marker
                         .replace('\r', ' ').replace('\n', ' ').trim().replaceAll(" +", " ");
                 if (value.codePoints().noneMatch(c -> Character.isISOControl(c) || c == 0xfffd)) {
-                    result[record / LANGUAGES] = value;
+                    result[entry] = value;
                 }
             }
             record++;
             i += 2;
             start = i + 1;
         }
+        for (int n = 0; fallback != null && n < count; n++) {
+            if (result[n] == null || result[n].isEmpty()) result[n] = fallback[n];
+        }
         return result;
+    }
+
+    private static boolean split(byte[] b, int i) {
+        return b[i] == 0 && (b[i + 1] & 0xff) == 0xc8 && (b[i + 2] & 0xff) == 0xb5;
     }
 
     private static String at(String[] table, int id, String fallback) {

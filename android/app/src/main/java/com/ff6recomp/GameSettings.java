@@ -102,6 +102,16 @@ final class GameSettings {
         return p.getBoolean(GameActivity.EXTRA_AUTOSAVE, true) ? 1 : 0;
     }
 
+    // ---- language ---------------------------------------------------------------------------------
+
+    /** The language of the game's text: FF6.exe's text slot (src/host/ff6_language.c), in the game's
+     *  order. Slot 2 is empty. The in-game settings change it while playing. */
+    static final Choice LANGUAGE = new Choice("language", 1, new int[] {0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12},
+            new String[] {"日本語", "English", "Deutsch", "Français", "Italiano", "Español", "简体中文", "繁體中文",
+                    "한국어", "ไทย", "Русский", "Português"},
+            new String[] {"Japanese", "", "German", "French", "Italian", "Spanish", "Simplified Chinese",
+                    "Traditional Chinese", "Korean", "Thai", "Russian", "Brazilian Portuguese"});
+
     // ---- sound ------------------------------------------------------------------------------------
 
     static final Choice VOLUME = new Choice("volume", 100, new int[] {20, 40, 60, 80, 100},
@@ -120,6 +130,7 @@ final class GameSettings {
                 .putExtra(BATTLE_SPEED.key, BATTLE_SPEED.get(p))
                 .putExtra(GAME_SPEED.key, GAME_SPEED.get(p))
                 .putExtra(AUTOSAVE.key, autosaveMinutes(p))
+                .putExtra(LANGUAGE.key, LANGUAGE.get(p))
                 .putExtra(VOLUME.key, VOLUME.get(p));
     }
 
@@ -131,7 +142,7 @@ final class GameSettings {
     private static final String FROM_GAME = "settings_from_game.properties";
     /** What the game may set: GameMenu's choices and the controller layout. */
     static final List<String> FROM_GAME_KEYS = Arrays.asList(BATTLE_SPEED.key, GAME_SPEED.key, GameActivity.EXTRA_ENCOUNTERS,
-            AUTOSAVE.key, VOLUME.key, SHOW_FPS, SCREEN_OFF.key, GameActivity.EXTRA_TOUCH_CONTROLS, TOUCH_SIZE.key,
+            AUTOSAVE.key, LANGUAGE.key, VOLUME.key, SHOW_FPS, SCREEN_OFF.key, GameActivity.EXTRA_TOUCH_CONTROLS, TOUCH_SIZE.key,
             TOUCH_OPACITY.key, TOUCH_HAPTICS, GameActivity.EXTRA_COMPANION, PadMap.PREF);
 
     /** The game process: one more change, added to those the launcher has not taken yet. */
@@ -193,7 +204,8 @@ final class GameSettings {
 
     /** Everything above back to its default (Settings' Restore default settings). */
     static void clear(SharedPreferences.Editor e) {
-        for (Choice c : new Choice[] {RESOLUTION, SCREEN_OFF, TOUCH_SIZE, TOUCH_OPACITY, BATTLE_SPEED, GAME_SPEED, AUTOSAVE, VOLUME})
+        for (Choice c : new Choice[] {RESOLUTION, SCREEN_OFF, TOUCH_SIZE, TOUCH_OPACITY, BATTLE_SPEED, GAME_SPEED, AUTOSAVE,
+                LANGUAGE, VOLUME})
             e.remove(c.key);
         e.remove(SHOW_FPS).remove(TOUCH_HAPTICS).remove(GameActivity.EXTRA_AUTOSAVE);
     }

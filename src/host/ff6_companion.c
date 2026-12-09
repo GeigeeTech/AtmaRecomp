@@ -298,12 +298,12 @@ static void build(unsigned frame) {
                   "\"x\":%d,\"y\":%d,\"dir\":%d,\"gil\":%u,\"steps\":%u,\"time\":%u,"
                   "\"speed\":%d,\"battleSpeed\":%d,\"gameSpeed\":%d,\"auto\":%d,\"encounters\":%d,"
                   "\"saveRequest\":%d,\"saveRevision\":%u,\"saveError\":\"%s\","
-                  "\"loadRequest\":%d,\"loadError\":\"%s\",\"menu\":%d,\"cparty\":%u,\"win\":%d,",
+                  "\"loadRequest\":%d,\"loadError\":\"%s\",\"menu\":%d,\"cparty\":%u,\"win\":%d,\"lang\":%d,",
                   members > 0, battle ? "battle" : map <= 1 ? "world" : "field", frame,
                   MEM16(SNES(0x82)) & 0x3FF, x, y, direction, gil, steps, seconds, g_speed,
                   atomic_load(&g_battle_speed), atomic_load(&g_game_speed), ff6_battle_auto_enabled(), g_encounters,
                   g_done_save, g_save_revision, g_save_error, g_done_load, g_load_error, g_menu_open > 0,
-                  MEM8(SNES(CURRENT_PARTY)) & 7, window_pattern());
+                  MEM8(SNES(CURRENT_PARTY)) & 7, window_pattern(), ff6_language());
     if (n < cap - 800) n += world_json(s + n, cap - n, map, battle);
     /* In a battle, the slot each character fights in (-1: not in this fight), from the fight's
      * own list of characters ($3ED8, two bytes a slot, actor IDs). With the party split, every
@@ -1010,6 +1010,7 @@ int ff6_companion_set(int what, int value) {
     else if (what == FF6_PANEL_BATTLE) return ff6_battle_menu_request(value >> 16, (int)(value & 0xFFFF));
     else if (what == FF6_PANEL_AUTO) ff6_battle_auto_toggle();
     else if (what == FF6_PANEL_SOUND) return ff6_battle_sound(value);
+    else if (what == FF6_PANEL_LANGUAGE) ff6_set_language(value);
     return 0;
 }
 
