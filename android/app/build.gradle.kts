@@ -20,8 +20,8 @@ android {
         applicationId = installedAppId.getOrElse("com.ff6recomp")
         minSdk = 29
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.1.5"
+        versionCode = 9
+        versionName = "0.1.6"
         ndk { abiFilters += listOf("arm64-v8a") }
         externalNativeBuild.cmake {
             arguments += "-DFF6_DESKTOP_LIFT=${if (desktopLift) "ON" else "OFF"}"
