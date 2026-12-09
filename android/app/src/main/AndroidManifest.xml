@@ -53,6 +53,15 @@
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize" />
 
+        <!-- Load anywhere: in the launcher's process, starts the game again into a save once its
+             process has ended (GameActivity.restartInto). -->
+        <activity
+            android:name=".GameReload"
+            android:theme="@style/Ff6Game"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize" />
+
         <activity
             android:name=".ModsActivity"
             android:exported="false"

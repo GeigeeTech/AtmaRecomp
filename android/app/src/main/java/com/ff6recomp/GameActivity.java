@@ -75,6 +75,9 @@ public final class GameActivity extends SDLActivity {
     /** Pick a save at the title: "<which>:<play seconds>" (FF6_AUTOLOAD, src/hle/ff6_sdl2.c), "a"
      *  the autosave, then "|<place>" from the launcher for the cover, which the game never sees. */
     static final String EXTRA_AUTOLOAD = "autoload";
+    /** With an autoload of "a": the slot the title's Continue reads (FF6_CONTINUE_FILE), the
+     *  autosave if absent. Load anywhere's restart passes a kept state here (GameReload). */
+    static final String EXTRA_CONTINUE_FILE = "continue_file";
     /** The launcher's autosave setting (FF6_AUTOSAVE): on unless false. */
     static final String EXTRA_AUTOSAVE = "autosave";
     /** The launcher's random-battle rate (FF6_ENCOUNTERS): percent of the game's own, 100 by default. */
@@ -215,15 +218,13 @@ public final class GameActivity extends SDLActivity {
             }, "FF6 save state").start();
         }
 
-        /** Restore the newest kept state on the running game's field thread. */
+        /** Load anywhere: the newest kept state, restored on the running game's field thread, or
+         *  where the field cannot reload (a battle, a menu, a scene, the world map, the title) by
+         *  starting the game again into it (restartInto). */
         @Override public void load(java.util.function.Consumer<String> note) {
-            if (loading) return;
+            if (loading || leaving) return;
             if (saving) {
                 note.accept("Wait for the save to finish");
-                return;
-            }
-            if ("battle".equals(companionStatus().optString("mode"))) {
-                note.accept("Finish the battle before loading");
                 return;
             }
             java.util.List<SaveStates.Save> kept = SaveStates.kept(GameActivity.this);
@@ -233,6 +234,12 @@ public final class GameActivity extends SDLActivity {
             }
             SaveStates.Save save = kept.get(0);
             if (controls != null) controls.releaseAll();
+            if (menuOpen()) {                           // the in-game settings hold the game: it cannot answer
+                loading = true;
+                note.accept("Loading…");
+                if (!restartInto(save)) loading = false;
+                return;
+            }
             int request = nativeCompanionLoad(save.data);
             if (request == 0) {
                 note.accept("Could not read the quicksave");
@@ -243,8 +250,9 @@ public final class GameActivity extends SDLActivity {
             new Thread(() -> {
                 String message = waitForLoad(request, save);
                 ui.post(() -> {
+                    if (message == null && restartInto(save)) return;   // `loading` stays set: this game is ending
                     loading = false;
-                    if (!isFinishing()) note.accept(message);
+                    if (!isFinishing()) note.accept(message != null ? message : "Could not load the save state");
                 });
             }, "FF6 load state").start();
         }
@@ -285,7 +293,9 @@ public final class GameActivity extends SDLActivity {
         return "The game did not finish saving. Try again.";
     }
 
-    /** The game takes the request on the field within 3 s or it is withdrawn; once taken, the
+    /** The note for the panel, or null to start the game again into the save (restartInto). The
+     *  game takes the request on the field, or answers "restart", within about a second; one it
+     *  has not answered in 3 s (its thread stopped) is withdrawn and restarts too. Once taken, the
      *  reload normally ends in a second or two. After 30 s the buttons are given back (the note
      *  says so) rather than staying busy for the rest of the session. */
     private String waitForLoad(int request, SaveStates.Save save) {
@@ -295,15 +305,61 @@ public final class GameActivity extends SDLActivity {
             SystemClock.sleep(100);
             JSONObject state = companionStatus();
             if (state.optInt("loadRequest") == request) {
-                return state.optString("loadError").isEmpty()
-                        ? "Loaded  ·  " + save.time() : "Could not restore the quicksave";
+                String error = state.optString("loadError");
+                if ("restart".equals(error)) return null;
+                return error.isEmpty() ? "Loaded  ·  " + save.time() : "Could not restore the quicksave";
             }
             if (waitingForField && SystemClock.uptimeMillis() >= deadline) {
-                if (nativeCompanionCancelLoad(request)) return "Return to the field to load a quicksave";
+                if (nativeCompanionCancelLoad(request)) return null;
                 waitingForField = false;
             }
         }
         return "The game has not finished loading";
+    }
+
+    /** Load anywhere where the field cannot reload in place: this game ends and GameReload starts
+     *  it again with the same settings, as they are now, straight into the save (the launcher's
+     *  Save States path: the title's Continue behind the cover, at 8x and muted). */
+    private boolean restartInto(SaveStates.Save save) {
+        if (leaving || isFinishing() || save.file == null) return false;
+        leaving = true;
+        closeMenu(false);
+        if (controls != null) controls.releaseAll();
+        String game = getIntent().getStringExtra(EXTRA_GAME_DIR);
+        Intent next = new Intent(getIntent())
+                .putExtra(GameSettings.BATTLE_SPEED.key, setting(GameSettings.BATTLE_SPEED.key))
+                .putExtra(GameSettings.GAME_SPEED.key, setting(GameSettings.GAME_SPEED.key))
+                .putExtra(EXTRA_ENCOUNTERS, setting(EXTRA_ENCOUNTERS))
+                .putExtra(GameSettings.AUTOSAVE.key, setting(GameSettings.AUTOSAVE.key))
+                .putExtra(GameSettings.VOLUME.key, setting(GameSettings.VOLUME.key))
+                .putExtra(GameSettings.SCREEN_OFF.key, setting(GameSettings.SCREEN_OFF.key))
+                .putExtra(GameSettings.TOUCH_SIZE.key, setting(GameSettings.TOUCH_SIZE.key))
+                .putExtra(GameSettings.TOUCH_OPACITY.key, setting(GameSettings.TOUCH_OPACITY.key))
+                .putExtra(GameSettings.TOUCH_HAPTICS, setting(GameSettings.TOUCH_HAPTICS) != 0)
+                .putExtra(GameSettings.SHOW_FPS, setting(GameSettings.SHOW_FPS) != 0)
+                .putExtra(EXTRA_COMPANION, setting(EXTRA_COMPANION) != 0)
+                .putExtra(PadMap.EXTRA, padMap.toString());
+        next.removeExtra(EXTRA_AUTOLOAD);
+        next.removeExtra(EXTRA_CONTINUE_FILE);
+        String touch = TOUCH_MODES[Math.max(0, Math.min(2, setting(TOUCH_KEY)))];
+        if ("auto".equals(touch)) next.removeExtra(EXTRA_TOUCH_CONTROLS);
+        else next.putExtra(EXTRA_TOUCH_CONTROLS, touch);
+        android.util.Log.i(BuildInfo.LOG_TAG, "Load: restarting the game into the save of " + save.time());
+        keeper.execute(() -> {                          // after the in-game settings' last changes
+            String place = CompanionData.load(game).place(save.map);
+            ui.post(() -> {
+                String label = place.isEmpty() ? save.time() : place + "  ·  " + save.time();
+                mLayout.addView(coverView(this, "Loading your save…", label), new ViewGroup.LayoutParams(-1, -1));
+                startActivity(new Intent(this, GameReload.class)
+                        .putExtra(GameReload.EXTRA_GAME, next)
+                        .putExtra(GameReload.EXTRA_SAVE, save.file.getAbsolutePath())
+                        .putExtra(GameReload.EXTRA_PLACE, place));
+                overridePendingTransition(0, 0);
+                finish();
+                overridePendingTransition(0, 0);
+            });
+        });
+        return true;
     }
 
     private static JSONObject companionStatus() {
@@ -449,8 +505,10 @@ public final class GameActivity extends SDLActivity {
             if (android.system.Os.getenv("FF6_ENCOUNTERS") == null)
                 android.system.Os.setenv("FF6_ENCOUNTERS", String.valueOf(getIntent().getIntExtra(EXTRA_ENCOUNTERS, 100)), true);
             if (autoload != null && autoload.startsWith("a")) {
-                // the autosave, read by the title's Continue in place of the player's quicksave
-                android.system.Os.setenv("FF6_CONTINUE_FILE", SaveStates.autosaveFile(this).getAbsolutePath(), true);
+                // the autosave (or a kept state), read by the title's Continue in place of the player's quicksave
+                String slot = getIntent().getStringExtra(EXTRA_CONTINUE_FILE);
+                android.system.Os.setenv("FF6_CONTINUE_FILE",
+                        slot != null ? slot : SaveStates.autosaveFile(this).getAbsolutePath(), true);
                 autoload = "c" + autoload.substring(1);
             }
             if (autoload != null) android.system.Os.setenv("FF6_AUTOLOAD", autoload, true);
@@ -496,7 +554,7 @@ public final class GameActivity extends SDLActivity {
         companion = new Companion(this, GameActivity::nativeCompanionState, new PanelCommands());
 
         coverUntilLoaded = holdPad = autoload != null && !autoload.isEmpty();
-        cover = coverView(coverUntilLoaded ? "Loading your save…" : "Starting…",
+        cover = coverView(this, coverUntilLoaded ? "Loading your save…" : "Starting…",
                 coverUntilLoaded ? saveLabel(place, autoload) : "");
         mLayout.addView(cover, new ViewGroup.LayoutParams(-1, -1));
         coverShownAt = SystemClock.uptimeMillis();
@@ -554,22 +612,22 @@ public final class GameActivity extends SDLActivity {
     }
 
     /** The cover: black, a title in the launcher's gold serif, the save under it, a small spinner.
-     *  It takes the touches meant for the game while it is up. */
-    private View coverView(String title, String detail) {
-        float density = getResources().getDisplayMetrics().density;
-        android.widget.LinearLayout box = new android.widget.LinearLayout(this);
+     *  It takes the touches meant for the game while it is up. GameReload shows the same one. */
+    static View coverView(Context ctx, String title, String detail) {
+        float density = ctx.getResources().getDisplayMetrics().density;
+        android.widget.LinearLayout box = new android.widget.LinearLayout(ctx);
         box.setOrientation(android.widget.LinearLayout.VERTICAL);
         box.setGravity(android.view.Gravity.CENTER);
         box.setBackgroundColor(Color.BLACK);
         box.setClickable(true);
-        TextView head = new TextView(this);
+        TextView head = new TextView(ctx);
         head.setText(title);
         head.setTextColor(GOLD);
         head.setTypeface(Ff6Menu.SERIF);
         head.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
         box.addView(head, new android.widget.LinearLayout.LayoutParams(-2, -2));     // centred, not full width
         if (!detail.isEmpty()) {
-            TextView line = new TextView(this);
+            TextView line = new TextView(ctx);
             line.setText(detail);
             line.setTextColor(MainActivity.DIM);
             line.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
@@ -577,7 +635,7 @@ public final class GameActivity extends SDLActivity {
             lp.topMargin = Math.round(6 * density);
             box.addView(line, lp);
         }
-        android.widget.ProgressBar spin = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleSmall);
+        android.widget.ProgressBar spin = new android.widget.ProgressBar(ctx, null, android.R.attr.progressBarStyleSmall);
         spin.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(GOLD));
         android.widget.LinearLayout.LayoutParams sp = new android.widget.LinearLayout.LayoutParams(
                 Math.round(22 * density), Math.round(22 * density));
@@ -1022,7 +1080,7 @@ public final class GameActivity extends SDLActivity {
         leaving = true;
         if (save) nativeLeaveSave();
         closeMenu(false);
-        View bye = coverView("Leaving…", save ? "Saving your progress" : "");
+        View bye = coverView(this, "Leaving…", save ? "Saving your progress" : "");
         mLayout.addView(bye, new ViewGroup.LayoutParams(-1, -1));
         if (!save) {
             finishAfterSettings();
