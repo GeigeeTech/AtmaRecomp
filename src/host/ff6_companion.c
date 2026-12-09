@@ -204,20 +204,29 @@ static unsigned party_number(uint8_t bits) {
     return bits == 4 ? 3u : bits;
 }
 
-/* Window Pattern (Config), for the companion's colors: the party object (0x00476040, 0x3CC bytes
- * on the guest heap) keeps it at +0x312, live as the player changes it (the SNES copy at $1D4E is
- * refreshed only when the game syncs it). 0-5 are the stock window recolored in hue (0x0056A7B0
+/* Window Pattern (Config), for the companion's colors, read as the game picks its window (0x005CA460):
+ * while the game's mode object (UI_MODE) has 1 at +0x4C (the field, battles) it is SNES $1D4E & 0x1F
+ * (0x00476A70); in the menus it is the party object's copy (0x00476040, 0x3CC bytes on the guest heap,
+ * +0x312), which Config changes as the player picks and which is filled in from $1D4E when a menu
+ * opens (outside the menus it can still hold 0). 0-5 are the stock window recolored in hue (0x0056A7B0
  * and its table at 0x01254620: +0, +60, +140, +110, -90 degrees, then gray); 6-11 are the
- * Common_Bg_Wallpaper_a-f pictures (0x005CA460). -1 before the party object exists. */
+ * Common_Bg_Wallpaper_a-f pictures. -1 when neither can be read. */
+#define UI_MODE 0x01CA89B8u
 #define PARTY_OBJECT 0x01430C24u
 #define PARTY_OBJECT_SIZE 0x3CCu
 #define WINDOW_PATTERN 0x312u
-static int window_pattern(void) {
+static int guest_object(uint32_t a, uint32_t size) {      /* on the guest heap or in FF6.exe's image */
     static uint32_t lo, hi;
     if (!hi) guest_alloc_arena(&lo, &hi);
-    const uint32_t p = MEM32(PARTY_OBJECT);
-    if (p < lo || p + PARTY_OBJECT_SIZE > hi) return -1;
-    const unsigned w = MEM8(p + WINDOW_PATTERN);
+    return (a >= lo && a + size <= hi) || (a >= 0x00400000u && a + size <= 0x01E14000u);
+}
+
+static int window_pattern(void) {
+    const uint32_t mode = MEM32(UI_MODE), p = MEM32(PARTY_OBJECT);
+    unsigned w;
+    if (guest_object(mode, 0x50) && MEM32(mode + 0x4C) == 1) w = MEM8(SNES(0x1D4E)) & 0x1F;
+    else if (guest_object(p, PARTY_OBJECT_SIZE)) w = MEM8(p + WINDOW_PATTERN);
+    else return -1;
     return w < 12 ? (int)w : -1;
 }
 

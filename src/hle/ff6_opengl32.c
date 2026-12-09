@@ -75,9 +75,18 @@ static int quad_ndc(const float *min_max, float out[4]) {
 #define SCENE_RENDERER 0x0045F030u
 #define DRAW_MAP_TILES 0x00449430u
 
+/* The first pixel column right of a vertical edge at x pixels. GL's fill rule gives a pixel whose
+ * center is on an edge to the right side, and the GPU's subpixel grid makes x +- 1/512 the same edge.
+ * (Rounding x instead left a one-pixel gap at the right seam whenever the tiles' edge fell on a pixel
+ * center: a thin line flickering on the right while walking, most often when running.) */
+static int pixel_after_edge(double x) {
+    return (int)ceil(x - 0.5 - 1.0 / 512);
+}
+
 /* The field tile renderer submits 16 columns of 32 scene units, including its scroll buffer.
  * Ask it for neighboring columns when the wider camera sees beyond that buffer. The scissor
- * keeps the extra draws from blending over tiles already drawn by the original call. */
+ * keeps the extra draws from blending over tiles already drawn by the original call, and meets
+ * the original tiles' edges pixel for pixel. */
 static void draw_wide_map_tiles(void) {
     enum { ARG_COUNT = 21, PIXEL_SCROLL_X = 10, MAP_COLUMN = 12, TILE_WIDTH = 32, TILE_COLUMNS = 16 };
     if (g_camera_margin > 0) {
@@ -85,8 +94,8 @@ static void draw_wide_map_tiles(void) {
         for (int i = 0; i < ARG_COUNT; ++i) args[i] = A32(i);
         const int offset = (int)args[PIXEL_SCROLL_X];
         const double scale = g_camera_height / 320.0;
-        const int left = (int)((g_camera_margin - offset) * scale + 0.5);
-        const int right = (int)((g_camera_margin - offset + TILE_COLUMNS * TILE_WIDTH) * scale + 0.5);
+        const int left = pixel_after_edge((g_camera_margin - offset) * scale);
+        const int right = pixel_after_edge((g_camera_margin - offset + TILE_COLUMNS * TILE_WIDTH) * scale);
 
         GLint clip[4] = {0, 0, g_camera_width, g_camera_height};
         if (glIsEnabled(GL_SCISSOR_TEST)) glGetIntegerv(GL_SCISSOR_BOX, clip);

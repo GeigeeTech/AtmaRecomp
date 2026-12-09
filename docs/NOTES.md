@@ -1329,3 +1329,82 @@ ART's Java heap (the `:game` process is forked from zygote and inherits it).
 - The save was restored by sha256 afterwards.
 - Still unproven on a device whose ART heap really covers 0x10000000. Ask #1 and #3 for a 0.1.5
   game log.
+
+## 2026-12-08 0.1.6: widescreen side fill, fade cover, music stutter, dash icon, right-edge line, companion colors
+
+Version 0.1.6 (versionCode 9).
+
+**Widescreen 3:2 screens** (`src/hle/ff6_opengl32.c`, `ff6_gl_side_fill`, called from
+`s_GL_SwapWindow` before the swap of a shown frame). Menus, battles and the title stay 3:2 and are
+not stretched. Their side bars get a blurred, dimmed copy of the picture:
+- Copy the 3:2 middle into a texture, halve it 5 times through FBOs, and draw the smallest level
+  over the bars (cover mapping, scissored to the bars, at 0.42 brightness).
+- Level 0 is `GL_RGB`. The window has no alpha, and gl4es/GLES refuses `glCopyTexSubImage2D` from it
+  into RGBA (`GL_INVALID_OPERATION`: the bars stayed black).
+- Skipped for frames whose scene took the wide view (field, world map).
+
+**Black 3:2 box in scene changes.** The screen fade (0x0043D2A0, an untextured quad over all of
+0..480 x 0..320) can come after the HUD has set the 3:2 viewport again. In a wide frame it then
+darkened only the middle. `cover_wide_frame` draws such a quad over the whole window instead (one
+color, so nothing stretches). Checked over 800 recorded frames of scene changes: none had a dark
+middle with lit sides.
+
+**Music stutter in scene changes and menus** (`src/hle/ff6_xaudio2.c`). The XAudio2 shim feeds
+the device from a writer thread and runs the game's voice callbacks on a callback thread. Both need
+the guest machine, which the game thread holds through long frames (texture uploads when a scene or
+menu loads). `ff6_yield_machine()` lets them in during those frames: from `recomp_yield_hook`,
+`fread` and the `glTexImage2D`/`glTexSubImage2D`/`glCompressedTexImage2D` shims. Measured on the Thor:
+1 underrun in the opening, none opening menus.
+
+**Auto-Dash icon** (field, bottom right). It now shows only for 5 s after Auto-Dash is turned on
+or off (`FF6_DASH_ICON=1` keeps it always on).
+- The setting is the byte 0x0132D210. 0x0056BE90 (the icon's tap callback, so also the short B
+  press) sets it. 0x0132D20C holds the icon (a cUiFlbFieldDashoes, vtable 0x01288B18).
+- The field frame calls 0x0056BF40 (create the icon) and then 0x0056C0A0 (the game's show/hide) at
+  0x0082932D. A call-site hook there runs the original, then turns the icon's draw switch off.
+- The draw switch is byte +0xF8 of a cUiFlb object: its Draw (0x005AD330, vtable slot 0x24) does
+  nothing while it is 0. Only a switch this code turned off is turned back on.
+- Not the game's own hide (0x0056BF10): it also turns the icon's input layer off (UI manager
+  0x5662C0(4, 0)), and the B press toggles Auto-Dash through that button.
+- The first version skipped the icon's FLB sprite draws (0x0055E220) with the icon on the guest
+  stack within 64 dwords. That misses the running animation (`NULL_Ico_Dashoes_01`, a nested clip
+  that 0x005B6B80 starts while Auto-Dash is on), which is drawn deeper. The old check stays only
+  as a fallback.
+
+**The thin line on the right while moving (widescreen field).**
+- What it was: a one-pixel column at x 1783/1810/1837/1864 (1080p), one frame in about four while
+  walking, more often running.
+- Why: `draw_wide_map_tiles` scissors its extra columns to start where the game's 16 columns end,
+  x = (margin - offset + 512) * scale, at 150 + (512 - offset) * 3.375 px.
+  - For offsets 4, 12, 20 and 28 that edge falls on a pixel center (x.5). GL's fill rule leaves
+    that pixel to the right side, but the scissor started at round(x) = the next pixel.
+  - So no draw covered that column, and the background showed through.
+- Fix: both scissor edges use `pixel_after_edge(x) = ceil(x - 0.5 - 1/512)`. The left edge had the
+  mirror case: a one-pixel overlap.
+- Checked: an 18 s recording running left and right with Auto-Dash on had no such column on
+  either side. The recording before the fix had one in about every fourth frame.
+
+**Companion colors follow Config > Window Pattern** (`"win"` in the snapshot,
+`src/host/ff6_companion.c`; `CompanionView.theme()`).
+- The 2015 game recolors its window background once, when the menu loads it (0x0056A3xx calls
+  0x0056AC20 per pixel, which calls 0x0056A7B0): RGB to HSV, a hue turn, back.
+- The table at 0x01254620 (indexed by pattern * 3) gives Patterns 1-5 +0, +60, +140, +110 and
+  -90 degrees (blue, purple, red, rose, green). Pattern 6 is -100, gray ((max + min) / 2).
+- Values 6-11 (0x005CA460) are the Common_Bg_Wallpaper_a-f pictures. This version's Config offers
+  only 1-6.
+- Where the value is read, as 0x005CA460 does:
+  - In the field and in battle ((0x01CA89B8)+0x4C == 1) it is SNES `$1D4E & 0x1F`.
+  - In the menus it is the party object's +0x312 (0x00476040). Config changes it as the player
+    picks, and the game fills it from `$1D4E` when a menu opens. Outside the menus it can still
+    hold 0: the first version read only this copy and showed blue in the field after loading a
+    Pattern 2 save.
+- The SNES-era palettes at party +0x31A (8 x 7 BGR555, the save's `$1D57`) are not what this
+  version shows (Pattern 2 there is gray).
+- The companion turns its window colors the same way (fills, pressed tint, row lines, bar backs,
+  backdrop, portrait placeholder, active deck button, notes). Gold frames, text and the map keep
+  their colors, as the game's do.
+- Checked on the Thor: Patterns 2, 3, 4 and 6 picked in Config. The companion changed with each
+  pick while Config was open, kept it after the menu closed, and showed the save's Pattern 2 right
+  after loading.
+
+**Tested on the Thor** with the player's save backed up first and restored by sha256 afterwards.

@@ -79,7 +79,7 @@ final class Companion implements DisplayManager.DisplayListener {
         if (panel != null && (d == null || panel.getDisplay().getDisplayId() != d.getDisplayId())) dismiss();
         if (d != null && panel == null) {
             try {
-                session.load(activity, activity.getIntent().getStringExtra(GameActivity.EXTRA_GAME_DIR),
+                session.load(activity.getIntent().getStringExtra(GameActivity.EXTRA_GAME_DIR),
                         activity.getIntent().getStringExtra(GameActivity.EXTRA_MODS_PROFILE));
                 Panel p = new Panel(activity, d);
                 p.show();
