@@ -1408,3 +1408,56 @@ or off (`FF6_DASH_ICON=1` keeps it always on).
   after loading.
 
 **Tested on the Thor** with the player's save backed up first and restored by sha256 afterwards.
+
+## 2026-12-08 Downloaded Mods: delete from a mod's choices; a clear confirm button
+
+**The choice popup** (`ModChoiceDialog`, opened from any option row, e.g. NPC and other sprites >
+Cid):
+- Its buttons are real buttons now (`Ff6Menu.style()`): Use selection is the filled gold confirm,
+  Cancel the plain navy window. Before, both were gold text, so the confirm did not stand out.
+- The choice the game uses now carries a gold "In use" tag in the list, so moving the highlight
+  never hides it.
+- Downloaded Mods only: a red **Delete** button on the left of the bar, away from Use selection.
+  It is grey while Original is highlighted (nothing to delete). It asks first
+  (`ModsActivity.deleteChoice`, via `Ff6Menu.showDelete`): the option and choice, the file(s) and
+  size, whether that option goes back to the original game, and "Keep" or a red "Delete". A
+  controller's focus starts on Keep.
+- After a delete the popup stays open with the deleted choice gone and the highlight on what is in
+  use. When no choice with files is left, it closes, and the row (and an empty group tab) leaves
+  the page. The message under the page says what was deleted.
+- Shared files: a choice's file that another choice on the device also needs stays (AWR and NOS
+  dialogue portraits share `PortraitsDialogues_Remastered.7z`). When that would leave nothing to
+  delete, it goes too, and the question names the other choices that go with it.
+- A deleted choice in use sends its option back to the original game (`deselect`). `store()` saves
+  the selection without clearing the "is deleted" message; the header Delete mods list uses it too.
+
+**The header's Delete mods button** (red text) opens a new list, `DeleteModsDialog`. The old one
+showed only "Cid · NPC and other sprites" and a file name. Its choice name came from the current
+selection, so a file not in use could carry another choice's name.
+- Every mod file on the device, under the Mods pages' group headers (`ModsActivity.sectionOrder()`),
+  each with its count, size and Mark all / Unmark all.
+- A row: checkbox, a thumbnail of the mod (the first preview picture, decoded at most 400 px on a
+  thread of its own; tap it for full screen), the option ("Cid"), the choice ("Alt Recolor by
+  rors"), the file name small, the size and a gold "In use" badge. Music rows show the song and
+  arrangement with a note glyph; files with no picture show their extension.
+- Naming: a file several choices share says "Needed by NOS, AWR, New, Alternate". An On/Off
+  option shows what it does (`ModChoiceDialog.effect`) instead of "On". A file of no option is
+  "Added from a mod file".
+- Tap rows to mark them: the row turns red and the title line shows "2 to delete · 11 MB of 137
+  mods on this device · 640 MB". The red button reads "Delete 2 mods", and Unmark all appears.
+  "Mark", not "select", because "selected" already means the mods chosen to play with.
+- One confirmation for all of them: each mod by name and size (six, then "…and N more"), the
+  total, which options in use go back to the original game, and red Delete / Keep. The list stays
+  open afterwards: deleted rows and empty groups leave, and "In use" follows the new selection.
+- `ModsActivity.deleteFiles()` deletes, then sends every option whose file in use is gone back to
+  the original (after a failure too), and refreshes the page.
+- Checked on the Thor: the list, marking and unmarking, and the 2-mod confirmation (Terra in use +
+  Sprite set AWR), backed out with Keep. Nothing was deleted.
+
+**Checked on the Thor:** the popup (red Delete, Cancel, gold Use selection, "In use"), and the
+confirmation for Cid's Alt Recolor (file, 3.3 kB, "goes back to the original game"). The player
+picked up the Thor mid-test and deleted three music tracks with it (one was the old title track
+`s001_Grassus_TSSF-SO.7z`, no longer in use). Afterwards Mods/ had 130 files instead of 133, every
+selected file was still on the device, no extracted folder was left without its archive, and
+there was no crash. Not yet seen on the device: deleting a choice that is in use (the option
+should go back to the original) and a shared file (portraits AWR / NOS).

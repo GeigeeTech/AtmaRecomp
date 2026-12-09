@@ -13,6 +13,7 @@ import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.util.TypedValue;
@@ -31,7 +32,9 @@ import java.util.Locale;
 final class Ff6Menu {
     static final int WIN_TOP = 0xC41A2766, WIN_BOTTOM = 0xD6070D2E, FRAME = 0xCCD8BC74, FRAME_DARK = 0x33FFFFFF,
             TEXT = 0xFFFFFFFF, LABEL = 0xFF8ED6FF, GOLD = 0xFFF2CF6E, DISABLED = 0xFF7A82A6, BACKDROP = 0xFF050816,
-            HIGHLIGHT = 0x40F2CF6E, ERROR = 0xFFFF8A80, HP = 0xFF6FE39A, MP = 0xFF6FB6FF;
+            HIGHLIGHT = 0x40F2CF6E, ERROR = 0xFFFF8A80, HP = 0xFF6FE39A, MP = 0xFF6FB6FF, RED = 0xFFFF6A5C;
+    /** What a dialog button does, for style(): the rest (Cancel, Keep), the confirm, a delete. */
+    static final int PLAIN = 0, CONFIRM = 1, DANGER = 2;
     static final Typeface SERIF = Typeface.create("serif", Typeface.BOLD), SANS = Typeface.DEFAULT,
             SANS_BOLD = Typeface.DEFAULT_BOLD;
 
@@ -98,6 +101,61 @@ final class Ff6Menu {
         return b;
     }
 
+    /** A button's text in red (it deletes something), grey while it cannot be used. */
+    static <B extends android.widget.TextView> B danger(B b) {
+        b.setTextColor(new ColorStateList(new int[][] {{-android.R.attr.state_enabled}, {}}, new int[] {DISABLED, RED}));
+        return b;
+    }
+
+    /**
+     * A dialog button that looks like what it does, so the confirm never reads like Cancel:
+     * CONFIRM is filled gold with dark text, DANGER filled red with white text, PLAIN the
+     * launcher's navy window. Pressed or focused (a controller), the filled ones get brighter
+     * with a white edge; while they cannot be used, grey.
+     */
+    static void style(android.widget.Button b, int kind) {
+        if (b == null) return;
+        Context c = b.getContext();
+        float d = density(c);
+        Drawable look;
+        if (kind == PLAIN) {
+            look = states(c);
+            plain(b);
+            b.setShadowLayer(2, 1, 1, 0xC0000000);
+        } else {
+            boolean gold = kind == CONFIRM;
+            Drawable lit = gold ? pill(c, 0xFFFFE9A6, 0xFFD6A443, 0xFFFFFFFF, 2.5f)
+                    : pill(c, 0xFFF0605A, 0xFFB0302A, 0xFFFFFFFF, 2.5f);
+            StateListDrawable s = new StateListDrawable();
+            s.addState(new int[] {-android.R.attr.state_enabled}, pill(c, 0xC0525A78, 0xC0262B44, 0x80A0A8C8, 1.5f));
+            s.addState(new int[] {android.R.attr.state_pressed}, lit);
+            s.addState(new int[] {android.R.attr.state_focused}, lit);
+            s.addState(new int[] {}, gold ? pill(c, 0xFFF6DB8C, 0xFFB8892E, 0xFFFFF1C4, 1.5f)
+                    : pill(c, 0xFFD9473D, 0xFF8E1F19, 0xFFFFA59B, 1.5f));
+            look = s;
+            b.setTextColor(new ColorStateList(new int[][] {{-android.R.attr.state_enabled}, {}},
+                    new int[] {0xFFC8CDE4, gold ? 0xFF141A3C : TEXT}));
+            if (gold) b.setShadowLayer(0, 0, 0, 0);
+            else b.setShadowLayer(2, 1, 1, 0xC0000000);
+        }
+        // inset, so the buttons of a dialog's bar stand apart instead of touching
+        b.setBackground(new InsetDrawable(look, Math.round(4 * d)));
+        b.setAllCaps(false);
+        b.setTypeface(SANS_BOLD);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        b.setPadding(Math.round(26 * d), Math.round(10 * d), Math.round(26 * d), Math.round(10 * d));
+        b.setMinHeight(Math.round(52 * d));
+        b.setStateListAnimator(null);
+    }
+
+    private static Drawable pill(Context c, int top, int bottom, int edge, float edgeDp) {
+        float d = density(c);
+        GradientDrawable fill = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] {top, bottom});
+        fill.setCornerRadius(12 * d);
+        fill.setStroke(Math.max(1, Math.round(edgeDp * d)), edge);
+        return fill;
+    }
+
     /** A window that lights up when pressed or focused (buttons and rows). */
     static Drawable states(Context c) {
         StateListDrawable s = new StateListDrawable();
@@ -124,22 +182,43 @@ final class Ff6Menu {
 
     /** Puts the window look on a dialog once it is showing. */
     static AlertDialog show(AlertDialog.Builder b) {
+        return show(b, false);
+    }
+
+    /** show() for a question whose yes deletes something: a red yes, a plain no, and a
+     *  controller's focus starting on the no, so a stray press keeps the file. */
+    static AlertDialog showDelete(AlertDialog.Builder b) {
+        return show(b, true);
+    }
+
+    private static AlertDialog show(AlertDialog.Builder b, boolean delete) {
         AlertDialog d = b.create();
         d.setOnShowListener(x -> {
             if (d.getWindow() != null) d.getWindow().setBackgroundDrawable(window(d.getContext(), false, true));
-            int titleId = d.getContext().getResources().getIdentifier("alertTitle", "id", "android");
-            TextView title = titleId == 0 ? null : d.findViewById(titleId);
-            if (title != null) {
-                title.setTypeface(SERIF);
-                title.setTextColor(GOLD);
-            }
+            goldTitle(d);
             for (int which : new int[] {AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL}) {
                 android.widget.Button button = d.getButton(which);
                 if (button != null) button.setTextColor(which == AlertDialog.BUTTON_POSITIVE ? GOLD : TEXT);
             }
+            if (delete) {
+                style(d.getButton(AlertDialog.BUTTON_POSITIVE), DANGER);
+                style(d.getButton(AlertDialog.BUTTON_NEGATIVE), PLAIN);
+                android.widget.Button keep = d.getButton(AlertDialog.BUTTON_NEGATIVE);
+                if (keep != null) keep.requestFocus();
+            }
         });
         d.show();
         return d;
+    }
+
+    /** A showing dialog's title in the menu's serif gold. */
+    static void goldTitle(AlertDialog d) {
+        int titleId = d.getContext().getResources().getIdentifier("alertTitle", "id", "android");
+        TextView title = titleId == 0 ? null : d.findViewById(titleId);
+        if (title != null) {
+            title.setTypeface(SERIF);
+            title.setTextColor(GOLD);
+        }
     }
 
     /** A picture full screen (tap to close): small pixel art stays sharp when enlarged. A tall one

@@ -18,47 +18,59 @@ import android.widget.ListView;
 import android.widget.TextView;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
-import java.util.function.IntPredicate;
+import java.util.function.Predicate;
 
-/** Highlight a choice and preview it before applying it. */
+/** Highlight a choice and preview it before applying it (Downloaded Mods: or deleting it). */
 final class ModChoiceDialog {
+    /** Downloaded Mods: asks, then deletes a choice's files; done runs once that is over. */
+    interface Deleter {
+        void delete(String value, String name, List<String> values, List<String> names, Runnable done);
+    }
+
     private final ModsActivity activity;
     private final AtmaPreviews previews;
     private final ExecutorService io;
     private final String option;
     private final boolean music;
-    private final List<String> values, names;
-    private final String[] labels;
-    private final int original;
-    private final IntPredicate apply;
+    /** The choices; after a delete, only what is still on the device. */
+    private final List<String> values, names, labels;
+    private final Predicate<String> apply;
+    private final Deleter deleter;
+    /** The original game's choice, and the one the selection uses now (-1: none). */
+    private int original, inUse;
     private int highlighted, frame;
     private String confirmedArchive;
     private AlertDialog dialog;
     private ListView choices;
+    private ArrayAdapter<String> adapter;
     private LinearLayout panels;
     private PreviewColumn before, after;
     private TextView page, track, playback;
-    private Button previous, next, listen;
+    private Button previous, next, listen, use, delete;
     private Future<?> render;
     private int imageRequest;
 
     ModChoiceDialog(ModsActivity activity, AtmaPreviews previews, ExecutorService io, String option,
                     List<String> values, List<String> names, String[] labels, int original, int selected,
-                    IntPredicate apply) {
+                    Predicate<String> apply, Deleter deleter) {
         this.activity = activity;
         this.previews = previews;
         this.io = io;
         this.option = option;
         music = option.startsWith("bgm_");
-        this.values = values;
-        this.names = names;
-        this.labels = labels;
+        this.values = new ArrayList<>(values);
+        this.names = new ArrayList<>(names);
+        this.labels = new ArrayList<>(Arrays.asList(labels));
         this.original = original;
+        inUse = selected;
         highlighted = selected;
         this.apply = apply;
+        this.deleter = deleter;
     }
 
     void show(String title) {
@@ -68,16 +80,26 @@ final class ModChoiceDialog {
         Context themed = new android.view.ContextThemeWrapper(activity, R.style.Ff6Dialog);
         choices = new ListView(themed);
         choices.setChoiceMode(ListView.CHOICE_MODE_SINGLE);
-        choices.setAdapter(new ArrayAdapter<String>(themed, android.R.layout.simple_list_item_single_choice, labels) {
+        adapter = new ArrayAdapter<String>(themed, android.R.layout.simple_list_item_single_choice, labels) {
             @Override public View getView(int position, View recycled, ViewGroup parent) {
                 CheckedTextView row = (CheckedTextView) super.getView(position, recycled, parent);
                 row.setLayoutParams(new AbsListView.LayoutParams(-1, -2));
                 row.setPadding(dp(12), dp(8), dp(30), dp(8));
                 row.setMinimumHeight(dp(48));
                 row.setTextSize(14);
+                if (position == inUse) {
+                    // what the game uses now, so moving the highlight never hides it
+                    android.text.SpannableStringBuilder s = new android.text.SpannableStringBuilder(labels.get(position));
+                    int start = s.length();
+                    s.append("  ·  In use");
+                    s.setSpan(new android.text.style.ForegroundColorSpan(Ff6Menu.GOLD), start, s.length(), 0);
+                    s.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), start, s.length(), 0);
+                    row.setText(s);
+                }
                 return row;
             }
-        });
+        };
+        choices.setAdapter(adapter);
         choices.setContentDescription("Mod variants");
         choices.setOnItemClickListener((p, view, index, id) -> highlight(index));
         choices.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
@@ -96,14 +118,16 @@ final class ModChoiceDialog {
         int width = activity.getResources().getDisplayMetrics().widthPixels;
         int height = activity.getResources().getDisplayMetrics().heightPixels;
         body.setMinimumHeight((int) (height * 0.90f));
-        dialog = Ff6Menu.dialog(activity).setTitle(title).setView(body)
+        AlertDialog.Builder builder = Ff6Menu.dialog(activity).setTitle(title).setView(body)
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton("Use selection", (d, which) -> {
-                    if (apply.test(highlighted) && music && highlighted != original) {
+                    if (apply.test(values.get(highlighted)) && music && highlighted != original) {
                         confirmedArchive = values.get(highlighted);
                     }
-                })
-                .create();
+                });
+        // left of the bar, away from Use selection; it asks before deleting anything
+        if (deleter != null) builder.setNeutralButton("Delete", null);
+        dialog = builder.create();
         dialog.setOnDismissListener(d -> {
             if (music) activity.closeMusicPreview(confirmedArchive);
             imageRequest++;
@@ -112,9 +136,60 @@ final class ModChoiceDialog {
         dialog.show();
         dialog.getWindow().setBackgroundDrawable(Ff6Menu.window(activity, false, true));
         dialog.getWindow().setLayout(width - dp(30), (int) (height * 0.90f));
+        // Use selection is the confirm: filled gold, so it never reads like Cancel
+        use = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        Ff6Menu.style(use, Ff6Menu.CONFIRM);
+        Ff6Menu.style(dialog.getButton(AlertDialog.BUTTON_NEGATIVE), Ff6Menu.PLAIN);
+        if (deleter != null) {
+            delete = dialog.getButton(AlertDialog.BUTTON_NEUTRAL);
+            Ff6Menu.style(delete, Ff6Menu.DANGER);
+            delete.setOnClickListener(v -> delete());      // its own listener: the dialog stays open
+        }
         choices.setItemChecked(highlighted, true);
         choices.setSelection(highlighted);
         refresh();
+    }
+
+    /** Asks to delete the highlighted choice. Once it is gone, the list keeps only what is still
+     *  on the device, highlights what is in use, and closes when nothing is left to delete. */
+    private void delete() {
+        String value = values.get(highlighted);
+        if (!activity.deletable(option, value)) return;
+        deleter.delete(value, names.get(highlighted), values, names, () -> {
+            if (!dialog.isShowing()) return;
+            String originalValue = values.get(original);
+            for (int i = values.size() - 1; i >= 0; i--) {
+                if (activity.onDevice(option, values.get(i))) continue;
+                values.remove(i);
+                names.remove(i);
+                labels.remove(i);
+            }
+            boolean any = false;
+            for (String v : values) any |= activity.deletable(option, v);
+            if (!any) {
+                dialog.dismiss();
+                return;
+            }
+            original = Math.max(0, values.indexOf(originalValue));
+            inUse = activity.chosen(option, values);
+            highlighted = Math.max(0, inUse);
+            frame = 0;
+            adapter.notifyDataSetChanged();
+            choices.clearChoices();
+            choices.setItemChecked(highlighted, true);
+            choices.setSelection(highlighted);
+            refresh();
+        });
+    }
+
+    /** What the buttons do for the highlighted choice: Delete only when it has files here. */
+    private void buttons() {
+        String name = names.get(highlighted);
+        if (use != null) use.setContentDescription("Use " + name);
+        if (delete != null) {
+            delete.setEnabled(activity.deletable(option, values.get(highlighted)));
+            delete.setContentDescription("Delete " + name);
+        }
     }
 
     private View musicPanel() {
@@ -173,6 +248,7 @@ final class ModChoiceDialog {
     }
 
     private void refresh() {
+        buttons();
         if (music) {
             activity.stopMusicPreview();
             track.setText(names.get(highlighted));
@@ -246,6 +322,12 @@ final class ModChoiceDialog {
 
     private static String summary(String key, String value, boolean original) {
         if (original) return "Standard game assets and behavior.";
+        String effect = effect(key, value);
+        return effect == null ? "Replaces assets for this option." : effect;
+    }
+
+    /** What a choice does, in a sentence, for the options whose names do not say it (null: none). */
+    static String effect(String key, String value) {
         switch (key) {
             case "autorunsprintshoes": return "Makes running available without equipping Sprint Shoes.";
             case "dissidiaweapons": return "Replaces weapon effects with Dissidia-style visuals.";
@@ -258,7 +340,7 @@ final class ModChoiceDialog {
             case "defilter": return value.equalsIgnoreCase("SANEUI")
                     ? "Removes texture smoothing from the field and battle sprites while retaining interface filtering."
                     : "Removes texture smoothing from sprites and interface textures.";
-            default: return "Replaces assets for this option.";
+            default: return null;
         }
     }
 
