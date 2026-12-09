@@ -1686,3 +1686,35 @@ setting (`src/host/ff6_companion.c`).
     speed" / "Battle N×" in battle, stepping the one shown. Extras has rows for both.
   - In-game settings: "Game speed" above "Battle speed" (kept for the launcher like the others).
   - The corner notice says "Game speed N×" when it changes.
+
+## 2026-12-09 Companion party with the party split; the name-entry keyboard
+
+**Party split** (Narshe, later the Floating Continent and Kefka's Tower):
+- **What was wrong:** the companion's party column showed the first four characters sorted by
+  party number, so always party 1. In battle it matched characters by battle slot, but each party
+  has its own slots 0-3, so the HP/MP, cards and battle panel could show another party's member.
+- **Now:** the snapshot gives each character `"fight"`, its battle slot in the current fight
+  (-1 otherwise), from the fight's own list of characters at `$3ED8` (two bytes a slot, actor
+  IDs; the translated battle code uses it through the RAM accessors). If none can be read, the
+  current party's own slots are used. Battle HP/MP come from that slot.
+  `CompanionView.activeParty()`: the fighters in battle, else the current party (`cparty`, $1CF5,
+  which the field's party switch updates). The party column, the Party tab and `memberInSlot` use it.
+- **Seen on the Thor** (the player's own session at Narshe): three parties; after switching to
+  party 3 the column showed Sabin and Gau; in party 3's battle `fight` was Sabin 0, Gau 2, others
+  -1, the same as the battle menu's own list (`bm.party` [5,255,11,255]), with live battle HP.
+
+**Name-entry keyboard:**
+- Every character's name screen is the same class: start at 0x004D2A51 (init `sub_004D27B0`),
+  commit at 0x004D2EA1 (`sub_004D2C00`, hooked by `confirm_name` since 1ed1812), stop at
+  0x004D2BAB (cleanup `sub_004D2A80`). The main loop can start text input again (0x0056172B).
+- **Why it stayed up after Terra:** SDL's hide is skipped while its window lacks input focus
+  (after a tap on the second screen), and it leaves its hidden `DummyEdit` focused, so Android
+  showed the keyboard again when the game window regained focus. GameActivity's fallback ran only
+  while `mScreenKeyboardShown`, which SDL had already cleared.
+- **Now:** every stop sends HIDE_GAME_KEYBOARD. `GameActivity.hideGameKeyboard()` clears the
+  field's focus, makes it invisible (SDL makes it visible and focused again on the next start),
+  and hides the IME by token and by `WindowInsetsController`. `onWindowFocusChanged(true)` hides it
+  again while the game has no text input (`nativeTextInputActive`). Focus moves to the surface only
+  when the field held it, so the in-game settings sheet keeps its focus.
+- The log says "text input: on (name entry)" / "text input: off" on each change.
+- Not yet seen on a later character's name screen (none in the current save).

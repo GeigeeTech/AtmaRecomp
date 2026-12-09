@@ -83,7 +83,6 @@ public final class GameActivity extends SDLActivity {
     static final String EXTRA_TOUCH_CONTROLS = "touch_controls";
     private static final String FIRST_FRAME = "first frame presented";
     private static final int HIDE_GAME_KEYBOARD = 0x8000;  // src/hle/ff6_sdl2.c
-    private static final int SDL_TEXTEDIT_HIDE = 3;        // SDLActivity.COMMAND_TEXTEDIT_HIDE
     /** The launcher's gold (Ff6Menu's titles), for the cover and the corner notice. */
     private static final int GOLD = 0xFFF2CF6E;
     private static final String[] AUTOLOAD_ENDED = {"autoload: the save is loaded", "autoload: no game after"};
@@ -159,6 +158,7 @@ public final class GameActivity extends SDLActivity {
     private static native int nativeAutosaves();
     private static native int nativeBattleSpeed();
     private static native int nativeGameSpeed();
+    private static native boolean nativeTextInputActive();
     private static native int nativeEncounterRate();
     /** Frames shown per second, in tenths (0 before the first measurement). */
     private static native int nativeFrameRate();
@@ -354,8 +354,41 @@ public final class GameActivity extends SDLActivity {
     @Override
     protected boolean onUnhandledMessage(int command, Object param) {
         if (command != HIDE_GAME_KEYBOARD) return super.onUnhandledMessage(command, param);
-        if (mScreenKeyboardShown) SDLActivity.sendMessage(SDL_TEXTEDIT_HIDE, 0);
+        hideGameKeyboard();
         return true;
+    }
+
+    /** The game stopped name entry (src/hle/ff6_sdl2.c): the on-screen keyboard goes down for every
+     *  character's name screen. SDL's own hide is skipped while its window lacks input focus, and it
+     *  leaves its hidden text field focused, so the keyboard came back whenever the game window
+     *  regained focus (a tap on the second screen, a notice). The field leaves focus and stays out
+     *  of sight until the game asks for the keyboard again (SDL then shows it and focuses it). */
+    private void hideGameKeyboard() {
+        android.view.inputmethod.InputMethodManager imm =
+                (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        View edit = mTextEdit;
+        if (edit != null) {
+            boolean focused = edit.hasFocus();
+            edit.clearFocus();
+            edit.setVisibility(View.INVISIBLE);
+            if (imm != null) imm.hideSoftInputFromWindow(edit.getWindowToken(), 0);
+            if (focused && mSurface != null) mSurface.requestFocus();
+        }
+        if (imm != null) imm.hideSoftInputFromWindow(getWindow().getDecorView().getWindowToken(), 0);
+        if (Build.VERSION.SDK_INT >= 30) {
+            android.view.WindowInsetsController insets = getWindow().getInsetsController();
+            if (insets != null) insets.hide(android.view.WindowInsets.Type.ime());
+        }
+        mScreenKeyboardShown = false;
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        // back from the other screen or a dialog with no name screen open: no keyboard
+        View edit = mTextEdit;
+        if (hasFocus && edit != null && edit.getVisibility() == View.VISIBLE && !nativeTextInputActive())
+            hideGameKeyboard();
     }
 
     @Override

@@ -609,8 +609,21 @@ final class CompanionView extends View {
         return list;
     }
 
+    /** The party in play: in a battle the characters fighting it, in their battle slots ("fight");
+     *  elsewhere the party the player controls ("cparty"). With the party split (Narshe, the
+     *  Floating Continent, Kefka's Tower), that is the party being switched to or attacked. */
+    private List<JSONObject> activeParty() {
+        if (battle()) {
+            List<JSONObject> list = new ArrayList<>();
+            for (JSONObject m : members()) if (m.optInt("fight", -1) >= 0) list.add(m);
+            list.sort((a, b) -> a.optInt("fight") - b.optInt("fight"));
+            if (!list.isEmpty()) return list;
+        }
+        return currentParty();
+    }
+
     private void drawPartyColumn(Canvas c, RectF col, float u) {
-        List<JSONObject> list = members();
+        List<JSONObject> list = activeParty();
         float gap = 10 * u, cardH = (col.height() - 3 * gap) / 4;
         for (int i = 0; i < Math.min(list.size(), 4); i++) {
             RectF r = new RectF(col.left, col.top + i * (cardH + gap), col.right, col.top + i * (cardH + gap) + cardH);
@@ -686,11 +699,12 @@ final class CompanionView extends View {
     }
 
     private void drawParty(Canvas c, RectF in, float u) {
-        List<JSONObject> list = members();
+        List<JSONObject> list = members(), active = activeParty();
         if (list.isEmpty()) {
             empty(c, in, "No party yet", u);
             return;
         }
+        if (!active.isEmpty()) list = active;   // the column picks from the party in play
         JSONObject o = list.get(0);
         for (JSONObject m : list) if (m.optInt("i") == session.member) o = m;
         session.member = o.optInt("i");
@@ -817,7 +831,8 @@ final class CompanionView extends View {
     /** The party member fighting in battle slot `slot`, or null. */
     private JSONObject memberInSlot(int slot) {
         if (slot < 0) return null;
-        for (JSONObject m : members()) if (m.optInt("slot") == slot) return m;
+        for (JSONObject m : members()) if (m.optInt("fight", -1) == slot) return m;
+        for (JSONObject m : currentParty()) if (m.optInt("slot") == slot) return m;
         return null;
     }
 
