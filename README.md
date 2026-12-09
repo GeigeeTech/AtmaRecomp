@@ -1,5 +1,9 @@
 # AtmaRecomp
 
+## Link to support 
+Donations is not necessary, but highly appreciated! 
+[Ko-fi](https://ko-fi.com/geigee)
+
 ![AtmaRecomp banner](docs/images/banner.svg)
 
 FINAL FANTASY VI (PC, the 2015 Steam release) statically recompiled from its 32-bit x86
