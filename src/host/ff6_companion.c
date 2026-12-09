@@ -128,7 +128,7 @@ static int g_launch_ready, g_launch_swapped, g_launch_answered;
 
 /* The panel's settings: requested on the UI thread, applied on the game thread. g_boost: the
  * launcher's autoload runs the whole game this fast until the chosen save is loaded. */
-static atomic_int g_battle_speed = 1, g_want_encounters = 100, g_want_save, g_boost = 1;
+static atomic_int g_battle_speed = 1, g_game_speed = 1, g_want_encounters = 100, g_want_save, g_boost = 1;
 static int g_speed = 1, g_encounters = 100, g_done_save;
 static uint32_t g_save_revision;
 static const char *g_save_error = "";
@@ -282,12 +282,12 @@ static void build(unsigned frame) {
     }
     n += snprintf(s + n, cap - n, "{\"v\":3,\"ready\":%d,\"mode\":\"%s\",\"frame\":%u,\"map\":%u,"
                   "\"x\":%d,\"y\":%d,\"dir\":%d,\"gil\":%u,\"steps\":%u,\"time\":%u,"
-                  "\"speed\":%d,\"battleSpeed\":%d,\"auto\":%d,\"encounters\":%d,"
+                  "\"speed\":%d,\"battleSpeed\":%d,\"gameSpeed\":%d,\"auto\":%d,\"encounters\":%d,"
                   "\"saveRequest\":%d,\"saveRevision\":%u,\"saveError\":\"%s\","
                   "\"loadRequest\":%d,\"loadError\":\"%s\",\"menu\":%d,\"cparty\":%u,\"win\":%d,",
                   members > 0, battle ? "battle" : map <= 1 ? "world" : "field", frame,
                   MEM16(SNES(0x82)) & 0x3FF, x, y, direction, gil, steps, seconds, g_speed,
-                  atomic_load(&g_battle_speed), ff6_battle_auto_enabled(), g_encounters,
+                  atomic_load(&g_battle_speed), atomic_load(&g_game_speed), ff6_battle_auto_enabled(), g_encounters,
                   g_done_save, g_save_revision, g_save_error, g_done_load, g_load_error, g_menu_open > 0,
                   MEM8(SNES(CURRENT_PARTY)) & 7, window_pattern());
     if (n < cap - 800) n += world_json(s + n, cap - n, map, battle);
@@ -387,6 +387,67 @@ void ff6_set_battle_speed(int s) {
     int now = atomic_load(&g_battle_speed), next = s >= 1 && s <= 4 ? s : now % 4 + 1;
     atomic_store(&g_battle_speed, next);
     if (next != now) ff6_log("battle speed: %dx chosen", next);
+}
+
+/* The game speed the player chose: 1x to 4x, on the field and the world map while the game is
+ * played (ff6_companion_frame). Menus stay at 1x; battles have their own speed. */
+int ff6_game_speed(void) {
+    return atomic_load(&g_game_speed);
+}
+
+/* As ff6_set_battle_speed: s 1-4 sets it, 0 steps to the next. */
+void ff6_set_game_speed(int s) {
+    int now = atomic_load(&g_game_speed), next = s >= 1 && s <= 4 ? s : now % 4 + 1;
+    atomic_store(&g_game_speed, next);
+    if (next != now) ff6_log("game speed: %dx chosen", next);
+}
+
+/* The play clock ($021B-$021E: hours, minutes, seconds, frames; hours stop at 99) in frames.
+ * Several routines tick it, one per scene: the field's translated SNES code (0x0098D530, through
+ * the RAM accessors), a C++ helper in battles and menus (0x004762D0), and others. So it is
+ * watched here, once per game frame, rather than hooked. */
+static unsigned clock_frames(void) {
+    return ((MEM8(SNES(0x021B)) * 60u + MEM8(SNES(0x021C))) * 60u + MEM8(SNES(0x021D))) * 60u +
+           MEM8(SNES(0x021E));
+}
+
+static unsigned g_clock_at;                 /* g_frames when the clock last ran: a game is played */
+static int g_clock_every = 1;               /* the speed the last frame ran at (1 while loading) */
+
+/* At s times the speed the clock runs s times as fast: keep one tick in s, so play time, and the
+ * autosave interval that reads it, stay in real time at any game or battle speed. */
+static void clock_frame(void) {
+    static unsigned last, carry;
+    unsigned now = clock_frames(), ticks = now - last;
+    if (last && now > last && ticks <= 8) {             /* ticking; a load or a reset jumps */
+        g_clock_at = g_frames;
+        if (g_clock_every > 1 && MEM8(SNES(0x021B)) < 99) {
+            carry += ticks;
+            unsigned keep = carry / (unsigned)g_clock_every;
+            carry %= (unsigned)g_clock_every;
+            if (keep < ticks) {
+                now = last + keep;
+                MEM8(SNES(0x021E)) = (uint8_t)(now % 60u);
+                MEM8(SNES(0x021D)) = (uint8_t)(now / 60u % 60u);
+                MEM8(SNES(0x021C)) = (uint8_t)(now / 3600u % 60u);
+                MEM8(SNES(0x021B)) = (uint8_t)(now / 216000u);
+            }
+        } else {
+            carry = 0;
+        }
+    }
+    last = now;
+}
+
+/* A game is being played: its clock ran in the last half second of game frames (the title
+ * does not run it). */
+static int playing(void) {
+    return g_clock_at && g_frames - g_clock_at <= 30;
+}
+
+/* Out of battle, where R3 and the panel step the game speed instead. */
+int ff6_companion_playing(void) {
+    return playing() && ff6_companion_party_ready();
 }
 
 /* Runs before the field loop tests its restart flag, outside its update and draw calls. */
@@ -560,6 +621,12 @@ void ff6_companion_install(void) {
         int s = atoi(speed);
         if (s >= 1 && s <= 4) atomic_store(&g_battle_speed, s);
         if (s > 1) ff6_log("battle speed: %dx to start with", s);
+    }
+    const char *game_speed = getenv("FF6_GAME_SPEED");
+    if (game_speed && *game_speed) {
+        int s = atoi(game_speed);
+        if (s >= 1 && s <= 4) atomic_store(&g_game_speed, s);
+        if (s > 1) ff6_log("game speed: %dx to start with", s);
     }
     ff6_callsite_install(FIELD_CHECK_RESTART, field_check_restart);
     ff6_callsite_install(FIELD_INIT, field_init);
@@ -815,11 +882,17 @@ void ff6_companion_frame(void) {
     atomic_store(&g_can_save, can_save_now());  /* the in-game settings' Leave game says what it keeps */
     if (g_launch_answered && menu_allowed()) launch_restore("the game is loaded");
     autosave_frame();
+    clock_frame();                              /* at the speed the frame ran */
     static int boosted;
     int boost = atomic_load(&g_boost);
-    int speed = boost > 1 ? boost : !in_battle() ? 1 : ff6_battle_auto_enabled() ? 4 : atomic_load(&g_battle_speed);
-    if (speed != g_speed) apply_speed(speed, boost > 1 || boosted ? "loading" : "battle");
+    int battle = in_battle();
+    int speed = boost > 1 ? boost
+              : battle ? (ff6_battle_auto_enabled() ? 4 : atomic_load(&g_battle_speed))
+              : playing() && !g_menu_open && ff6_companion_party_ready() ? atomic_load(&g_game_speed) : 1;
+    if (speed != g_speed)
+        apply_speed(speed, boost > 1 || boosted ? "loading" : battle ? "battle" : g_menu_open ? "menu" : "game");
     boosted = boost > 1;
+    g_clock_every = boost > 1 ? 1 : speed;      /* the autoload compares the play clock as it is */
     encounters_frame();                         /* the launcher's setting, with or without the panel */
     ff6_battle_menu_frame();
     int save = atomic_load(&g_want_save);
@@ -847,6 +920,7 @@ void ff6_companion_frame(void) {
 /* The panel's settings (JNI, UI thread). */
 int ff6_companion_set(int what, int value) {
     if (what == FF6_PANEL_SPEED) ff6_set_battle_speed(value);
+    else if (what == FF6_PANEL_GAME_SPEED) ff6_set_game_speed(value);
     else if (what == FF6_PANEL_ENCOUNTERS) atomic_store(&g_want_encounters, value < 0 ? 0 : value > 400 ? 400 : value);
     else if (what == FF6_PANEL_SAVE) return atomic_fetch_add(&g_want_save, 1) + 1;
     else if (what == FF6_PANEL_BATTLE) return ff6_battle_menu_request(value >> 16, (int)(value & 0xFFFF));

@@ -85,6 +85,13 @@ JNIEXPORT jint JNICALL Java_com_ff6recomp_GameActivity_nativeBattleSpeed(JNIEnv 
     return ff6_battle_speed() | (ff6_battle_auto_enabled() ? 0x100 : 0);
 }
 
+/* The chosen game speed (1-4): the field and the world map. */
+JNIEXPORT jint JNICALL Java_com_ff6recomp_GameActivity_nativeGameSpeed(JNIEnv *env, jclass clazz) {
+    (void)env;
+    (void)clazz;
+    return ff6_game_speed();
+}
+
 JNIEXPORT jint JNICALL Java_com_ff6recomp_GameActivity_nativeEncounterRate(JNIEnv *env, jclass clazz) {
     (void)env; (void)clazz;
     return ff6_encounter_rate();

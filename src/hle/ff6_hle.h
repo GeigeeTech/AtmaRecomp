@@ -47,7 +47,7 @@ void ff6_sdl_present_every(int n);           /* a sped-up battle: show one frame
  * through the game's own event polling; ff6_pad_idle() once it has been released. */
 void ff6_pad_press(int button);
 int ff6_pad_idle(void);
-/* Game thread: the game's speed (the battle speed); a press and its release last 1/s as long. */
+/* Game thread: the game's speed (battle or game speed); a press and its release last 1/s as long. */
 void ff6_pad_speed(int s);
 extern const win32hle_shim ff6_opengl32[];
 extern const win32hle_shim ff6_ole32[];
@@ -71,12 +71,16 @@ int ff6_companion_autosaves(void);            /* autosaves written so far (any t
 int ff6_battle_speed(void);                    /* the chosen battle speed, 1-4 (any thread) */
 int ff6_encounter_rate(void);                  /* the requested rate, even while the game waits */
 void ff6_set_battle_speed(int s);              /* 1-4, or 0 for the next one after 4x: 1x (R3, the panel) */
+int ff6_game_speed(void);                      /* the chosen game speed (field, world map), 1-4 (any thread) */
+void ff6_set_game_speed(int s);                /* as ff6_set_battle_speed, out of battle */
+int ff6_companion_playing(void);               /* game thread: a game is played (its clock runs) */
 void ff6_companion_frame(void);             /* once per presented frame: the companion snapshot */
 int ff6_companion_state(char *out, int cap);  /* the latest snapshot (JSON), any thread */
 /* The companion panel's settings, from the UI thread; applied on the game thread. */
 enum { FF6_PANEL_SPEED = 1, FF6_PANEL_ENCOUNTERS = 2, FF6_PANEL_SAVE = 3, FF6_PANEL_BATTLE = 4, FF6_PANEL_AUTO = 5,
-       FF6_PANEL_SOUND = 6 };
-/* FF6_PANEL_SPEED's value: a battle speed (1-4), or 0 for the next one.
+       FF6_PANEL_SOUND = 6, FF6_PANEL_GAME_SPEED = 7 };
+/* FF6_PANEL_SPEED's value: a battle speed (1-4), or 0 for the next one; FF6_PANEL_GAME_SPEED's
+ * the same for the game speed.
  * FF6_PANEL_ENCOUNTERS' value: random battles in percent of the game's own (0, 50, 100, 200);
  * FF6_ENCOUNTERS sets it at start. */
 /* The touch battle menu (src/host/ff6_battle_menu.c). FF6_PANEL_BATTLE's value is

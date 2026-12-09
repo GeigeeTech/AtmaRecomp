@@ -36,7 +36,9 @@ See the [engineering log](docs/NOTES.md) for development and device testing note
   OpenGL 1.x, XAudio2, the VS2013 C/C++ runtime, Steam) are answered by native Android code.
 - Sound through AAudio and the device's controller: A confirms, B cancels, Y opens the menu,
   X shows the hint. In a battle, X switches Auto Battle and R3 steps the battle speed: 1×, 2×,
-  3×, 4×, then back to 1×. A notice in the corner shows the new speed.
+  3×, 4×, then back to 1×. Out of battle, R3 steps the game speed the same way: walking, the world
+  map and scenes run faster, while menus stay at 1×. The music keeps its normal tempo and the play
+  clock keeps real time at any speed. A notice in the corner shows the new speed.
 - On-screen touch controls in the game's window style for devices without a controller.
 - Saves: the five numbered files, Quicksave and Continue, kept in `userdata/` next to your game
   files.
@@ -55,7 +57,7 @@ See the [engineering log](docs/NOTES.md) for development and device testing note
 - Auto battle: the game's own Auto Battle, switched with X in a battle or from the second
   screen. It stays on from battle to battle until you turn it off, and plays battles at 4×.
 - On a dual-screen device, a second screen with the party live: levels, HP and MP, status, gil
-  and steps, and a deck of buttons (Menu, Save, Load, Battle speed, Battles, Auto).
+  and steps, and a deck of buttons (Menu, Save, Load, Speed, Battles, Auto).
 - Automatic checks for newer stable releases on GitHub, with a setting to turn them off.
 
 ## Features in pictures
@@ -124,7 +126,7 @@ three minutes, the screens are allowed to turn off (Settings → Screens turn of
 
 **Settings while you play.** Swipe in from the left or right edge of the screen, or press L3, and
 the game pauses under a settings panel:
-- battle speed, random battles, autosave, game volume, frame rate counter, screen timeout, touch
+- game speed, battle speed, random battles, autosave, game volume, frame rate counter, screen timeout, touch
   controls, second-screen companion, and controller bindings;
 - each change applies at once and is kept for the next time;
 - **Resume** (or B, Start, L3, a tap beside the panel, another swipe) carries on;
@@ -147,11 +149,11 @@ ratio stay in the launcher's Settings because they need a restart. Device sleep 
     (after 3, 10 or 30 minutes without input, or Never).
   - **Controls:**
     - **Controller buttons** opens its own page. Pick a game function (Confirm, Cancel,
-      Hint/Auto battle, Menu, L, R, Start, Select, Battle speed), then press the button you want
+      Hint/Auto battle, Menu, L, R, Start, Select, Speed), then press the button you want
       for it; the two buttons swap. **Standard layout** puts them all back.
     - **Touch controls** (Without a controller, Always or Never), with their size, opacity and
       vibration.
-  - **Gameplay:** Battle speed to start with (1× to 4×), Random battles (None, Half, Normal or
+  - **Gameplay:** Game speed and Battle speed to start with (1× to 4× each), Random battles (None, Half, Normal or
     Double), Autosave (every minute, 5 or 10 minutes, or Off).
   - **Sound:** Game volume, under the system volume.
   - **Second screen:** Companion on or off.
@@ -246,7 +248,7 @@ The tabs:
 - **Map:** follows your position and heading on the route you have explored this session.
   Drag to pan, pinch to zoom, and tap **Recenter** to follow the party again.
 - **Items** and **Key items.**
-- **Extras:** battle speed (1× to 4×), random battles, and the collections the game keeps: Espers,
+- **Extras:** game speed and battle speed (1× to 4× each), random battles, and the collections the game keeps: Espers,
   Bushido, Blitzes, Lores, Rages and Dances.
 
 The journal book lists places visited this session. Tap a place to see its route on the map.
@@ -255,7 +257,8 @@ The deck:
 - **Menu** opens the game's menu.
 - **Save** keeps a save state. It works only where the game would let you open its menu.
 - **Load** returns to the latest save state.
-- **Battle speed** steps the battle speed (1×, 2×, 3×, 4×), like R3, and shows the current one.
+- **Speed** steps the speed for the scene, like R3: the battle speed in a battle, the game speed
+  everywhere else (1×, 2×, 3×, 4×). It shows the current one.
 - **Battles** cycles the random-battle rate for this session.
 - **Auto** turns the game's Auto Battle on or off, in or out of battle. It always matches the
   game's own Auto Battle button.

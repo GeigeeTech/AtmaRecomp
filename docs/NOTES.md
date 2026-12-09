@@ -1643,3 +1643,46 @@ while the story is there, and town badges turn orange.
 
 **Seen on the Thor:** the fifth button and the corrected Phantom Train hint. The player picked up
 the Thor a minute into the test, so the markers, badges and cards are not seen on the device yet.
+
+## 2026-12-09 Game speed on the field and the world map
+
+Players wanted a speed-up outside battles too. It is the battle speed's mechanism with its own
+setting (`src/host/ff6_companion.c`).
+- **Setting:** `g_game_speed`, 1-4 (`ff6_game_speed`, `ff6_set_game_speed`: 1-4 sets it, 0 steps).
+  `FF6_GAME_SPEED` (from the launcher's Settings > Gameplay > Game speed) is the start value.
+  Snapshot `"gameSpeed"`; panel `FF6_PANEL_GAME_SPEED` (7); JNI `nativeGameSpeed`.
+- **Where it applies** (`ff6_companion_frame`, in order): the loading boost, then the battle speed
+  in battle (4x with Auto), then the game speed while a game is played and no menu is open
+  (`g_menu_open`: main menu, items, shops, saves stay at 1x so cursors don't race), else 1x.
+  The log names the reason: "game speed: 4x", "menu speed: 1x", "battle speed: 2x".
+- **"A game is played":** the play clock ($021B-$021E) ran within the last 30 game frames. The
+  title doesn't run it, so the title and its menus stay at 1x even with a stale play time after a
+  game over.
+- **The play clock keeps real time now, at any speed** (`clock_frame`, once per game frame).
+  Several routines tick it, one per scene, so it is watched rather than hooked: at s times the
+  speed only one tick in s is kept and the clock is written back. The autosave interval reads the
+  play clock, so it stays in real minutes too. Before this, battle speed ran the clock 4x. During
+  the loading boost nothing is taken back, since the autoload compares the live play time with
+  the save's. Measured on the Thor: 32 s of play time in 32 s of wall time, mixing a menu (1x)
+  and the field at 2x-4x.
+  - **Who ticks the clock:** the field's translated SNES code (`0x0098D530`, called from
+    `0x0098BBBC` and `0x0086301C`) reads and writes SNES RAM through accessors (`sub_00439C50`
+    reads, `sub_00439D30` writes, addresses `0x0200xxxx` for `$xxxx`), so a search for direct
+    writes to 0x014599D7-DA finds only the C++ helper `0x004762D0` (battles and menus, from
+    0x0049FF81 and 0x004D9C7D). `0x0200021E` also appears in 0x009A2B82 and `sub_00A81A10`.
+  - **First tries:** hooks at the C++ helper's two call sites, then an entry override on it. On
+    the Thor the game speed was chosen but never applied on the field, since that helper isn't
+    called there. Lifted calls push the return address 0xDEAD0000 (`RECOMP_RETADDR`), so a
+    hook can't tell its callers apart from the stack.
+- **Sound:** the music is unaffected. The game's mixer fills one XAudio2 source voice from
+  `OnBufferEnd`, and the AAudio writer thread pulls at real time (`ff6_xaudio2.c`), so tempo and
+  pitch don't follow the frame rate. Sound effects play at normal pitch, but are triggered N times
+  as often, like everything else in the scene. Fades that the game steps per frame are faster.
+- **Controls:**
+  - R3 (`battle_speed_event`, `ff6_sdl2.c`) steps the battle speed in battle and the game speed
+    while a game is played (`ff6_companion_playing`); elsewhere it passes through. PadMap names
+    the function "Speed".
+  - The companion deck's button is "Speed": "Game speed" / "Game N×" out of battle, "Battle
+    speed" / "Battle N×" in battle, stepping the one shown. Extras has rows for both.
+  - In-game settings: "Game speed" above "Battle speed" (kept for the launcher like the others).
+  - The corner notice says "Game speed N×" when it changes.
