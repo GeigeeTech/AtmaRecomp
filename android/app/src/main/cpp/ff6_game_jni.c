@@ -85,6 +85,13 @@ JNIEXPORT jint JNICALL Java_com_ff6recomp_GameActivity_nativeBattleSpeed(JNIEnv 
     return ff6_battle_speed() | (ff6_battle_auto_enabled() ? 0x100 : 0);
 }
 
+/* 1 while the game wants the on-screen keyboard (a name screen). */
+JNIEXPORT jboolean JNICALL Java_com_ff6recomp_GameActivity_nativeTextInputActive(JNIEnv *env, jclass clazz) {
+    (void)env;
+    (void)clazz;
+    return ff6_text_input_active() ? JNI_TRUE : JNI_FALSE;
+}
+
 /* The chosen game speed (1-4): the field and the world map. */
 JNIEXPORT jint JNICALL Java_com_ff6recomp_GameActivity_nativeGameSpeed(JNIEnv *env, jclass clazz) {
     (void)env;

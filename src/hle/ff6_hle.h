@@ -74,6 +74,7 @@ void ff6_set_battle_speed(int s);              /* 1-4, or 0 for the next one aft
 int ff6_game_speed(void);                      /* the chosen game speed (field, world map), 1-4 (any thread) */
 void ff6_set_game_speed(int s);                /* as ff6_set_battle_speed, out of battle */
 int ff6_companion_playing(void);               /* game thread: a game is played (its clock runs) */
+int ff6_text_input_active(void);               /* the game wants the keyboard (name entry); any thread */
 void ff6_companion_frame(void);             /* once per presented frame: the companion snapshot */
 int ff6_companion_state(char *out, int cap);  /* the latest snapshot (JSON), any thread */
 /* The companion panel's settings, from the UI thread; applied on the game thread. */

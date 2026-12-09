@@ -670,15 +670,26 @@ static void s_PollEvent(void) {                               /* (SDL_Event *) *
     }
     RET((uint32_t)got, 0);
 }
-static void s_StartTextInput(void) { SDL_StartTextInput(); RET(0, 0); }
+/* Character name entry: the game starts text input when a name screen opens (and its main loop
+ * may start it again), and stops it when the name is confirmed (confirm_name) and when the screen
+ * closes. g_text_input is the game's request, for GameActivity (ff6_text_input_active). */
+static atomic_int g_text_input;
+int ff6_text_input_active(void) { return atomic_load(&g_text_input); }
+
+static void s_StartTextInput(void) {
+    if (!atomic_exchange(&g_text_input, 1)) ff6_log("text input: on (name entry)");
+    SDL_StartTextInput();
+    RET(0, 0);
+}
 
 static void stop_text_input(void) {
+    if (atomic_exchange(&g_text_input, 0)) ff6_log("text input: off");
     SDL_StopTextInput();
 #ifdef __ANDROID__
-    /* SDL skips the Android hide command if its window has lost input focus. The IME can
-     * still be up on the Thor's other display. Let GameActivity dismiss it in that case. */
-    if (g_window && !(SDL_GetWindowFlags(g_window) & SDL_WINDOW_INPUT_FOCUS))
-        SDL_AndroidSendMessage(0x8000, 0); /* GameActivity.HIDE_GAME_KEYBOARD */
+    /* SDL's own hide is skipped when its window has lost input focus, and it leaves its hidden
+     * text field focused, so the keyboard can come back when the window regains focus (the
+     * Thor's other display, a later name screen). GameActivity takes it down for good. */
+    SDL_AndroidSendMessage(0x8000, 0); /* GameActivity.HIDE_GAME_KEYBOARD */
 #endif
 }
 

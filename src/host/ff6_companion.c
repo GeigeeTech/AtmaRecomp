@@ -291,6 +291,28 @@ static void build(unsigned frame) {
                   g_done_save, g_save_revision, g_save_error, g_done_load, g_load_error, g_menu_open > 0,
                   MEM8(SNES(CURRENT_PARTY)) & 7, window_pattern());
     if (n < cap - 800) n += world_json(s + n, cap - n, map, battle);
+    /* In a battle, the slot each character fights in (-1: not in this fight), from the fight's
+     * own list of characters ($3ED8, two bytes a slot, actor IDs). With the party split, every
+     * party has its own slots 0-3, so the party bits alone would put two characters in a slot. */
+    int fight[16], fighters = 0;
+    for (int i = 0; i < 16; i++) fight[i] = -1;
+    for (int slot = 0; battle && slot < 4; slot++) {
+        unsigned actor = MEM8(SNES(0x3ED8) + 2 * slot);
+        if (actor == 0xFF || MEM16(SNES(0x3C1C) + 2 * slot) == 0xFFFF) continue;
+        for (int i = 0; i < 16; i++) {
+            uint32_t r = SNES(0x1600 + 37 * i);
+            if (fight[i] < 0 && MEM8(r) == actor && (MEM8(SNES(0x1850 + i)) & 7) && MEM8(r + 8)) {
+                fight[i] = slot;
+                fighters++;
+                break;
+            }
+        }
+    }
+    if (battle && !fighters)                    /* not readable: the current party's own slots */
+        for (int i = 0; i < 16; i++) {
+            uint8_t bits = MEM8(SNES(0x1850 + i));
+            if ((bits & 7) && party_number(bits) == (MEM8(SNES(CURRENT_PARTY)) & 7u)) fight[i] = (bits >> 3) & 3;
+        }
     n += snprintf(s + n, cap - n, "\"chars\":[");
     members = 0;
     for (int i = 0; i < 16 && n < cap - 512; i++) {
@@ -299,20 +321,21 @@ static void build(unsigned frame) {
         if (!(party & 7) || !level || MEM8(r) == 0xFF) continue;     /* not in a party */
         int slot = (party >> 3) & 3;
         unsigned hp = MEM16(r + 9), mhp = MEM16(r + 11) & 0x3FFF, mp = MEM16(r + 13), mmp = MEM16(r + 15) & 0x3FFF;
-        if (battle && MEM16(SNES(0x3C1C) + 2 * slot) != 0xFFFF) {       /* the fight's own numbers */
-            hp = MEM16(SNES(0x3BF4) + 2 * slot);
-            mhp = MEM16(SNES(0x3C1C) + 2 * slot);
-            mp = MEM16(SNES(0x3C08) + 2 * slot);
-            mmp = MEM16(SNES(0x3C30) + 2 * slot);
+        int fs = fight[i];
+        if (fs >= 0 && MEM16(SNES(0x3C1C) + 2 * fs) != 0xFFFF) {          /* the fight's own numbers */
+            hp = MEM16(SNES(0x3BF4) + 2 * fs);
+            mhp = MEM16(SNES(0x3C1C) + 2 * fs);
+            mp = MEM16(SNES(0x3C08) + 2 * fs);
+            mmp = MEM16(SNES(0x3C30) + 2 * fs);
         }
         n += snprintf(s + n, cap - n, "%s{\"i\":%d,\"actor\":%u,\"gfx\":%u,\"name\":", members++ ? "," : "",
                       i, MEM8(r), MEM8(r + 1));
         n += json_str(s + n, cap - n, GPTR(NAMES + NAME_LEN * i), NAME_LEN);
         n += snprintf(s + n, cap - n,
                       ",\"lv\":%u,\"hp\":%u,\"mhp\":%u,\"mp\":%u,\"mmp\":%u,\"st1\":%u,\"st4\":%u,"
-                      "\"party\":%u,\"slot\":%u,\"row\":%u,\"exp\":%u,"
+                      "\"party\":%u,\"slot\":%u,\"fight\":%d,\"row\":%u,\"exp\":%u,"
                       "\"stats\":[%u,%u,%u,%u],\"esper\":%u,\"gear\":[%u,%u,%u,%u,%u,%u]}",
-                      level, hp, mhp, mp, mmp, MEM8(r + 20), MEM8(r + 21), party_number(party), slot, (party >> 5) & 1,
+                      level, hp, mhp, mp, mmp, MEM8(r + 20), MEM8(r + 21), party_number(party), slot, fs, (party >> 5) & 1,
                       MEM8(r + 17) | (MEM8(r + 18) << 8) | (MEM8(r + 19) << 16),
                       MEM8(r + 26), MEM8(r + 27), MEM8(r + 28), MEM8(r + 29), MEM8(r + 30),
                       MEM8(r + 31), MEM8(r + 32), MEM8(r + 33), MEM8(r + 34), MEM8(r + 35), MEM8(r + 36));
