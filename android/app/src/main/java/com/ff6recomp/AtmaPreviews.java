@@ -78,6 +78,11 @@ final class AtmaPreviews {
 
     /** Decode one picture. */
     Bitmap bitmap(String name) throws IOException {
+        return bitmap(name, 1600);
+    }
+
+    /** Decode one picture, halved until its longer side is at most limit (a list's thumbnails). */
+    Bitmap bitmap(String name, int limit) throws IOException {
         Picture picture = images.get(name);
         if (picture == null || !ready()) return null;
         byte[] bytes = new byte[picture.size];
@@ -96,7 +101,7 @@ final class AtmaPreviews {
         options.inJustDecodeBounds = true;
         BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
         options.inSampleSize = 1;
-        while (Math.max(options.outWidth, options.outHeight) / options.inSampleSize > 1600) {
+        while (Math.max(options.outWidth, options.outHeight) / options.inSampleSize > limit) {
             options.inSampleSize *= 2;
         }
         options.inJustDecodeBounds = false;

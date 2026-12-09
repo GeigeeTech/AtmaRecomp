@@ -34,7 +34,7 @@ public final class ModsActivity extends Activity {
     static final String EXTRA_SETUP = "mods_first_run";
     /** Downloaded Mods: the same screen, showing only what is on the device. */
     static final String EXTRA_DOWNLOADED = "mods_downloaded_only";
-    private static final String PRESETS = "Presets", MUSIC = "Music", OTHER = "Other mods";
+    static final String PRESETS = "Presets", MUSIC = "Music", OTHER = "Other mods";
     private static final int REQ_MOD = 2;
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
@@ -93,7 +93,7 @@ public final class ModsActivity extends Activity {
             header.addView(stepLabel);
         } else {
             // Mods Options: what is chosen but not here yet; Downloaded Mods: removing what is here
-            if (downloadedOnly) listButton = button("Delete mods", v -> deleteList());
+            if (downloadedOnly) listButton = Ff6Menu.danger(button("Delete mods", v -> deleteList()));
             else listButton = button("To download", v -> downloadList());
             header.addView(listButton);
             importButton = button("Add mod file", v -> pick(REQ_MOD));
@@ -282,53 +282,56 @@ public final class ModsActivity extends Activity {
         }
     }
 
-    /** Downloaded Mods: every mod file on this device. Tapping one asks, then deletes the file
-     *  and what was extracted from it; a mod in use goes back to the original game. */
+    /** Downloaded Mods: every mod file on this device, with what each is for (DeleteModsDialog). */
     private void deleteList() {
         if (busy) return;
-        List<String> files = new ArrayList<>(ModsPrep.available(this));
-        files.sort(String.CASE_INSENSITIVE_ORDER);
-        LinearLayout list = column();
-        list.setPadding(dp(8), dp(4), dp(8), dp(4));
-        TextView none = text("No mods are downloaded.", 16, MainActivity.TEXT);
-        none.setPadding(dp(8), dp(8), 0, dp(8));
-        none.setVisibility(files.isEmpty() ? View.VISIBLE : View.GONE);
-        list.addView(none);
-        AlertDialog dialog = Ff6Menu.show(Ff6Menu.dialog(this)
-                .setTitle(files.isEmpty() ? "Delete mods" : "Delete mods (" + files.size() + " on this device)")
-                .setView(scroller(list)).setNegativeButton("Close", null));
-        for (String file : files) {
-            File local = ModsPrep.local(this, file);
-            String[] name = describe(group(file), Collections.singletonList(file));
-            boolean used = selection.stream().anyMatch(f -> AtmaCatalog.key(f).equals(AtmaCatalog.key(file)));
-            String size = local == null ? "" : " · " + android.text.format.Formatter.formatShortFileSize(this, local.length());
-            View[] row = new View[1];
-            row[0] = choiceRow(name[0], file + size + (used ? " · In use" : ""), v -> confirmDelete(file, name[0], used, () -> {
-                list.removeView(row[0]);
-                int left = list.getChildCount() - 1;                     // the rows under "none"
-                dialog.setTitle(left == 0 ? "Delete mods" : "Delete mods (" + left + " on this device)");
-                if (left == 0) none.setVisibility(View.VISIBLE);
-            }));
-            list.addView(row[0]);
-        }
+        new DeleteModsDialog(this, order, presets, previews).show();
     }
 
-    private void confirmDelete(String file, String name, boolean used, Runnable deleted) {
-        Ff6Menu.show(Ff6Menu.dialog(this).setTitle("Delete this mod?")
-                .setMessage(name + "\n" + file + "\n\nIt is deleted from this device"
-                        + (used ? ", and that option goes back to the original game" : "")
-                        + ". To use it again, download it in Mods Options.")
-                .setPositiveButton("Delete", (d, w) -> run("Deleting " + file + "…", p -> {
-                    if (!ModsPrep.delete(this, file)) throw new IOException("Could not delete " + file + ".");
-                    return file + " is deleted from this device.";
-                }, () -> {
-                    Set<String> next = new LinkedHashSet<>(selection);
-                    if (used) deselect(next, group(file));
-                    if (!next.equals(selection)) save(next);
-                    deleted.run();
-                    refreshTabs();
-                }))
-                .setNegativeButton("Keep", null));
+    /** Every group in the Mods pages' order, whatever is on the device (Delete mods sorts by it). */
+    List<String> sectionOrder() {
+        List<String> all = new ArrayList<>();
+        for (AtmaOrder.Option option : order.options.values()) {
+            if (option.section.equals("Fonts and interface") && !all.contains(MUSIC)) all.add(MUSIC);
+            if (!all.contains(option.section)) all.add(option.section);
+        }
+        if (!all.contains(MUSIC)) all.add(MUSIC);
+        all.add(OTHER);
+        return all;
+    }
+
+    /** The selection uses this file. */
+    boolean selected(String file) {
+        String key = AtmaCatalog.key(file);
+        return selection.stream().anyMatch(f -> AtmaCatalog.key(f).equals(key));
+    }
+
+    /**
+     * Deletes mod files and what was extracted from them. An option whose file in use is gone goes
+     * back to the original game, and the page follows; finished runs after any outcome. False when
+     * something else is running (nothing started).
+     */
+    boolean deleteFiles(List<String> files, Runnable finished) {
+        if (busy || files.isEmpty()) return false;
+        Set<String> groups = new LinkedHashSet<>();
+        for (String file : files) if (selected(file)) groups.add(group(file));
+        stopMusicPreview();                                  // it may be playing one of them
+        boolean one = files.size() == 1;
+        run(one ? "Deleting " + files.get(0) + "…" : "Deleting " + files.size() + " mods…", p -> {
+            for (String file : files)
+                if (!ModsPrep.delete(this, file)) throw new IOException("Could not delete " + file + ".");
+            return (one ? files.get(0) + " is" : files.size() + " mods are") + " deleted from this device.";
+        }, null, () -> {
+            // also after a failure: whatever did go leaves the selection and the page
+            refreshInstalled();
+            Set<String> next = new LinkedHashSet<>(selection);
+            for (String file : files)
+                if (!installed.contains(AtmaCatalog.key(file)) && groups.contains(group(file))) deselect(next, group(file));
+            if (!next.equals(selection)) store(next);
+            refreshTabs();
+            finished.run();
+        });
+        return true;
     }
 
     private void addTab(String label) {
@@ -471,27 +474,130 @@ public final class ModsActivity extends Activity {
         List<String> values = new ArrayList<>(choices.keySet());
         List<String> names = new ArrayList<>(choices.values());
         String[] labels = new String[values.size()];
-        int checked = 0, best = -1, original = 0;
-        String current = "";
+        int original = 0;
         for (int i = 0; i < values.size(); i++) {
             List<String> files = order.files(key, values.get(i));
             String label = choices.get(values.get(i));
             labels[i] = files.isEmpty() ? label : label + " · " + availability(files);
             if (files.isEmpty()) original = i;
-            // An installer choice can share a base archive with another choice.
+        }
+        int checked = chosen(key, values);
+        String current = checked < 0 ? "" : labels[checked];
+        final int selected = Math.max(0, checked), baseline = original;
+        ModChoiceDialog.Deleter deleter = downloadedOnly
+                ? (value, name, shown, shownNames, done) -> deleteChoice(title, key, value, name, shown, shownNames, done)
+                : null;
+        contents.addView(choiceRow(title, current, v -> new ModChoiceDialog(this, previews, io, key,
+                values, names, labels, baseline, selected, value -> {
+                    Set<String> next = new LinkedHashSet<>(selection);
+                    order.select(next, key, value);
+                    return save(next);
+                }, deleter).show(title)));
+    }
+
+    /** The choice of an option the selection uses: the largest one whose files are all in it
+     *  (an installer choice can share a base archive with another choice); -1 if none. */
+    int chosen(String key, List<String> values) {
+        int checked = -1, best = -1;
+        for (int i = 0; i < values.size(); i++) {
+            List<String> files = order.files(key, values.get(i));
             if (selection.containsAll(files) && files.size() > best) {
                 best = files.size();
-                current = labels[i];
                 checked = i;
             }
         }
-        final int selected = checked, baseline = original;
-        contents.addView(choiceRow(title, current, v -> new ModChoiceDialog(this, previews, io, key,
-                values, names, labels, baseline, selected, position -> {
-                    Set<String> next = new LinkedHashSet<>(selection);
-                    order.select(next, key, values.get(position));
-                    return save(next);
-                }).show(title)));
+        return checked;
+    }
+
+    /** Every file of a choice is on this device (the original game's: it needs none). */
+    boolean onDevice(String key, String value) {
+        for (String file : order.files(key, value)) if (!installed.contains(AtmaCatalog.key(file))) return false;
+        return true;
+    }
+
+    /** A choice has a file on this device to delete (the original game's never does). */
+    boolean deletable(String key, String value) {
+        for (String file : order.files(key, value)) if (installed.contains(AtmaCatalog.key(file))) return true;
+        return false;
+    }
+
+    /**
+     * Downloaded Mods: deletes one choice of an option from this device, after asking. A file that
+     * another choice on the device also needs stays, unless that would leave nothing to delete;
+     * then it goes too, and the question names the choices that go with it. A choice in use goes
+     * back to the original game.
+     */
+    private void deleteChoice(String title, String key, String value, String name,
+                              List<String> values, List<String> names, Runnable deleted) {
+        if (busy) return;
+        List<String> mine = new ArrayList<>();
+        for (String file : order.files(key, value)) if (installed.contains(AtmaCatalog.key(file))) mine.add(file);
+        if (mine.isEmpty()) return;
+        Set<String> shared = new java.util.HashSet<>();
+        for (String other : values)
+            if (!other.equals(value) && onDevice(key, other))
+                for (String file : order.files(key, other)) shared.add(AtmaCatalog.key(file));
+        List<String> doomed = new ArrayList<>();
+        for (String file : mine) if (!shared.contains(AtmaCatalog.key(file))) doomed.add(file);
+        if (doomed.isEmpty()) doomed.addAll(mine);
+        Set<String> gone = new java.util.HashSet<>();
+        for (String file : doomed) gone.add(AtmaCatalog.key(file));
+        List<String> also = new ArrayList<>();
+        for (int i = 0; i < values.size(); i++) {
+            String other = values.get(i);
+            if (other.equals(value) || !onDevice(key, other)) continue;
+            for (String file : order.files(key, other)) {
+                if (!gone.contains(AtmaCatalog.key(file))) continue;
+                also.add(names.get(i));
+                break;
+            }
+        }
+        boolean used = selection.stream().anyMatch(f -> gone.contains(AtmaCatalog.key(f)));
+        long bytes = 0;
+        for (String file : doomed) {
+            File local = ModsPrep.local(this, file);
+            if (local != null) bytes += local.length();
+        }
+
+        android.text.SpannableStringBuilder message = new android.text.SpannableStringBuilder(title + ": " + name);
+        message.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), 0, message.length(), 0);
+        int start = message.length() + 1;
+        message.append('\n').append(String.join("\n", doomed))
+                .append(" · ").append(android.text.format.Formatter.formatShortFileSize(this, bytes));
+        message.setSpan(new android.text.style.ForegroundColorSpan(Ff6Menu.LABEL), start, message.length(), 0);
+        message.append("\n");
+        if (!also.isEmpty()) message.append("\nThis also deletes ").append(String.join(", ", also))
+                .append(", which needs the same file.");
+        if (used) {
+            int current = chosen(key, values);
+            String who = current < 0 || values.get(current).equals(value) ? "It" : names.get(current);
+            message.append('\n').append(who).append(" is in use now, so ").append(title)
+                    .append(" goes back to the original ").append(key.startsWith("bgm_") ? "track." : "game.");
+        }
+        message.append("\nTo use it again, download it in Mods Options.");
+
+        Ff6Menu.showDelete(Ff6Menu.dialog(this).setTitle("Delete this mod?").setMessage(message)
+                .setPositiveButton("Delete", (d, w) -> {
+                    stopMusicPreview();                      // it may be playing the file
+                    run("Deleting " + name + "…", p -> {
+                        for (String file : doomed)
+                            if (!ModsPrep.delete(this, file)) throw new IOException("Could not delete " + file + ".");
+                        return title + ": " + name + " is deleted from this device.";
+                    }, null, () -> {
+                        // also after a failure: whatever did go leaves the selection and the page
+                        refreshInstalled();
+                        boolean lost = false;
+                        for (String file : doomed) lost |= !installed.contains(AtmaCatalog.key(file));
+                        if (used && lost) {
+                            Set<String> next = new LinkedHashSet<>(selection);
+                            deselect(next, key);
+                            store(next);
+                        }
+                        refreshTabs();
+                        deleted.run();
+                    });
+                })
+                .setNegativeButton("Keep", null));
     }
 
     private String availability(List<String> files) {
@@ -516,14 +622,21 @@ public final class ModsActivity extends Activity {
     }
 
     private boolean save(Set<String> next) {
+        if (!store(next)) return false;
+        details.setText("");
+        show(page, false);
+        return true;
+    }
+
+    /** save() without redrawing the page or clearing the message under it (after a delete,
+     *  that message says what was deleted). */
+    private boolean store(Set<String> next) {
         if (!ModsPrep.saveSelection(this, next)) {
             details.setText("Could not save your mod choices. Check available storage.");
             return false;
         }
         selection.clear();
         selection.addAll(next);
-        details.setText("");
-        show(page, false);
         return true;
     }
 
@@ -610,6 +723,11 @@ public final class ModsActivity extends Activity {
     }
 
     private void run(String initial, Work work, Runnable completed) {
+        run(initial, work, completed, null);
+    }
+
+    /** completed runs only after a success (may be null); finished after any outcome. */
+    private void run(String initial, Work work, Runnable completed, Runnable finished) {
         if (busy) return;
         canceled = false;
         setBusy(true);
@@ -643,8 +761,12 @@ public final class ModsActivity extends Activity {
                 if (isDestroyed() || isFinishing()) return;
                 setBusy(false);
                 details.setText(canceled ? "Canceled. Completed files are still on this device." : result);
-                if (ok && !canceled) completed.run();
-                else show(page, false);
+                if (ok && !canceled) {
+                    if (completed != null) completed.run();
+                } else {
+                    show(page, false);
+                }
+                if (finished != null) finished.run();
             });
         });
     }
