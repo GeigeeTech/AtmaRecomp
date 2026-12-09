@@ -1,8 +1,15 @@
 # AtmaRecomp
 
-## Link to support 
-Donations is not necessary, but highly appreciated! 
-[Ko-fi](https://ko-fi.com/geigee)
+<p align="center">
+  <img alt="status" src="https://img.shields.io/badge/release-0.1.6-brightgreen"> <!-- PEANUTS -->
+  <img alt="license" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue">
+  <img alt="platform" src="https://img.shields.io/badge/platform-Android%2013%2B-green">
+</p>
+
+<div align="center">
+ <a href="https://ko-fi.com/geigee"><img src="https://img.shields.io/badge/Support_me_on_Ko--fi-F16061?style=for-the-badge&logo=ko-fi&logoColor=white" alt="Ko-fi"></a>
+</div>
+
 
 ![AtmaRecomp banner](docs/images/banner.svg)
 
