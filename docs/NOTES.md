@@ -1461,3 +1461,185 @@ picked up the Thor mid-test and deleted three music tracks with it (one was the 
 selected file was still on the device, no extracted folder was left without its archive, and
 there was no crash. Not yet seen on the device: deleting a choice that is in use (the option
 should go back to the original) and a shared file (portraits AWR / NOS).
+
+## 2026-12-09 Map research: world map art, the embedded ROM's map data, story switches
+
+Research only, nothing built. For a modern map in the companion: where the player is, and where
+the story goes next.
+
+**World map art is in the player's main.obb** (`world/ground/`, read like the portraits):
+- `world00_groundRRCC.png` is the World of Balance, `world10_groundRRCC.png` the World of Ruin: a
+  16 x 16 grid (RR row, CC column) of 512 x 512 RGBA PNGs, so 8192 x 8192 px per world, 32 px per
+  world tile. Same images as `.pvr` (RGBA4444). WoB has 159 tiles and WoR 165; the rest is open sea
+  (`world00_water.png` / `world10_water.png`, 128 x 128).
+- `world01_*` (13 tiles) and `world11_*` (2 tiles) look like story-change patches. Not checked.
+- Towns and castles are not in the ground images: they are sprites drawn on top
+  (`world/buildings/town.png`, `Figaro1.png`, `Opera.png`, `Bector.png`, `Waterfall0-3.png`, ...).
+- The Serpent Trench is `snake_groundRC.pvr.gz`; not found under `world/ground/`.
+- The WoB sea came out red when tiled from `world00_water.png`; the coast tiles' own water is
+  blue. Check the water texture against a screenshot before using it.
+- Mods that replace these files reach the map too if it reads through the profile overlays.
+
+**`obb/misc/rom.bin` is the Steam build of FF6 Advance** (title `FF6ADVANCE`, code BZ6J, 8 MB,
+CRC32 0x479179F5). That is exactly ff6tools' `ff6/ff6j-steam.json` ("Final Fantasy VI Advance 1.0
+(Steam)", GPL-3.0 like this project), so its offsets apply as they are. Checked:
+- World layouts: `worldLayout1` (WoB) at 0x08605014, `worldLayout2` (WoR) at 0x0860FF44,
+  `worldLayout3` (Serpent Trench) at 0x08613205. Each is ff6-lzss (u16 size, then flag bytes LSB
+  first; 1 = literal, 0 = 2 bytes: source `a | (b & 7) << 8`, length `(b >> 3) + 3`, in a 2 KB ring
+  starting at 0x7DE). It decodes to 65,536 tile IDs (256 x 256).
+- World tile properties: 0x08047524, 2 x 256 u16. Bit 4 is impassable on foot, bit 0 impassable on
+  a chocobo, bit 1 the airship can't land, bit 5 forest. A breadth-first search over the WoB from
+  Narshe (84,33) to Figaro Castle (64,76) on foot found the 64-tile route through the pass.
+- Entrances: single-tile entrance triggers at 0x08735A9E (u16 pointers per map, then 6-byte
+  records: x, y, u16 map & 0x1FF, flags, xDest, yDest). Map 0 (WoB) has 45 and map 1 (WoR) 35:
+  every town and dungeon door on the world map, with its destination map. Drawn on the stitched
+  art, each one lands on its town.
+- Event triggers at 0x085F5EF0 (u16 pointers, 5-byte records: x, y, 24-bit script). WoB has 9
+  (Figaro Castle 64-65,76, Vector 120-121,187, Thamasa 250,128, ...) and WoR 5.
+- Also in the definition: map properties (0x086E1880, 432), map layouts (0x08548446), tilesets,
+  map graphics and palettes, treasure properties (0x0862B61C: x, y, switch, type, item or GP),
+  NPCs, and 414 map names.
+- Story switches: `mapSwitches` (768 bits, 403 named, e.g. 1 "Terra Intro Event", 24 "Returner's
+  Hideout / Banon joined", 94 "Reached Southern Continent"), `npcSwitches` (1024 bits, 393 named)
+  and `treasureSwitches` (512, 283 named). In SNES RAM the map switches start at $1E80
+  (switch n = $1E80 + n/8, bit n%8). Check that the port keeps them there.
+
+**Field maps (towns, dungeons):**
+- `field/map/mapNNN.bin.gz` (422 maps; 270-820 KB unpacked): RGBA palettes from 0, then an 8-bit
+  indexed atlas of the port's own tiles from 0x18000 (256 px wide). It looks like the map layout
+  comes from the ROM and these are the tiles drawn for it. Not decoded further.
+- `field/screen/mapscreenNNN_L.bmp.gz` exists for only 22 maps (backdrops), so there is no
+  pre-rendered map image to reuse.
+- Either way works: decode the port's atlas (HD, matches the game), or draw from the ROM's GBA
+  tiles (documented, pixel art).
+
+**Not found yet:** the live world map position (the snapshot's x/y come from the field object
+table at $0867; on the world map they are "not yet seen"). The world map controller is
+0x006DFD00. Find it with a memory diff on the Thor while walking, and the vehicle (foot, chocobo,
+airship) the same way.
+
+**Not used:** the pixelguides.org atlas (linked by the player). It is VGMaps' SNES rips, credited
+to Reidrex, Osrevad and FlyingArmor, with no license stated, and it has no coordinates. Shipping
+it would redistribute art; the player's own files give the 2015 art and the data.
+
+## 2026-12-09 The companion map: live world position, routes and a story guide
+
+Built on the research above. The companion's map tab now shows the world map around the player,
+the way to the next story goal, and the towns, exits and chests on the way. Installed on the Thor
+as 0.1.6 (code 9); not committed.
+
+**Native (`src/host/ff6_companion.c`, `world_json`):** the snapshot gains `wmap`, `wx`/`wy` (1/16
+tiles), `wdir`, `veh`, `air` and `sw`. Found with memory diffs on the Thor while walking:
+- On foot and on a chocobo the player stands on whole tiles at `$E0`/`$E2`; the airship flies at
+  `$34`/`$38` (1/16 tiles, & 0xFFF). Facing `$F6 & 3`. Vehicle `$11FA & 3`: 0 foot, 2 chocobo, else
+  the airship. The parked airship is at `$1F62`/`$1F63`. Checked: wx 2816, wy 1136 is tile 176,71.
+- `sw` is `$1E40..$1F5F` as hex: treasure switches from `$1E40`, map switches from `$1E80`
+  (offset 0x40), NPC switches from `$1EE0` (offset 0xA0). The port keeps them where the SNES did.
+  A character is available when map switch 0x2F0 + actor is set.
+- The device kit must be rebuilt for this to reach the Thor: run `python tools/prepare_device_kit.py`
+  before `gradlew assembleDebug`. The first test APK lacked it.
+
+**Java, all new except the wiring in CompanionView/CompanionArt/Companion:**
+- `MapData`: reads the ROM (the mod's ROM if a profile overlay has one, else `misc/rom.bin.gz`
+  from main.obb) with ff6tools' ff6j-steam offsets: world layouts (ff6-lzss), tile properties,
+  entrances (with world coordinates for caves that come out elsewhere), treasure, and field map
+  layouts for the floor plan (a tile is floor unless its property is 0xFFF7). Caches each plan.
+- `WorldArt`: the world map from `world/ground/` through the overlays first (so the
+  WORLDMAPTEX_GRAN mod shows), an 8 px/tile overview cached as a JPEG in the app cache
+  (`worldmap<W>-v2-<sources>.jpg`), and full-detail cells (LRU, 40 MB) when zoomed in.
+  - The sea is picked by color: the game's `world00_water.png` is red and `world10_water.png` blue,
+    the world map mod has them the other way round. The bluer one is the World of Balance's.
+    "v2" in the cache name drops overviews cached with the wrong sea.
+- `StoryGuide`: ordered story steps, each done by a map switch, with a goal map (and a spot on
+  the world map). The goal is the first step not done after the last one done; optional steps
+  (crossing the Veldt, the WoR's "Look for your friends") can be skipped. The World of Balance has the three scenarios as one
+  block (the party's lead goes first); the World of Ruin the sequential steps, then the reunions
+  in any order, then Kefka's Tower. Portals the ROM can't give (Figaro Castle's trip, the South
+  Figaro cave in the WoB) are listed there.
+- `CompanionMap`: the drawing and gestures.
+  - World: the overview, detail cells when zoomed in, the trail of tiles walked this session,
+    pins for towns, castles, caves and stables with labels that avoid each other and the
+    controls, the parked airship, the route and the goal pin, an arrow at the edge when the goal
+    is off screen, and the player with a heading cone.
+  - Routes: Dijkstra over the 256 x 256 wrapping world (foot: tile property bit 4 clear; chocobo:
+    bit 0 clear), cave portals cost 12 steps, then straightened by line of sight. The airship
+    gets a straight line (shortest way round the wrap). In towns and dungeons: a breadth-first
+    search on the floor plan to the exit toward the goal.
+  - Field maps: the floor plan drawn at 12 px/tile; exits (gold toward the goal, green to the
+    world, blue doors) with their names; chests gold if closed and gray if opened, tap for the
+    contents.
+  - Overlays: the title chip (place, vehicle, tile, chests left), locate / + / - / guide buttons
+    (the guide can be turned off: pref `map_guide`), the goal card (title, hint, steps and
+    direction; tap to show the goal, cycle when there are several), and a card for a tapped spot
+    with "Route here".
+  - Gestures: pan, pinch, double tap, tap a pin or exit. Panning stops following the player until
+    locate is pressed.
+
+**Seen on the Thor:** position and facing right on foot; the goal was "Ride the Phantom Train",
+25 steps south, which matches the game's own hint ("Make for the forest to the south"); the route
+was drawn; pins named; the mod's world art used. Seen wrong and fixed after: the WoB sea was
+maroon (the mod's water names), pin labels could cover the title chip and the buttons, and the
+Phantom Train hint said east. The fixes are installed but not yet seen on the device.
+
+**Not done yet:** chocobo and airship routes not checked on the device; the Serpent Trench
+(`worldLayout3`) is not drawn; WoR reunion steps checked against switch names only.
+
+## 2026-12-09 Hidden treasure, event items and missable warnings on the companion map
+
+The map now tells hidden treasure from chests, shows items the treasure table doesn't list, and
+warns about what can be missed for good. Installed on the Thor (0.1.6/9, 10:46); not committed.
+
+**How the game hides treasure** (`CheckTreasure` in everything8215's ff6 disassembly,
+src/field/player.asm): every treasure, chest or not, is in the treasure table. On A, the game
+looks at the layer 1 tile under the spot: 0x13 is a closed chest (it becomes 0x12 and plays the
+chest sound); anything else is a hidden item and plays the pot sound. `MapData` does the same check
+at load (`Chest.hidden`). In the Steam ROM: 312 treasures, 58 of them hidden (Elixirs in
+grandfather clocks, tile 0xF8, in Narshe, South Figaro, Mobliz, Nikeah, Kohlingen and Albrook;
+pots and barrels in South Figaro, Thamasa and Maranda; bare spots like the Moogle Charm in the
+Narshe Mines). pixelguides.org names Arvis's clock Elixir; it matches (map 30, tile 55,30).
+
+**Maps 416-431** (the Advance version's: Dragon's Den, Soul Shrine...) were cut off by
+`MapData.MAPS = 416`; it is 432 now, and `CompanionData` reads 432 place names. Their 26 chests
+are ordinary ones.
+
+**Event items (`MapExtras`)**: items given by event scripts, found by walking every map's step
+triggers, NPCs and startup events (ff6tools' event command lengths, including the variable ones:
+`jumpSwitch` 4 + 2 per switch, object scripts 2 + their length byte, `jumpCharacter` 2 + 3n,
+`jumpDialog` 1 + 3 per choice). That finds about 60 items, 50 espers and some GP, many of them
+story rewards and some misreads, so the list is curated by hand from the scripts and their dialog.
+The dialog is in FF6.exe like the item names: records split by `00 C8 B5`, 13 per message
+(Japanese first, then English), so dialog n is record 13n + 1 counting from 0x800000.
+- Buried in the Cave to the Sealed Gate ("There's something buried here..."), switches 589-592.
+- Owzer's Mansion: four chests that are NPCs; each starts a battle first (switches 601-604).
+- Choices: Banon's Gauntlet (say yes) or the Genji Glove (say no, then the treasure room soldier;
+  either sets 23); Lone Wolf's Gold Hairpin or the moogle (NPC 832); the Ragnarok magicite or
+  sword (182); Odin becomes Raiden at the queen's statue (needs 200, sets 733).
+- Gifts: the Cursed Shield (184), the Mobliz soldier's Tintinnabulum for Lola's letters (needs
+  648, sets 653), Fenrir (needs 657, sets 727), the Zozo magicite, Alexander, Midgardsormr
+  (Terrato), Odin, Seraph for sale in Tzen, and the auction house's Golem, Zona Seeker, Hero's
+  Ring and Zephyr Cloak (365, 364, 597, 605).
+- Event switch n is bit n from $1E80 (NPC switch n is event switch 0x300 + n), so
+  `Switches.map(n)` reads both.
+- The banquet step's hint now says good answers earn a Tintinnabulum and a perfect dinner a Ward
+  Bangle (the script compares the dinner score before each).
+
+**World of Balance only**: maps that only World of Balance entrances lead to (`MapData.worlds`,
+through the maps' exits: 49 treasures in 18 maps such as Mt. Kolts, the Returner Hideout, Esper
+Mountain, the Imperial Observation Post and the Cave to the Sealed Gate), plus the maps only story
+events lead to (`StoryGuide.BALANCE_EVENT_MAPS`: Imperial Camp, Phantom Train, Serpent Trench,
+Vector, the burning house, the Floating Continent). Their treasure says "World of Balance only"
+while the story is there, and town badges turn orange.
+
+**On the map:**
+- Hidden treasure is a gold sparkle (gray once found); chests stay chests. Gifts are a purple box,
+  with an orange "!" where taking it loses something else. Taken gifts leave the map.
+- A fifth button cycles hidden treasure: shown with what it holds (default), the spots only (no
+  spoilers), off. Pref `map_hidden` (2, 1, 0).
+- The title line counts "2 chests, 1 hidden left" or "all treasure found".
+- World map pins get a badge with the treasure left in that place (`MapData.area`: the maps behind
+  its entrance, short of maps another world entrance leads to; a chest two versions of a map
+  share counts once). Tapping the pin says how many and whether they're World of Balance only.
+- The tap card shows two lines of detail when needed.
+
+**Seen on the Thor:** the fifth button and the corrected Phantom Train hint. The player picked up
+the Thor a minute into the test, so the markers, badges and cards are not seen on the device yet.

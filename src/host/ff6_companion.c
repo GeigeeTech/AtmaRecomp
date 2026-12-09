@@ -230,6 +230,38 @@ static int window_pattern(void) {
     return w < 12 ? (int)w : -1;
 }
 
+/* The companion map's world fields (CompanionView): the player on the world map in 1/16 tiles
+   (walking and the chocobo step whole tiles at $E0/$E2; the airship flies at $34/$38), the
+   facing at $F6, the vehicle ($11FA & 3: 0 on foot, 2 chocobo, else the airship), the parked
+   airship ($1F62/$1F63), and the switch bytes from $1E40 (treasure, then map, then NPC switches)
+   that the map's chests and story guide read. Outside the world map the position is -1. */
+static int world_json(char *o, int cap, unsigned map, int battle) {
+    int n = 0, wx = -1, wy = -1, dir = -1, vehicle = -1;
+    if (cap < 700) return 0;
+    if (!battle && map <= 1) {
+        unsigned v = MEM8(SNES(0x11FA)) & 3;
+        vehicle = v == 0 ? 0 : v == 2 ? 1 : 2;
+        if (vehicle == 2) {
+            wx = MEM16(SNES(0x34)) & 0xFFF;
+            wy = MEM16(SNES(0x38)) & 0xFFF;
+        } else {
+            wx = MEM8(SNES(0xE0)) * 16;
+            wy = MEM8(SNES(0xE2)) * 16;
+        }
+        dir = MEM8(SNES(0xF6)) & 3;
+    }
+    n += snprintf(o + n, cap - n, "\"wmap\":%u,\"wx\":%d,\"wy\":%d,\"wdir\":%d,\"veh\":%d,\"air\":[%u,%u],\"sw\":\"",
+                  map, wx, wy, dir, vehicle, MEM8(SNES(0x1F62)), MEM8(SNES(0x1F63)));
+    static const char hex[] = "0123456789abcdef";
+    for (unsigned a = 0x1E40; a < 0x1F60 && n < cap - 4; a++) {
+        uint8_t b = MEM8(SNES(a));
+        o[n++] = hex[b >> 4];
+        o[n++] = hex[b & 15];
+    }
+    n += snprintf(o + n, cap - n, "\",");
+    return n;
+}
+
 static void build(unsigned frame) {
     char s[sizeof g_snap];
     int n = 0, cap = sizeof s, members = 0, battle = in_battle();
@@ -252,12 +284,14 @@ static void build(unsigned frame) {
                   "\"x\":%d,\"y\":%d,\"dir\":%d,\"gil\":%u,\"steps\":%u,\"time\":%u,"
                   "\"speed\":%d,\"battleSpeed\":%d,\"auto\":%d,\"encounters\":%d,"
                   "\"saveRequest\":%d,\"saveRevision\":%u,\"saveError\":\"%s\","
-                  "\"loadRequest\":%d,\"loadError\":\"%s\",\"menu\":%d,\"cparty\":%u,\"win\":%d,\"chars\":[",
+                  "\"loadRequest\":%d,\"loadError\":\"%s\",\"menu\":%d,\"cparty\":%u,\"win\":%d,",
                   members > 0, battle ? "battle" : map <= 1 ? "world" : "field", frame,
                   MEM16(SNES(0x82)) & 0x3FF, x, y, direction, gil, steps, seconds, g_speed,
                   atomic_load(&g_battle_speed), ff6_battle_auto_enabled(), g_encounters,
                   g_done_save, g_save_revision, g_save_error, g_done_load, g_load_error, g_menu_open > 0,
                   MEM8(SNES(CURRENT_PARTY)) & 7, window_pattern());
+    if (n < cap - 800) n += world_json(s + n, cap - n, map, battle);
+    n += snprintf(s + n, cap - n, "\"chars\":[");
     members = 0;
     for (int i = 0; i < 16 && n < cap - 512; i++) {
         uint32_t r = SNES(0x1600 + 37 * i);
