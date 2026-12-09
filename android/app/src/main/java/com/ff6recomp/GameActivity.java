@@ -136,7 +136,7 @@ public final class GameActivity extends SDLActivity {
     private View cover;
     private TextView notice, fps;
     private SteamAchievementPopup achievementPopup;
-    private int autosavesSeen, speedSeen;
+    private int autosavesSeen, speedSeen, gameSpeedSeen;
     /** coverUntilLoaded: an autoload runs behind the cover; holdPad: and the controller waits. */
     private boolean coverUntilLoaded, autoloadEnded, holdPad;
     private long coverShownAt, firstFrameAt;
@@ -158,6 +158,7 @@ public final class GameActivity extends SDLActivity {
     private static native boolean nativeCompanionCancelLoad(int request);
     private static native int nativeAutosaves();
     private static native int nativeBattleSpeed();
+    private static native int nativeGameSpeed();
     private static native int nativeEncounterRate();
     /** Frames shown per second, in tenths (0 before the first measurement). */
     private static native int nativeFrameRate();
@@ -173,7 +174,7 @@ public final class GameActivity extends SDLActivity {
     /** The player could save now: not in a battle, a scene or a menu (as of the last frame). */
     private static native boolean nativeCanSave();
     private static final int PANEL_SPEED = 1, PANEL_ENCOUNTERS = 2;
-    private static final int PANEL_SAVE = 3, PANEL_BATTLE = 4;
+    private static final int PANEL_SAVE = 3, PANEL_BATTLE = 4, PANEL_GAME_SPEED = 7;
     /** The touch controller's bit for Y (TouchControls, src/hle/ff6_sdl2.c): FF6's menu button. */
     private static final int TOUCH_Y = 1 << 7;
 
@@ -408,6 +409,8 @@ public final class GameActivity extends SDLActivity {
                         getIntent().getBooleanExtra(EXTRA_AUTOSAVE, true) ? 1 : 0)), true);
             if (android.system.Os.getenv("FF6_BATTLE_SPEED") == null)
                 android.system.Os.setenv("FF6_BATTLE_SPEED", String.valueOf(getIntent().getIntExtra(GameSettings.BATTLE_SPEED.key, 1)), true);
+            if (android.system.Os.getenv("FF6_GAME_SPEED") == null)
+                android.system.Os.setenv("FF6_GAME_SPEED", String.valueOf(getIntent().getIntExtra(GameSettings.GAME_SPEED.key, 1)), true);
             if (android.system.Os.getenv("FF6_VOLUME") == null)
                 android.system.Os.setenv("FF6_VOLUME", String.valueOf(getIntent().getIntExtra(GameSettings.VOLUME.key, 100)), true);
             if (android.system.Os.getenv("FF6_ENCOUNTERS") == null)
@@ -567,7 +570,7 @@ public final class GameActivity extends SDLActivity {
     }
 
     /** The corner notice: "Saved" after each autosave (none for the save made when the game leaves
-     *  the screen), and the battle speed when it changes. */
+     *  the screen), and the battle or game speed when it changes. */
     private void watchNotices() {
         int count = nativeAutosaves();
         if (count != autosavesSeen) {
@@ -579,6 +582,11 @@ public final class GameActivity extends SDLActivity {
             speedSeen = speed & 0xFF;
             // short enough to stay clear of the field's hint window (top left) in widescreen
             showNotice("Battle speed " + speedSeen + "×" + ((speed & 0x100) != 0 ? " · Auto: 4×" : ""));
+        }
+        int game = nativeGameSpeed();
+        if (game != gameSpeedSeen) {
+            gameSpeedSeen = game;
+            showNotice("Game speed " + game + "×");
         }
         ui.postDelayed(this::watchNotices, 250);
     }
@@ -633,10 +641,11 @@ public final class GameActivity extends SDLActivity {
         return "0".equals(mode) ? 0 : "1".equals(mode) ? 2 : 1;
     }
 
-    /** A setting as it is now: battle speed and random battles as the game has them (R3 and the
-     *  second screen change those), the rest as the launcher sent them or the menu set them. */
+    /** A setting as it is now: battle and game speed and random battles as the game has them (R3
+     *  and the second screen change those), the rest as the launcher sent them or the menu set them. */
     private int setting(String key) {
         if (key.equals(GameSettings.BATTLE_SPEED.key)) return Math.max(1, nativeBattleSpeed() & 0xFF);
+        if (key.equals(GameSettings.GAME_SPEED.key)) return Math.max(1, nativeGameSpeed());
         if (key.equals(EXTRA_ENCOUNTERS)) return nativeEncounterRate();
         Integer v = settings.get(key);
         return v != null ? v : settingAtStart(key);
@@ -653,7 +662,7 @@ public final class GameActivity extends SDLActivity {
             return i.getIntExtra(key, i.getBooleanExtra(EXTRA_AUTOSAVE, true) ? 1 : 0);
         if (key.equals(GameSettings.SCREEN_OFF.key)) return i.getIntExtra(key, (int) (IDLE_SCREEN_MS / 60_000));
         for (GameSettings.Choice c : new GameSettings.Choice[] {GameSettings.VOLUME, GameSettings.TOUCH_SIZE,
-                GameSettings.TOUCH_OPACITY, GameSettings.BATTLE_SPEED}) {
+                GameSettings.TOUCH_OPACITY, GameSettings.BATTLE_SPEED, GameSettings.GAME_SPEED}) {
             if (c.key.equals(key)) return i.getIntExtra(key, c.fallback);
         }
         return 0;
@@ -665,6 +674,8 @@ public final class GameActivity extends SDLActivity {
         String kept = String.valueOf(value);
         if (key.equals(GameSettings.BATTLE_SPEED.key)) {
             nativeCompanionSet(PANEL_SPEED, value);
+        } else if (key.equals(GameSettings.GAME_SPEED.key)) {
+            nativeCompanionSet(PANEL_GAME_SPEED, value);
         } else if (key.equals(EXTRA_ENCOUNTERS)) {
             nativeCompanionSet(PANEL_ENCOUNTERS, value);
         } else if (key.equals(GameSettings.AUTOSAVE.key)) {
@@ -749,6 +760,7 @@ public final class GameActivity extends SDLActivity {
     private GameMenu menu() {
         if (menu != null) return menu;
         List<GameMenu.Item> items = new ArrayList<>();
+        items.add(GameMenu.Item.of(GameSettings.GAME_SPEED, "Game speed"));
         items.add(GameMenu.Item.of(GameSettings.BATTLE_SPEED, "Battle speed"));
         items.add(new GameMenu.Item(EXTRA_ENCOUNTERS, "Random battles", new int[] {0, 50, 100, 200},
                 new String[] {"None", "Half", "Normal", "Double"}));
@@ -1103,6 +1115,7 @@ public final class GameActivity extends SDLActivity {
             cover.animate().alpha(0).setDuration(250).withEndAction(() -> cover.setVisibility(View.GONE)).start();
             autosavesSeen = nativeAutosaves();
             speedSeen = nativeBattleSpeed() & 0xFF;
+            gameSpeedSeen = nativeGameSpeed();
             watchNotices();
             started = true;
             if (fpsOn()) {

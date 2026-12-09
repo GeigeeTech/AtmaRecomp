@@ -15,8 +15,8 @@ import java.util.function.IntConsumer;
  * 2015 launcher's controller page did.
  *
  * The game keeps its own layout (A confirms, B cancels, X the hint banner or Auto in battle,
- * Y the menu; R3 the battle speed, src/hle/ff6_sdl2.c). GameActivity rewrites a physical
- * controller's buttons before SDL reads them, so the game, the companion's battle speed and
+ * Y the menu; R3 the game speed, or the battle speed in battle, src/hle/ff6_sdl2.c). GameActivity
+ * rewrites a physical controller's buttons before SDL reads them, so the game, the companion's speeds and
  * the touch controller (which has its own labelled buttons and is not remapped) need nothing.
  *
  * Stored as "function=button,..." with Android key codes, only where they differ; the map is
@@ -37,7 +37,7 @@ final class PadMap {
     /** What the game does with each of BUTTONS, as it expects them. L, R, Start and Select
      *  are named after their buttons: what they do depends on the screen. */
     static final String[] FUNCTIONS = {"Confirm", "Cancel", "Hint · Auto battle", "Menu", "L button",
-            "R button", "Start button", "Select button", "In-game settings", "Battle speed"};
+            "R button", "Start button", "Select button", "In-game settings", "Speed"};
 
     /** physical[i]: the button that does function i (the game's BUTTONS[i]). */
     private final int[] physical = BUTTONS.clone();
@@ -122,7 +122,7 @@ final class PadMap {
     }
 
     /** A button in the chooser, with the function it has now when that says more than its name:
-     *  "Y · Menu", "R3 · Battle speed", but "L" for L still doing L's job. */
+     *  "Y · Menu", "R3 · Speed", but "L" for L still doing L's job. */
     String buttonLabel(int b) {
         int f = 0;
         while (physical[f] != BUTTONS[b]) f++;

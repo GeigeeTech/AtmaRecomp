@@ -78,8 +78,8 @@ final class CompanionView extends View {
     private static final String[] TABS = {"Overview", "Party", "Map", "Items", "Key items", "Extras"};
     private static final int CMD_MENU = 0, CMD_SAVE = 1, CMD_LOAD = 2, CMD_SPEED = 3, CMD_BATTLES = 4,
             CMD_AUTO = 5;
-    private static final String[] DECK = {"Menu", "Save", "Load", "Battle speed", "Battles", "Auto"};
-    private static final int SET_SPEED = 1, SET_ENCOUNTERS = 2, SET_AUTO = 5, SET_SOUND = 6;
+    private static final String[] DECK = {"Menu", "Save", "Load", "Speed", "Battles", "Auto"};
+    private static final int SET_SPEED = 1, SET_ENCOUNTERS = 2, SET_AUTO = 5, SET_SOUND = 6, SET_GAME_SPEED = 7;
     /** Random battles in percent of the game's own (FF6_PANEL_ENCOUNTERS), as Extras lists them. */
     private static final int[] RATES = {0, 50, 100, 200};
     private static final String[] RATE_NAMES = {"None", "Half", "Normal", "Double"};
@@ -438,7 +438,8 @@ final class CompanionView extends View {
             boolean on = isOn(cmd);
             deckButton(c, r, on, pressedOn(r), u);
             String l = DECK[i];
-            if (cmd == CMD_SPEED && on) l = "Battle " + (autoOn() ? 4 : battleSpeed()) + "×";
+            if (cmd == CMD_SPEED) l = battle() ? on ? "Battle " + (autoOn() ? 4 : battleSpeed()) + "×" : "Battle speed"
+                    : on ? "Game " + gameSpeed() + "×" : "Game speed";
             else if (cmd == CMD_BATTLES && on) l = encounters() == 0 ? "No battles" : encounters() == 50 ? "Battles ½" : "Battles 2×";
             else if (cmd == CMD_AUTO) l = on ? "Auto: On" : "Auto: Off";
             deckIcon(c, cmd, r.centerX(), r.top + 38 * u, on ? GOLD : TEXT, u);
@@ -523,6 +524,15 @@ final class CompanionView extends View {
         return Math.max(1, Math.min(4, state.optInt("battleSpeed", 1)));
     }
 
+    /** The game speed the player chose, 1× to 4×: the field and the world map (menus stay at 1×). */
+    private int gameSpeed() {
+        return Math.max(1, Math.min(4, state.optInt("gameSpeed", 1)));
+    }
+
+    private void gameSpeedNote(int speed) {
+        note(speed == 1 ? "Normal game speed" : speed + "× on the field and world map");
+    }
+
     /** While Auto is on, battles play at 4× and the chosen speed waits for Auto to go off. */
     private void speedNote(int speed) {
         if (autoOn()) note((speed == 1 ? "Normal speed" : speed + "×") + " once Auto is off");
@@ -533,9 +543,10 @@ final class CompanionView extends View {
         return state.optInt("auto") == 1;
     }
 
-    /** The speed button is lit while battles run faster: a chosen speed above 1×, or Auto (4×). */
+    /** The speed button is for the scene, as R3: lit in battle while battles run faster (a chosen
+     *  speed above 1×, or Auto at 4×), elsewhere while the game speed is above 1×. */
     private boolean isOn(int cmd) {
-        if (cmd == CMD_SPEED) return autoOn() || battleSpeed() > 1;
+        if (cmd == CMD_SPEED) return battle() ? autoOn() || battleSpeed() > 1 : gameSpeed() > 1;
         if (cmd == CMD_BATTLES) return encounters() != 100;
         if (cmd == CMD_AUTO) return autoOn();
         return false;
@@ -565,8 +576,13 @@ final class CompanionView extends View {
                 commands.load(this::note);
                 break;
             case CMD_SPEED:                     // the next speed, as R3 steps it: 1×, 2×, 3×, 4×, 1×
-                commands.set(SET_SPEED, 0);
-                speedNote(battleSpeed() % 4 + 1);
+                if (battle()) {
+                    commands.set(SET_SPEED, 0);
+                    speedNote(battleSpeed() % 4 + 1);
+                } else {
+                    commands.set(SET_GAME_SPEED, 0);
+                    gameSpeedNote(gameSpeed() % 4 + 1);
+                }
                 break;
             case CMD_BATTLES:
                 setEncounters(MainActivity.nextEncounters(encounters()));
@@ -1061,15 +1077,20 @@ final class CompanionView extends View {
     }
 
     private void drawExtras(Canvas c, RectF in, float u) {
-        // the deck's two boosters, every choice in view
-        float bh = 72 * u, second = in.top + bh + 14 * u;
-        optionRow(c, in, in.top, bh, "Battle speed (R3)", new String[]{"1×", "2×", "3×", "4×"}, battleSpeed() - 1,
-                i -> {
-                    commands.set(SET_SPEED, i + 1);
-                    speedNote(i + 1);
-                }, u);
+        // the deck's boosters, every choice in view
+        float bh = 72 * u, step = bh + 14 * u;
+        String[] speeds = {"1×", "2×", "3×", "4×"};
+        optionRow(c, in, in.top, bh, "Game speed", speeds, gameSpeed() - 1, i -> {
+            commands.set(SET_GAME_SPEED, i + 1);
+            gameSpeedNote(i + 1);
+        }, u);
+        optionRow(c, in, in.top + step, bh, "Battle speed", speeds, battleSpeed() - 1, i -> {
+            commands.set(SET_SPEED, i + 1);
+            speedNote(i + 1);
+        }, u);
         int rate = 2;
         for (int i = 0; i < RATES.length; i++) if (RATES[i] == encounters()) rate = i;
+        float second = in.top + 2 * step;
         optionRow(c, in, second, bh, "Random battles", RATE_NAMES, rate, i -> setEncounters(RATES[i]), u);
 
         // what the game keeps track of

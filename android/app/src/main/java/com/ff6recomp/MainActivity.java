@@ -1260,7 +1260,9 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         toggle(list, "Touch vibration", "A short tick on each press", GameSettings.TOUCH_HAPTICS, true).enabled = touch;
 
         section(list, "Gameplay");
-        option(list, "Battle speed", "Where battles start. R3 changes it in play; Auto battle runs at 4×",
+        option(list, "Game speed", "Walking, the world map and scenes; menus stay at 1×. R3 out of battle changes it in play",
+                choice(GameSettings.GAME_SPEED));
+        option(list, "Battle speed", "Where battles start. R3 in battle changes it in play; Auto battle runs at 4×",
                 choice(GameSettings.BATTLE_SPEED));
         option(list, "Random battles", "How often they happen. The second screen changes it in play",
                 encounterOptions());
@@ -1556,7 +1558,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     private static final String[] FUNCTION_ABOUT = {"Talk, search and choose", "Go back",
             "The hint banner on the field, Auto battle in battles", "Open the main menu",
             "Depends on the screen", "Depends on the screen", "Depends on the screen", "Depends on the screen", "",
-            "Battle speed, 1× to 4×"};
+            "Game speed, or battle speed in battle: 1× to 4×"};
 
     private PadMap padMap() {
         return PadMap.parse(prefs.getString(PadMap.PREF, ""));

@@ -86,6 +86,12 @@ final class GameSettings {
             new String[] {"1×", "2×", "3×", "4×"},
             new String[] {"As the game plays", "", "", "Fastest"});
 
+    /** The game speed a session starts with, on the field and the world map (menus stay at 1×;
+     *  battles have BATTLE_SPEED). R3 out of battle and the second screen change it while playing. */
+    static final Choice GAME_SPEED = new Choice("game_speed", 1, new int[] {1, 2, 3, 4},
+            new String[] {"1×", "2×", "3×", "4×"},
+            new String[] {"As the game plays", "", "", "Fastest"});
+
     /** Minutes of play between autosaves; 0 off. The old setting was a switch (GameActivity.EXTRA_AUTOSAVE). */
     static final Choice AUTOSAVE = new Choice("autosave_minutes", 1, new int[] {1, 5, 10, 0},
             new String[] {"Every minute", "Every 5 minutes", "Every 10 minutes", "Off"},
@@ -112,6 +118,7 @@ final class GameSettings {
                 .putExtra(TOUCH_OPACITY.key, TOUCH_OPACITY.get(p))
                 .putExtra(TOUCH_HAPTICS, p.getBoolean(TOUCH_HAPTICS, true))
                 .putExtra(BATTLE_SPEED.key, BATTLE_SPEED.get(p))
+                .putExtra(GAME_SPEED.key, GAME_SPEED.get(p))
                 .putExtra(AUTOSAVE.key, autosaveMinutes(p))
                 .putExtra(VOLUME.key, VOLUME.get(p));
     }
@@ -123,7 +130,7 @@ final class GameSettings {
      *  and the launcher takes them when it comes back (takeFromGame). */
     private static final String FROM_GAME = "settings_from_game.properties";
     /** What the game may set: GameMenu's choices and the controller layout. */
-    static final List<String> FROM_GAME_KEYS = Arrays.asList(BATTLE_SPEED.key, GameActivity.EXTRA_ENCOUNTERS,
+    static final List<String> FROM_GAME_KEYS = Arrays.asList(BATTLE_SPEED.key, GAME_SPEED.key, GameActivity.EXTRA_ENCOUNTERS,
             AUTOSAVE.key, VOLUME.key, SHOW_FPS, SCREEN_OFF.key, GameActivity.EXTRA_TOUCH_CONTROLS, TOUCH_SIZE.key,
             TOUCH_OPACITY.key, TOUCH_HAPTICS, GameActivity.EXTRA_COMPANION, PadMap.PREF);
 
@@ -186,7 +193,7 @@ final class GameSettings {
 
     /** Everything above back to its default (Settings' Restore default settings). */
     static void clear(SharedPreferences.Editor e) {
-        for (Choice c : new Choice[] {RESOLUTION, SCREEN_OFF, TOUCH_SIZE, TOUCH_OPACITY, BATTLE_SPEED, AUTOSAVE, VOLUME})
+        for (Choice c : new Choice[] {RESOLUTION, SCREEN_OFF, TOUCH_SIZE, TOUCH_OPACITY, BATTLE_SPEED, GAME_SPEED, AUTOSAVE, VOLUME})
             e.remove(c.key);
         e.remove(SHOW_FPS).remove(TOUCH_HAPTICS).remove(GameActivity.EXTRA_AUTOSAVE);
     }
