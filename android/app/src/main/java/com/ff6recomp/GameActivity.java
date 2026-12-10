@@ -113,9 +113,9 @@ public final class GameActivity extends SDLActivity {
     };
 
     enum AspectRatio {
-        ORIGINAL("Original (3:2)", 3, 2),
-        WIDESCREEN("Widescreen (16:9)", 16, 9),
-        FILL("Fill screen (stretch)", 0, 0);
+        ORIGINAL(Lang.mark("Original (3:2)"), 3, 2),
+        WIDESCREEN(Lang.mark("Widescreen (16:9)"), 16, 9),
+        FILL(Lang.mark("Fill screen (stretch)"), 0, 0);
 
         final String label;
         final int width, height;
@@ -208,7 +208,7 @@ public final class GameActivity extends SDLActivity {
             if (saving || loading || game == null) return;
             saving = true;
             int request = nativeCompanionSet(PANEL_SAVE, 0);
-            note.accept("Saving…");
+            note.accept(Lang.t("Saving…"));
             new Thread(() -> {
                 String message = waitForSave(game, request);
                 ui.post(() -> {
@@ -224,35 +224,35 @@ public final class GameActivity extends SDLActivity {
         @Override public void load(java.util.function.Consumer<String> note) {
             if (loading || leaving) return;
             if (saving) {
-                note.accept("Wait for the save to finish");
+                note.accept(Lang.t("Wait for the save to finish"));
                 return;
             }
             java.util.List<SaveStates.Save> kept = SaveStates.kept(GameActivity.this);
             if (kept.isEmpty()) {
-                note.accept("No save states yet: Save keeps one");
+                note.accept(Lang.t("No save states yet: Save keeps one"));
                 return;
             }
             SaveStates.Save save = kept.get(0);
             if (controls != null) controls.releaseAll();
             if (menuOpen()) {                           // the in-game settings hold the game: it cannot answer
                 loading = true;
-                note.accept("Loading…");
+                note.accept(Lang.t("Loading…"));
                 if (!restartInto(save)) loading = false;
                 return;
             }
             int request = nativeCompanionLoad(save.data);
             if (request == 0) {
-                note.accept("Could not read the quicksave");
+                note.accept(Lang.t("Could not read the quicksave"));
                 return;
             }
             loading = true;
-            note.accept("Loading…");
+            note.accept(Lang.t("Loading…"));
             new Thread(() -> {
                 String message = waitForLoad(request, save);
                 ui.post(() -> {
                     if (message == null && restartInto(save)) return;   // `loading` stays set: this game is ending
                     loading = false;
-                    if (!isFinishing()) note.accept(message != null ? message : "Could not load the save state");
+                    if (!isFinishing()) note.accept(message != null ? message : Lang.t("Could not load the save state"));
                 });
             }, "FF6 load state").start();
         }
@@ -276,21 +276,21 @@ public final class GameActivity extends SDLActivity {
                 JSONObject state = companionStatus();
                 if (state.optInt("saveRequest") != request) continue;
                 switch (state.optString("saveError")) {
-                    case "battle": return "Can't save during a battle";
-                    case "no game": return "Enter the game before saving";
-                    case "busy": return "Can't save right now: wait until you can move";
-                    case "write failed": return "Could not write the quicksave. Try again.";
+                    case "battle": return Lang.t("Can't save during a battle");
+                    case "no game": return Lang.t("Enter the game before saving");
+                    case "busy": return Lang.t("Can't save right now: wait until you can move");
+                    case "write failed": return Lang.t("Could not write the quicksave. Try again.");
                     default: revision = state.optLong("saveRevision", -1);
                 }
             }
             try {
                 SaveStates.Save save = SaveStates.keepContinue(this, game, revision);
-                if (save != null) return "Saved  ·  " + save.time();
+                if (save != null) return Lang.t("Saved") + "  ·  " + save.time();
             } catch (IOException e) {
-                return "Could not keep the quicksave: " + e.getMessage();
+                return Lang.f("Could not keep the quicksave: %s", e.getMessage());
             }
         }
-        return "The game did not finish saving. Try again.";
+        return Lang.t("The game did not finish saving. Try again.");
     }
 
     /** The note for the panel, or null to start the game again into the save (restartInto). The
@@ -307,14 +307,14 @@ public final class GameActivity extends SDLActivity {
             if (state.optInt("loadRequest") == request) {
                 String error = state.optString("loadError");
                 if ("restart".equals(error)) return null;
-                return error.isEmpty() ? "Loaded  ·  " + save.time() : "Could not restore the quicksave";
+                return error.isEmpty() ? Lang.t("Loaded") + "  ·  " + save.time() : Lang.t("Could not restore the quicksave");
             }
             if (waitingForField && SystemClock.uptimeMillis() >= deadline) {
                 if (nativeCompanionCancelLoad(request)) return null;
                 waitingForField = false;
             }
         }
-        return "The game has not finished loading";
+        return Lang.t("The game has not finished loading");
     }
 
     /** Load anywhere where the field cannot reload in place: this game ends and GameReload starts
@@ -351,7 +351,7 @@ public final class GameActivity extends SDLActivity {
             String place = CompanionData.load(game, language).place(save.map);
             ui.post(() -> {
                 String label = place.isEmpty() ? save.time() : place + "  ·  " + save.time();
-                mLayout.addView(coverView(this, "Loading your save…", label), new ViewGroup.LayoutParams(-1, -1));
+                mLayout.addView(coverView(this, Lang.t("Loading your save…"), label), new ViewGroup.LayoutParams(-1, -1));
                 startActivity(new Intent(this, GameReload.class)
                         .putExtra(GameReload.EXTRA_GAME, next)
                         .putExtra(GameReload.EXTRA_SAVE, save.file.getAbsolutePath())
@@ -477,6 +477,7 @@ public final class GameActivity extends SDLActivity {
     @Override
     protected void onCreate(Bundle state) {
         loadDevEnv();
+        Lang.use(this, getIntent().getIntExtra(GameSettings.LANGUAGE.key, GameSettings.LANGUAGE.fallback));
         padMap = PadMap.parse(getIntent().getStringExtra(PadMap.EXTRA));
         AspectRatio aspect = AspectRatio.read(getIntent().getStringExtra(ASPECT_RATIO));
         try {
@@ -559,7 +560,7 @@ public final class GameActivity extends SDLActivity {
         companion = new Companion(this, GameActivity::nativeCompanionState, new PanelCommands());
 
         coverUntilLoaded = holdPad = autoload != null && !autoload.isEmpty();
-        cover = coverView(this, coverUntilLoaded ? "Loading your save…" : "Starting…",
+        cover = coverView(this, coverUntilLoaded ? Lang.t("Loading your save…") : Lang.t("Starting…"),
                 coverUntilLoaded ? saveLabel(place, autoload) : "");
         mLayout.addView(cover, new ViewGroup.LayoutParams(-1, -1));
         coverShownAt = SystemClock.uptimeMillis();
@@ -671,18 +672,18 @@ public final class GameActivity extends SDLActivity {
         int count = nativeAutosaves();
         if (count != autosavesSeen) {
             autosavesSeen = count;
-            showNotice("Saved");
+            showNotice(Lang.t("Saved"));
         }
         int speed = nativeBattleSpeed();
         if ((speed & 0xFF) != speedSeen) {
             speedSeen = speed & 0xFF;
             // short enough to stay clear of the field's hint window (top left) in widescreen
-            showNotice("Battle speed " + speedSeen + "×" + ((speed & 0x100) != 0 ? " · Auto: 4×" : ""));
+            showNotice(Lang.f("Battle speed %d×", speedSeen) + ((speed & 0x100) != 0 ? " · " + Lang.t("Auto: 4×") : ""));
         }
         int game = nativeGameSpeed();
         if (game != gameSpeedSeen) {
             gameSpeedSeen = game;
-            showNotice("Game speed " + game + "×");
+            showNotice(Lang.f("Game speed %d×", game));
         }
         ui.postDelayed(this::watchNotices, 250);
     }
@@ -778,6 +779,7 @@ public final class GameActivity extends SDLActivity {
             nativeSetAutosave(value);
         } else if (key.equals(GameSettings.LANGUAGE.key)) {
             nativeCompanionSet(PANEL_LANGUAGE, value);    // the game's text from the next frame
+            if (Lang.use(this, value) && menu != null) menu.words();     // and the app's, the sheet's at once
         } else if (key.equals(GameSettings.VOLUME.key)) {
             nativeSetVolume(value);
         } else if (key.equals(EXTRA_COMPANION)) {
@@ -824,10 +826,10 @@ public final class GameActivity extends SDLActivity {
     private void openControllerButtons() {
         String[] choices = new String[PadMap.FUNCTIONS.length + 1];
         for (int i = 0; i < PadMap.FUNCTIONS.length; i++)
-            choices[i] = PadMap.FUNCTIONS[i] + "   ·   " + PadMap.name(padMap.button(i));
-        choices[choices.length - 1] = "Standard layout";
+            choices[i] = PadMap.functionName(i) + "   ·   " + PadMap.name(padMap.button(i));
+        choices[choices.length - 1] = Lang.t("Standard layout");
         PadMap.controllerListKeys(showControllerDialog(Ff6Menu.dialog(this)
-                .setTitle("Controller buttons")
+                .setTitle(Lang.t("Controller buttons"))
                 .setItems(choices, (dialog, which) -> {
                     if (which == PadMap.FUNCTIONS.length) {
                         padMap = new PadMap();
@@ -858,23 +860,23 @@ public final class GameActivity extends SDLActivity {
     private GameMenu menu() {
         if (menu != null) return menu;
         List<GameMenu.Item> items = new ArrayList<>();
-        items.add(GameMenu.Item.of(GameSettings.GAME_SPEED, "Game speed"));
-        items.add(GameMenu.Item.of(GameSettings.BATTLE_SPEED, "Battle speed"));
-        items.add(new GameMenu.Item(EXTRA_ENCOUNTERS, "Random battles", new int[] {0, 50, 100, 200},
-                new String[] {"None", "Half", "Normal", "Double"}));
-        items.add(new GameMenu.Item(GameSettings.AUTOSAVE.key, "Autosave", GameSettings.AUTOSAVE.values,
-                new String[] {"Every minute", "Every 5 min", "Every 10 min", "Off"}));
-        items.add(GameMenu.Item.of(GameSettings.VOLUME, "Game volume"));
-        items.add(GameMenu.Item.of(GameSettings.LANGUAGE, "Language"));
-        items.add(GameMenu.Item.toggle(GameSettings.SHOW_FPS, "Frame rate counter"));
-        items.add(new GameMenu.Item(GameSettings.SCREEN_OFF.key, "Screens turn off", GameSettings.SCREEN_OFF.values,
-                new String[] {"After 3 min", "After 10 min", "After 30 min", "Never"}));
-        items.add(new GameMenu.Item(TOUCH_KEY, "Touch controls", new int[] {0, 1, 2},
-                new String[] {"Never", "No controller", "Always"}));
-        items.add(GameMenu.Item.of(GameSettings.TOUCH_SIZE, "Touch control size"));
-        items.add(GameMenu.Item.of(GameSettings.TOUCH_OPACITY, "Touch control opacity"));
-        items.add(GameMenu.Item.toggle(GameSettings.TOUCH_HAPTICS, "Touch vibration"));
-        items.add(GameMenu.Item.toggle(EXTRA_COMPANION, "Companion screen"));
+        items.add(GameMenu.Item.of(GameSettings.GAME_SPEED, Lang.mark("Game speed")));
+        items.add(GameMenu.Item.of(GameSettings.BATTLE_SPEED, Lang.mark("Battle speed")));
+        items.add(new GameMenu.Item(EXTRA_ENCOUNTERS, Lang.mark("Random battles"), new int[] {0, 50, 100, 200},
+                new String[] {Lang.mark("None"), Lang.mark("Half"), Lang.mark("Normal"), Lang.mark("Double")}));
+        items.add(new GameMenu.Item(GameSettings.AUTOSAVE.key, Lang.mark("Autosave"), GameSettings.AUTOSAVE.values,
+                new String[] {Lang.mark("Every minute"), Lang.mark("Every 5 min"), Lang.mark("Every 10 min"), Lang.mark("Off")}));
+        items.add(GameMenu.Item.of(GameSettings.VOLUME, Lang.mark("Game volume")));
+        items.add(GameMenu.Item.of(GameSettings.LANGUAGE, Lang.mark("Language")));
+        items.add(GameMenu.Item.toggle(GameSettings.SHOW_FPS, Lang.mark("Frame rate counter")));
+        items.add(new GameMenu.Item(GameSettings.SCREEN_OFF.key, Lang.mark("Screens turn off"), GameSettings.SCREEN_OFF.values,
+                new String[] {Lang.mark("After 3 min"), Lang.mark("After 10 min"), Lang.mark("After 30 min"), Lang.mark("Never")}));
+        items.add(new GameMenu.Item(TOUCH_KEY, Lang.mark("Touch controls"), new int[] {0, 1, 2},
+                new String[] {Lang.mark("Never"), Lang.mark("No controller"), Lang.mark("Always")}));
+        items.add(GameMenu.Item.of(GameSettings.TOUCH_SIZE, Lang.mark("Touch control size")));
+        items.add(GameMenu.Item.of(GameSettings.TOUCH_OPACITY, Lang.mark("Touch control opacity")));
+        items.add(GameMenu.Item.toggle(GameSettings.TOUCH_HAPTICS, Lang.mark("Touch vibration")));
+        items.add(GameMenu.Item.toggle(EXTRA_COMPANION, Lang.mark("Companion screen")));
         menu = new GameMenu(this, new GameMenu.Host() {
             @Override public int value(String key) {
                 return setting(key);
@@ -901,10 +903,11 @@ public final class GameActivity extends SDLActivity {
             }
 
             @Override public String leaveNote() {
-                if (setting(GameSettings.AUTOSAVE.key) <= 0) return "Autosave is off: anything since your last save is lost.";
-                if (nativeCanSave()) return "Your progress is autosaved first.";
-                return "The game can't save " + ("battle".equals(companionStatus().optString("mode"))
-                        ? "during a battle" : "right now") + ": anything since your last save is lost.";
+                if (setting(GameSettings.AUTOSAVE.key) <= 0) return Lang.t("Autosave is off: anything since your last save is lost.");
+                if (nativeCanSave()) return Lang.t("Your progress is autosaved first.");
+                return Lang.t("battle".equals(companionStatus().optString("mode"))
+                        ? "The game can't save during a battle: anything since your last save is lost."
+                        : "The game can't save right now: anything since your last save is lost.");
             }
         }, items, gamepadId() >= 0);
         mLayout.addView(menu, new ViewGroup.LayoutParams(-1, -1));
@@ -955,14 +958,14 @@ public final class GameActivity extends SDLActivity {
         if (isFinishing() || leaving || menuOpen() || menuTab != null
                 || getSharedPreferences("ff6game", MODE_PRIVATE).getBoolean("menu_used", false)) return;
         float density = getResources().getDisplayMetrics().density;
-        SpannableStringBuilder text = new SpannableStringBuilder("‹  Settings");
+        SpannableStringBuilder text = new SpannableStringBuilder("‹  " + Lang.t("Settings"));
         text.setSpan(new TypefaceSpan("serif"), 0, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         text.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, text.length(),
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         int from = text.length();
-        text.append("\nSwipe in from the edge");
+        text.append("\n").append(Lang.t("Swipe in from the edge"));
         if (gamepadId() >= 0) {
-            text.append("\nor press ").append(PadMap.name(padMap.physicalFor(android.view.KeyEvent.KEYCODE_BUTTON_THUMBL)));
+            text.append("\n").append(Lang.f("or press %s", PadMap.name(padMap.physicalFor(android.view.KeyEvent.KEYCODE_BUTTON_THUMBL))));
         }
         text.setSpan(new AbsoluteSizeSpan(12, true), from, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         text.setSpan(new ForegroundColorSpan(0xFFA9B6DC), from, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -1088,7 +1091,7 @@ public final class GameActivity extends SDLActivity {
         leaving = true;
         if (save) nativeLeaveSave();
         closeMenu(false);
-        View bye = coverView(this, "Leaving…", save ? "Saving your progress" : "");
+        View bye = coverView(this, Lang.t("Leaving…"), save ? Lang.t("Saving your progress") : "");
         mLayout.addView(bye, new ViewGroup.LayoutParams(-1, -1));
         if (!save) {
             finishAfterSettings();
@@ -1104,8 +1107,8 @@ public final class GameActivity extends SDLActivity {
                     nativeCancelLeaveSave();
                     mLayout.removeView(bye);
                     leaving = false;
-                    leaveFailure = (state == 2 ? "Autosave failed. " : "Autosave hasn't finished. ")
-                            + "Stay in the game, or leave using your last save.";
+                    leaveFailure = Lang.t(state == 2 ? "Autosave failed. Stay in the game, or leave using your last save."
+                            : "Autosave hasn't finished. Stay in the game, or leave using your last save.");
                     showLeaveFailure();
                 } else {
                     ui.postDelayed(this, 50);

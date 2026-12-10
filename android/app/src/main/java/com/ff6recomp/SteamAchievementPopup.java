@@ -64,7 +64,7 @@ final class SteamAchievementPopup implements AutoCloseable {
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setBackground(Ff6Menu.window(context, false, true));
         panel.setPadding(dp(16), dp(11), dp(16), dp(12));
-        TextView label = Ff6Menu.text(context, title.isEmpty() ? "Steam achievement unlocked" : "Achievement unlocked",
+        TextView label = Ff6Menu.text(context, title.isEmpty() ? Lang.t("Steam achievement unlocked") : Lang.t("Achievement unlocked"),
                 13, Ff6Menu.GOLD, true);
         panel.addView(label);
         if (!title.isEmpty()) {

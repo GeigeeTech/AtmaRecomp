@@ -45,7 +45,8 @@ final class GameMenu extends FrameLayout {
         String leaveNote();
     }
 
-    /** A setting the sheet shows: its key (GameSettings'), its name, its values and their names. */
+    /** A setting the sheet shows: its key (GameSettings'), its name, its values and their names
+     *  (English, looked up when shown: Lang). */
     static final class Item {
         final String key, title;
         final int[] values;
@@ -63,7 +64,7 @@ final class GameMenu extends FrameLayout {
         }
 
         static Item toggle(String key, String title) {
-            return new Item(key, title, new int[] {0, 1}, new String[] {"Off", "On"});
+            return new Item(key, title, new int[] {0, 1}, new String[] {Lang.mark("Off"), Lang.mark("On")});
         }
 
         int index(int value) {
@@ -82,7 +83,7 @@ final class GameMenu extends FrameLayout {
 
         Line(Item item) {
             this.item = item;
-            row = new Ff6Menu.Row(getContext(), item.title, 16, Ff6Menu.TEXT);
+            row = new Ff6Menu.Row(getContext(), Lang.t(item.title), 16, Ff6Menu.TEXT);
             row.label.setSingleLine(true);
             row.label.setEllipsize(TextUtils.TruncateAt.END);
             less = arrow("‹");
@@ -110,7 +111,8 @@ final class GameMenu extends FrameLayout {
 
         void refresh() {
             int i = item.index(host.value(item.key)), last = item.values.length - 1;
-            value.setText(item.labels[i]);
+            row.label.setText(Lang.t(item.title));
+            value.setText(Lang.t(item.labels[i]));
             less.setEnabled(i > 0);
             more.setEnabled(i < last);
             less.setTextColor(i > 0 ? Ff6Menu.GOLD : DIM_ARROW);
@@ -133,9 +135,10 @@ final class GameMenu extends FrameLayout {
     private final List<Line> lines = new ArrayList<>();
     private final View scrim;
     private final LinearLayout sheet, buttons, confirm;
-    private final TextView confirmNote, controllerValue;
+    private final TextView confirmNote, controllerValue, title, paused, help, more, question;
+    private final Ff6Menu.Row controller;
     private TextView keys;                          /* the controller's keys, with a controller */
-    private final Button resume, stay, confirmLeave;
+    private final Button resume, leave, stay, confirmLeave;
     private boolean open, leaveWithoutSaving;
 
     GameMenu(Context context, Host host, List<Item> items, boolean gamepad) {
@@ -163,8 +166,9 @@ final class GameMenu extends FrameLayout {
         // the title, and that the game waits
         LinearLayout head = new LinearLayout(context);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.addView(Ff6Menu.title(context, "Settings", 22), new LinearLayout.LayoutParams(0, -2, 1));
-        TextView paused = Ff6Menu.text(context, "PAUSED", 11, Ff6Menu.GOLD, true);
+        title = Ff6Menu.title(context, "", 22);
+        head.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        paused = Ff6Menu.text(context, "", 11, Ff6Menu.GOLD, true);
         paused.setLetterSpacing(0.16f);
         paused.setShadowLayer(0, 0, 0, 0);
         GradientDrawable pill = new GradientDrawable();
@@ -181,7 +185,7 @@ final class GameMenu extends FrameLayout {
         lp.topMargin = dp(4);
         lp.bottomMargin = dp(4);
         sheet.addView(line, lp);
-        TextView help = Ff6Menu.text(context, "Changes apply now, and next time you play.", 13, Ff6Menu.LABEL, false);
+        help = Ff6Menu.text(context, "", 13, Ff6Menu.LABEL, false);
         help.setPadding(0, 0, 0, dp(4));
         sheet.addView(help);
 
@@ -198,7 +202,7 @@ final class GameMenu extends FrameLayout {
             lines.add(l);
             list.addView(l.row, new LinearLayout.LayoutParams(-1, -2));
         }
-        Ff6Menu.Row controller = new Ff6Menu.Row(context, "Controller buttons", 16, Ff6Menu.TEXT);
+        controller = new Ff6Menu.Row(context, "", 16, Ff6Menu.TEXT);
         controllerValue = Ff6Menu.text(context, "", 15, Ff6Menu.LABEL, true);
         controllerValue.setSingleLine(true);
         controllerValue.setEllipsize(TextUtils.TruncateAt.END);
@@ -207,21 +211,20 @@ final class GameMenu extends FrameLayout {
         controller.setOnClickListener(v -> host.controllerButtons());
         list.addView(controller, new LinearLayout.LayoutParams(-1, -2));
 
-        TextView more = Ff6Menu.text(context, "Resolution and aspect ratio are in the launcher's Settings.",
-                12, Ff6Menu.DISABLED, false);
+        more = Ff6Menu.text(context, "", 12, Ff6Menu.DISABLED, false);
         more.setPadding(dp(8), dp(10), dp(8), dp(4));
         list.addView(more);
 
         // Resume and Leave game, or the question before leaving
         if (gamepad) {
-            keys = Ff6Menu.text(context, "◀ ▶  change      A  next      B  resume", 12, Ff6Menu.LABEL, false);
+            keys = Ff6Menu.text(context, "", 12, Ff6Menu.LABEL, false);
             keys.setGravity(Gravity.CENTER);
             keys.setPadding(0, dp(6), 0, 0);
             sheet.addView(keys, new LinearLayout.LayoutParams(-1, -2));
         }
         buttons = new LinearLayout(context);
-        resume = Ff6Menu.accent(Ff6Menu.button(context, "Resume", v -> host.resume()));
-        Button leave = Ff6Menu.button(context, "Leave game", v -> askLeave());
+        resume = Ff6Menu.accent(Ff6Menu.button(context, "", v -> host.resume()));
+        leave = Ff6Menu.button(context, "", v -> askLeave());
         buttons.addView(resume, new LinearLayout.LayoutParams(0, -2, 1));
         buttons.addView(leave, beside());
         sheet.addView(buttons, below());
@@ -229,18 +232,38 @@ final class GameMenu extends FrameLayout {
         confirm = new LinearLayout(context);
         confirm.setOrientation(LinearLayout.VERTICAL);
         confirm.setVisibility(GONE);
-        confirm.addView(Ff6Menu.text(context, "Leave the game?", 16, Ff6Menu.TEXT, true));
+        question = Ff6Menu.text(context, "", 16, Ff6Menu.TEXT, true);
+        confirm.addView(question);
         confirmNote = Ff6Menu.text(context, "", 13, Ff6Menu.LABEL, false);
         confirmNote.setPadding(0, dp(2), 0, dp(6));
         confirm.addView(confirmNote);
         LinearLayout answers = new LinearLayout(context);
         // the safe answer is the bright one, and has the cursor
-        confirmLeave = Ff6Menu.button(context, "Leave", v -> host.leave(leaveWithoutSaving));
-        stay = Ff6Menu.accent(Ff6Menu.button(context, "Stay", v -> showButtons(true)));
+        confirmLeave = Ff6Menu.button(context, "", v -> host.leave(leaveWithoutSaving));
+        stay = Ff6Menu.accent(Ff6Menu.button(context, "", v -> showButtons(true)));
         answers.addView(stay, new LinearLayout.LayoutParams(0, -2, 1));
         answers.addView(confirmLeave, beside());
         confirm.addView(answers);
         sheet.addView(confirm, below());
+        words();
+    }
+
+    /** Every word on the sheet in the current language: at the start, and when Language changes
+     *  while it is open (the rows keep the cursor). */
+    void words() {
+        title.setText(Lang.t("Settings"));
+        paused.setText(Lang.t("PAUSED"));
+        help.setText(Lang.t("Changes apply now, and next time you play."));
+        controller.label.setText(Lang.t("Controller buttons"));
+        more.setText(Lang.t("Resolution and aspect ratio are in the launcher's Settings."));
+        if (keys != null) keys.setText(Lang.t("◀ ▶  change      A  next      B  resume"));
+        resume.setText(Lang.t("Resume"));
+        leave.setText(Lang.t("Leave game"));
+        question.setText(Lang.t("Leave the game?"));
+        stay.setText(Lang.t("Stay"));
+        confirmLeave.setText(Lang.t(leaveWithoutSaving ? "Leave anyway" : "Leave"));
+        for (Line l : lines) l.refresh();
+        refreshControllerLayout();
     }
 
     private LinearLayout.LayoutParams beside() {
@@ -309,7 +332,7 @@ final class GameMenu extends FrameLayout {
     private void showLeaveConfirmation(String message, boolean withoutSaving) {
         leaveWithoutSaving = withoutSaving;
         confirmNote.setText(message);
-        confirmLeave.setText(withoutSaving ? "Leave anyway" : "Leave");
+        confirmLeave.setText(Lang.t(withoutSaving ? "Leave anyway" : "Leave"));
         buttons.setVisibility(GONE);
         if (keys != null) keys.setVisibility(GONE);
         confirm.setVisibility(VISIBLE);

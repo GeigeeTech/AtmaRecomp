@@ -53,19 +53,19 @@ final class SteamOperations implements AutoCloseable {
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setGravity(Gravity.CENTER_HORIZONTAL);
         panel.setPadding(activity.dp(20), 0, activity.dp(20), activity.dp(12));
-        TextView status = Ff6Menu.text(activity, "Connecting to Steam…", 16, Ff6Menu.TEXT, false);
+        TextView status = Ff6Menu.text(activity, Lang.t("Connecting to Steam…"), 16, Ff6Menu.TEXT, false);
         status.setGravity(Gravity.CENTER);
         panel.addView(status);
         SecureQr qr = new SecureQr(activity);
         panel.addView(qr, new LinearLayout.LayoutParams(activity.dp(172), activity.dp(172)));
         dialog = Ff6Menu.dialog(activity).setTitle(title).setView(panel)
-                .setNegativeButton("Cancel", null).setCancelable(false).create();
+                .setNegativeButton(Lang.t("Cancel"), null).setCancelable(false).create();
         dialog.show();
         dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         dialog.getWindow().setBackgroundDrawable(Ff6Menu.window(activity, false, true));
         dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(view -> {
             view.setEnabled(false);
-            status.setText("Stopping…");
+            status.setText(Lang.t("Stopping…"));
             qr.hide();
             if (worker != null) worker.interrupt();
         });
@@ -84,7 +84,7 @@ final class SteamOperations implements AutoCloseable {
                             if (!showingChallenge.get() || dialog != operationDialog
                                     || !operationDialog.getButton(AlertDialog.BUTTON_NEGATIVE).isEnabled()) return;
                             operationDialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-                            status.setText("On your phone, open Steam Guard and scan this QR code.");
+                            status.setText(Lang.t("On your phone, open Steam Guard and scan this QR code."));
                             qr.show(code);
                         });
                     }, () -> activity.runOnUiThread(activity::refreshSteamAccount));
@@ -115,20 +115,20 @@ final class SteamOperations implements AutoCloseable {
                         ModsPrep.Progress.super.transfer(name, done, total);
                     }
                 };
-                progress.step("Signed in to Steam…");
+                progress.step(Lang.t("Signed in to Steam…"));
                 message = operation.run(current, progress);
                 success = true;
             } catch (InterruptedException | InterruptedIOException | CancellationException stopped) {
-                message = "Steam operation canceled. Verified game files and partial downloads are kept.";
+                message = Lang.t("Steam operation canceled. Verified game files and partial downloads are kept.");
                 success = false;
             } catch (TimeoutException timedOut) {
-                message = "Steam did not respond in time. Try again.";
+                message = Lang.t("Steam did not respond in time. Try again.");
                 success = false;
             } catch (SteamSession.Failure known) {
                 message = known.getMessage();
                 success = false;
             } catch (Exception | LinkageError failed) {
-                message = "Steam could not complete this operation. Check your connection and try again.";
+                message = Lang.t("Steam could not complete this operation. Check your connection and try again.");
                 success = false;
             }
             String result = message;
@@ -184,7 +184,7 @@ final class SteamOperations implements AutoCloseable {
             super(activity);
             setSecure(true);
             setZOrderOnTop(true);
-            setContentDescription("Steam sign-in QR code");
+            setContentDescription(Lang.t("Steam sign-in QR code"));
             setVisibility(View.GONE);
             getHolder().addCallback(this);
         }

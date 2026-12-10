@@ -1,0 +1,707 @@
+# The mod catalog's own words (assets/atma_options.tsv sections and option titles, assets/atma_presets.tsv
+# preset names) and its plain choice word "Default", shown through Lang.catalog. Mod names never get an
+# entry here: option titles that are a mod's own name ("Dissidia Weapons FX", "Opera Timing Fix"), choice
+# names and file names stay as their authors wrote them. Names follow each language's own game text in
+# FF6.exe. Party sprites, Chocobo, Imp, Menu wallpaper, On and Off are in other files.
+
+= Default
+ja デフォルト
+de Standard
+fr Par défaut
+it Predefinito
+es Predeterminado
+zh-CN 默认
+zh-TW 預設
+ko 기본
+th ค่าเริ่มต้น
+ru По умолчанию
+pt-BR Padrão
+
+= Remastered
+ja リマスター
+de Remastered
+fr Remasterisé
+it Rimasterizzato
+es Remasterizado
+zh-CN 重制版
+zh-TW 重製版
+ko 리마스터
+th รีมาสเตอร์
+ru Ремастер
+pt-BR Remasterizado
+
+= Classic (SNES)
+ja クラシック（SNES）
+de Klassisch (SNES)
+fr Classique (SNES)
+it Classico (SNES)
+es Clásico (SNES)
+zh-CN 经典（SNES）
+zh-TW 經典（SNES）
+ko 클래식 (SNES)
+th คลาสสิก (SNES)
+ru Классика (SNES)
+pt-BR Clássico (SNES)
+
+= Battle backgrounds
+ja 戦闘背景
+de Kampfhintergründe
+fr Décors de combat
+it Sfondi di battaglia
+es Fondos de combate
+zh-CN 战斗背景
+zh-TW 戰鬥背景
+ko 전투 배경
+th ฉากหลังการต่อสู้
+ru Фоны боя
+pt-BR Cenários de batalha
+
+= Fonts and interface
+ja フォントとインターフェース
+de Schriften und Oberfläche
+fr Polices et interface
+it Caratteri e interfaccia
+es Fuentes e interfaz
+zh-CN 字体与界面
+zh-TW 字型與介面
+ko 글꼴과 인터페이스
+th ฟอนต์และอินเทอร์เฟซ
+ru Шрифты и интерфейс
+pt-BR Fontes e interface
+
+= Gameplay and effects
+ja ゲームプレイと演出
+de Spielablauf und Effekte
+fr Jeu et effets
+it Gameplay ed effetti
+es Jugabilidad y efectos
+zh-CN 玩法与特效
+zh-TW 玩法與特效
+ko 게임플레이와 효과
+th เกมเพลย์และเอฟเฟกต์
+ru Игровой процесс и эффекты
+pt-BR Jogabilidade e efeitos
+
+= Monsters and espers
+ja モンスターと幻獣
+de Monster und Esper
+fr Monstres et chimères
+it Mostri ed Esper
+es Monstruos y espers
+zh-CN 怪物与幻兽
+zh-TW 怪物與幻獸
+ko 몬스터와 환수
+th มอนสเตอร์และอสูรมายา
+ru Монстры и эсперы
+pt-BR Monstros e Éspers
+
+= NPC and other sprites
+ja NPCとその他のスプライト
+de NPC- und weitere Sprites
+fr PNJ et autres sprites
+it PNG e altri sprite
+es PNJ y otros sprites
+zh-CN NPC与其他角色图
+zh-TW NPC與其他角色圖
+ko NPC 및 기타 스프라이트
+th สไปรต์ NPC และอื่น ๆ
+ru NPC и другие спрайты
+pt-BR NPCs e outros sprites
+
+= Portraits
+ja 顔グラフィック
+de Porträts
+fr Portraits
+it Ritratti
+es Retratos
+zh-CN 头像
+zh-TW 頭像
+ko 초상화
+th ภาพบุคคล
+ru Портреты
+pt-BR Retratos
+
+= Textures and title screen
+ja テクスチャとタイトル画面
+de Texturen und Titelbild
+fr Textures et écran titre
+it Texture e schermata del titolo
+es Texturas y pantalla de título
+zh-CN 纹理与标题画面
+zh-TW 紋理與標題畫面
+ko 텍스처와 타이틀 화면
+th เท็กซ์เจอร์และหน้าจอไตเติล
+ru Текстуры и титульный экран
+pt-BR Texturas e tela de título
+
+= Battle numbers
+ja 戦闘の数字
+de Kampfzahlen
+fr Chiffres de combat
+it Numeri in battaglia
+es Números de combate
+zh-CN 战斗数字
+zh-TW 戰鬥數字
+ko 전투 숫자
+th ตัวเลขในการต่อสู้
+ru Цифры в бою
+pt-BR Números de batalha
+
+= Blitz interface
+ja ひっさつわざの画面
+de Blitz-Tek-Anzeige
+fr Interface Jujitsu
+it Interfaccia Jujitsu
+es Interfaz de Técnica
+zh-CN 必杀技界面
+zh-TW 必殺技介面
+ko 필살기 인터페이스
+th อินเทอร์เฟซท่าไม้ตายลับ
+ru Интерфейс «Блица»
+pt-BR Interface da Blitz
+
+= Dialogue boxes
+ja 会話ウィンドウ
+de Dialogfenster
+fr Boîtes de dialogue
+it Riquadri dei dialoghi
+es Cuadros de diálogo
+zh-CN 对话框
+zh-TW 對話框
+ko 대화창
+th กล่องข้อความสนทนา
+ru Окна диалогов
+pt-BR Caixas de diálogo
+
+= Esper menu
+ja 幻獣メニュー
+de Esper-Menü
+fr Menu des chimères
+it Menu degli Esper
+es Menú de espers
+zh-CN 幻兽菜单
+zh-TW 幻獸選單
+ko 환수 메뉴
+th เมนูอสูรมายา
+ru Меню эсперов
+pt-BR Menu dos Éspers
+
+= Menu interface
+ja メニュー画面
+de Menüoberfläche
+fr Interface des menus
+it Interfaccia dei menu
+es Interfaz de menús
+zh-CN 菜单界面
+zh-TW 選單介面
+ko 메뉴 인터페이스
+th อินเทอร์เฟซเมนู
+ru Интерфейс меню
+pt-BR Interface dos menus
+
+= Text font
+ja 文字フォント
+de Schriftart
+fr Police du texte
+it Carattere del testo
+es Fuente del texto
+zh-CN 文字字体
+zh-TW 文字字型
+ko 텍스트 글꼴
+th ฟอนต์ข้อความ
+ru Шрифт текста
+pt-BR Fonte do texto
+
+= Difficulty
+ja 難易度
+de Schwierigkeit
+fr Difficulté
+it Difficoltà
+es Dificultad
+zh-CN 难度
+zh-TW 難度
+ko 난이도
+th ระดับความยาก
+ru Сложность
+pt-BR Dificuldade
+
+= Narshe opening
+ja ナルシェのオープニング
+de Narshe-Auftakt
+fr Ouverture à Narshe
+it Apertura di Narshe
+es Comienzo en Narshe
+zh-CN 纳尔谢开场
+zh-TW 納爾謝開場
+ko 나르셰 오프닝
+th ฉากเปิดที่นาเช่
+ru Начало в Нарше
+pt-BR Abertura em Narshe
+
+= Sprite shadows
+ja スプライトの影
+de Sprite-Schatten
+fr Ombres des sprites
+it Ombre degli sprite
+es Sombras de los sprites
+zh-CN 角色影子
+zh-TW 角色影子
+ko 스프라이트 그림자
+th เงาของสไปรต์
+ru Тени спрайтов
+pt-BR Sombras dos sprites
+
+= Texture filtering
+ja テクスチャフィルタリング
+de Texturfilterung
+fr Filtrage des textures
+it Filtro delle texture
+es Filtrado de texturas
+zh-CN 纹理过滤
+zh-TW 紋理過濾
+ko 텍스처 필터링
+th การกรองเท็กซ์เจอร์
+ru Фильтрация текстур
+pt-BR Filtragem de texturas
+
+= Kefka battle sprites
+ja ケフカの戦闘スプライト
+de Kefkas Kampf-Sprites
+fr Sprites de combat de Kefka
+it Sprite di Kefka in battaglia
+es Sprites de combate de Kefka
+zh-CN 凯夫卡的战斗角色图
+zh-TW 凱夫卡的戰鬥角色圖
+ko 케프카 전투 스프라이트
+th สไปรต์การต่อสู้ของเคฟก้า
+ru Боевые спрайты Кефки
+pt-BR Sprites de batalha de Kefka
+
+= Monster and esper sprite set
+ja モンスターと幻獣のスプライトセット
+de Monster- und Esper-Sprites
+fr Sprites des monstres et chimères
+it Sprite di mostri ed Esper
+es Sprites de monstruos y espers
+zh-CN 怪物与幻兽图像套组
+zh-TW 怪物與幻獸圖像套組
+ko 몬스터와 환수 스프라이트 세트
+th ชุดสไปรต์มอนสเตอร์และอสูรมายา
+ru Набор спрайтов монстров и эсперов
+pt-BR Conjunto de sprites de monstros e Éspers
+
+= Sprite set
+ja スプライトセット
+de Sprite-Set
+fr Jeu de sprites
+it Set di sprite
+es Conjunto de sprites
+zh-CN 角色图套组
+zh-TW 角色圖套組
+ko 스프라이트 세트
+th ชุดสไปรต์
+ru Набор спрайтов
+pt-BR Conjunto de sprites
+
+= Esper Terra
+ja トランスしたティナ
+de Terra in Trance
+fr Terra en transe
+it Terra in Trance
+es Terra en Trance
+zh-CN 幻化的蒂娜
+zh-TW 幻化的蒂娜
+ko 트랜스 상태의 티나
+th Terra แปลงร่าง
+ru Терра в Трансе
+pt-BR Terra em Transe
+
+= Terra
+ja ティナ
+de Terra
+fr Terra
+it Terra
+es Terra
+zh-CN 蒂娜
+zh-TW 蒂娜
+ko 티나
+th Terra
+ru Терра
+pt-BR Terra
+
+= Locke
+ja ロック
+de Lock
+fr Locke
+it Locke
+es Locke
+zh-CN 洛克
+zh-TW 洛克
+ko 록
+th Locke
+ru Локк
+pt-BR Locke
+
+= Cyan
+ja カイエン
+de Cyan
+fr Cyan
+it Cyan
+es Cyan
+zh-CN 凯严
+zh-TW 凱嚴
+ko 카이엔
+th Cyan
+ru Кайен
+pt-BR Cyan
+
+= Shadow
+ja シャドウ
+de Shadow
+fr Shadow
+it Shadow
+es Shadow
+zh-CN 暗影
+zh-TW 暗影
+ko 섀도
+th Shadow
+ru Тень
+pt-BR Shadow
+
+= Edgar
+ja エドガー
+de Edgar
+fr Edgar
+it Edgar
+es Edgar
+zh-CN 埃德加
+zh-TW 埃德加
+ko 에드가
+th Edgar
+ru Эдгар
+pt-BR Edgar
+
+= Sabin
+ja マッシュ
+de Sabin
+fr Sabin
+it Sabin
+es Sabin
+zh-CN 马修
+zh-TW 馬修
+ko 매시
+th Sabin
+ru Сабин
+pt-BR Sabin
+
+= Celes
+ja セリス
+de Celes
+fr Celes
+it Celes
+es Celes
+zh-CN 塞丽丝
+zh-TW 塞麗絲
+ko 셀리스
+th Celes
+ru Селес
+pt-BR Celes
+
+= Strago
+ja ストラゴス
+de Strago
+fr Strago
+it Strago
+es Strago
+zh-CN 斯特拉格斯
+zh-TW 斯特拉格斯
+ko 스트라고스
+th Strago
+ru Страго
+pt-BR Strago
+
+= Relm
+ja リルム
+de Relm
+fr Relm
+it Relm
+es Relm
+zh-CN 瑞姆
+zh-TW 瑞姆
+ko 릴름
+th Relm
+ru Релм
+pt-BR Relm
+
+= Setzer
+ja セッツァー
+de Setzer
+fr Setzer
+it Setzer
+es Setzer
+zh-CN 塞策
+zh-TW 塞策
+ko 세처
+th Setzer
+ru Сетцер
+pt-BR Setzer
+
+= Mog
+ja モグ
+de Mog
+fr Mog
+it Mog
+es Mog
+zh-CN 莫古
+zh-TW 莫古
+ko 모그
+th Mog
+ru Мог
+pt-BR Mog
+
+= Gau
+ja ガウ
+de Gau
+fr Gau
+it Gau
+es Gau
+zh-CN 嘎呜
+zh-TW 嘎嗚
+ko 가우
+th Gau
+ru Гау
+pt-BR Gau
+
+= Gogo
+ja ゴゴ
+de Gogo
+fr Gogo
+it Gogo
+es Gogo
+zh-CN 格格
+zh-TW 格格
+ko 고고
+th Gogo
+ru Гого
+pt-BR Gogo
+
+= Umaro
+ja ウーマロ
+de Umaro
+fr Umaro
+it Umaro
+es Umaro
+zh-CN 乌玛罗
+zh-TW 烏瑪羅
+ko 우마로
+th Umaro
+ru Умаро
+pt-BR Umaro
+
+= Banon
+ja バナン
+de Banon
+fr Banon
+it Banon
+es Banon
+zh-CN 巴南
+zh-TW 巴南
+ko 바난
+th Banon
+ru Банон
+pt-BR Banon
+
+= Cid
+ja シド
+de Cid
+fr Cid
+it Cid
+es Cid
+zh-CN 西德
+zh-TW 希德
+ko 시드
+th Cid
+ru Сид
+pt-BR Cid
+
+= Kefka
+ja ケフカ
+de Kefka
+fr Kefka
+it Kefka
+es Kefka
+zh-CN 凯夫卡
+zh-TW 凱夫卡
+ko 케프카
+th เคฟก้า
+ru Кефка
+pt-BR Kefka
+
+= Falcon
+ja ファルコン号
+de Falke
+fr Faucon
+it Falcon
+es Halcón
+zh-CN 猎隼号
+zh-TW 獵隼號
+ko 팔콘호
+th Falcon
+ru «Сокол»
+pt-BR Falcão
+
+= Interceptor
+ja インターセプター
+de Interceptor
+fr Vengeur
+it Interceptor
+es Interceptor
+zh-CN 拦截者
+zh-TW 攔截者
+ko 인터셉터
+th อินเตอร์เซ็บเตอร์
+ru Перехватчик
+pt-BR Interceptor
+
+= Magitek Armor
+ja まどうアーマー
+de Magitek-Mech
+fr Armure magitech
+it Blindato Magitek
+es Unidad Magitec
+zh-CN 魔导装甲
+zh-TW 魔導裝甲
+ko 마도 아머
+th มาโดอาร์มเมอร์
+ru Магитех-шагоход
+pt-BR Armadura Magitek
+
+= Scholar
+ja 学者
+de Gelehrter
+fr Érudit
+it Studioso
+es Erudito
+zh-CN 学者
+zh-TW 學者
+ko 학자
+th นักปราชญ์
+ru Учёный
+pt-BR Estudioso
+
+= Soldier
+ja 兵士
+de Soldat
+fr Soldat
+it Soldato
+es Soldado
+zh-CN 士兵
+zh-TW 士兵
+ko 병사
+th ทหาร
+ru Солдат
+pt-BR Soldado
+
+= Warring Triad
+ja 三闘神
+de Kriegstriumvirat
+fr Triade guerrière
+it Triade della discordia
+es Tríade Marcial
+zh-CN 三斗神
+zh-TW 三鬥神
+ko 삼투신
+th สามเทพเจ้าแห่งการทำลาย
+ru Триада Войны
+pt-BR Tríade em Guerra
+
+= Battle portraits
+ja 戦闘の顔グラフィック
+de Kampfporträts
+fr Portraits de combat
+it Ritratti in battaglia
+es Retratos de combate
+zh-CN 战斗头像
+zh-TW 戰鬥頭像
+ko 전투 초상화
+th ภาพบุคคลในการต่อสู้
+ru Портреты в бою
+pt-BR Retratos de batalha
+
+= Dialogue portraits
+ja 会話の顔グラフィック
+de Dialogporträts
+fr Portraits des dialogues
+it Ritratti nei dialoghi
+es Retratos de diálogo
+zh-CN 对话头像
+zh-TW 對話頭像
+ko 대화 초상화
+th ภาพบุคคลในบทสนทนา
+ru Портреты в диалогах
+pt-BR Retratos de diálogo
+
+= Grass textures
+ja 草のテクスチャ
+de Grastexturen
+fr Textures d'herbe
+it Texture dell'erba
+es Texturas de hierba
+zh-CN 草地纹理
+zh-TW 草地紋理
+ko 풀 텍스처
+th เท็กซ์เจอร์หญ้า
+ru Текстуры травы
+pt-BR Texturas de grama
+
+= Sky textures
+ja 空のテクスチャ
+de Himmelstexturen
+fr Textures du ciel
+it Texture del cielo
+es Texturas del cielo
+zh-CN 天空纹理
+zh-TW 天空紋理
+ko 하늘 텍스처
+th เท็กซ์เจอร์ท้องฟ้า
+ru Текстуры неба
+pt-BR Texturas do céu
+
+= Snow textures
+ja 雪のテクスチャ
+de Schneetexturen
+fr Textures de neige
+it Texture della neve
+es Texturas de nieve
+zh-CN 雪地纹理
+zh-TW 雪地紋理
+ko 눈 텍스처
+th เท็กซ์เจอร์หิมะ
+ru Текстуры снега
+pt-BR Texturas de neve
+
+= Title screen
+ja タイトル画面
+de Titelbild
+fr Écran titre
+it Schermata del titolo
+es Pantalla de título
+zh-CN 标题画面
+zh-TW 標題畫面
+ko 타이틀 화면
+th หน้าจอไตเติล
+ru Титульный экран
+pt-BR Tela de título
+
+= World map textures
+ja ワールドマップのテクスチャ
+de Weltkarten-Texturen
+fr Textures de la carte du monde
+it Texture della mappa del mondo
+es Texturas del mapa del mundo
+zh-CN 世界地图纹理
+zh-TW 世界地圖紋理
+ko 월드맵 텍스처
+th เท็กซ์เจอร์แผนที่โลก
+ru Текстуры карты мира
+pt-BR Texturas do mapa-múndi

@@ -34,7 +34,7 @@ import java.util.function.Consumer;
  */
 final class PresetPicker {
     /** Start from the original game and choose the mods group by group (not "make your own mod"). */
-    static final String OWN = "Customize mods", KEEP = "Keep current choices";
+    static final String OWN = Lang.mark("Customize mods"), KEEP = Lang.mark("Keep current choices");
     /** The pages first, most visible change first; other options follow in the preset's order. */
     private static final List<String> FIRST = Arrays.asList("spriteset", "sprsinterra", "portraitsdia", "portraitsbat",
             "titlescreen", "font", "uitext", "ultui", "battleback", "mobs", "wallp", "worldmaptex", "espersui",
@@ -108,7 +108,7 @@ final class PresetPicker {
         preview.addView(head, new LinearLayout.LayoutParams(-1, activity.dp(38)));
 
         pictures = new LinearLayout(activity);
-        left = new Cell("Original (Steam)");
+        left = new Cell(Lang.t("Original (Steam)"));
         right = new Cell("");
         pictures.addView(left.root, new LinearLayout.LayoutParams(0, -1, 1));
         LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0, -1, 1);
@@ -133,7 +133,7 @@ final class PresetPicker {
     private void addChoice(RadioGroup choices, String name, String current) {
         RadioButton choice = new RadioButton(activity);
         choice.setId(View.generateViewId());
-        choice.setText(name);
+        choice.setText(OWN.equals(name) || KEEP.equals(name) ? Lang.t(name) : Lang.catalog(name));
         choice.setTextColor(Ff6Menu.TEXT);
         choice.setButtonTintList(android.content.res.ColorStateList.valueOf(Ff6Menu.GOLD));
         choice.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16);
@@ -158,15 +158,15 @@ final class PresetPicker {
         boolean ready = previews.ready(), own = OWN.equals(name);
         pages = own ? Collections.emptyList() : pagesOf(set);
         shown = 0;
-        changes.setText(own ? "Starts from the original game. Next, you go through the mods one group at a time "
-                + "(party sprites, portraits, music, ...) and choose what to change." : describe(set));
+        changes.setText(own ? Lang.t("Starts from the original game. Next, you go through the mods one group at a time "
+                + "(party sprites, portraits, music, ...) and choose what to change.") : describe(set));
         changes.setTextColor(own ? Ff6Menu.TEXT : Ff6Menu.LABEL);
         boolean gallery = ready && !pages.isEmpty();
         changes.setMaxLines(own || !gallery ? 6 : 3);
         pictures.setVisibility(gallery ? View.VISIBLE : View.GONE);
         nav.setVisibility(gallery && pages.size() > 1 ? View.VISIBLE : View.GONE);
-        if (own) pageTitle.setText(OWN);
-        else if (!gallery) pageTitle.setText(KEEP.equals(name) ? "Your current mods" : name);
+        if (own) pageTitle.setText(Lang.t(OWN));
+        else if (!gallery) pageTitle.setText(KEEP.equals(name) ? Lang.t("Your current mods") : name);
         show();
     }
 
@@ -228,8 +228,8 @@ final class PresetPicker {
             c.root.setLayoutParams(lp);
             c.arrange(stacked);
         }
-        left.picture(before, page.before() == null ? "The original has no picture" : "Picture unavailable");
-        right.picture(after, "Picture unavailable");
+        left.picture(before, page.before() == null ? Lang.t("The original has no picture") : Lang.t("Picture unavailable"));
+        right.picture(after, Lang.t("Picture unavailable"));
     }
 
     /** The gallery's pages for a choice: each option it changes that has pictures on both sides. */
@@ -245,8 +245,8 @@ final class PresetPicker {
             if (after == null) continue;
             String before = original == null ? null : first(previews.pictures(key, original));
             AtmaOrder.Option option = order.options.get(key);
-            String label = option == null ? value : option.choices.getOrDefault(value, value);
-            if (label.equalsIgnoreCase("YES") || label.equalsIgnoreCase("Enabled")) label = "With the mod";
+            String label = option == null ? value : ModsActivity.choiceName(option.choices.getOrDefault(value, value));
+            if (label.equalsIgnoreCase("YES") || label.equalsIgnoreCase("Enabled")) label = Lang.t("With the mod");
             result.add(new Page(title(key, option), before, after, label));
         }
         return result;
@@ -269,19 +269,21 @@ final class PresetPicker {
             if (value == null || value.equalsIgnoreCase(original) || value.equalsIgnoreCase("NO")) continue;
             names.add(title(key, order.options.get(key)));
         }
-        if (songs > 0) names.add("new recordings for " + songs + (songs == 1 ? " song" : " songs"));
-        if (names.isEmpty()) return "Changes nothing: the original game.";
+        if (songs > 0) names.add(Lang.f(songs == 1 ? "new recordings for %d song" : "new recordings for %d songs", songs));
+        if (names.isEmpty()) return Lang.t("Changes nothing: the original game.");
         int listed = Math.min(5, names.size());
         String list = String.join(", ", names.subList(0, listed));
-        return "Changes " + names.size() + (names.size() == 1 ? " thing: " : " things: ") + list
-                + (names.size() > listed ? " and " + (names.size() - listed) + " more." : ".");
+        if (names.size() > listed)
+            return Lang.f("Changes %1$d things: %2$s and %3$d more.", names.size(), list, names.size() - listed);
+        return Lang.f(names.size() == 1 ? "Changes %1$d thing: %2$s." : "Changes %1$d things: %2$s.", names.size(), list);
     }
 
     private static String title(String key, AtmaOrder.Option option) {
         if (option == null) return key;
-        if (key.equals("spriteset")) return "Party sprites";
-        if (option.section.equals("Party sprites") || option.section.startsWith("NPC")) return option.title + " sprite";
-        return option.title;
+        if (key.equals("spriteset")) return Lang.t("Party sprites");
+        if (option.section.equals("Party sprites") || option.section.startsWith("NPC"))
+            return Lang.f("%s sprite", Lang.catalog(option.title));
+        return Lang.catalog(option.title);
     }
 
     private Button small(String label, View.OnClickListener action) {
@@ -373,7 +375,7 @@ final class PresetPicker {
         void waiting() {
             image.set(null);
             image.setClickable(false);
-            message.setText("Loading…");
+            message.setText(Lang.t("Loading…"));
             message.setVisibility(View.VISIBLE);
         }
 

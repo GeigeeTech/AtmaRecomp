@@ -34,7 +34,8 @@ public final class ModsActivity extends Activity {
     static final String EXTRA_SETUP = "mods_first_run";
     /** Downloaded Mods: the same screen, showing only what is on the device. */
     static final String EXTRA_DOWNLOADED = "mods_downloaded_only";
-    static final String PRESETS = "Presets", MUSIC = "Music", OTHER = "Other mods";
+    /** The app's own groups (looked up when shown: label()); the mods' own groups keep their names. */
+    static final String PRESETS = Lang.mark("Presets"), MUSIC = Lang.mark("Music"), OTHER = Lang.mark("Other mods");
     private static final int REQ_MOD = 2;
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
@@ -82,8 +83,8 @@ public final class ModsActivity extends Activity {
         LinearLayout header = new LinearLayout(this);
         header.setGravity(android.view.Gravity.CENTER_VERTICAL);
         header.setPadding(0, dp(4), 0, dp(6));
-        if (!setup) header.addView(button("Back", v -> onBackPressed()));
-        TextView title = Ff6Menu.text(this, setup ? "Customize mods" : downloadedOnly ? "Downloaded Mods" : "Mods Options",
+        if (!setup) header.addView(button(Lang.t("Back"), v -> onBackPressed()));
+        TextView title = Ff6Menu.text(this, setup ? Lang.t("Customize mods") : downloadedOnly ? Lang.t("Downloaded Mods") : Lang.t("Mods Options"),
                 24, Ff6Menu.GOLD, true);
         title.setPadding(dp(14), dp(8), 0, 0);
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
@@ -93,10 +94,10 @@ public final class ModsActivity extends Activity {
             header.addView(stepLabel);
         } else {
             // Mods Options: what is chosen but not here yet; Downloaded Mods: removing what is here
-            if (downloadedOnly) listButton = Ff6Menu.danger(button("Delete mods", v -> deleteList()));
-            else listButton = button("To download", v -> downloadList());
+            if (downloadedOnly) listButton = Ff6Menu.danger(button(Lang.t("Delete mods"), v -> deleteList()));
+            else listButton = button(Lang.t("To download"), v -> downloadList());
             header.addView(listButton);
-            importButton = button("Add mod file", v -> pick(REQ_MOD));
+            importButton = button(Lang.t("Add mod file"), v -> pick(REQ_MOD));
             header.addView(importButton);
         }
         root.addView(header);
@@ -127,17 +128,17 @@ public final class ModsActivity extends Activity {
         root.addView(progress, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout footer = new LinearLayout(this);
         footer.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        installButton = button("Install selection", v -> install(false));
-        cancelButton = button("Cancel", v -> cancel());
+        installButton = button(Lang.t("Install selection"), v -> install(false));
+        cancelButton = button(Lang.t("Cancel"), v -> cancel());
         cancelButton.setVisibility(View.GONE);
         if (setup) {
             // Back | what is chosen so far | Next (Done on the last group)
-            Button back = button("Back", v -> onBackPressed());
+            Button back = button(Lang.t("Back"), v -> onBackPressed());
             ((LinearLayout.LayoutParams) back.getLayoutParams()).leftMargin = 0;
             footer.addView(back);
             status.setPadding(dp(16), 0, dp(8), 0);
             footer.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
-            playButton = button("Next", v -> nextStep());
+            playButton = button(Lang.t("Next"), v -> nextStep());
             Ff6Menu.accent(playButton);
             footer.addView(playButton);
         } else {
@@ -146,7 +147,7 @@ public final class ModsActivity extends Activity {
             footer.addView(installButton);
         }
         if (!setup && getIntent().getBooleanExtra(EXTRA_PLAY, false)) {
-            playButton = button("Install and play", v -> install(true));
+            playButton = button(Lang.t("Install and play"), v -> install(true));
             footer.addView(playButton);
         }
         root.addView(footer);
@@ -217,14 +218,14 @@ public final class ModsActivity extends Activity {
 
     /** A group's name and the choice, as the Mods pages show them. */
     private String[] describe(String group, List<String> files) {
-        String count = files.size() > 1 ? " (" + files.size() + " files)" : "";
+        String count = files.size() > 1 ? " " + Lang.f("(%d files)", files.size()) : "";
         if (group.startsWith("bgm_"))
-            return new String[] {presets.title(group.substring(4)) + " · Music", presets.arrangement(files.get(0)) + count};
+            return new String[] {presets.title(group.substring(4)) + " · " + Lang.t(MUSIC), presets.arrangement(files.get(0)) + count};
         AtmaOrder.Option option = order.options.get(group);
-        if (option == null) return new String[] {group, "Other mod"};
+        if (option == null) return new String[] {group, Lang.t("Other mod")};
         String value = order.current(selection).get(group);
         String choice = value == null ? files.get(0) : option.choices.getOrDefault(value, value);
-        return new String[] {option.title + " · " + option.section, choice + count};
+        return new String[] {Lang.catalog(option.title) + " · " + label(option.section), choiceName(choice) + count};
     }
 
     /** Takes a group's files out of a selection: an option goes back to the original game. */
@@ -239,7 +240,8 @@ public final class ModsActivity extends Activity {
     private String downloadTitle() {
         int files = 0;
         for (List<String> group : pendingGroups().values()) files += group.size();
-        return files == 0 ? "Nothing to download" : files == 1 ? "1 file to download" : files + " files to download";
+        return files == 0 ? Lang.t("Nothing to download") : files == 1 ? Lang.t("1 file to download")
+                : Lang.f("%d files to download", files);
     }
 
     /** Mods Options: the chosen mods that are not on this device yet. Tapping one takes it off
@@ -249,18 +251,18 @@ public final class ModsActivity extends Activity {
         Map<String, List<String>> groups = pendingGroups();
         LinearLayout list = column();
         list.setPadding(dp(8), dp(4), dp(8), dp(4));
-        TextView none = text("Everything you chose is on this device.", 16, MainActivity.TEXT);
+        TextView none = text(Lang.t("Everything you chose is on this device."), 16, MainActivity.TEXT);
         none.setPadding(dp(8), dp(8), 0, dp(8));
         none.setVisibility(groups.isEmpty() ? View.VISIBLE : View.GONE);
         list.addView(none);
         if (!groups.isEmpty()) {
-            TextView hint = text("Tap a mod to take it off the list.", 14, MainActivity.DIM);
+            TextView hint = text(Lang.t("Tap a mod to take it off the list."), 14, MainActivity.DIM);
             hint.setPadding(dp(8), 0, 0, dp(6));
             list.addView(hint);
         }
         AlertDialog dialog = Ff6Menu.show(Ff6Menu.dialog(this).setTitle(downloadTitle()).setView(scroller(list))
-                .setPositiveButton("Download all", (d, w) -> install(false))
-                .setNegativeButton("Close", null));
+                .setPositiveButton(Lang.t("Download all"), (d, w) -> install(false))
+                .setNegativeButton(Lang.t("Close"), null));
         Button all = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
         if (all != null && groups.isEmpty()) all.setVisibility(View.GONE);
         for (Map.Entry<String, List<String>> g : groups.entrySet()) {
@@ -317,10 +319,11 @@ public final class ModsActivity extends Activity {
         for (String file : files) if (selected(file)) groups.add(group(file));
         stopMusicPreview();                                  // it may be playing one of them
         boolean one = files.size() == 1;
-        run(one ? "Deleting " + files.get(0) + "…" : "Deleting " + files.size() + " mods…", p -> {
+        run(one ? Lang.f("Deleting %s…", files.get(0)) : Lang.f("Deleting %d mods…", files.size()), p -> {
             for (String file : files)
-                if (!ModsPrep.delete(this, file)) throw new IOException("Could not delete " + file + ".");
-            return (one ? files.get(0) + " is" : files.size() + " mods are") + " deleted from this device.";
+                if (!ModsPrep.delete(this, file)) throw new IOException(Lang.f("Could not delete %s.", file));
+            return one ? Lang.f("%s is deleted from this device.", files.get(0))
+                    : Lang.f("%d mods are deleted from this device.", files.size());
         }, null, () -> {
             // also after a failure: whatever did go leaves the selection and the page
             refreshInstalled();
@@ -336,11 +339,27 @@ public final class ModsActivity extends Activity {
 
     private void addTab(String label) {
         if (tabs.containsKey(label)) return;
-        Ff6Menu.Row tab = new Ff6Menu.Row(this, label, 17, Ff6Menu.TEXT);
+        Ff6Menu.Row tab = new Ff6Menu.Row(this, label(label), 17, Ff6Menu.TEXT);
         tab.setOnClickListener(v -> show(label, true));
         tabs.put(label, tab);
         navigation.addView(tab, new LinearLayout.LayoutParams(-1, -2));
     }
+
+    /** A group's name in the current language: the app's own groups and the catalog's sections. */
+    static String label(String group) {
+        return group.equals(PRESETS) || group.equals(MUSIC) || group.equals(OTHER) ? Lang.t(group) : Lang.catalog(group);
+    }
+
+    /** The catalog's plain choice words in the current language; any other choice is a mod's name,
+     *  shown as written. The catalog calls the original "No Override" (installer talk). */
+    static String choiceName(String name) {
+        if (name == null) return null;
+        if ("No Override".equalsIgnoreCase(name)) return Lang.t("Original");
+        for (String word : CHOICE_WORDS) if (word.equalsIgnoreCase(name)) return Lang.t(word);
+        return name;
+    }
+
+    private static final String[] CHOICE_WORDS = {Lang.mark("Default"), Lang.mark("On"), Lang.mark("Off")};
 
     private void show(String label, boolean resetScroll) {
         page = label;
@@ -353,14 +372,14 @@ public final class ModsActivity extends Activity {
             entry.getValue().label.setTextColor(here ? Ff6Menu.GOLD : Ff6Menu.TEXT);
         }
         contents.removeAllViews();
-        TextView name = Ff6Menu.text(this, page, 22, Ff6Menu.GOLD, true);
+        TextView name = Ff6Menu.text(this, label(page), 22, Ff6Menu.GOLD, true);
         contents.addView(name);
         if (setup) {
-            stepLabel.setText("Step " + (step + 1) + " of " + steps.size());
-            playButton.setText(step + 1 < steps.size() ? "Next" : "Done");
+            stepLabel.setText(Lang.f("Step %1$d of %2$d", step + 1, steps.size()));
+            playButton.setText(Lang.t(step + 1 < steps.size() ? "Next" : "Done"));
             TextView hint = text(step == 0
-                    ? "Tap a row to see its choices side by side with the original game. Rows you leave alone stay original."
-                    : "Tap a row to change it, or press " + (step + 1 < steps.size() ? "Next" : "Done") + ".",
+                    ? Lang.t("Tap a row to see its choices side by side with the original game. Rows you leave alone stay original.")
+                    : Lang.t(step + 1 < steps.size() ? "Tap a row to change it, or press Next." : "Tap a row to change it, or press Done."),
                     14, MainActivity.DIM);
             hint.setPadding(0, dp(4), 0, dp(8));
             contents.addView(hint);
@@ -368,14 +387,14 @@ public final class ModsActivity extends Activity {
         if (page.equals(PRESETS)) {
             for (Map.Entry<String, Map<String, String>> p : presets.presets.entrySet()) {
                 Set<String> files = order.preset(p.getValue());
-                contents.addView(choiceRow(p.getKey(), files.size() + " files", v -> usePreset(p.getKey(), files)));
+                contents.addView(choiceRow(Lang.catalog(p.getKey()), Lang.f("%d files", files.size()), v -> usePreset(p.getKey(), files)));
             }
-            contents.addView(choiceRow(PresetPicker.OWN, "Start from the original game, then choose mods group by group",
+            contents.addView(choiceRow(Lang.t(PresetPicker.OWN), Lang.t("Start from the original game, then choose mods group by group"),
                     v -> usePreset(PresetPicker.OWN, new LinkedHashSet<>())));
         } else if (page.equals(MUSIC)) {
             for (String song : presets.songs.keySet()) {
                 Map<String, String> choices = new LinkedHashMap<>();
-                choices.put(AtmaPresets.DEFAULT, "Original track");
+                choices.put(AtmaPresets.DEFAULT, Lang.t("Original track"));
                 for (String file : order.files("bgm_" + song, null)) choices.put(file, presets.arrangement(file));
                 addOption(presets.title(song), "bgm_" + song, choices);
             }
@@ -383,13 +402,13 @@ public final class ModsActivity extends Activity {
             Map<String, String> other = new LinkedHashMap<>();
             if (!downloadedOnly) for (AtmaCatalog.Entry entry : catalog.entries()) addOther(other, entry.file);
             for (String file : local) addOther(other, file);
-            if (other.isEmpty()) contents.addView(text(downloadedOnly ? "No other mods downloaded."
-                    : "Add a .7z, .zip, .ips or .dif file to use a local mod.", 14, MainActivity.DIM));
+            if (other.isEmpty()) contents.addView(text(downloadedOnly ? Lang.t("No other mods downloaded.")
+                    : Lang.t("Add a .7z, .zip, .ips or .dif file to use a local mod."), 14, MainActivity.DIM));
             for (String file : other.values()) {
                 String key = AtmaCatalog.key(file);
                 boolean selected = selection.stream().anyMatch(f -> AtmaCatalog.key(f).equals(key));
                 String availability = availability(Collections.singletonList(file));
-                contents.addView(choiceRow(file, selected ? "Selected · " + availability : availability, v -> {
+                contents.addView(choiceRow(file, selected ? Lang.t("Selected") + " · " + availability : availability, v -> {
                     Set<String> next = new LinkedHashSet<>(selection);
                     if (selected) next.removeIf(f -> AtmaCatalog.key(f).equals(key));
                     else next.add(file);
@@ -398,7 +417,7 @@ public final class ModsActivity extends Activity {
             }
         } else {
             for (AtmaOrder.Option option : order.options.values())
-                if (page.equals(option.section)) addOption(option.title, option.key, option.choices);
+                if (page.equals(option.section)) addOption(Lang.catalog(option.title), option.key, option.choices);
         }
         if (resetScroll) scroll.scrollTo(0, 0);
         refreshStatus();
@@ -466,10 +485,8 @@ public final class ModsActivity extends Activity {
             if (!any) return;
             choices = kept;
         }
-        // the catalog calls the original "No Override", installer talk for "the game's own"
         Map<String, String> named = new LinkedHashMap<>();
-        for (Map.Entry<String, String> c : choices.entrySet())
-            named.put(c.getKey(), "No Override".equalsIgnoreCase(c.getValue()) ? "Original" : c.getValue());
+        for (Map.Entry<String, String> c : choices.entrySet()) named.put(c.getKey(), choiceName(c.getValue()));
         choices = named;
         List<String> values = new ArrayList<>(choices.keySet());
         List<String> names = new ArrayList<>(choices.values());
@@ -566,23 +583,27 @@ public final class ModsActivity extends Activity {
                 .append(" · ").append(android.text.format.Formatter.formatShortFileSize(this, bytes));
         message.setSpan(new android.text.style.ForegroundColorSpan(Ff6Menu.LABEL), start, message.length(), 0);
         message.append("\n");
-        if (!also.isEmpty()) message.append("\nThis also deletes ").append(String.join(", ", also))
-                .append(", which needs the same file.");
+        if (!also.isEmpty()) message.append("\n").append(Lang.f("This also deletes %s, which needs the same file.",
+                String.join(", ", also)));
         if (used) {
             int current = chosen(key, values);
-            String who = current < 0 || values.get(current).equals(value) ? "It" : names.get(current);
-            message.append('\n').append(who).append(" is in use now, so ").append(title)
-                    .append(" goes back to the original ").append(key.startsWith("bgm_") ? "track." : "game.");
+            boolean it = current < 0 || values.get(current).equals(value);
+            boolean track = key.startsWith("bgm_");
+            message.append('\n').append(it
+                    ? Lang.f(track ? "It is in use now, so %s goes back to the original track."
+                            : "It is in use now, so %s goes back to the original game.", title)
+                    : Lang.f(track ? "%1$s is in use now, so %2$s goes back to the original track."
+                            : "%1$s is in use now, so %2$s goes back to the original game.", names.get(current), title));
         }
-        message.append("\nTo use it again, download it in Mods Options.");
+        message.append("\n").append(Lang.t("To use it again, download it in Mods Options."));
 
-        Ff6Menu.showDelete(Ff6Menu.dialog(this).setTitle("Delete this mod?").setMessage(message)
-                .setPositiveButton("Delete", (d, w) -> {
+        Ff6Menu.showDelete(Ff6Menu.dialog(this).setTitle(Lang.t("Delete this mod?")).setMessage(message)
+                .setPositiveButton(Lang.t("Delete"), (d, w) -> {
                     stopMusicPreview();                      // it may be playing the file
-                    run("Deleting " + name + "…", p -> {
+                    run(Lang.f("Deleting %s…", name), p -> {
                         for (String file : doomed)
-                            if (!ModsPrep.delete(this, file)) throw new IOException("Could not delete " + file + ".");
-                        return title + ": " + name + " is deleted from this device.";
+                            if (!ModsPrep.delete(this, file)) throw new IOException(Lang.f("Could not delete %s.", file));
+                        return Lang.f("%s is deleted from this device.", title + ": " + name);
                     }, null, () -> {
                         // also after a failure: whatever did go leaves the selection and the page
                         refreshInstalled();
@@ -597,24 +618,24 @@ public final class ModsActivity extends Activity {
                         deleted.run();
                     });
                 })
-                .setNegativeButton("Keep", null));
+                .setNegativeButton(Lang.t("Keep"), null));
     }
 
     private String availability(List<String> files) {
         int missing = 0;
         for (String file : files) {
             if (installed.contains(AtmaCatalog.key(file))) continue;
-            if (catalog.entry(file) == null) return "File required";
+            if (catalog.entry(file) == null) return Lang.t("File required");
             missing++;
         }
-        return missing == 0 ? "On device" : "Download";
+        return missing == 0 ? Lang.t("On device") : Lang.t("Download");
     }
 
     private void usePreset(String name, Set<String> files) {
         if (!selection.isEmpty() && !selection.equals(files)) {
             Ff6Menu.show(Ff6Menu.dialog(this).setTitle(name)
-                    .setMessage("Replace your current mod choices?")
-                    .setPositiveButton("Use preset", (d, which) -> save(files))
+                    .setMessage(Lang.t("Replace your current mod choices?"))
+                    .setPositiveButton(Lang.t("Use preset"), (d, which) -> save(files))
                     .setNegativeButton(android.R.string.cancel, null));
         } else {
             save(files);
@@ -632,7 +653,7 @@ public final class ModsActivity extends Activity {
      *  that message says what was deleted). */
     private boolean store(Set<String> next) {
         if (!ModsPrep.saveSelection(this, next)) {
-            details.setText("Could not save your mod choices. Check available storage.");
+            details.setText(Lang.t("Could not save your mod choices. Check available storage."));
             return false;
         }
         selection.clear();
@@ -644,17 +665,19 @@ public final class ModsActivity extends Activity {
         int missing = 0;
         for (String file : selection) if (!installed.contains(AtmaCatalog.key(file))) missing++;
         int chosen = selection.size();
-        String files = chosen == 1 ? "1 mod file chosen" : chosen + " mod files chosen";
-        if (setup) status.setText(chosen == 0 ? "Nothing changed yet: the original game"
-                : missing == 0 ? files + ", all on this device."
-                : missing == chosen ? files + ". Play downloads " + (chosen == 1 ? "it." : "them.")
-                : files + ". Play downloads the " + missing + " not on this device yet.");
-        else status.setText(selection.isEmpty() ? "Original game" : chosen + (chosen == 1 ? " file" : " files")
-                + " selected" + (busy || missing == 0 ? "" : " · " + missing + " to download"));
+        String files = chosen == 1 ? Lang.t("1 mod file chosen") : Lang.f("%d mod files chosen", chosen);
+        if (setup) status.setText(chosen == 0 ? Lang.t("Nothing changed yet: the original game")
+                : missing == 0 ? files + ", " + Lang.t("all on this device.")
+                : missing == chosen ? files + ". " + Lang.t(chosen == 1 ? "Play downloads it." : "Play downloads them.")
+                : files + ". " + Lang.f("Play downloads the %d not on this device yet.", missing));
+        else status.setText(selection.isEmpty() ? Lang.t("Original game")
+                : Lang.f(chosen == 1 ? "%d file selected" : "%d files selected", chosen)
+                + (busy || missing == 0 ? "" : " · " + Lang.f("%d to download", missing)));
         installButton.setEnabled(!busy && !selection.isEmpty());
         if (playButton != null) playButton.setEnabled(!busy);
         if (listButton != null) {
-            if (!downloadedOnly) listButton.setText(missing == 0 ? "To download" : "To download (" + missing + ")");
+            if (!downloadedOnly) listButton.setText(missing == 0 ? Lang.t("To download")
+                    : Lang.t("To download") + " (" + missing + ")");
             listButton.setEnabled(!busy);
         }
     }
@@ -670,14 +693,14 @@ public final class ModsActivity extends Activity {
         if (result != RESULT_OK || data == null || data.getData() == null || busy) return;
         Uri uri = data.getData();
         if (request == REQ_MOD) {
-            run("Importing mod…", p -> {
+            run(Lang.t("Importing mod…"), p -> {
                 String name = documentName(uri);
                 AtmaOrder.Item item = order.item(name);
                 String filename = item == null ? name : item.file;
                 try (InputStream input = getContentResolver().openInputStream(uri)) {
-                    AtmaDownloads.save(this, filename, input, -1, "Importing " + filename, p);
+                    AtmaDownloads.save(this, filename, input, -1, Lang.f("Importing %s", filename), p);
                 }
-                return filename + " is on this device.";
+                return Lang.f("%s is on this device.", filename);
             }, () -> show(page, false));
         }
     }
@@ -687,26 +710,26 @@ public final class ModsActivity extends Activity {
                 new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
             if (cursor != null && cursor.moveToFirst() && cursor.getString(0) != null) return cursor.getString(0);
         }
-        throw new IOException("Could not read the mod filename.");
+        throw new IOException(Lang.t("Could not read the mod filename."));
     }
 
     private void loadCatalog() {
         try {
             catalog = AtmaCatalog.load(this);
         } catch (IOException e) {
-            details.setText("Catalog · " + e.getMessage());
+            details.setText(Lang.t("Catalog") + " · " + e.getMessage());
         }
     }
 
     private void install(boolean play) {
         Set<String> files = new LinkedHashSet<>(selection);
         String game = getIntent().getStringExtra(EXTRA_GAME);
-        run("Checking selected mods…", p -> {
+        run(Lang.t("Checking selected mods…"), p -> {
             ModInstall.run(this, game == null ? null : new File(game), files, p, update -> runOnUiThread(() -> {
                 if (busy && !canceled) progress.show(update);
             }));
-            return files.isEmpty() ? "Original game ready." : game == null
-                    ? "Files ready. Import your Steam folder to apply them." : "Mod setup ready.";
+            return files.isEmpty() ? Lang.t("Original game ready.") : game == null
+                    ? Lang.t("Files ready. Import your Steam folder to apply them.") : Lang.t("Mod setup ready.");
         }, () -> {
             show(page, false);
             if (play) finishToPlay();
@@ -742,7 +765,7 @@ public final class ModsActivity extends Activity {
 
             @Override public void check() throws IOException {
                 ModsPrep.Progress.super.check();
-                if (canceled) throw new InterruptedIOException("Canceled.");
+                if (canceled) throw new InterruptedIOException(Lang.t("Canceled."));
             }
         };
         io.execute(() -> {
@@ -760,7 +783,7 @@ public final class ModsActivity extends Activity {
             runOnUiThread(() -> {
                 if (isDestroyed() || isFinishing()) return;
                 setBusy(false);
-                details.setText(canceled ? "Canceled. Completed files are still on this device." : result);
+                details.setText(canceled ? Lang.t("Canceled. Completed files are still on this device.") : result);
                 if (ok && !canceled) {
                     if (completed != null) completed.run();
                 } else {
@@ -784,7 +807,7 @@ public final class ModsActivity extends Activity {
     private void cancel() {
         canceled = true;
         cancelButton.setEnabled(false);
-        details.setText("Canceling…");
+        details.setText(Lang.t("Canceling…"));
     }
 
     @Override

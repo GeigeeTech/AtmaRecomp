@@ -70,19 +70,23 @@ final class CompanionView extends View {
 
     private static final String[] NAMES = {"Terra", "Locke", "Cyan", "Shadow", "Edgar", "Sabin", "Celes",
             "Strago", "Relm", "Setzer", "Mog", "Gau", "Gogo", "Umaro"};
-    private static final String[] SLOTS = {"Right hand", "Left hand", "Head", "Body", "Relic 1", "Relic 2"};
-    private static final String[] STATS = {"Vigor", "Speed", "Stamina", "Magic"};
+    /** Words in lists built once are English (Lang.mark), looked up when drawn. */
+    private static final String[] SLOTS = {Lang.mark("Right hand"), Lang.mark("Left hand"), Lang.mark("Head"), Lang.mark("Body"),
+            Lang.mark("Relic 1"), Lang.mark("Relic 2")};
+    private static final String[] STATS = {Lang.mark("Vigor"), Lang.mark("Speed"), Lang.mark("Stamina"), Lang.mark("Magic")};
 
     static final int TAB_AUTO = 0, TAB_PARTY = 1, TAB_MAP = 2, TAB_ITEMS = 3, TAB_KEYS = 4, TAB_EXTRAS = 5,
             SHOW_JOURNAL = 6, SHOW_FOES = 7, SHOW_BATTLE = 8;
-    private static final String[] TABS = {"Overview", "Party", "Map", "Items", "Key items", "Extras"};
+    private static final String[] TABS = {Lang.mark("Overview"), Lang.mark("Party"), Lang.mark("Map"), Lang.mark("Items"),
+            Lang.mark("Key items"), Lang.mark("Extras")};
     private static final int CMD_MENU = 0, CMD_SAVE = 1, CMD_LOAD = 2, CMD_SPEED = 3, CMD_BATTLES = 4,
             CMD_AUTO = 5;
-    private static final String[] DECK = {"Menu", "Save", "Load", "Speed", "Battles", "Auto"};
+    private static final String[] DECK = {Lang.mark("Menu"), Lang.mark("Save"), Lang.mark("Load"), Lang.mark("Speed"),
+            Lang.mark("Battles"), Lang.mark("Auto")};
     private static final int SET_SPEED = 1, SET_ENCOUNTERS = 2, SET_AUTO = 5, SET_SOUND = 6, SET_GAME_SPEED = 7;
     /** Random battles in percent of the game's own (FF6_PANEL_ENCOUNTERS), as Extras lists them. */
     private static final int[] RATES = {0, 50, 100, 200};
-    private static final String[] RATE_NAMES = {"None", "Half", "Normal", "Double"};
+    private static final String[] RATE_NAMES = {Lang.mark("None"), Lang.mark("Half"), Lang.mark("Normal"), Lang.mark("Double")};
     /** The game's menu select sound (the native side plays 0x152, its item-used sound, after a use). */
     private static final int SOUND_SELECT = 0x164;
 
@@ -390,14 +394,14 @@ final class CompanionView extends View {
         theme();
         c.drawColor(backdrop);
         if (!ready()) {
-            label(c, "Companion", w / 2, h / 2 - 18 * u, 46 * u, GOLD, Paint.Align.CENTER, title);
-            label(c, "Start or load a game to see your party.", w / 2, h / 2 + 35 * u,
+            label(c, Lang.t("Companion"), w / 2, h / 2 - 18 * u, 46 * u, GOLD, Paint.Align.CENTER, title);
+            label(c, Lang.t("Start or load a game to see your party."), w / 2, h / 2 + 35 * u,
                     26 * u, DIM, Paint.Align.CENTER, regular);
             // Load anywhere, the title too: the latest save state
             RectF r = new RectF(w / 2 - 150 * u, h / 2 + 90 * u, w / 2 + 150 * u, h / 2 + 194 * u);
             deckButton(c, r, false, pressedOn(r), u);
             deckIcon(c, CMD_LOAD, r.centerX(), r.top + 38 * u, TEXT, u);
-            String l = "Load save state";
+            String l = Lang.t("Load save state");
             label(c, l, r.centerX(), r.bottom - 20 * u, fit(l, r.width() - 16 * u, 26 * u, bold), TEXT,
                     Paint.Align.CENTER, bold);
             hits.add(new Hit(r, () -> command(CMD_LOAD), true));
@@ -414,7 +418,7 @@ final class CompanionView extends View {
         RectF book = new RectF(journal.centerX() - 20 * u, journal.top + 8 * u,
                 journal.centerX() + 20 * u, journal.top + 42 * u);
         drawBook(c, book, pressedOn(journal), u);
-        label(c, "Journal", journal.centerX(), journal.bottom - 10 * u, 20 * u, TEXT, Paint.Align.CENTER, bold);
+        label(c, Lang.t("Journal"), journal.centerX(), journal.bottom - 10 * u, 20 * u, TEXT, Paint.Align.CENTER, bold);
         hits.add(new Hit(journal, () -> show(SHOW_JOURNAL), true));
         String gil = String.format(Locale.US, "%,d G", state.optLong("gil"));
         long t = state.optLong("time");
@@ -423,13 +427,13 @@ final class CompanionView extends View {
         text.setTypeface(regular);
         text.setTextSize(32 * u);
         float gilW = Math.max(text.measureText(gil), 120 * u);
-        label(c, "Gil", right - gilW, head.top + 36 * u, 22 * u, LABEL, Paint.Align.LEFT, regular);
+        label(c, Lang.t("Gil"), right - gilW, head.top + 36 * u, 22 * u, LABEL, Paint.Align.LEFT, regular);
         label(c, gil, right - gilW, head.top + 76 * u, 32 * u, GOLD, Paint.Align.LEFT, regular);
         float tx = right - gilW - 40 * u - Math.max(text.measureText(time), 130 * u);
-        label(c, "Time", tx, head.top + 36 * u, 22 * u, LABEL, Paint.Align.LEFT, regular);
+        label(c, Lang.t("Time"), tx, head.top + 36 * u, 22 * u, LABEL, Paint.Align.LEFT, regular);
         label(c, time, tx, head.top + 76 * u, 32 * u, TEXT, Paint.Align.LEFT, regular);
         int here = mapView.current();
-        String where = battle ? "Battle" : session.data.place(here >= 0 ? here : state.optInt("map"));
+        String where = battle ? Lang.t("Battle") : session.data.place(here >= 0 ? here : state.optInt("map"));
         float whereWidth = tx - head.left - 42 * u;
         label(c, ellipsize(where, whereWidth, 38 * u, title), head.left + 22 * u, head.centerY() + 13 * u,
                 38 * u, GOLD, Paint.Align.LEFT, title);
@@ -442,7 +446,7 @@ final class CompanionView extends View {
             RectF r = new RectF(pad + i * (tw + 8 * u), tabTop, pad + i * (tw + 8 * u) + tw, tabTop + tabH);
             boolean sel = session.tab == i;
             tabShape(c, r, sel, pressedOn(r), u);
-            String name = i == TAB_AUTO && battle ? "Battle" : TABS[i];
+            String name = Lang.t(i == TAB_AUTO && battle ? "Battle" : TABS[i]);
             label(c, name, r.centerX(), r.centerY() + 10 * u, fit(name, r.width() - 14 * u, 27 * u, sel ? bold : regular),
                     sel ? GOLD_INK : TEXT, Paint.Align.CENTER, sel ? bold : regular);
             hits.add(new Hit(r, () -> show(tab), true));
@@ -464,11 +468,12 @@ final class CompanionView extends View {
             RectF r = new RectF(pad + i * (bw + 10 * u), deckTop, pad + i * (bw + 10 * u) + bw, deckTop + deckH);
             boolean on = isOn(cmd);
             deckButton(c, r, on, pressedOn(r), u);
-            String l = DECK[i];
-            if (cmd == CMD_SPEED) l = battle() ? on ? "Battle " + (autoOn() ? 4 : battleSpeed()) + "×" : "Battle speed"
-                    : on ? "Game " + gameSpeed() + "×" : "Game speed";
-            else if (cmd == CMD_BATTLES && on) l = encounters() == 0 ? "No battles" : encounters() == 50 ? "Battles ½" : "Battles 2×";
-            else if (cmd == CMD_AUTO) l = on ? "Auto: On" : "Auto: Off";
+            String l = Lang.t(DECK[i]);
+            if (cmd == CMD_SPEED) l = battle() ? on ? Lang.f("Battle %d×", autoOn() ? 4 : battleSpeed()) : Lang.t("Battle speed")
+                    : on ? Lang.f("Game %d×", gameSpeed()) : Lang.t("Game speed");
+            else if (cmd == CMD_BATTLES && on)
+                l = Lang.t(encounters() == 0 ? "No battles" : encounters() == 50 ? "Battles ½" : "Battles 2×");
+            else if (cmd == CMD_AUTO) l = Lang.t(on ? "Auto: On" : "Auto: Off");
             deckIcon(c, cmd, r.centerX(), r.top + 38 * u, on ? GOLD : TEXT, u);
             label(c, l, r.centerX(), r.bottom - 20 * u, fit(l, r.width() - 16 * u, 26 * u, bold), on ? GOLD : TEXT,
                     Paint.Align.CENTER, bold);
@@ -562,13 +567,13 @@ final class CompanionView extends View {
     }
 
     private void gameSpeedNote(int speed) {
-        note(speed == 1 ? "Normal game speed" : speed + "× on the field and world map");
+        note(speed == 1 ? Lang.t("Normal game speed") : Lang.f("%d× on the field and world map", speed));
     }
 
     /** While Auto is on, battles play at 4× and the chosen speed waits for Auto to go off. */
     private void speedNote(int speed) {
-        if (autoOn()) note((speed == 1 ? "Normal speed" : speed + "×") + " once Auto is off");
-        else note(speed == 1 ? "Normal battle speed" : speed + "× during battles");
+        if (autoOn()) note(speed == 1 ? Lang.t("Normal speed once Auto is off") : Lang.f("%d× once Auto is off", speed));
+        else note(speed == 1 ? Lang.t("Normal battle speed") : Lang.f("%d× during battles", speed));
     }
 
     private boolean autoOn() {
@@ -592,8 +597,8 @@ final class CompanionView extends View {
     private void setEncounters(int rate) {
         if (rate == encounters()) return;
         commands.set(SET_ENCOUNTERS, rate);
-        note(rate == 0 ? "No random battles" : rate == 50 ? "Half as many random battles"
-                : rate == 200 ? "Twice as many random battles" : "Normal random battles");
+        note(rate == 0 ? Lang.t("No random battles") : rate == 50 ? Lang.t("Half as many random battles")
+                : rate == 200 ? Lang.t("Twice as many random battles") : Lang.t("Normal random battles"));
     }
 
     private void command(int cmd) {
@@ -621,7 +626,7 @@ final class CompanionView extends View {
                 break;
             case CMD_AUTO:                      // the snapshot shows the switch on its next poll
                 commands.set(SET_AUTO, 0);
-                note(autoOn() ? "Auto off" : "Auto on: battles play at 4×");
+                note(autoOn() ? Lang.t("Auto off") : Lang.t("Auto on: battles play at 4×"));
                 break;
         }
     }
@@ -679,9 +684,9 @@ final class CompanionView extends View {
         int st1 = o.optInt("st1"), hp = o.optInt("hp"), mhp = o.optInt("mhp"), mp = o.optInt("mp"), mmp = o.optInt("mmp");
         boolean ko = (st1 & 0x80) != 0 || (mhp > 0 && hp == 0);
         float nameY = r.top + r.height() * 0.30f;
-        label(c, "Lv " + o.optInt("lv"), right, nameY, 24 * u, LABEL, Paint.Align.RIGHT, regular);
+        label(c, Lang.f("Lv %d", o.optInt("lv")), right, nameY, 24 * u, LABEL, Paint.Align.RIGHT, regular);
         text.setTextSize(24 * u);
-        float lvW = text.measureText("Lv " + o.optInt("lv")) + 12 * u;
+        float lvW = text.measureText(Lang.f("Lv %d", o.optInt("lv"))) + 12 * u;
         label(c, ellipsize(memberName(o), right - x - lvW, 30 * u, bold), x, nameY, 30 * u, ko ? HP_CRIT : TEXT, Paint.Align.LEFT, bold);
         double f = mhp > 0 ? (double) hp / mhp : 0;
         int hpColor = ko || f < 0.25 ? HP_CRIT : f < 0.5 ? HP_LOW : HP_BAR;
@@ -727,13 +732,13 @@ final class CompanionView extends View {
         if (!name.isEmpty()) return name;
         int actor = o.optInt("actor", -1);
         if (actor >= 0 && actor < NAMES.length) return NAMES[actor];
-        return "Guest";
+        return Lang.t("Guest");
     }
 
     private void drawParty(Canvas c, RectF in, float u) {
         List<JSONObject> list = members(), active = activeParty();
         if (list.isEmpty()) {
-            empty(c, in, "No party yet", u);
+            empty(c, in, Lang.t("No party yet"), u);
             return;
         }
         if (!active.isEmpty()) list = active;   // the column picks from the party in play
@@ -744,7 +749,7 @@ final class CompanionView extends View {
         drawFace(c, face, o, u);
         float x = face.right + 22 * u;
         label(c, memberName(o), x, in.top + 44 * u, 38 * u, TEXT, Paint.Align.LEFT, bold);
-        String sub = "Lv " + o.optInt("lv") + "   ·   " + (o.optInt("row") == 1 ? "Back row" : "Front row");
+        String sub = Lang.f("Lv %d", o.optInt("lv")) + "   ·   " + Lang.t(o.optInt("row") == 1 ? "Back row" : "Front row");
         String tags = statusTags(o.optInt("st1"), (o.optInt("st1") & 0x80) != 0);
         label(c, tags.isEmpty() ? sub : sub + "   ·   " + tags, x, in.top + 84 * u, 26 * u, LABEL, Paint.Align.LEFT, regular);
         label(c, "EXP " + String.format(Locale.US, "%,d", o.optInt("exp")), x, in.top + 122 * u, 26 * u, TEXT, Paint.Align.LEFT, regular);
@@ -753,14 +758,14 @@ final class CompanionView extends View {
         detail(c, "HP", o.optInt("hp") + " / " + o.optInt("mhp"), in.left, mid - 24 * u, y, u);
         detail(c, "MP", o.optInt("mp") + " / " + o.optInt("mmp"), in.left, mid - 24 * u, y + row, u);
         for (int i = 0; stats != null && i < STATS.length; i++) {
-            detail(c, STATS[i], Integer.toString(stats.optInt(i)), in.left, mid - 24 * u, y + (i + 2) * row, u);
+            detail(c, Lang.t(STATS[i]), Integer.toString(stats.optInt(i)), in.left, mid - 24 * u, y + (i + 2) * row, u);
         }
         for (int i = 0; gear != null && i < SLOTS.length; i++) {
-            detail(c, SLOTS[i], session.data.item(gear.optInt(i, -1)), mid + 24 * u, in.right, y + i * row, u);
+            detail(c, Lang.t(SLOTS[i]), session.data.item(gear.optInt(i, -1)), mid + 24 * u, in.right, y + i * row, u);
         }
-        detail(c, "Esper", session.data.esper(o.optInt("esper", 255)), mid + 24 * u, in.right, y + 6 * row, u);
+        detail(c, Lang.t("Esper"), session.data.esper(o.optInt("esper", 255)), mid + 24 * u, in.right, y + 6 * row, u);
         if (list.size() > 1) {
-            label(c, "Tap a party member on the left to see them here", in.centerX(), in.bottom - 6 * u, 22 * u, DIM, Paint.Align.CENTER, regular);
+            label(c, Lang.t("Tap a party member on the left to see them here"), in.centerX(), in.bottom - 6 * u, 22 * u, DIM, Paint.Align.CENTER, regular);
         }
     }
 
@@ -776,9 +781,9 @@ final class CompanionView extends View {
 
     private void drawFoes(Canvas c, RectF in, float u) {
         JSONArray foes = state.optJSONArray("foes");
-        label(c, "Enemies", in.left, in.top + 30 * u, 30 * u, TEXT, Paint.Align.LEFT, bold);
+        label(c, Lang.t("Enemies"), in.left, in.top + 30 * u, 30 * u, TEXT, Paint.Align.LEFT, bold);
         if (foes == null || foes.length() == 0) {
-            empty(c, in, "No enemies left", u);
+            empty(c, in, Lang.t("No enemies left"), u);
             return;
         }
         listRect.set(in.left, in.top + 50 * u, in.right, in.bottom);
@@ -837,7 +842,8 @@ final class CompanionView extends View {
         // whose turn
         int slot = bm.optInt("slot", -1), mode = bm.optInt("mode");
         JSONObject who = memberInSlot(slot);
-        String turn = slot < 0 ? "Waiting for a turn…" : (who == null ? "Slot " + (slot + 1) : memberName(who)) + "'s turn";
+        String turn = slot < 0 ? Lang.t("Waiting for a turn…")
+                : Lang.f("%s's turn", who == null ? Lang.f("Slot %d", slot + 1) : memberName(who));
         label(c, turn, in.left, y + 34 * u, 34 * u, slot < 0 ? DIM : GOLD, Paint.Align.LEFT, bold);
         y += 58 * u;
         // OK and Back, for anything the buttons above do not cover (the controller moves the hand)
@@ -846,13 +852,13 @@ final class CompanionView extends View {
         drawPadRow(c, padRow, u);
         RectF menu = new RectF(in.left, y, in.right, padRow.top - gap);
         if (slot < 0) {
-            empty(c, menu, "The menu comes up here on a character's turn", u);
+            empty(c, menu, Lang.t("The menu comes up here on a character's turn"), u);
         } else if (mode == MODE_COMMANDS) {
             drawCommandButtons(c, menu, bm, u);
         } else if (mode == MODE_LIST && bm.optInt("chosen") == CMD_ITEMS) {
             drawBattleItems(c, menu, bm, u);
         } else if (mode == MODE_LIST) {
-            empty(c, menu, "Choose on the game screen with the controller, then OK", u);
+            empty(c, menu, Lang.t("Choose on the game screen with the controller, then OK"), u);
         } else if (mode == MODE_TARGETS) {
             drawTargets(c, menu, bm, u);
         } else {
@@ -876,7 +882,7 @@ final class CompanionView extends View {
             if (id != 255 && session.data.hasCommand(id)) list.add(new int[] {i, id});   // the game hides unnamed ones too
         }
         if (list.isEmpty()) {
-            empty(c, r, "No commands", u);
+            empty(c, r, Lang.t("No commands"), u);
             return;
         }
         int cols = 2, rows = (list.size() + 1) / 2, cur = bm.optInt("cur", -1);
@@ -896,7 +902,7 @@ final class CompanionView extends View {
         List<String> names = targetNames(bm);
         int cur = bm.optInt("cur", -1);
         float gap = 12 * u, y = r.top;
-        label(c, "Choose who", r.left, y + 30 * u, 28 * u, TEXT, Paint.Align.LEFT, regular);
+        label(c, Lang.t("Choose who"), r.left, y + 30 * u, 28 * u, TEXT, Paint.Align.LEFT, regular);
         y += 48 * u;
         int cols = 2, rows = Math.max(1, (names.size() + 1) / 2);
         float bw = (r.width() - gap) / cols, bh = Math.min(96 * u, (r.bottom - y - (rows - 1) * gap) / rows);
@@ -905,7 +911,7 @@ final class CompanionView extends View {
             float x = r.left + (k % cols) * (bw + gap), by = y + (k / cols) * (bh + gap);
             bigButton(c, new RectF(x, by, x + bw, by + bh), names.get(k), place == cur, u, () -> battle(BM_TARGET, place));
         }
-        if (names.isEmpty()) label(c, "Move the hand with the controller, then OK", r.left, y + 30 * u, 26 * u, DIM, Paint.Align.LEFT, regular);
+        if (names.isEmpty()) label(c, Lang.t("Move the hand with the controller, then OK"), r.left, y + 30 * u, 26 * u, DIM, Paint.Align.LEFT, regular);
     }
 
     /** The target list's names, by place: the game puts the targets at the front of the command
@@ -921,7 +927,7 @@ final class CompanionView extends View {
         for (int k = 0; allies && k < party.size(); k++) allies = ids.optInt(k) == party.get(k);
         if (allies) {
             for (int id : party) {
-                String name = "Ally";
+                String name = Lang.t("Ally");
                 for (JSONObject m : members()) if (m.optInt("actor", -1) == id) name = memberName(m);
                 names.add(name);
             }
@@ -939,7 +945,7 @@ final class CompanionView extends View {
     private void drawBattleItems(Canvas c, RectF r, JSONObject bm, float u) {
         List<int[]> shown = battleItems(bm.optInt("list"));
         if (shown.isEmpty()) {
-            empty(c, r, "No items", u);
+            empty(c, r, Lang.t("No items"), u);
             return;
         }
         listRect.set(r);
@@ -999,7 +1005,7 @@ final class CompanionView extends View {
         window(c, box, u, false);
         hits.add(new Hit(panel, () -> { }, false));                 // taps outside the buttons do nothing
         int id = pickItem;
-        label(c, ellipsize("Use " + session.data.item(id) + " on…", box.width() - 48 * u, 32 * u, bold), box.left + 24 * u,
+        label(c, ellipsize(Lang.f("Use %s on…", session.data.item(id)), box.width() - 48 * u, 32 * u, bold), box.left + 24 * u,
                 box.top + 52 * u, 32 * u, GOLD, Paint.Align.LEFT, bold);
         List<JSONObject> party = currentParty();
         float gap = 12 * u, y = box.top + 80 * u, bh = Math.min(104 * u, (box.height() - 200 * u) / Math.max(1, party.size()));
@@ -1015,11 +1021,11 @@ final class CompanionView extends View {
                 pickItem = -1;
                 commands.set(SET_SOUND, SOUND_SELECT);
                 battle(BM_FIELD_ITEM, id | battleSlot << 12);
-                note("Using " + session.data.item(id) + "…");
+                note(Lang.f("Using %s…", session.data.item(id)));
             }, true));
         }
         RectF cancel = new RectF(box.right - 24 * u - 240 * u, box.bottom - 96 * u, box.right - 24 * u, box.bottom - 20 * u);
-        bigButton(c, cancel, "Cancel", false, u, () -> {
+        bigButton(c, cancel, Lang.t("Cancel"), false, u, () -> {
             pickItem = -1;
             invalidate();
         });
@@ -1041,7 +1047,7 @@ final class CompanionView extends View {
 
     /** OK and Back under the battle menu. The arrows are gone: the controller moves the hand. */
     private void drawPadRow(Canvas c, RectF r, float u) {
-        String[] labels = {"OK", "Back"};
+        String[] labels = {"OK", Lang.t("Back")};
         int[] buttons = {PAD_A, PAD_B};
         float gap = 10 * u, bw = (r.width() - gap * (labels.length - 1)) / labels.length;
         for (int i = 0; i < labels.length; i++) {
@@ -1064,7 +1070,7 @@ final class CompanionView extends View {
     private void drawItems(Canvas c, RectF in, float u) {
         JSONArray items = state.optJSONArray("items");
         if (items == null || items.length() == 0) {
-            empty(c, in, "No items", u);
+            empty(c, in, Lang.t("No items"), u);
             return;
         }
         listRect.set(in);
@@ -1110,7 +1116,7 @@ final class CompanionView extends View {
     private void drawKeys(Canvas c, RectF in, float u) {
         JSONArray keys = state.optJSONArray("keys");
         if (keys == null || keys.length() == 0) {
-            empty(c, in, "No key items yet", u);
+            empty(c, in, Lang.t("No key items yet"), u);
             return;
         }
         listRect.set(in);
@@ -1123,33 +1129,40 @@ final class CompanionView extends View {
         contentH = keys.length() * rh;
     }
 
+    /** A list's words, looked up (they are kept in English). */
+    private static String[] shown(String[] words) {
+        String[] out = new String[words.length];
+        for (int i = 0; i < words.length; i++) out[i] = Lang.t(words[i]);
+        return out;
+    }
+
     private void drawExtras(Canvas c, RectF in, float u) {
         // the deck's boosters, every choice in view
         float bh = 72 * u, step = bh + 14 * u;
         String[] speeds = {"1×", "2×", "3×", "4×"};
-        optionRow(c, in, in.top, bh, "Game speed", speeds, gameSpeed() - 1, i -> {
+        optionRow(c, in, in.top, bh, Lang.t("Game speed"), speeds, gameSpeed() - 1, i -> {
             commands.set(SET_GAME_SPEED, i + 1);
             gameSpeedNote(i + 1);
         }, u);
-        optionRow(c, in, in.top + step, bh, "Battle speed", speeds, battleSpeed() - 1, i -> {
+        optionRow(c, in, in.top + step, bh, Lang.t("Battle speed"), speeds, battleSpeed() - 1, i -> {
             commands.set(SET_SPEED, i + 1);
             speedNote(i + 1);
         }, u);
         int rate = 2;
         for (int i = 0; i < RATES.length; i++) if (RATES[i] == encounters()) rate = i;
         float second = in.top + 2 * step;
-        optionRow(c, in, second, bh, "Random battles", RATE_NAMES, rate, i -> setEncounters(RATES[i]), u);
+        optionRow(c, in, second, bh, Lang.t("Random battles"), shown(RATE_NAMES), rate, i -> setEncounters(RATES[i]), u);
 
         // what the game keeps track of
         JSONObject k = state.optJSONObject("counters");
         String[][] rows = {
-                {"Steps", String.format(Locale.US, "%,d", state.optLong("steps"))},
-                {"Espers", k == null ? "-" : k.optInt("espers") + " / 27"},
-                {"Bushido (Cyan)", k == null ? "-" : k.optInt("bushido") + " / 8"},
-                {"Blitzes (Sabin)", k == null ? "-" : k.optInt("blitz") + " / 8"},
-                {"Lores (Strago)", k == null ? "-" : k.optInt("lores") + " / 24"},
-                {"Rages (Gau)", k == null ? "-" : String.valueOf(k.optInt("rages"))},
-                {"Dances (Mog)", k == null ? "-" : k.optInt("dances") + " / 8"},
+                {Lang.t("Steps"), String.format(Locale.US, "%,d", state.optLong("steps"))},
+                {Lang.t("Espers"), k == null ? "-" : k.optInt("espers") + " / 27"},
+                {Lang.t("Bushido (Cyan)"), k == null ? "-" : k.optInt("bushido") + " / 8"},
+                {Lang.t("Blitzes (Sabin)"), k == null ? "-" : k.optInt("blitz") + " / 8"},
+                {Lang.t("Lores (Strago)"), k == null ? "-" : k.optInt("lores") + " / 24"},
+                {Lang.t("Rages (Gau)"), k == null ? "-" : String.valueOf(k.optInt("rages"))},
+                {Lang.t("Dances (Mog)"), k == null ? "-" : k.optInt("dances") + " / 8"},
         };
         float y = second + bh + 24 * u, rh = Math.min(54 * u, (in.bottom - y) / rows.length);
         for (int i = 0; i < rows.length; i++) {
@@ -1161,11 +1174,11 @@ final class CompanionView extends View {
     }
 
     private void drawJournal(Canvas c, RectF in, float u) {
-        label(c, "Journal", in.left, in.top + 30 * u, 30 * u, TEXT, Paint.Align.LEFT, bold);
-        label(c, "Visited this session", in.right, in.top + 30 * u, 24 * u, LABEL, Paint.Align.RIGHT, regular);
+        label(c, Lang.t("Journal"), in.left, in.top + 30 * u, 30 * u, TEXT, Paint.Align.LEFT, bold);
+        label(c, Lang.t("Visited this session"), in.right, in.top + 30 * u, 24 * u, LABEL, Paint.Align.RIGHT, regular);
         int count = session.routes.size();
         if (count == 0) {
-            empty(c, in, "Places appear as you explore", u);
+            empty(c, in, Lang.t("Places appear as you explore"), u);
             return;
         }
         listRect.set(in.left, in.top + 50 * u, in.right, in.bottom);
@@ -1175,7 +1188,7 @@ final class CompanionView extends View {
             float y = start + i * rh;
             int id = visited.get(count - 1 - i);
             label(c, session.data.place(id), in.left, y + rh / 2 + 9 * u, 27 * u, TEXT, Paint.Align.LEFT, regular);
-            label(c, id == mapView.current() ? "Here" : "Show route", in.right, y + rh / 2 + 9 * u, 24 * u, LABEL, Paint.Align.RIGHT, regular);
+            label(c, id == mapView.current() ? Lang.t("Here") : Lang.t("Show route"), in.right, y + rh / 2 + 9 * u, 24 * u, LABEL, Paint.Align.RIGHT, regular);
             rowLine(c, in.left, in.right, y + rh, u);
             RectF row = new RectF(in.left, y, in.right, y + rh);
             if (row.intersect(listRect)) hits.add(new Hit(row, () -> viewRoute(id), false));
@@ -1370,7 +1383,7 @@ final class CompanionView extends View {
     private static String statusTags(int st1, boolean ko) {
         if (ko) return "KO";
         StringBuilder s = new StringBuilder();
-        String[] names = {"Blind", "Zombie", "Poison", "Magitek", "Clear", "Imp", "Stone"};
+        String[] names = {Lang.t("Blind"), Lang.t("Zombie"), Lang.t("Poison"), Lang.t("Magitek"), Lang.t("Clear"), Lang.t("Imp"), Lang.t("Stone")};
         for (int i = 0; i < names.length; i++) {
             if ((st1 & (1 << i)) == 0) continue;
             if (s.length() > 0) s.append(" · ");

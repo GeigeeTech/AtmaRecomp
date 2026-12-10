@@ -98,7 +98,7 @@ final class SaveStates {
                 int at = names + NAME_LEN * i, n = 0;
                 while (n < NAME_LEN && data[at + n] != 0) n++;
                 m.name = new String(data, at, n, StandardCharsets.UTF_8);
-                if (m.name.isEmpty()) m.name = m.actor < ACTORS.length ? ACTORS[m.actor] : "Guest";
+                if (m.name.isEmpty()) m.name = m.actor < ACTORS.length ? ACTORS[m.actor] : Lang.t("Guest");
                 party.add(m);
             }
             party.sort((a, b) -> a.party != b.party ? a.party - b.party : a.slot - b.slot);
@@ -130,7 +130,7 @@ final class SaveStates {
     }
 
     private static Save gameSave(byte[] container, int slot) {
-        return new Save(slot == CONTINUE ? "Continue" : "File " + (slot + 1), slot, null,
+        return new Save(slot == CONTINUE ? Lang.t("Continue") : Lang.f("File %d", slot + 1), slot, null,
                 slotBytes(container, slot), readLE(container, TIMES_AT + 8 * slot, 8));
     }
 
@@ -189,7 +189,7 @@ final class SaveStates {
         File f = autosaveFile(ctx);
         if (f.length() != CONTINUE_SIZE) return null;
         try {
-            Save save = new Save("Autosave", -1, f, Files.readAllBytes(f.toPath()), f.lastModified() / 1000);
+            Save save = new Save(Lang.t("Autosave"), -1, f, Files.readAllBytes(f.toPath()), f.lastModified() / 1000);
             return save.empty ? null : save;
         } catch (IOException | SecurityException e) {
             return null;
@@ -250,7 +250,7 @@ final class SaveStates {
             String name = f.getName().substring(6, f.getName().length() - 8);
             int suffix = name.indexOf('-');
             long time = Long.parseLong(suffix < 0 ? name : name.substring(0, suffix));
-            Save save = new Save("Save state", -1, f, data, time);
+            Save save = new Save(Lang.t("Save state"), -1, f, data, time);
             return save.empty ? null : save;
         } catch (IOException | NumberFormatException | IndexOutOfBoundsException e) {
             return null;                                         // not one of ours
@@ -266,8 +266,8 @@ final class SaveStates {
         try {
             String name = tmp.getFileName().toString();
             Path file = tmp.resolveSibling(name.substring(0, name.length() - 4) + ".ff6slot");
-            Save save = new Save("Save state", -1, file.toFile(), slotBytes(c, CONTINUE), time);
-            if (save.empty) throw new IOException("The quicksave is empty or damaged.");
+            Save save = new Save(Lang.t("Save state"), -1, file.toFile(), slotBytes(c, CONTINUE), time);
+            if (save.empty) throw new IOException(Lang.t("The quicksave is empty or damaged."));
             Files.write(tmp, save.data);
             Files.move(tmp, file, StandardCopyOption.ATOMIC_MOVE);
             return save;
@@ -285,10 +285,10 @@ final class SaveStates {
     /** Put a kept state (a copy of a Continue slot) back in the Continue slot of both container
      *  copies, after backing them up. The game's own slots are loaded where they are. */
     static void loadIntoContinue(Context ctx, String gameDir, Save save) throws IOException {
-        if (save.empty) throw new IOException("That save is empty.");
+        if (save.empty) throw new IOException(Lang.t("That save is empty."));
         if (save.slot >= 0) return;                              // the game loads it from its own slot
         byte[] c = readContainer(gameDir);
-        if (c == null) throw new IOException("The game's save file is missing or damaged.");
+        if (c == null) throw new IOException(Lang.t("The game's save file is missing or damaged."));
         File backups = new File(dir(ctx), "backups");
         backups.mkdirs();
         Files.write(Files.createTempFile(backups.toPath(), "data-", ".bin"), c);
@@ -310,7 +310,7 @@ final class SaveStates {
     }
 
     static void writeContainer(String gameDir, byte[] c) throws IOException {
-        if (!validContainer(c)) throw new IOException("This is not a valid FFVI save container.");
+        if (!validContainer(c)) throw new IOException(Lang.t("This is not a valid FFVI save container."));
         Path[] targets = {container(gameDir).toPath(), cloudContainer(gameDir).toPath()};
         Path[] staged = new Path[targets.length];
         Path previousLocal = null;
@@ -344,7 +344,7 @@ final class SaveStates {
                 } catch (IOException | RuntimeException failedRollback) {
                     failedCloudWrite.addSuppressed(failedRollback);
                     keepRollback = hadLocal;
-                    throw new IOException("Could not restore the original save. A backup was kept.", failedCloudWrite);
+                    throw new IOException(Lang.t("Could not restore the original save. A backup was kept."), failedCloudWrite);
                 }
                 throw failedCloudWrite;
             }

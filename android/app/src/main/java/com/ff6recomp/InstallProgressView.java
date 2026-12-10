@@ -70,12 +70,12 @@ final class InstallProgressView extends LinearLayout {
         setVisibility(VISIBLE);
         bar.setIndeterminate(false);
         bar.setProgress(u.percent(), true);
-        process.setText(String.format(Locale.ROOT, "Process %d of %d: %s", u.process(), u.processes(), u.phase()));
+        process.setText(Lang.f("Process %1$d of %2$d: %3$s", u.process(), u.processes(), Lang.t(u.phase())));
         percent.setText(u.percent() + "%");
         percent.setVisibility(VISIBLE);
         // Kept in the row when hidden, so the bar does not change width.
         mods.setVisibility(u.mods() > 0 ? VISIBLE : INVISIBLE);
-        if (u.mods() > 0) mods.setText(String.format(Locale.ROOT, "Mod %d / %d", Math.max(1, u.mod()), u.mods()));
+        if (u.mods() > 0) mods.setText(Lang.f("Mod %1$d / %2$d", Math.max(1, u.mod()), u.mods()));
         detail.setText(u.detail());
     }
 

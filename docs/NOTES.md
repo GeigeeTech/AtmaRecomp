@@ -1844,3 +1844,58 @@ every character in every language's records is among them (checked on the PC aga
 - German from the launcher: "language: German (3), settings.bin had another"; the moogle hint
   banner was in German.
 - Spanish, the player's own test from the launcher: NPC dialogue in Spanish.
+
+## 2026-12-09 The app's own text in the game's language
+
+**The request:** the launcher, the in-game sheet and the companion follow the Language setting.
+Mod names and mod files are never translated. (At first the whole catalog stayed English; later
+the same day its sections, generic option titles and presets were translated too, see below.)
+
+**How it works:**
+- `Lang.java`: the English text is the key. `Lang.t("...")` looks it up, `Lang.f("...", args)`
+  formats with `Locale.ROOT` (positional `%1$s` lets a language reorder), `Lang.mark("...")`
+  only marks text kept in static lists, which `Lang.t` translates where it is shown. Never put
+  `Lang.t` in a static field: it would freeze the language of the moment the class loaded.
+- `Lang.use(ctx, slot)` returns true when the language changed; screens rebuild then. The
+  launcher reads the setting each time it comes to the front, so a change made in the in-game
+  sheet carries back. The sheet and the companion switch at once (the companion when the sheet
+  closes); the companion's map goals are cached per language.
+- Missing entries fall back to English. Dates use `Lang.locale()`.
+- Files: `android/app/src/main/assets/lang/*.txt` (1,000 keys in 8 files: launcher, launcher2,
+  build, files, mods, game, map, guide). An entry is `= English`, then one line per language
+  (`ja de fr it es zh-CN zh-TW ko th ru pt-BR`); `\n` is a new line, `\s` a space kept at an end.
+- `python tools/lang_check.py` lists missing entries and languages and placeholder mismatches
+  (`--todo` the untranslated keys, `--unused` stale entries). It reported 0 of each.
+- The same English word can mean two things: the status "Clear" (invisible) and the map's
+  clear-route chip clashed, so the chip's key (and its English text) is now "Clear route".
+- Official terms come from each language's own game text in FF6.exe: place names (messages
+  5048..5121), character names (the default-name table at 0xCFD657, e.g. German "Lock", Chinese
+  马修 for Sabin), items and espers, and the menu terms (gil, magicite, espers). Thai keeps the
+  English character names, as the game does.
+- The Play card's title shrinks (to 60% at most) instead of being cut off ("Wird vorbereitet…"),
+  and the card keeps its height.
+
+**Tested on the Thor:** German launcher, Settings, Play (Mods → Build → Start), a real relink
+(the built library moved aside: build screen, "FINAL FANTASY VI wird gebaut" and "... ist bereit"
+notifications; the rebuilt library had the same SHA-256); the in-game sheet switched live
+German → French → Thai → Russian, the leave confirmation, and back in the launcher in Russian;
+Save States and loading the autosave in Russian (cover, companion, map guide with the compass);
+Portuguese and Japanese switched live while playing (companion and the game's own text); Game
+Files, Mod options, Downloaded mods and Delete mods in Japanese with mod names unchanged. No crash
+in logcat. The player's saves and settings were restored afterwards.
+
+**The catalog too (released as 0.2.0, versionCode 10):**
+- `Lang.catalog(english)` translates a catalog word: a section, an option title that names a part
+  of the game (a character, "Battle portraits", "Text font"...), a preset. Its entries are in
+  `assets/lang/catalog.txt` (54). A title that is a mod's own name has no entry and stays as
+  written. Choice names are mod names: `ModsActivity.choiceName` only translates Default, On, Off
+  and No Override (shown as "Original").
+- Used on the Mod options pages (section tabs, option rows, presets), the preset picker, Delete
+  mods (titles, "Needed by"), and the Play card's "... preset" line.
+- `lang_check.py` reads the catalog's words from `atma_options.tsv` (sections, titles) and
+  `atma_presets.tsv`; words with an entry are checked like the code's keys, and `--catalog` lists
+  the ones shown as written. It reported 1,054 keys, 0 problems, 13 catalog words as written.
+- Character and NPC names follow the game's own names (German Kobold for Imp, French Vengeur for
+  Interceptor, Japanese 三闘神 for the Warring Triad...).
+- Tested on the Thor in Japanese: section tabs, presets (リマスター, クラシック（SNES）) and Party
+  sprites (ティナ, ロック... over the mod names as written).

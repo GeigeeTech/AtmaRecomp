@@ -66,12 +66,12 @@ final class ModsPrep {
         }
 
         default void check() throws IOException {
-            if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("Install canceled.");
+            if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException(Lang.t("Install canceled."));
         }
 
         static String transferLabel(String name, long done, long total) {
             String moved = String.format(Locale.ROOT, "%.1f MiB", done / 1048576.0);
-            if (total > 0) moved += String.format(Locale.ROOT, " of %.1f MiB", total / 1048576.0);
+            if (total > 0) moved = Lang.f("%1$s of %2$.1f MiB", moved, total / 1048576.0);
             return name + " · " + moved;
         }
     }
@@ -204,14 +204,14 @@ final class ModsPrep {
         // Windows order: Mods/*.7z by their staged names; a later name overwrites an earlier one
         plan.archives.sort((a, b) -> order.staged(a).compareToIgnoreCase(order.staged(b)));
         if (plan.archives.size() + (plan.rom.isEmpty() ? 0 : 1) > 256 || plan.exe.size() > 32)
-            throw new IOException("Too many mods selected for one launch.");
+            throw new IOException(Lang.t("Too many mods selected for one launch."));
         return plan;
     }
 
     /** The local copy of a selected file, which must be on the device by now. */
     static File required(Context c, String file) throws IOException {
         File local = local(c, file);
-        if (local == null) throw new IOException(file + " is missing. Install your selection in Mods.");
+        if (local == null) throw new IOException(Lang.f("%s is missing. Install your selection in Mods.", file));
         return local;
     }
 
@@ -234,7 +234,7 @@ final class ModsPrep {
         p.check();
         File profile = new File(root(c), "profile.txt");
         write(profile, lines);
-        p.step(String.format(Locale.ROOT, "%d mods, %d ROM patches, %d exe patches ready",
+        p.step(Lang.f("%1$d mods, %2$d ROM patches, %3$d exe patches ready",
                 plan.archives.size(), plan.rom.size(), plan.exe.size()));
         return profile;
     }
@@ -343,7 +343,7 @@ final class ModsPrep {
             p.transfer(archive.getName(), writer.done, writer.total);
             Files.write(new File(tmp, ".ff6recomp-source").toPath(), stamp.getBytes(StandardCharsets.UTF_8));
             deleteTree(dir);
-            if (!tmp.renameTo(dir)) throw new IOException("Could not finish extracting the archive.");
+            if (!tmp.renameTo(dir)) throw new IOException(Lang.t("Could not finish extracting the archive."));
             return dir;
         } catch (IOException e) {
             p.check();
@@ -355,13 +355,13 @@ final class ModsPrep {
 
     private static File entryFile(File root, String path, boolean directory, Progress progress) throws IOException {
         progress.check();
-        if (path == null || path.isEmpty()) throw new IOException("Archive entry has no filename.");
+        if (path == null || path.isEmpty()) throw new IOException(Lang.t("Archive entry has no filename."));
         String name = path.replace('\\', '/');
         File out = new File(root, name).getCanonicalFile();
         if (name.startsWith("/") || name.contains(":") || name.length() > 900 || name.split("/").length > 32
                 || !out.toPath().startsWith(root.toPath()) || out.equals(root)
                 || out.getName().startsWith(".ff6recomp")) {
-            throw new IOException("Invalid archive path " + name);
+            throw new IOException(Lang.f("Invalid archive path %s", name));
         }
         Files.createDirectories((directory ? out : out.getParentFile()).toPath());
         return directory ? null : out;
@@ -377,7 +377,7 @@ final class ModsPrep {
             key.append(' ').append(f).append(':').append(patch.length()).append(':').append(patch.lastModified());
         }
         if (out.isFile() && mark.isFile() && new String(Files.readAllBytes(mark.toPath()), StandardCharsets.UTF_8).contentEquals(key)) return dir;
-        p.step("Patching the game's ROM (" + String.join(", ", patches) + ")…");
+        p.step(Lang.f("Patching the game's ROM (%s)…", String.join(", ", patches)));
         byte[] gz;
         try (ObbReader r = new ObbReader(obb)) {
             gz = r.read("misc/rom.bin.gz");

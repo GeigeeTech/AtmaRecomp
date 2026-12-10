@@ -41,46 +41,46 @@ final class SteamCloudSaves {
                     == ECloudStoragePersistState.k_ECloudStoragePersistStateDeleted) continue;
             int i = file.getPathPrefixIndex();
             if (i >= 0 && i < listing.getPathPrefixes().size() && !listing.getPathPrefixes().get(i).isEmpty()) {
-                throw new SteamSession.Failure("The Steam Cloud save has an unexpected path.");
+                throw new SteamSession.Failure(Lang.t("The Steam Cloud save has an unexpected path."));
             }
             remote = download(cloud, file.getShaFile());
             break;
         }
 
         byte[] local = SaveStates.readContainer(gameDir);
-        if (upload && local == null) throw new SteamSession.Failure("There is no valid local FFVI save to upload.");
-        if (!upload && remote == null) throw new SteamSession.Failure("This Steam account has no FFVI Cloud save.");
-        if (Arrays.equals(local, remote)) return "The local and Steam Cloud saves already match.";
+        if (upload && local == null) throw new SteamSession.Failure(Lang.t("There is no valid local FFVI save to upload."));
+        if (!upload && remote == null) throw new SteamSession.Failure(Lang.t("This Steam account has no FFVI Cloud save."));
+        if (Arrays.equals(local, remote)) return Lang.t("The local and Steam Cloud saves already match.");
         if (upload) {
             backup(context, "steam-", remote);
             upload(cloud, session.cell, listing.getCurrentChangeNumber(), local);
-            return "Uploaded the FFVI save to Steam Cloud.";
+            return Lang.t("Uploaded the FFVI save to Steam Cloud.");
         }
         backup(context, "local-", local);
         SaveStates.writeContainer(gameDir, remote);
-        return "Imported the FFVI save from Steam Cloud.";
+        return Lang.t("Imported the FFVI save from Steam Cloud.");
     }
 
     private static byte[] download(SteamCloud cloud, byte[] expected) throws Exception {
         var info = SteamSession.await(cloud.clientFileDownload(APP, NAME), 30);
         if (info.getEncrypted() || info.getRawFileSize() > MAX_BYTES || info.getFileSize() > MAX_BYTES)
-            throw new SteamSession.Failure("Steam Cloud returned an unsupported FFVI save.");
+            throw new SteamSession.Failure(Lang.t("Steam Cloud returned an unsupported FFVI save."));
         HttpURLConnection http = connection(info.getUseHttps(), info.getUrlHost(), info.getUrlPath(), info.getRequestHeaders());
         byte[] data;
         try {
-            if (http.getResponseCode() != HttpURLConnection.HTTP_OK) throw new SteamSession.Failure("Could not download the Steam Cloud save.");
+            if (http.getResponseCode() != HttpURLConnection.HTTP_OK) throw new SteamSession.Failure(Lang.t("Could not download the Steam Cloud save."));
             try (InputStream input = http.getInputStream()) { data = read(input); }
         } finally {
             http.disconnect();
         }
         if (info.getRawFileSize() != info.getFileSize()) {
             try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(data))) {
-                if (zip.getNextEntry() == null) throw new SteamSession.Failure("Steam Cloud returned an empty save archive.");
+                if (zip.getNextEntry() == null) throw new SteamSession.Failure(Lang.t("Steam Cloud returned an empty save archive."));
                 data = read(zip);
             }
         }
         if (!SaveStates.validContainer(data) || !MessageDigest.isEqual(expected, sha(data)))
-            throw new SteamSession.Failure("The Steam Cloud save failed verification.");
+            throw new SteamSession.Failure(Lang.t("The Steam Cloud save failed verification."));
         return data;
     }
 
@@ -98,7 +98,7 @@ final class SteamCloudSaves {
                 sent = true;
             } finally {
                 if (!SteamSession.await(cloud.commitFileUpload(sent, APP, sha, NAME), 30) && sent)
-                    throw new SteamSession.Failure("Steam Cloud could not commit the upload.");
+                    throw new SteamSession.Failure(Lang.t("Steam Cloud could not commit the upload."));
             }
             result = EResult.OK;
         } finally {
@@ -108,12 +108,12 @@ final class SteamCloudSaves {
 
     private static void send(FileUploadBlockDetails block, byte[] data) throws IOException {
         int method = block.getHttpMethod();
-        if (method != 3 && method != 4) throw new SteamSession.Failure("Steam returned an unsupported upload request.");
+        if (method != 3 && method != 4) throw new SteamSession.Failure(Lang.t("Steam returned an unsupported upload request."));
         byte[] body = block.getExplicitBodyData();
         if (body == null || body.length == 0) {
             long offset = block.getBlockOffset();
             int length = block.getBlockLength();
-            if (offset < 0 || length < 0 || offset > data.length - length) throw new SteamSession.Failure("Invalid Cloud upload range.");
+            if (offset < 0 || length < 0 || offset > data.length - length) throw new SteamSession.Failure(Lang.t("Invalid Cloud upload range."));
             body = Arrays.copyOfRange(data, (int) offset, (int) offset + length);
         }
         HttpURLConnection http = connection(block.getUseHttps(), block.getUrlHost(), block.getUrlPath(), block.getRequestHeaders());
@@ -123,7 +123,7 @@ final class SteamCloudSaves {
             http.setFixedLengthStreamingMode(body.length);
             try (var out = http.getOutputStream()) { out.write(body); }
             int status = http.getResponseCode();
-            if (status < 200 || status >= 300) throw new SteamSession.Failure("Steam Cloud did not accept the upload.");
+            if (status < 200 || status >= 300) throw new SteamSession.Failure(Lang.t("Steam Cloud did not accept the upload."));
         } finally {
             http.disconnect();
         }
@@ -132,7 +132,7 @@ final class SteamCloudSaves {
     private static HttpURLConnection connection(boolean https, String host, String path, List<HttpHeaders> headers)
             throws IOException {
         if (!https || host == null || !host.matches("[a-zA-Z0-9.-]+") || path == null || !path.startsWith("/"))
-            throw new SteamSession.Failure("Steam Cloud did not offer a secure transfer URL.");
+            throw new SteamSession.Failure(Lang.t("Steam Cloud did not offer a secure transfer URL."));
         var http = (HttpURLConnection) new URL("https", host, path).openConnection();
         http.setConnectTimeout(15000);
         http.setReadTimeout(20000);
@@ -145,7 +145,7 @@ final class SteamCloudSaves {
         var out = new ByteArrayOutputStream();
         byte[] buffer = new byte[8192];
         for (int n; (n = input.read(buffer)) != -1; ) {
-            if (out.size() + n > MAX_BYTES) throw new SteamSession.Failure("The Steam Cloud save is too large.");
+            if (out.size() + n > MAX_BYTES) throw new SteamSession.Failure(Lang.t("The Steam Cloud save is too large."));
             out.write(buffer, 0, n);
         }
         return out.toByteArray();

@@ -107,22 +107,23 @@ final class DeviceBuild {
             Matcher m = COUNT.matcher(status);
             boolean known = m.find();
             long done = known ? Long.parseLong(m.group(1)) : 0, total = known ? Math.max(1, Long.parseLong(m.group(2))) : 1;
-            return new Step("Translating the game", known
-                    ? String.format(Locale.US, "%,d of %,d parts", Math.min(done, total), total) : "Reading the program…",
+            return new Step(Lang.mark("Translating the game"), known
+                    ? Lang.f("%1$,d of %2$,d parts", Math.min(done, total), total) : Lang.t("Reading the program…"),
                     2 + (int) ((TRANSLATED - 2) * Math.min(done, total) / total), status.contains("FF6.exe"));
         }
         Matcher c = COMPILED.matcher(status);
         if (c.find()) {
             long done = Long.parseLong(c.group(1)), total = Math.max(1, Long.parseLong(c.group(2)));
-            return new Step("Compiling the game", String.format(Locale.US, "%,d of %,d files", done, total),
+            return new Step(Lang.mark("Compiling the game"), Lang.f("%1$,d of %2$,d files", done, total),
                     TRANSLATED + (int) ((99 - TRANSLATED) * Math.min(done, total) / total), false);
         }
-        if (status.startsWith("Linking")) return new Step("Linking the game", "Almost there", 99, false);
+        // the steps' names stay English (PlayJob reads them) and are looked up where they show
+        if (status.startsWith("Linking")) return new Step(Lang.mark("Linking the game"), Lang.t("Almost there"), 99, false);
         if (status.startsWith("Retrying with one worker"))
-            return new Step("Retrying with one worker", "Completed build files will be reused.", -1, false);
-        if (status.startsWith("Verifying")) return new Step("Checking your game files", "", -1, false);
-        if (status.startsWith("Preparing the build kit")) return new Step("Unpacking the build tools", "", -1, false);
-        if (status.startsWith("Removing old build kits")) return new Step("Removing old build tools", "", -1, false);
+            return new Step(Lang.mark("Retrying with one worker"), Lang.t("Completed build files will be reused."), -1, false);
+        if (status.startsWith("Verifying")) return new Step(Lang.mark("Checking your game files"), "", -1, false);
+        if (status.startsWith("Preparing the build kit")) return new Step(Lang.mark("Unpacking the build tools"), "", -1, false);
+        if (status.startsWith("Removing old build kits")) return new Step(Lang.mark("Removing old build tools"), "", -1, false);
         return new Step(status.replace("…", "").trim(), "", -1, false);
     }
 
@@ -136,12 +137,12 @@ final class DeviceBuild {
         Files.createDirectories(work);
         try (RandomAccessFile coordinator = new RandomAccessFile(work.resolve("launcher.lock").toFile(), "rw");
              FileLock lock = coordinator.getChannel().tryLock()) {
-            if (lock == null) throw new IOException("A game build is already running.");
+            if (lock == null) throw new IOException(Lang.t("A game build is already running."));
             Path kit = installKit(context, work, cancel, progress);
             removeOtherKits(kit, progress);
             return run(context, kit, nativeDir, game, profile, work, cancel, progress);
         } catch (OverlappingFileLockException error) {
-            throw new IOException("A game build is already running.", error);
+            throw new IOException(Lang.t("A game build is already running."), error);
         }
     }
 
@@ -152,7 +153,7 @@ final class DeviceBuild {
                 context.getAssets().open(KIT + ".version"), StandardCharsets.US_ASCII))) {
             version = in.readLine();
         }
-        if (version == null || !version.matches("[0-9a-f]{64}")) throw new IOException("The build kit version is invalid.");
+        if (version == null || !version.matches("[0-9a-f]{64}")) throw new IOException(Lang.t("The build kit version is invalid."));
         Path versions = work.resolve("kit");
         Path kit = versions.resolve(version);
         if (Files.isDirectory(kit)) return kit;
@@ -165,7 +166,7 @@ final class DeviceBuild {
                 for (ZipEntry entry; (entry = zip.getNextEntry()) != null; ) {
                     cancel.check();
                     Path path = stage.resolve(entry.getName()).normalize();
-                    if (!path.startsWith(stage)) throw new IOException("The build kit contains an invalid path.");
+                    if (!path.startsWith(stage)) throw new IOException(Lang.t("The build kit contains an invalid path."));
                     if (entry.isDirectory()) Files.createDirectories(path);
                     else {
                         Files.createDirectories(path.getParent());
@@ -240,12 +241,12 @@ final class DeviceBuild {
         }
         if (exit != 0) {
             String error = read(work.resolve("error"));
-            throw new IOException((error.isEmpty() ? "The device build failed." : error)
-                    + " Open Game Files to see the build log.");
+            throw new IOException((error.isEmpty() ? Lang.t("The device build failed.") : error)
+                    + " " + Lang.t("Open Game Files to see the build log."));
         }
         String result = read(work.resolve("result"));
         if (!result.matches("libff6game-[0-9a-f]{64}\\.so") || !Files.isRegularFile(work.resolve(result))) {
-            throw new IOException("The build did not produce a game library.");
+            throw new IOException(Lang.t("The build did not produce a game library."));
         }
         return work.resolve(result).toFile();
     }
@@ -269,7 +270,7 @@ final class DeviceBuild {
             cancel.check();
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
-            throw new InterruptedIOException("Game build interrupted.");
+            throw new InterruptedIOException(Lang.t("Game build interrupted."));
         } finally {
             if (process.isAlive()) {
                 process.destroy();

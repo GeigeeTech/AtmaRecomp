@@ -17,9 +17,9 @@ import java.util.function.Consumer;
  */
 final class ModInstall {
     enum Phase {
-        DOWNLOAD("Downloading mods", 50),
-        EXTRACT("Extracting mods", 40),
-        FINISH("Finishing touches", 10);
+        DOWNLOAD(Lang.mark("Downloading mods"), 50),           // English: looked up where shown
+        EXTRACT(Lang.mark("Extracting mods"), 40),
+        FINISH(Lang.mark("Finishing touches"), 10);
 
         final String title;
         /** Share of the bar when all three run. */
@@ -83,7 +83,7 @@ final class ModInstall {
         tracker.start(Phase.FINISH, Collections.emptyList());
         if (game != null) profile = ModsPrep.finish(context, game, plan, tracker);
         tracker.check();
-        tracker.complete(game == null ? "Mod files are on this device." : "Mods ready.");
+        tracker.complete(Lang.t(game == null ? "Mod files are on this device." : "Mods ready."));
         return profile;
     }
 

@@ -95,11 +95,11 @@ final class PlayProgressView extends LinearLayout {
         addView(new View(c), new LayoutParams(-1, 0, 1));
         LinearLayout buttons = new LinearLayout(c);
         buttons.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-        back = button(c, buttons, "Back", v -> actions.dismiss());
-        log = button(c, buttons, "View log", v -> actions.log());
-        retry = button(c, buttons, "Retry", v -> actions.retry());
-        stop = button(c, buttons, "Stop", v -> actions.stop());
-        start = button(c, buttons, "Start game", v -> actions.start());
+        back = button(c, buttons, Lang.t("Back"), v -> actions.dismiss());
+        log = button(c, buttons, Lang.t("View log"), v -> actions.log());
+        retry = button(c, buttons, Lang.t("Retry"), v -> actions.retry());
+        stop = button(c, buttons, Lang.t("Stop"), v -> actions.stop());
+        start = button(c, buttons, Lang.t("Start game"), v -> actions.start());
         Ff6Menu.accent(start);
         Ff6Menu.accent(retry);
         addView(buttons, new LayoutParams(-1, -2));
@@ -130,12 +130,12 @@ final class PlayProgressView extends LinearLayout {
     void show(PlayJob.State s) {
         state = s;
         boolean running = s.running(), failed = s.status == PlayJob.Status.FAILED, ready = s.status == PlayJob.Status.READY;
-        title.setText(failed ? s.error : ready ? "Ready to play" : s.stage == PlayJob.BUILD && s.firstBuild
-                ? "Building the game" : "Preparing the game");
+        title.setText(failed ? s.error : Lang.t(ready ? "Ready to play" : s.stage == PlayJob.BUILD && s.firstBuild
+                ? "Building the game" : "Preparing the game"));
         title.setTextColor(failed ? Ff6Menu.ERROR : Ff6Menu.GOLD);
         stages.show(s);
-        label.setText(s.canceling ? "Stopping…" : failed ? "What happened" : s.label);
-        detail.setText(failed ? s.reason : s.canceling ? "Ending the build. Steps that finished are kept." : s.detail);
+        label.setText(s.canceling ? Lang.t("Stopping…") : failed ? Lang.t("What happened") : s.label);
+        detail.setText(failed ? s.reason : s.canceling ? Lang.t("Ending the build. Steps that finished are kept.") : s.detail);
         detail.setTextColor(failed ? Ff6Menu.TEXT : Ff6Menu.LABEL);
         boolean known = s.percent >= 0;
         percent.setText(running && known ? s.percent + "%" : ready ? "✓" : "");
@@ -143,13 +143,13 @@ final class PlayProgressView extends LinearLayout {
         bar.setIndeterminate(running && !known);
         if (!running || known) bar.setProgress(ready ? 100 : Math.max(0, s.percent), true);
         Boolean fast = PlayJob.get().fastBuild();
-        note.setText(running && s.stage == PlayJob.BUILD && Boolean.TRUE.equals(fast) ? "Fast build adjusts to this device's "
-                + "CPU and memory and keeps the screen on."
-                : running && s.stage == PlayJob.BUILD && Boolean.FALSE.equals(fast) ? "Screen off build: the screen goes "
-                + "dark and turns off. When the game is ready, it waits for you: press Start game."
-                : running && s.firstBuild && s.stage == PlayJob.BUILD ? "The first build translates and compiles the "
-                + "game on this device, once. Later starts take seconds."
-                : failed && s.buildFailed ? "Steps that finished are kept: Retry does not repeat them."
+        note.setText(running && s.stage == PlayJob.BUILD && Boolean.TRUE.equals(fast) ? Lang.t("Fast build adjusts to this device's "
+                + "CPU and memory and keeps the screen on.")
+                : running && s.stage == PlayJob.BUILD && Boolean.FALSE.equals(fast) ? Lang.t("Screen off build: the screen goes "
+                + "dark and turns off. When the game is ready, it waits for you: press Start game.")
+                : running && s.firstBuild && s.stage == PlayJob.BUILD ? Lang.t("The first build translates and compiles the "
+                + "game on this device, once. Later starts take seconds.")
+                : failed && s.buildFailed ? Lang.t("Steps that finished are kept: Retry does not repeat them.")
                 : "");
         note.setVisibility(note.getText().length() == 0 ? GONE : VISIBLE);
         stop.setVisibility(running ? VISIBLE : GONE);
@@ -172,9 +172,9 @@ final class PlayProgressView extends LinearLayout {
         if (s.started == 0 || s.status == PlayJob.Status.FAILED || s.status == PlayJob.Status.IDLE) return "";
         long end = s.running() ? SystemClock.elapsedRealtime() : s.finished;
         String spent = elapsed(end - s.started);
-        if (!s.running()) return "Done in " + spent;
+        if (!s.running()) return Lang.f("Done in %s", spent);
         long left = s.left();
-        return "Elapsed " + spent + (left >= 0 ? "   ·   " + timeLeft(left) : "");
+        return Lang.f("Elapsed %s", spent) + (left >= 0 ? "   ·   " + timeLeft(left) : "");
     }
 
     static String elapsed(long ms) {
@@ -185,9 +185,9 @@ final class PlayProgressView extends LinearLayout {
 
     static String timeLeft(long ms) {
         long sec = ms / 1000;
-        if (sec < 45) return "less than a minute left";
+        if (sec < 45) return Lang.t("less than a minute left");
         long min = Math.max(1, Math.round(sec / 60.0));
-        return "about " + min + (min == 1 ? " minute left" : " minutes left");
+        return min == 1 ? Lang.t("about 1 minute left") : Lang.f("about %d minutes left", min);
     }
 
     @Override protected void onAttachedToWindow() {
@@ -203,7 +203,7 @@ final class PlayProgressView extends LinearLayout {
 
     /** Mods → Build → Start: finished ones filled, the current one glowing, the rest outlined. */
     private static final class Stages extends View {
-        private static final String[] NAMES = {"Mods", "Build", "Start"};
+        private static final String[] NAMES = {Lang.mark("Mods"), Lang.mark("Build"), Lang.mark("Start")};
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private PlayJob.State s = new PlayJob.State();
 
@@ -256,7 +256,7 @@ final class PlayProgressView extends LinearLayout {
                 }
                 p.setStyle(Paint.Style.FILL);
                 p.setColor(done || now ? Ff6Menu.TEXT : Ff6Menu.DISABLED);
-                c.drawText(NAMES[i], x[i], cy + r + 18 * d, p);
+                c.drawText(Lang.t(NAMES[i]), x[i], cy + r + 18 * d, p);
             }
             if (s.running()) postInvalidateDelayed(50);
         }
