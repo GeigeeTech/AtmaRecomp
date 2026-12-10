@@ -33,8 +33,11 @@ import java.util.Set;
  * airship. A card at the bottom names the goal, how far it is and which way; with several open
  * goals it steps through them.
  *
- * In towns and dungeons: a floor plan from the game's map data with the exits (the one toward
- * the goal lit, and the way to it), the treasure chests, opened or not, and the trail walked.
+ * In towns and dungeons: a floor plan from the game's map data with the exits, the treasure chests,
+ * opened or not, and the trail walked. The guide leads where the story goes on, never to treasure:
+ * room by room to the room of the goal's event (the exit on the way lit, and the way to it), then
+ * to the event's spot in that room. Where only a scene leads on from here, it says to keep
+ * exploring rather than send the player back out.
  *
  * Tap a place, chest or exit for what it is (and a route to a place); drag to look around; pinch,
  * double-tap or the + and − buttons to zoom. The flag button turns the guide off and on.
@@ -95,12 +98,14 @@ final class CompanionMap {
         }
     }
 
-    /** Where the map leads: the guide's goal, or a place the player picked. x, y: a world tile, or -1. */
+    /** Where the map leads: the guide's goal, or a place the player picked. x, y: a world tile, or -1;
+     *  story, sx, sy: the room where the story goes on and its spot there (StoryGuide.Goal), or -1. */
     private static final class Target {
         final String title, hint;
         final boolean custom;
         final int world, map;
         final float x, y;
+        int story = -1, sx = -1, sy = -1;
 
         Target(String title, String hint, boolean custom, int world, int map, float x, float y) {
             this.title = title;
@@ -110,6 +115,20 @@ final class CompanionMap {
             this.map = map;
             this.x = x;
             this.y = y;
+        }
+    }
+
+    /** The exit toward a goal from the room the player stands in, found on the router thread; inside:
+     *  no exit leads on, but the player is in the goal's place (only a scene goes further). */
+    private static final class Way {
+        final String key;
+        final MapData.Exit exit;
+        final boolean inside;
+
+        Way(String key, MapData.Exit exit, boolean inside) {
+            this.key = key;
+            this.exit = exit;
+            this.inside = inside;
         }
     }
 
@@ -176,6 +195,8 @@ final class CompanionMap {
     private int goalsLanguage = -1;
     private volatile Bitmap plan;
     private volatile int planMap = -1;
+    private volatile Way way;
+    private String wayAsked = "";
 
     // routes, found on the router thread
     private volatile Request wanted;
@@ -334,14 +355,24 @@ final class CompanionMap {
         if (list.isEmpty()) return null;
         StoryGuide.Goal g = list.get(Math.floorMod(session.goalIndex, list.size()));
         float x = g.x, y = g.y;
-        if (x < 0 && g.map >= 0 && data != null) {
+        if (g.aboard) {                                     // the airship, where it's parked; flying it, nowhere
+            boolean flying = inWorld && vehicle == MapData.AIRSHIP;
+            if (!flying && hasAirship(g.world) && (airX > 0 || airY > 0)) {
+                x = airX + 0.5f;
+                y = airY + 0.5f;
+            }
+        } else if (x < 0 && g.map >= 0 && data != null) {
             float[] at = worldSpots.computeIfAbsent(g.world * 1000 + g.map, k -> data.worldSpot(g.world, g.map));
             if (at != null) {
                 x = at[0];
                 y = at[1];
             }
         }
-        return new Target(g.title, g.hint, false, g.world, g.map, x, y);
+        Target t = new Target(g.title, g.hint, false, g.world, g.map, x, y);
+        t.story = g.story;
+        t.sx = g.sx;
+        t.sy = g.sy;
+        return t;
     }
 
     // ---- drawing -------------------------------------------------------------------------------
@@ -507,7 +538,7 @@ final class CompanionMap {
     private String lastDistKey = "";
 
     private boolean hasAirship(int w) {
-        return w == 0 ? switches.map(270) && !switches.map(164) : switches.map(205);
+        return w == 0 ? switches.map(367) && !switches.map(164) : switches.map(205);   // airship controls learned
     }
 
     private MapData.Route worldRoute(MapData data, int w, Target t) {
@@ -518,6 +549,38 @@ final class CompanionMap {
         lastDistKey = key;
         want(new Request(key, data, null, w, vehicle, new int[] {goal}, start));
         return key.equals(routeDistKey) ? route : null;
+    }
+
+    /** The way on toward goal room `goal` from room `room` of field map `map`, once the router
+     *  thread has found it; null until then. Rooms are walked through, not scenes, so where none
+     *  leads to the goal and the player is in its place already, the way is to keep exploring.
+     *  Otherwise it is to the place's entrance map, or out to the world map. */
+    private Way way(MapData data, int map, int room, Target t, int goal) {
+        int sx = t.story >= 0 ? t.sx : -1, sy = t.story >= 0 ? t.sy : -1, place = t.map;
+        String key = map + "/" + room + "/" + goal + "/" + sx + "," + sy + "/" + place + "/" + data.hashCode();
+        Way w = way;
+        if (w != null && w.key.equals(key)) return w;
+        if (!key.equals(wayAsked)) {
+            wayAsked = key;
+            int x = fx, y = fy;
+            session.router.execute(() -> {
+                MapData.Exit e = goal >= 0 ? data.exitToward(map, x, y, goal, sx, sy) : null;
+                boolean inside = false;
+                if (e == null && goal >= 0) {
+                    inside = contains(data.area(goal), map) || (place >= 0 && contains(data.area(place), map));
+                    if (!inside && place >= 0 && place != goal) e = data.exitToward(map, x, y, place, -1, -1);
+                }
+                if (e == null && !inside) e = data.exitToward(map, x, y, MapData.WORLD, -1, -1);
+                way = new Way(key, e, inside);
+                host.redraw();
+            });
+        }
+        return null;
+    }
+
+    private static boolean contains(int[] maps, int map) {
+        for (int m : maps) if (m == map) return true;
+        return false;
     }
 
     /** Treasure left behind each pin's entrance, per pin's map; cleared with the pins. */
@@ -632,13 +695,24 @@ final class CompanionMap {
         drawTrail(c, r, u, s, ox, oy, session.routes.get(map), false);
         String here = session.data.place(map);
         MapData.Exit toward = null;
-        if (t != null && live && data != null && (t.map >= 0 || t.x >= 0)) {
-            if (t.map == map) {
+        int spotX = -1, spotY = -1;                         // the story's spot in this room, to walk to
+        if (t != null && live && data != null) {
+            int goal = t.story >= 0 ? t.story : t.map, room = data.areaAt(map, fx, fy);
+            boolean spot = t.story >= 0 && t.sx >= 0 && data.areaAt(map, t.sx, t.sy) >= 0;
+            if (goal == map && !spot) {
                 far = Lang.t("Here");
                 farNote = Lang.t("You've arrived");
-            } else {
-                if (t.map >= 0) toward = data.exitToward(map, t.map, t.world);
-                if (toward == null) toward = data.exitToward(map, MapData.WORLD, t.world);
+            } else if (goal == map && (room < 0 || data.areaAt(map, t.sx, t.sy) == room)) {
+                spotX = t.sx;
+                spotY = t.sy;
+            } else if (goal >= 0 || t.x >= 0) {
+                Way w = way(data, map, room, t, goal);
+                if (w != null && w.inside) {
+                    far = Lang.t("Here");
+                    farNote = Lang.t("Keep exploring");
+                } else if (w != null) {
+                    toward = w.exit;
+                }
             }
         }
         if (data != null) {
@@ -691,6 +765,40 @@ final class CompanionMap {
                 spots.add(spot);
             }
             drawExtras(c, map, ox, oy, s, size, u, fallen, mode);
+        }
+        if (spotX >= 0 && plan != null) {
+            float gx = spotX + 0.5f, gy = spotY + 0.5f, sx = ox + gx * s, sy = oy + gy * s;
+            focusX = gx;
+            focusY = gy;
+            List<Integer> goals = new ArrayList<>();         // the spot, or beside it: an NPC stands on it
+            for (int y = spotY - 1; y <= spotY + 1; y++) {
+                for (int x = spotX - 1; x <= spotX + 1; x++) {
+                    if (x >= 0 && y >= 0 && x < plan.width && y < plan.height && plan.walkable(x, y)) goals.add(y * plan.width + x);
+                }
+            }
+            String dir = compass(gx - (fx + 0.5f), gy - (fy + 0.5f));
+            if (Math.abs(spotX - fx) <= 1 && Math.abs(spotY - fy) <= 1) {
+                far = Lang.t("Here");
+                farNote = Lang.t("You've arrived");
+            } else if (!goals.isEmpty()) {
+                int[] g = new int[goals.size()];
+                for (int i = 0; i < g.length; i++) g[i] = goals.get(i);
+                String key = "s" + map + "/" + spotX + "," + spotY;
+                lastDistKey = key;
+                want(new Request(key, data, plan, 0, 0, g, Math.min(fy, plan.height - 1) * plan.width + Math.min(fx, plan.width - 1)));
+                MapData.Route route = key.equals(routeDistKey) ? this.route : null;
+                if (route != null) {
+                    drawRoute(c, route, ox, oy, s, fx + 0.5f, fy + 0.5f, u);
+                    far = route.steps + "";
+                    farNote = Lang.f("steps · %s", dir);
+                } else {
+                    far = Math.round(Math.hypot(gx - (fx + 0.5f), gy - (fy + 0.5f))) + "";
+                    farNote = Lang.f("tiles · %s", dir);
+                }
+            }
+            goalPin(c, sx, sy, u);
+            spots.add(new Spot(gx, gy, t.title, Lang.t("Next goal"), SPOT_PIN, sx, sy));
+            offscreen(c, r, u, sx, sy, t);
         }
         if (toward != null && plan != null) {
             focusX = toward.cx();
