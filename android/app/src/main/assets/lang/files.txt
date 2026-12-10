@@ -1,0 +1,1341 @@
+# Game files, Steam (sign-in, file download, Cloud saves, achievements), mod downloads and the
+# music preview. See tools/lang_check.py for the format.
+
+= Could not read that folder. Choose it again.
+ja そのフォルダーを読み込めませんでした。もう一度選んでください。
+de Dieser Ordner konnte nicht gelesen werden. Wähle ihn noch einmal aus.
+fr Impossible de lire ce dossier. Choisissez-le à nouveau.
+it Impossibile leggere quella cartella. Sceglila di nuovo.
+es No se pudo leer esa carpeta. Vuelve a elegirla.
+zh-CN 无法读取该文件夹。请重新选择。
+zh-TW 無法讀取該資料夾。請重新選擇。
+ko 그 폴더를 읽지 못했습니다. 다시 선택하세요.
+th อ่านโฟลเดอร์นั้นไม่ได้ เลือกใหม่อีกครั้ง
+ru Не удалось прочитать эту папку. Выберите её снова.
+pt-BR Não foi possível ler essa pasta. Escolha-a de novo.
+
+= The game is one folder deeper, in "%s". Press Choose game folder again and open that folder.
+ja ゲームは1つ下のフォルダー「%s」にあります。もう一度「ゲームフォルダーを選ぶ」を押して、そのフォルダーを開いてください。
+de Das Spiel liegt einen Ordner tiefer, in „%s“. Drücke noch einmal „Spielordner wählen“ und öffne diesen Ordner.
+fr Le jeu est un dossier plus bas, dans « %s ». Appuyez à nouveau sur Choisir le dossier du jeu et ouvrez ce dossier.
+it Il gioco è una cartella più in basso, in "%s". Premi di nuovo Scegli la cartella del gioco e apri quella cartella.
+es El juego está una carpeta más adentro, en "%s". Pulsa de nuevo Elegir carpeta del juego y abre esa carpeta.
+zh-CN 游戏在下一层文件夹“%s”中。请再次按“选择游戏文件夹”并打开该文件夹。
+zh-TW 遊戲在下一層資料夾「%s」中。請再次按「選擇遊戲資料夾」並開啟該資料夾。
+ko 게임은 한 단계 아래 폴더 "%s"에 있습니다. 게임 폴더 선택을 다시 눌러 그 폴더를 여세요.
+th เกมอยู่ลึกลงไปอีกหนึ่งโฟลเดอร์ ใน "%s" กด เลือกโฟลเดอร์เกม อีกครั้งแล้วเปิดโฟลเดอร์นั้น
+ru Игра лежит на одну папку глубже, в «%s». Снова нажмите «Выбрать папку игры» и откройте эту папку.
+pt-BR O jogo está uma pasta abaixo, em "%s". Toque de novo em Escolher pasta do jogo e abra essa pasta.
+
+= This is not the game folder: FF6.exe is not in it. Choose the folder you copied from Steam, the one with FF6.exe inside.
+ja これはゲームフォルダーではありません（FF6.exeがありません）。Steamからコピーした、FF6.exeが入っているフォルダーを選んでください。
+de Das ist nicht der Spielordner: FF6.exe ist nicht darin. Wähle den Ordner, den du von Steam kopiert hast, den mit FF6.exe darin.
+fr Ce n'est pas le dossier du jeu : FF6.exe n'y est pas. Choisissez le dossier copié depuis Steam, celui qui contient FF6.exe.
+it Questa non è la cartella del gioco: FF6.exe non c'è. Scegli la cartella copiata da Steam, quella che contiene FF6.exe.
+es Esta no es la carpeta del juego: FF6.exe no está dentro. Elige la carpeta que copiaste de Steam, la que contiene FF6.exe.
+zh-CN 这不是游戏文件夹：里面没有 FF6.exe。请选择从 Steam 复制来的、包含 FF6.exe 的文件夹。
+zh-TW 這不是遊戲資料夾：裡面沒有 FF6.exe。請選擇從 Steam 複製來、包含 FF6.exe 的資料夾。
+ko 게임 폴더가 아닙니다: FF6.exe가 없습니다. Steam에서 복사한, FF6.exe가 들어 있는 폴더를 선택하세요.
+th นี่ไม่ใช่โฟลเดอร์เกม เพราะไม่มี FF6.exe อยู่ข้างใน เลือกโฟลเดอร์ที่คัดลอกมาจาก Steam ที่มี FF6.exe อยู่
+ru Это не папка игры: в ней нет FF6.exe. Выберите папку, скопированную из Steam, — ту, где лежит FF6.exe.
+pt-BR Esta não é a pasta do jogo: o FF6.exe não está nela. Escolha a pasta que você copiou da Steam, a que tem o FF6.exe.
+
+= This FF6.exe is a different version. AtmaRecomp needs the 2015 Steam release, not the Pixel Remaster.
+ja このFF6.exeは別のバージョンです。AtmaRecompにはピクセルリマスターではなく、2015年のSteam版が必要です。
+de Diese FF6.exe ist eine andere Version. AtmaRecomp braucht die Steam-Version von 2015, nicht den Pixel Remaster.
+fr Ce FF6.exe est une autre version. AtmaRecomp demande la version Steam de 2015, pas le Pixel Remaster.
+it Questo FF6.exe è una versione diversa. AtmaRecomp richiede la versione Steam del 2015, non il Pixel Remaster.
+es Este FF6.exe es otra versión. AtmaRecomp necesita la versión de Steam de 2015, no Pixel Remaster.
+zh-CN 此 FF6.exe 是其他版本。AtmaRecomp 需要 2015 年的 Steam 版，而不是像素复刻版。
+zh-TW 此 FF6.exe 是其他版本。AtmaRecomp 需要 2015 年的 Steam 版，而不是像素複刻版。
+ko 이 FF6.exe는 다른 버전입니다. AtmaRecomp에는 픽셀 리마스터가 아닌 2015년 Steam 버전이 필요합니다.
+th FF6.exe นี้เป็นเวอร์ชันอื่น AtmaRecomp ต้องใช้เวอร์ชัน Steam ปี 2015 ไม่ใช่ Pixel Remaster
+ru Этот FF6.exe — другой версии. AtmaRecomp нужна версия Steam 2015 года, а не Pixel Remaster.
+pt-BR Este FF6.exe é de outra versão. O AtmaRecomp precisa da versão Steam de 2015, não do Pixel Remaster.
+
+= the obb/font folder
+ja obb/fontフォルダー
+de der Ordner obb/font
+fr le dossier obb/font
+it la cartella obb/font
+es la carpeta obb/font
+zh-CN obb/font 文件夹
+zh-TW obb/font 資料夾
+ko obb/font 폴더
+th โฟลเดอร์ obb/font
+ru папка obb/font
+pt-BR a pasta obb/font
+
+= Some of the game's files are missing or empty (%s). Copy the whole folder from Steam again.
+ja ゲームのファイルの一部が見つからないか空です（%s）。Steamからフォルダー全体をもう一度コピーしてください。
+de Einige Spieldateien fehlen oder sind leer (%s). Kopiere den ganzen Ordner noch einmal von Steam.
+fr Certains fichiers du jeu sont absents ou vides (%s). Copiez à nouveau tout le dossier depuis Steam.
+it Alcuni file del gioco mancano o sono vuoti (%s). Copia di nuovo l'intera cartella da Steam.
+es Faltan archivos del juego o están vacíos (%s). Vuelve a copiar la carpeta entera desde Steam.
+zh-CN 部分游戏文件缺失或为空（%s）。请从 Steam 重新复制整个文件夹。
+zh-TW 部分遊戲檔案遺失或為空（%s）。請從 Steam 重新複製整個資料夾。
+ko 게임 파일 일부가 없거나 비어 있습니다(%s). Steam에서 폴더 전체를 다시 복사하세요.
+th ไฟล์เกมบางไฟล์หายไปหรือว่างเปล่า (%s) คัดลอกทั้งโฟลเดอร์จาก Steam อีกครั้ง
+ru Некоторые файлы игры отсутствуют или пусты (%s). Скопируйте всю папку из Steam заново.
+pt-BR Alguns arquivos do jogo estão faltando ou vazios (%s). Copie a pasta inteira da Steam de novo.
+
+= Error: %s
+ja エラー：%s
+de Fehler: %s
+fr Erreur : %s
+it Errore: %s
+es Error: %s
+zh-CN 错误：%s
+zh-TW 錯誤：%s
+ko 오류: %s
+th ข้อผิดพลาด: %s
+ru Ошибка: %s
+pt-BR Erro: %s
+
+= not found in this folder
+ja このフォルダーにありません
+de nicht in diesem Ordner
+fr absent de ce dossier
+it non presente in questa cartella
+es no está en esta carpeta
+zh-CN 不在此文件夹中
+zh-TW 不在此資料夾中
+ko 이 폴더에 없음
+th ไม่พบในโฟลเดอร์นี้
+ru нет в этой папке
+pt-BR não está nesta pasta
+
+= verified (2015 Steam release)
+ja 確認済み（2015年Steam版）
+de geprüft (Steam-Version 2015)
+fr vérifié (version Steam 2015)
+it verificato (versione Steam 2015)
+es verificado (versión de Steam de 2015)
+zh-CN 已验证（2015 年 Steam 版）
+zh-TW 已驗證（2015 年 Steam 版）
+ko 확인됨 (2015년 Steam 버전)
+th ตรวจสอบแล้ว (เวอร์ชัน Steam ปี 2015)
+ru проверен (версия Steam 2015 г.)
+pt-BR verificado (versão Steam de 2015)
+
+= unsupported version (SHA-1 %s)
+ja 非対応のバージョン（SHA-1 %s）
+de nicht unterstützte Version (SHA-1 %s)
+fr version non prise en charge (SHA-1 %s)
+it versione non supportata (SHA-1 %s)
+es versión no compatible (SHA-1 %s)
+zh-CN 不支持的版本（SHA-1 %s）
+zh-TW 不支援的版本（SHA-1 %s）
+ko 지원하지 않는 버전 (SHA-1 %s)
+th เวอร์ชันที่ไม่รองรับ (SHA-1 %s)
+ru неподдерживаемая версия (SHA-1 %s)
+pt-BR versão não suportada (SHA-1 %s)
+
+= not found
+ja 見つかりません
+de nicht gefunden
+fr introuvable
+it non trovato
+es no encontrado
+zh-CN 未找到
+zh-TW 找不到
+ko 없음
+th ไม่พบ
+ru не найден
+pt-BR não encontrado
+
+= empty. Copy it again from Steam.
+ja 空です。Steamからもう一度コピーしてください。
+de leer. Kopiere sie noch einmal von Steam.
+fr vide. Copiez-le à nouveau depuis Steam.
+it vuoto. Copialo di nuovo da Steam.
+es vacío. Vuelve a copiarlo desde Steam.
+zh-CN 为空。请从 Steam 重新复制。
+zh-TW 為空。請從 Steam 重新複製。
+ko 비어 있습니다. Steam에서 다시 복사하세요.
+th ว่างเปล่า คัดลอกจาก Steam อีกครั้ง
+ru пустой. Скопируйте его из Steam заново.
+pt-BR vazio. Copie de novo da Steam.
+
+= found (%,d MB)
+ja あり（%,d MB）
+de gefunden (%,d MB)
+fr trouvé (%,d Mo)
+it trovato (%,d MB)
+es encontrado (%,d MB)
+zh-CN 已找到（%,d MB）
+zh-TW 已找到（%,d MB）
+ko 있음 (%,d MB)
+th พบแล้ว (%,d MB)
+ru найден (%,d МБ)
+pt-BR encontrado (%,d MB)
+
+= missing or unreadable. Copy the whole Steam folder.
+ja 見つからないか読み込めません。Steamのフォルダー全体をコピーしてください。
+de fehlt oder ist nicht lesbar. Kopiere den ganzen Steam-Ordner.
+fr absent ou illisible. Copiez tout le dossier Steam.
+it mancante o illeggibile. Copia l'intera cartella di Steam.
+es falta o no se puede leer. Copia la carpeta de Steam entera.
+zh-CN 缺失或无法读取。请复制整个 Steam 文件夹。
+zh-TW 遺失或無法讀取。請複製整個 Steam 資料夾。
+ko 없거나 읽을 수 없습니다. Steam 폴더 전체를 복사하세요.
+th หายไปหรืออ่านไม่ได้ คัดลอกทั้งโฟลเดอร์ Steam
+ru отсутствует или не читается. Скопируйте всю папку Steam.
+pt-BR ausente ou ilegível. Copie a pasta inteira da Steam.
+
+= Reading the FFVI file list from Steam…
+ja SteamからFFVIのファイル一覧を読み込み中…
+de FFVI-Dateiliste wird von Steam gelesen…
+fr Lecture de la liste des fichiers de FFVI sur Steam…
+it Lettura dell'elenco dei file di FFVI da Steam…
+es Leyendo la lista de archivos de FFVI desde Steam…
+zh-CN 正在从 Steam 读取 FFVI 文件列表…
+zh-TW 正在從 Steam 讀取 FFVI 檔案清單…
+ko Steam에서 FFVI 파일 목록을 읽는 중…
+th กำลังอ่านรายการไฟล์ FFVI จาก Steam…
+ru Чтение списка файлов FFVI из Steam…
+pt-BR Lendo a lista de arquivos de FFVI na Steam…
+
+= Steam denied access to the FFVI game files.
+ja SteamがFFVIのゲームファイルへのアクセスを拒否しました。
+de Steam hat den Zugriff auf die FFVI-Spieldateien verweigert.
+fr Steam a refusé l'accès aux fichiers de FFVI.
+it Steam ha negato l'accesso ai file di FFVI.
+es Steam denegó el acceso a los archivos de FFVI.
+zh-CN Steam 拒绝访问 FFVI 游戏文件。
+zh-TW Steam 拒絕存取 FFVI 遊戲檔案。
+ko Steam이 FFVI 게임 파일에 대한 접근을 거부했습니다.
+th Steam ปฏิเสธการเข้าถึงไฟล์เกม FFVI
+ru Steam отказал в доступе к файлам FFVI.
+pt-BR A Steam negou acesso aos arquivos de FFVI.
+
+= Steam returned no secure download server. Try again.
+ja Steamから安全なダウンロードサーバーが返されませんでした。もう一度お試しください。
+de Steam hat keinen sicheren Downloadserver geliefert. Versuche es noch einmal.
+fr Steam n'a renvoyé aucun serveur de téléchargement sécurisé. Réessayez.
+it Steam non ha fornito un server di download sicuro. Riprova.
+es Steam no devolvió ningún servidor de descarga seguro. Inténtalo de nuevo.
+zh-CN Steam 没有返回安全的下载服务器。请重试。
+zh-TW Steam 沒有傳回安全的下載伺服器。請重試。
+ko Steam이 보안 다운로드 서버를 알려 주지 않았습니다. 다시 시도하세요.
+th Steam ไม่ได้ส่งเซิร์ฟเวอร์ดาวน์โหลดที่ปลอดภัยมา ลองอีกครั้ง
+ru Steam не вернул защищённый сервер загрузки. Попробуйте ещё раз.
+pt-BR A Steam não retornou um servidor de download seguro. Tente de novo.
+
+= Steam did not authorize the FFVI manifest.
+ja SteamがFFVIのマニフェストを承認しませんでした。
+de Steam hat das FFVI-Manifest nicht freigegeben.
+fr Steam n'a pas autorisé le manifeste de FFVI.
+it Steam non ha autorizzato il manifest di FFVI.
+es Steam no autorizó el manifiesto de FFVI.
+zh-CN Steam 未授权 FFVI 清单。
+zh-TW Steam 未授權 FFVI 清單。
+ko Steam이 FFVI 매니페스트를 승인하지 않았습니다.
+th Steam ไม่อนุญาตแมนิเฟสต์ของ FFVI
+ru Steam не разрешил манифест FFVI.
+pt-BR A Steam não autorizou o manifesto de FFVI.
+
+= Steam did not return the public FFVI depot.
+ja SteamがFFVIの公開デポを返しませんでした。
+de Steam hat das öffentliche FFVI-Depot nicht geliefert.
+fr Steam n'a pas renvoyé le dépôt public de FFVI.
+it Steam non ha restituito il depot pubblico di FFVI.
+es Steam no devolvió el depósito público de FFVI.
+zh-CN Steam 没有返回 FFVI 的公开仓库。
+zh-TW Steam 沒有傳回 FFVI 的公開倉庫。
+ko Steam이 FFVI 공개 데포를 알려 주지 않았습니다.
+th Steam ไม่ได้ส่งดีโปสาธารณะของ FFVI มา
+ru Steam не вернул публичное хранилище FFVI.
+pt-BR A Steam não retornou o depósito público de FFVI.
+
+= Could not read the FFVI depot filenames.
+ja FFVIデポのファイル名を読み込めませんでした。
+de Die Dateinamen des FFVI-Depots konnten nicht gelesen werden.
+fr Impossible de lire les noms de fichiers du dépôt de FFVI.
+it Impossibile leggere i nomi dei file del depot di FFVI.
+es No se pudieron leer los nombres de archivo del depósito de FFVI.
+zh-CN 无法读取 FFVI 仓库的文件名。
+zh-TW 無法讀取 FFVI 倉庫的檔名。
+ko FFVI 데포의 파일 이름을 읽지 못했습니다.
+th อ่านชื่อไฟล์ในดีโปของ FFVI ไม่ได้
+ru Не удалось прочитать имена файлов хранилища FFVI.
+pt-BR Não foi possível ler os nomes de arquivo do depósito de FFVI.
+
+= Unexpected depot symlink.
+ja 想定外のデポのシンボリックリンクです。
+de Unerwarteter symbolischer Link im Depot.
+fr Lien symbolique inattendu dans le dépôt.
+it Link simbolico inatteso nel depot.
+es Enlace simbólico inesperado en el depósito.
+zh-CN 仓库中有意外的符号链接。
+zh-TW 倉庫中有非預期的符號連結。
+ko 예상하지 못한 데포 심볼릭 링크입니다.
+th พบลิงก์สัญลักษณ์ที่ไม่คาดคิดในดีโป
+ru Неожиданная символическая ссылка в хранилище.
+pt-BR Link simbólico inesperado no depósito.
+
+= Unexpected duplicate or reserved depot path.
+ja 想定外の重複した、または予約されたデポのパスです。
+de Unerwarteter doppelter oder reservierter Depot-Pfad.
+fr Chemin de dépôt en double ou réservé inattendu.
+it Percorso del depot duplicato o riservato inatteso.
+es Ruta del depósito duplicada o reservada inesperada.
+zh-CN 仓库中有意外的重复或保留路径。
+zh-TW 倉庫中有非預期的重複或保留路徑。
+ko 예상하지 못한 중복 또는 예약된 데포 경로입니다.
+th พบพาธในดีโปที่ซ้ำหรือสงวนไว้โดยไม่คาดคิด
+ru Неожиданный повторяющийся или зарезервированный путь в хранилище.
+pt-BR Caminho do depósito duplicado ou reservado inesperado.
+
+= Steam's FF6.exe does not match the build AtmaRecomp supports.
+ja SteamのFF6.exeがAtmaRecompの対応ビルドと一致しません。
+de Die FF6.exe von Steam passt nicht zu der Version, die AtmaRecomp unterstützt.
+fr Le FF6.exe de Steam ne correspond pas à la version prise en charge par AtmaRecomp.
+it L'FF6.exe di Steam non corrisponde alla versione supportata da AtmaRecomp.
+es El FF6.exe de Steam no coincide con la versión compatible con AtmaRecomp.
+zh-CN Steam 上的 FF6.exe 与 AtmaRecomp 支持的版本不符。
+zh-TW Steam 上的 FF6.exe 與 AtmaRecomp 支援的版本不符。
+ko Steam의 FF6.exe가 AtmaRecomp가 지원하는 빌드와 일치하지 않습니다.
+th FF6.exe ของ Steam ไม่ตรงกับบิลด์ที่ AtmaRecomp รองรับ
+ru FF6.exe в Steam не совпадает с версией, которую поддерживает AtmaRecomp.
+pt-BR O FF6.exe da Steam não corresponde à versão suportada pelo AtmaRecomp.
+
+= The Steam depot is missing files AtmaRecomp needs.
+ja SteamのデポにAtmaRecompが必要とするファイルがありません。
+de Im Steam-Depot fehlen Dateien, die AtmaRecomp braucht.
+fr Il manque au dépôt Steam des fichiers dont AtmaRecomp a besoin.
+it Nel depot di Steam mancano file necessari ad AtmaRecomp.
+es Al depósito de Steam le faltan archivos que AtmaRecomp necesita.
+zh-CN Steam 仓库缺少 AtmaRecomp 需要的文件。
+zh-TW Steam 倉庫缺少 AtmaRecomp 需要的檔案。
+ko Steam 데포에 AtmaRecomp에 필요한 파일이 없습니다.
+th ดีโปของ Steam ไม่มีไฟล์ที่ AtmaRecomp ต้องใช้
+ru В хранилище Steam нет файлов, нужных AtmaRecomp.
+pt-BR Faltam no depósito da Steam arquivos de que o AtmaRecomp precisa.
+
+= Verifying FFVI files
+ja FFVIのファイルを確認中
+de FFVI-Dateien werden geprüft
+fr Vérification des fichiers de FFVI
+it Verifica dei file di FFVI
+es Verificando los archivos de FFVI
+zh-CN 正在验证 FFVI 文件
+zh-TW 正在驗證 FFVI 檔案
+ko FFVI 파일 확인 중
+th กำลังตรวจสอบไฟล์ FFVI
+ru Проверка файлов FFVI
+pt-BR Verificando os arquivos de FFVI
+
+= All FFVI files match Steam.
+ja FFVIのファイルはすべてSteamと一致しています。
+de Alle FFVI-Dateien stimmen mit Steam überein.
+fr Tous les fichiers de FFVI correspondent à Steam.
+it Tutti i file di FFVI corrispondono a Steam.
+es Todos los archivos de FFVI coinciden con Steam.
+zh-CN 所有 FFVI 文件都与 Steam 一致。
+zh-TW 所有 FFVI 檔案都與 Steam 一致。
+ko 모든 FFVI 파일이 Steam과 일치합니다.
+th ไฟล์ FFVI ทั้งหมดตรงกับ Steam
+ru Все файлы FFVI совпадают со Steam.
+pt-BR Todos os arquivos de FFVI conferem com a Steam.
+
+= Verified FFVI files. Downloaded or repaired %d.
+ja FFVIのファイルを確認しました。%d個をダウンロードまたは修復しました。
+de FFVI-Dateien geprüft. %d heruntergeladen oder repariert.
+fr Fichiers de FFVI vérifiés. %d téléchargés ou réparés.
+it File di FFVI verificati. %d scaricati o riparati.
+es Archivos de FFVI verificados. Se descargaron o repararon %d.
+zh-CN 已验证 FFVI 文件。下载或修复了 %d 个。
+zh-TW 已驗證 FFVI 檔案。下載或修復了 %d 個。
+ko FFVI 파일을 확인했습니다. %d개를 다운로드하거나 복구했습니다.
+th ตรวจสอบไฟล์ FFVI แล้ว ดาวน์โหลดหรือซ่อม %d ไฟล์
+ru Файлы FFVI проверены. Загружено или исправлено: %d.
+pt-BR Arquivos de FFVI verificados. %d baixados ou reparados.
+
+= Invalid depot path.
+ja 不正なデポのパスです。
+de Ungültiger Depot-Pfad.
+fr Chemin de dépôt non valide.
+it Percorso del depot non valido.
+es Ruta del depósito no válida.
+zh-CN 仓库路径无效。
+zh-TW 倉庫路徑無效。
+ko 잘못된 데포 경로입니다.
+th พาธของดีโปไม่ถูกต้อง
+ru Недопустимый путь в хранилище.
+pt-BR Caminho do depósito inválido.
+
+= A game path points outside its expected location.
+ja ゲームのパスが想定外の場所を指しています。
+de Ein Spielpfad zeigt aus seinem erwarteten Ort heraus.
+fr Un chemin du jeu pointe hors de son emplacement prévu.
+it Un percorso del gioco punta fuori dalla posizione prevista.
+es Una ruta del juego apunta fuera de su ubicación prevista.
+zh-CN 有游戏路径指向预期位置之外。
+zh-TW 有遊戲路徑指向預期位置之外。
+ko 게임 경로가 예상 위치 밖을 가리킵니다.
+th พาธของเกมชี้ออกไปนอกตำแหน่งที่ควรเป็น
+ru Путь игры указывает за пределы ожидаемого места.
+pt-BR Um caminho do jogo aponta para fora do local esperado.
+
+= Steam returned an invalid file range.
+ja Steamから不正なファイル範囲が返されました。
+de Steam hat einen ungültigen Dateibereich geliefert.
+fr Steam a renvoyé une plage de fichier non valide.
+it Steam ha restituito un intervallo di file non valido.
+es Steam devolvió un rango de archivo no válido.
+zh-CN Steam 返回了无效的文件范围。
+zh-TW Steam 傳回了無效的檔案範圍。
+ko Steam이 잘못된 파일 범위를 보냈습니다.
+th Steam ส่งช่วงไฟล์ที่ไม่ถูกต้องมา
+ru Steam вернул недопустимый диапазон файла.
+pt-BR A Steam retornou um intervalo de arquivo inválido.
+
+= Free up storage to continue the Steam download.
+ja Steamのダウンロードを続けるには空き容量を増やしてください。
+de Schaffe Speicherplatz, um den Steam-Download fortzusetzen.
+fr Libérez de l'espace pour continuer le téléchargement Steam.
+it Libera spazio per continuare il download da Steam.
+es Libera espacio para continuar la descarga de Steam.
+zh-CN 请释放存储空间以继续 Steam 下载。
+zh-TW 請釋放儲存空間以繼續 Steam 下載。
+ko Steam 다운로드를 계속하려면 저장 공간을 확보하세요.
+th ลบไฟล์บางส่วนเพื่อดาวน์โหลดจาก Steam ต่อ
+ru Освободите место, чтобы продолжить загрузку из Steam.
+pt-BR Libere espaço para continuar o download da Steam.
+
+= A Steam download chunk failed its integrity check.
+ja Steamのダウンロードデータの一部が整合性チェックに失敗しました。
+de Ein Steam-Downloadteil hat die Integritätsprüfung nicht bestanden.
+fr Un bloc téléchargé depuis Steam a échoué au contrôle d'intégrité.
+it Un blocco scaricato da Steam non ha superato il controllo di integrità.
+es Un fragmento descargado de Steam no superó la comprobación de integridad.
+zh-CN 一个 Steam 下载块未通过完整性检查。
+zh-TW 一個 Steam 下載區塊未通過完整性檢查。
+ko Steam 다운로드 조각이 무결성 검사를 통과하지 못했습니다.
+th ข้อมูลบางส่วนที่ดาวน์โหลดจาก Steam ไม่ผ่านการตรวจสอบความสมบูรณ์
+ru Часть загрузки Steam не прошла проверку целостности.
+pt-BR Um bloco baixado da Steam falhou na verificação de integridade.
+
+= Verifying and downloading FFVI
+ja FFVIを確認・ダウンロード中
+de FFVI wird geprüft und heruntergeladen
+fr Vérification et téléchargement de FFVI
+it Verifica e download di FFVI
+es Verificando y descargando FFVI
+zh-CN 正在验证并下载 FFVI
+zh-TW 正在驗證並下載 FFVI
+ko FFVI 확인 및 다운로드 중
+th กำลังตรวจสอบและดาวน์โหลด FFVI
+ru Проверка и загрузка FFVI
+pt-BR Verificando e baixando FFVI
+
+= Steam's file list is incomplete.
+ja Steamのファイル一覧が不完全です。
+de Die Dateiliste von Steam ist unvollständig.
+fr La liste de fichiers de Steam est incomplète.
+it L'elenco dei file di Steam è incompleto.
+es La lista de archivos de Steam está incompleta.
+zh-CN Steam 的文件列表不完整。
+zh-TW Steam 的檔案清單不完整。
+ko Steam의 파일 목록이 불완전합니다.
+th รายการไฟล์ของ Steam ไม่ครบ
+ru Список файлов Steam неполный.
+pt-BR A lista de arquivos da Steam está incompleta.
+
+= A downloaded file failed its Steam checksum.
+ja ダウンロードしたファイルがSteamのチェックサムと一致しません。
+de Eine heruntergeladene Datei hat die Steam-Prüfsumme nicht bestanden.
+fr Un fichier téléchargé ne correspond pas à la somme de contrôle de Steam.
+it Un file scaricato non ha superato il checksum di Steam.
+es Un archivo descargado no superó la suma de comprobación de Steam.
+zh-CN 一个已下载的文件未通过 Steam 校验。
+zh-TW 一個已下載的檔案未通過 Steam 校驗。
+ko 다운로드한 파일이 Steam 체크섬과 맞지 않습니다.
+th ไฟล์ที่ดาวน์โหลดมาไม่ผ่านการตรวจสอบ checksum ของ Steam
+ru Загруженный файл не прошёл проверку контрольной суммы Steam.
+pt-BR Um arquivo baixado falhou na soma de verificação da Steam.
+
+= Steam's download server did not complete the request. Try again.
+ja Steamのダウンロードサーバーが要求を完了しませんでした。もう一度お試しください。
+de Der Steam-Downloadserver hat die Anfrage nicht abgeschlossen. Versuche es noch einmal.
+fr Le serveur de téléchargement de Steam n'a pas terminé la requête. Réessayez.
+it Il server di download di Steam non ha completato la richiesta. Riprova.
+es El servidor de descarga de Steam no completó la solicitud. Inténtalo de nuevo.
+zh-CN Steam 下载服务器没有完成请求。请重试。
+zh-TW Steam 下載伺服器沒有完成請求。請重試。
+ko Steam 다운로드 서버가 요청을 끝내지 못했습니다. 다시 시도하세요.
+th เซิร์ฟเวอร์ดาวน์โหลดของ Steam ทำคำขอไม่สำเร็จ ลองอีกครั้ง
+ru Сервер загрузки Steam не выполнил запрос. Попробуйте ещё раз.
+pt-BR O servidor de download da Steam não concluiu a solicitação. Tente de novo.
+
+= The Steam Cloud save has an unexpected path.
+ja Steamクラウドのセーブのパスが想定外です。
+de Der Steam-Cloud-Spielstand hat einen unerwarteten Pfad.
+fr La sauvegarde Steam Cloud a un chemin inattendu.
+it Il salvataggio su Steam Cloud ha un percorso inatteso.
+es La partida de Steam Cloud tiene una ruta inesperada.
+zh-CN Steam 云存档的路径异常。
+zh-TW Steam 雲端存檔的路徑異常。
+ko Steam 클라우드 세이브의 경로가 예상과 다릅니다.
+th เซฟบน Steam Cloud มีพาธที่ไม่คาดคิด
+ru У сохранения Steam Cloud неожиданный путь.
+pt-BR O save do Steam Cloud tem um caminho inesperado.
+
+= There is no valid local FFVI save to upload.
+ja アップロードできる有効なFFVIのセーブがこの端末にありません。
+de Es gibt keinen gültigen lokalen FFVI-Spielstand zum Hochladen.
+fr Aucune sauvegarde FFVI locale valide à envoyer.
+it Non c'è un salvataggio locale di FFVI valido da caricare.
+es No hay ninguna partida local de FFVI válida para subir.
+zh-CN 没有可上传的有效本地 FFVI 存档。
+zh-TW 沒有可上傳的有效本機 FFVI 存檔。
+ko 업로드할 수 있는 올바른 FFVI 로컬 세이브가 없습니다.
+th ไม่มีเซฟ FFVI ในเครื่องที่ใช้อัปโหลดได้
+ru Нет подходящего локального сохранения FFVI для загрузки.
+pt-BR Não há save local de FFVI válido para enviar.
+
+= This Steam account has no FFVI Cloud save.
+ja このSteamアカウントにはFFVIのクラウドセーブがありません。
+de Dieses Steam-Konto hat keinen FFVI-Cloud-Spielstand.
+fr Ce compte Steam n'a pas de sauvegarde FFVI dans le Cloud.
+it Questo account Steam non ha salvataggi di FFVI nel Cloud.
+es Esta cuenta de Steam no tiene partidas de FFVI en la nube.
+zh-CN 此 Steam 账户没有 FFVI 云存档。
+zh-TW 此 Steam 帳戶沒有 FFVI 雲端存檔。
+ko 이 Steam 계정에는 FFVI 클라우드 세이브가 없습니다.
+th บัญชี Steam นี้ไม่มีเซฟ FFVI บน Cloud
+ru У этой учётной записи Steam нет облачного сохранения FFVI.
+pt-BR Esta conta Steam não tem save de FFVI na nuvem.
+
+= The local and Steam Cloud saves already match.
+ja この端末のセーブとSteamクラウドのセーブはすでに一致しています。
+de Lokaler Spielstand und Steam-Cloud-Spielstand stimmen bereits überein.
+fr Les sauvegardes locale et Steam Cloud sont déjà identiques.
+it I salvataggi locale e su Steam Cloud coincidono già.
+es Las partidas local y de Steam Cloud ya coinciden.
+zh-CN 本地存档与 Steam 云存档已经一致。
+zh-TW 本機存檔與 Steam 雲端存檔已經一致。
+ko 로컬 세이브와 Steam 클라우드 세이브가 이미 같습니다.
+th เซฟในเครื่องและบน Steam Cloud ตรงกันอยู่แล้ว
+ru Локальное и облачное сохранения уже совпадают.
+pt-BR Os saves local e do Steam Cloud já são iguais.
+
+= Uploaded the FFVI save to Steam Cloud.
+ja FFVIのセーブをSteamクラウドにアップロードしました。
+de FFVI-Spielstand in die Steam Cloud hochgeladen.
+fr Sauvegarde FFVI envoyée sur Steam Cloud.
+it Salvataggio di FFVI caricato su Steam Cloud.
+es Partida de FFVI subida a Steam Cloud.
+zh-CN 已将 FFVI 存档上传到 Steam 云。
+zh-TW 已將 FFVI 存檔上傳到 Steam 雲端。
+ko FFVI 세이브를 Steam 클라우드에 업로드했습니다.
+th อัปโหลดเซฟ FFVI ไปยัง Steam Cloud แล้ว
+ru Сохранение FFVI загружено в Steam Cloud.
+pt-BR Save de FFVI enviado ao Steam Cloud.
+
+= Imported the FFVI save from Steam Cloud.
+ja SteamクラウドからFFVIのセーブを取り込みました。
+de FFVI-Spielstand aus der Steam Cloud übernommen.
+fr Sauvegarde FFVI importée depuis Steam Cloud.
+it Salvataggio di FFVI importato da Steam Cloud.
+es Partida de FFVI importada de Steam Cloud.
+zh-CN 已从 Steam 云导入 FFVI 存档。
+zh-TW 已從 Steam 雲端匯入 FFVI 存檔。
+ko Steam 클라우드에서 FFVI 세이브를 가져왔습니다.
+th นำเข้าเซฟ FFVI จาก Steam Cloud แล้ว
+ru Сохранение FFVI импортировано из Steam Cloud.
+pt-BR Save de FFVI importado do Steam Cloud.
+
+= Steam Cloud returned an unsupported FFVI save.
+ja Steamクラウドから非対応のFFVIセーブが返されました。
+de Die Steam Cloud hat einen nicht unterstützten FFVI-Spielstand geliefert.
+fr Steam Cloud a renvoyé une sauvegarde FFVI non prise en charge.
+it Steam Cloud ha restituito un salvataggio di FFVI non supportato.
+es Steam Cloud devolvió una partida de FFVI no compatible.
+zh-CN Steam 云返回了不支持的 FFVI 存档。
+zh-TW Steam 雲端傳回了不支援的 FFVI 存檔。
+ko Steam 클라우드가 지원하지 않는 FFVI 세이브를 보냈습니다.
+th Steam Cloud ส่งเซฟ FFVI ที่ไม่รองรับมา
+ru Steam Cloud вернул неподдерживаемое сохранение FFVI.
+pt-BR O Steam Cloud retornou um save de FFVI não suportado.
+
+= Could not download the Steam Cloud save.
+ja Steamクラウドのセーブをダウンロードできませんでした。
+de Der Steam-Cloud-Spielstand konnte nicht heruntergeladen werden.
+fr Impossible de télécharger la sauvegarde Steam Cloud.
+it Impossibile scaricare il salvataggio da Steam Cloud.
+es No se pudo descargar la partida de Steam Cloud.
+zh-CN 无法下载 Steam 云存档。
+zh-TW 無法下載 Steam 雲端存檔。
+ko Steam 클라우드 세이브를 다운로드하지 못했습니다.
+th ดาวน์โหลดเซฟจาก Steam Cloud ไม่สำเร็จ
+ru Не удалось скачать сохранение из Steam Cloud.
+pt-BR Não foi possível baixar o save do Steam Cloud.
+
+= Steam Cloud returned an empty save archive.
+ja Steamクラウドから空のセーブアーカイブが返されました。
+de Die Steam Cloud hat ein leeres Spielstand-Archiv geliefert.
+fr Steam Cloud a renvoyé une archive de sauvegarde vide.
+it Steam Cloud ha restituito un archivio di salvataggio vuoto.
+es Steam Cloud devolvió un archivo de partida vacío.
+zh-CN Steam 云返回了空的存档压缩包。
+zh-TW Steam 雲端傳回了空的存檔壓縮檔。
+ko Steam 클라우드가 빈 세이브 압축 파일을 보냈습니다.
+th Steam Cloud ส่งไฟล์เซฟที่ว่างเปล่ามา
+ru Steam Cloud вернул пустой архив сохранения.
+pt-BR O Steam Cloud retornou um arquivo de save vazio.
+
+= The Steam Cloud save failed verification.
+ja Steamクラウドのセーブが検証に失敗しました。
+de Der Steam-Cloud-Spielstand hat die Prüfung nicht bestanden.
+fr La sauvegarde Steam Cloud a échoué à la vérification.
+it Il salvataggio su Steam Cloud non ha superato la verifica.
+es La partida de Steam Cloud no superó la verificación.
+zh-CN Steam 云存档未通过验证。
+zh-TW Steam 雲端存檔未通過驗證。
+ko Steam 클라우드 세이브가 검증을 통과하지 못했습니다.
+th เซฟบน Steam Cloud ไม่ผ่านการตรวจสอบ
+ru Сохранение Steam Cloud не прошло проверку.
+pt-BR O save do Steam Cloud falhou na verificação.
+
+= Steam Cloud could not commit the upload.
+ja Steamクラウドがアップロードを確定できませんでした。
+de Die Steam Cloud konnte den Upload nicht abschließen.
+fr Steam Cloud n'a pas pu valider l'envoi.
+it Steam Cloud non è riuscito a confermare il caricamento.
+es Steam Cloud no pudo confirmar la subida.
+zh-CN Steam 云无法提交上传。
+zh-TW Steam 雲端無法提交上傳。
+ko Steam 클라우드가 업로드를 확정하지 못했습니다.
+th Steam Cloud ยืนยันการอัปโหลดไม่สำเร็จ
+ru Steam Cloud не смог завершить загрузку.
+pt-BR O Steam Cloud não conseguiu concluir o envio.
+
+= Steam returned an unsupported upload request.
+ja Steamから非対応のアップロード要求が返されました。
+de Steam hat eine nicht unterstützte Upload-Anfrage geliefert.
+fr Steam a renvoyé une demande d'envoi non prise en charge.
+it Steam ha restituito una richiesta di caricamento non supportata.
+es Steam devolvió una solicitud de subida no compatible.
+zh-CN Steam 返回了不支持的上传请求。
+zh-TW Steam 傳回了不支援的上傳請求。
+ko Steam이 지원하지 않는 업로드 요청을 보냈습니다.
+th Steam ส่งคำขออัปโหลดที่ไม่รองรับมา
+ru Steam вернул неподдерживаемый запрос на загрузку.
+pt-BR A Steam retornou uma solicitação de envio não suportada.
+
+= Invalid Cloud upload range.
+ja クラウドへのアップロード範囲が不正です。
+de Ungültiger Cloud-Upload-Bereich.
+fr Plage d'envoi Cloud non valide.
+it Intervallo di caricamento Cloud non valido.
+es Rango de subida a la nube no válido.
+zh-CN 云上传范围无效。
+zh-TW 雲端上傳範圍無效。
+ko 클라우드 업로드 범위가 잘못되었습니다.
+th ช่วงการอัปโหลดไปยัง Cloud ไม่ถูกต้อง
+ru Недопустимый диапазон загрузки в облако.
+pt-BR Intervalo de envio para a nuvem inválido.
+
+= Steam Cloud did not accept the upload.
+ja Steamクラウドがアップロードを受け付けませんでした。
+de Die Steam Cloud hat den Upload nicht angenommen.
+fr Steam Cloud n'a pas accepté l'envoi.
+it Steam Cloud non ha accettato il caricamento.
+es Steam Cloud no aceptó la subida.
+zh-CN Steam 云未接受上传。
+zh-TW Steam 雲端未接受上傳。
+ko Steam 클라우드가 업로드를 받아들이지 않았습니다.
+th Steam Cloud ไม่ยอมรับการอัปโหลด
+ru Steam Cloud не принял загрузку.
+pt-BR O Steam Cloud não aceitou o envio.
+
+= Steam Cloud did not offer a secure transfer URL.
+ja Steamクラウドから安全な転送URLが提供されませんでした。
+de Die Steam Cloud hat keine sichere Übertragungs-URL angeboten.
+fr Steam Cloud n'a fourni aucune URL de transfert sécurisée.
+it Steam Cloud non ha fornito un URL di trasferimento sicuro.
+es Steam Cloud no ofreció una URL de transferencia segura.
+zh-CN Steam 云没有提供安全的传输地址。
+zh-TW Steam 雲端沒有提供安全的傳輸網址。
+ko Steam 클라우드가 보안 전송 URL을 제공하지 않았습니다.
+th Steam Cloud ไม่ได้ให้ URL สำหรับการถ่ายโอนที่ปลอดภัย
+ru Steam Cloud не предоставил защищённый адрес передачи.
+pt-BR O Steam Cloud não ofereceu uma URL de transferência segura.
+
+= The Steam Cloud save is too large.
+ja Steamクラウドのセーブが大きすぎます。
+de Der Steam-Cloud-Spielstand ist zu groß.
+fr La sauvegarde Steam Cloud est trop volumineuse.
+it Il salvataggio su Steam Cloud è troppo grande.
+es La partida de Steam Cloud es demasiado grande.
+zh-CN Steam 云存档过大。
+zh-TW Steam 雲端存檔過大。
+ko Steam 클라우드 세이브가 너무 큽니다.
+th เซฟบน Steam Cloud ใหญ่เกินไป
+ru Сохранение Steam Cloud слишком большое.
+pt-BR O save do Steam Cloud é grande demais.
+
+= Connecting to Steam…
+ja Steamに接続中…
+de Verbindung mit Steam…
+fr Connexion à Steam…
+it Connessione a Steam…
+es Conectando con Steam…
+zh-CN 正在连接 Steam…
+zh-TW 正在連線 Steam…
+ko Steam에 연결하는 중…
+th กำลังเชื่อมต่อ Steam…
+ru Подключение к Steam…
+pt-BR Conectando à Steam…
+
+= On your phone, open Steam Guard and scan this QR code.
+ja スマートフォンでSteamガードを開き、このQRコードを読み取ってください。
+de Öffne auf deinem Handy Steam Guard und scanne diesen QR-Code.
+fr Sur votre téléphone, ouvrez Steam Guard et scannez ce code QR.
+it Sul telefono, apri Steam Guard e scansiona questo codice QR.
+es En tu móvil, abre Steam Guard y escanea este código QR.
+zh-CN 在手机上打开 Steam 令牌并扫描此二维码。
+zh-TW 在手機上開啟 Steam Guard 並掃描此 QR 碼。
+ko 휴대폰에서 Steam Guard를 열고 이 QR 코드를 스캔하세요.
+th เปิด Steam Guard บนโทรศัพท์แล้วสแกนคิวอาร์โค้ดนี้
+ru Откройте Steam Guard на телефоне и отсканируйте этот QR-код.
+pt-BR No celular, abra o Steam Guard e escaneie este código QR.
+
+= Signed in to Steam…
+ja Steamにサインインしました…
+de Bei Steam angemeldet…
+fr Connecté à Steam…
+it Accesso a Steam eseguito…
+es Sesión iniciada en Steam…
+zh-CN 已登录 Steam…
+zh-TW 已登入 Steam…
+ko Steam에 로그인했습니다…
+th ลงชื่อเข้าใช้ Steam แล้ว…
+ru Вход в Steam выполнен…
+pt-BR Conectado à Steam…
+
+= Steam operation canceled. Verified game files and partial downloads are kept.
+ja Steamの操作をキャンセルしました。確認済みのゲームファイルと途中までのダウンロードは保持されます。
+de Steam-Vorgang abgebrochen. Geprüfte Spieldateien und angefangene Downloads bleiben erhalten.
+fr Opération Steam annulée. Les fichiers vérifiés et les téléchargements partiels sont conservés.
+it Operazione Steam annullata. I file verificati e i download parziali vengono conservati.
+es Operación de Steam cancelada. Se conservan los archivos verificados y las descargas parciales.
+zh-CN Steam 操作已取消。已验证的游戏文件和部分下载会保留。
+zh-TW Steam 操作已取消。已驗證的遊戲檔案和部分下載會保留。
+ko Steam 작업을 취소했습니다. 확인된 게임 파일과 일부 다운로드는 유지됩니다.
+th ยกเลิกการทำงานของ Steam แล้ว ไฟล์เกมที่ตรวจสอบแล้วและไฟล์ที่ดาวน์โหลดไปบางส่วนจะถูกเก็บไว้
+ru Операция Steam отменена. Проверенные файлы и частичные загрузки сохранены.
+pt-BR Operação da Steam cancelada. Arquivos verificados e downloads parciais são mantidos.
+
+= Steam did not respond in time. Try again.
+ja Steamが時間内に応答しませんでした。もう一度お試しください。
+de Steam hat nicht rechtzeitig geantwortet. Versuche es noch einmal.
+fr Steam n'a pas répondu à temps. Réessayez.
+it Steam non ha risposto in tempo. Riprova.
+es Steam no respondió a tiempo. Inténtalo de nuevo.
+zh-CN Steam 未及时响应。请重试。
+zh-TW Steam 未及時回應。請重試。
+ko Steam이 제때 응답하지 않았습니다. 다시 시도하세요.
+th Steam ไม่ตอบสนองภายในเวลาที่กำหนด ลองอีกครั้ง
+ru Steam не ответил вовремя. Попробуйте ещё раз.
+pt-BR A Steam não respondeu a tempo. Tente de novo.
+
+= Steam could not complete this operation. Check your connection and try again.
+ja Steamでこの操作を完了できませんでした。接続を確認して、もう一度お試しください。
+de Steam konnte den Vorgang nicht abschließen. Prüfe deine Verbindung und versuche es noch einmal.
+fr Steam n'a pas pu terminer cette opération. Vérifiez votre connexion et réessayez.
+it Steam non è riuscito a completare l'operazione. Controlla la connessione e riprova.
+es Steam no pudo completar esta operación. Comprueba la conexión e inténtalo de nuevo.
+zh-CN Steam 无法完成此操作。请检查网络连接后重试。
+zh-TW Steam 無法完成此操作。請檢查網路連線後重試。
+ko Steam이 이 작업을 끝내지 못했습니다. 연결을 확인하고 다시 시도하세요.
+th Steam ทำงานนี้ไม่สำเร็จ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง
+ru Steam не смог выполнить операцию. Проверьте подключение и попробуйте снова.
+pt-BR A Steam não conseguiu concluir esta operação. Verifique a conexão e tente de novo.
+
+= Steam sign-in QR code
+ja SteamサインインQRコード
+de QR-Code für die Steam-Anmeldung
+fr Code QR de connexion Steam
+it Codice QR di accesso a Steam
+es Código QR para iniciar sesión en Steam
+zh-CN Steam 登录二维码
+zh-TW Steam 登入 QR 碼
+ko Steam 로그인 QR 코드
+th คิวอาร์โค้ดสำหรับลงชื่อเข้าใช้ Steam
+ru QR-код для входа в Steam
+pt-BR Código QR de login da Steam
+
+= Steam did not provide this game's achievements. Try again later.
+ja Steamからこのゲームの実績が提供されませんでした。後でもう一度お試しください。
+de Steam hat die Errungenschaften dieses Spiels nicht geliefert. Versuche es später noch einmal.
+fr Steam n'a pas fourni les succès de ce jeu. Réessayez plus tard.
+it Steam non ha fornito gli obiettivi di questo gioco. Riprova più tardi.
+es Steam no proporcionó los logros de este juego. Inténtalo más tarde.
+zh-CN Steam 没有提供本游戏的成就。请稍后重试。
+zh-TW Steam 沒有提供本遊戲的成就。請稍後重試。
+ko Steam이 이 게임의 도전 과제를 제공하지 않았습니다. 나중에 다시 시도하세요.
+th Steam ไม่ได้ส่งความสำเร็จของเกมนี้มา ลองใหม่ภายหลัง
+ru Steam не предоставил достижения этой игры. Попробуйте позже.
+pt-BR A Steam não forneceu as conquistas deste jogo. Tente mais tarde.
+
+= Some unlocks are still waiting for Steam.
+ja 一部の解除はまだSteamへの送信待ちです。
+de Einige Freischaltungen warten noch auf Steam.
+fr Certains déblocages attendent encore Steam.
+it Alcuni sblocchi sono ancora in attesa di Steam.
+es Algunos desbloqueos siguen esperando a Steam.
+zh-CN 部分解锁仍在等待同步到 Steam。
+zh-TW 部分解鎖仍在等待同步到 Steam。
+ko 일부 달성 기록은 아직 Steam 전송을 기다리고 있습니다.
+th การปลดล็อกบางรายการยังรอส่งไปยัง Steam
+ru Часть разблокировок ещё ждёт отправки в Steam.
+pt-BR Alguns desbloqueios ainda aguardam a Steam.
+
+= Could not prepare achievement titles.
+ja 実績の名前を準備できませんでした。
+de Die Namen der Errungenschaften konnten nicht vorbereitet werden.
+fr Impossible de préparer les titres des succès.
+it Impossibile preparare i titoli degli obiettivi.
+es No se pudieron preparar los nombres de los logros.
+zh-CN 无法准备成就名称。
+zh-TW 無法準備成就名稱。
+ko 도전 과제 이름을 준비하지 못했습니다.
+th เตรียมชื่อความสำเร็จไม่สำเร็จ
+ru Не удалось подготовить названия достижений.
+pt-BR Não foi possível preparar os títulos das conquistas.
+
+= The connection to Steam ended. Try again.
+ja Steamとの接続が切れました。もう一度お試しください。
+de Die Verbindung zu Steam wurde beendet. Versuche es noch einmal.
+fr La connexion à Steam a été interrompue. Réessayez.
+it La connessione a Steam si è interrotta. Riprova.
+es Se cortó la conexión con Steam. Inténtalo de nuevo.
+zh-CN 与 Steam 的连接已中断。请重试。
+zh-TW 與 Steam 的連線已中斷。請重試。
+ko Steam 연결이 끊어졌습니다. 다시 시도하세요.
+th การเชื่อมต่อกับ Steam สิ้นสุดลง ลองอีกครั้ง
+ru Соединение со Steam прервалось. Попробуйте ещё раз.
+pt-BR A conexão com a Steam caiu. Tente de novo.
+
+= Steam did not approve this session. Scan a new QR code.
+ja Steamがこのセッションを承認しませんでした。新しいQRコードを読み取ってください。
+de Steam hat diese Sitzung nicht bestätigt. Scanne einen neuen QR-Code.
+fr Steam n'a pas approuvé cette session. Scannez un nouveau code QR.
+it Steam non ha approvato questa sessione. Scansiona un nuovo codice QR.
+es Steam no aprobó esta sesión. Escanea un código QR nuevo.
+zh-CN Steam 未批准此会话。请扫描新的二维码。
+zh-TW Steam 未核准此工作階段。請掃描新的 QR 碼。
+ko Steam이 이 세션을 승인하지 않았습니다. 새 QR 코드를 스캔하세요.
+th Steam ไม่อนุมัติเซสชันนี้ สแกนคิวอาร์โค้ดใหม่
+ru Steam не одобрил этот сеанс. Отсканируйте новый QR-код.
+pt-BR A Steam não aprovou esta sessão. Escaneie um novo código QR.
+
+= Steam could not verify access to FINAL FANTASY VI (2015) for this account.
+ja このアカウントでFINAL FANTASY VI（2015）を利用できるか、Steamで確認できませんでした。
+de Steam konnte den Zugriff auf FINAL FANTASY VI (2015) für dieses Konto nicht bestätigen.
+fr Steam n'a pas pu vérifier l'accès à FINAL FANTASY VI (2015) pour ce compte.
+it Steam non ha potuto verificare l'accesso a FINAL FANTASY VI (2015) per questo account.
+es Steam no pudo verificar el acceso a FINAL FANTASY VI (2015) para esta cuenta.
+zh-CN Steam 无法确认此账户拥有 FINAL FANTASY VI（2015）。
+zh-TW Steam 無法確認此帳戶擁有 FINAL FANTASY VI（2015）。
+ko Steam이 이 계정의 FINAL FANTASY VI (2015) 이용 권한을 확인하지 못했습니다.
+th Steam ยืนยันสิทธิ์เข้าถึง FINAL FANTASY VI (2015) ของบัญชีนี้ไม่ได้
+ru Steam не смог подтвердить доступ к FINAL FANTASY VI (2015) для этой учётной записи.
+pt-BR A Steam não conseguiu verificar o acesso a FINAL FANTASY VI (2015) nesta conta.
+
+= Achievement unlocked
+ja 実績解除
+de Errungenschaft freigeschaltet
+fr Succès débloqué
+it Obiettivo sbloccato
+es Logro desbloqueado
+zh-CN 成就已解锁
+zh-TW 成就已解鎖
+ko 도전 과제 달성
+th ปลดล็อกความสำเร็จ
+ru Достижение получено
+pt-BR Conquista desbloqueada
+
+= Steam achievement unlocked
+ja Steam実績解除
+de Steam-Errungenschaft freigeschaltet
+fr Succès Steam débloqué
+it Obiettivo di Steam sbloccato
+es Logro de Steam desbloqueado
+zh-CN Steam 成就已解锁
+zh-TW Steam 成就已解鎖
+ko Steam 도전 과제 달성
+th ปลดล็อกความสำเร็จ Steam
+ru Достижение Steam получено
+pt-BR Conquista da Steam desbloqueada
+
+= No download link for %s. Import the Atma catalog or add the mod file.
+ja %s のダウンロードリンクがありません。Atmaカタログを取り込むか、MODファイルを追加してください。
+de Kein Download-Link für %s. Importiere den Atma-Katalog oder füge die Mod-Datei hinzu.
+fr Aucun lien de téléchargement pour %s. Importez le catalogue Atma ou ajoutez le fichier du mod.
+it Nessun link di download per %s. Importa il catalogo Atma o aggiungi il file della mod.
+es No hay enlace de descarga para %s. Importa el catálogo de Atma o añade el archivo del mod.
+zh-CN %s 没有下载链接。请导入 Atma 目录或添加模组文件。
+zh-TW %s 沒有下載連結。請匯入 Atma 目錄或加入模組檔案。
+ko %s의 다운로드 링크가 없습니다. Atma 카탈로그를 가져오거나 모드 파일을 추가하세요.
+th ไม่มีลิงก์ดาวน์โหลดสำหรับ %s นำเข้าแคตตาล็อก Atma หรือเพิ่มไฟล์ม็อด
+ru Нет ссылки для загрузки %s. Импортируйте каталог Atma или добавьте файл мода.
+pt-BR Não há link de download para %s. Importe o catálogo Atma ou adicione o arquivo do mod.
+
+= Download URLs must use HTTPS.
+ja ダウンロードURLはHTTPSである必要があります。
+de Download-URLs müssen HTTPS verwenden.
+fr Les URL de téléchargement doivent utiliser HTTPS.
+it Gli URL di download devono usare HTTPS.
+es Las URL de descarga deben usar HTTPS.
+zh-CN 下载地址必须使用 HTTPS。
+zh-TW 下載網址必須使用 HTTPS。
+ko 다운로드 URL은 HTTPS여야 합니다.
+th URL ดาวน์โหลดต้องใช้ HTTPS
+ru Адреса загрузки должны использовать HTTPS.
+pt-BR As URLs de download precisam usar HTTPS.
+
+= The host redirected without a download URL.
+ja サーバーがダウンロードURLなしでリダイレクトしました。
+de Der Server hat ohne Download-URL weitergeleitet.
+fr Le serveur a redirigé sans URL de téléchargement.
+it Il server ha reindirizzato senza un URL di download.
+es El servidor redirigió sin una URL de descarga.
+zh-CN 服务器重定向时没有提供下载地址。
+zh-TW 伺服器重新導向時沒有提供下載網址。
+ko 서버가 다운로드 URL 없이 리디렉션했습니다.
+th เซิร์ฟเวอร์เปลี่ยนเส้นทางโดยไม่มี URL ดาวน์โหลด
+ru Сервер перенаправил без адреса загрузки.
+pt-BR O servidor redirecionou sem uma URL de download.
+
+= Download host returned HTTP %d.
+ja ダウンロードサーバーがHTTP %dを返しました。
+de Der Downloadserver hat HTTP %d gemeldet.
+fr Le serveur de téléchargement a renvoyé HTTP %d.
+it Il server di download ha restituito HTTP %d.
+es El servidor de descarga devolvió HTTP %d.
+zh-CN 下载服务器返回了 HTTP %d。
+zh-TW 下載伺服器傳回了 HTTP %d。
+ko 다운로드 서버가 HTTP %d을(를) 보냈습니다.
+th เซิร์ฟเวอร์ดาวน์โหลดตอบกลับ HTTP %d
+ru Сервер загрузки вернул HTTP %d.
+pt-BR O servidor de download retornou HTTP %d.
+
+= The host sent a web page. The link may have expired.
+ja サーバーからWebページが返されました。リンクの期限が切れている可能性があります。
+de Der Server hat eine Webseite geschickt. Der Link ist vielleicht abgelaufen.
+fr Le serveur a envoyé une page web. Le lien a peut-être expiré.
+it Il server ha inviato una pagina web. Il link potrebbe essere scaduto.
+es El servidor envió una página web. Puede que el enlace haya caducado.
+zh-CN 服务器返回了网页。链接可能已过期。
+zh-TW 伺服器傳回了網頁。連結可能已過期。
+ko 서버가 웹 페이지를 보냈습니다. 링크가 만료되었을 수 있습니다.
+th เซิร์ฟเวอร์ส่งหน้าเว็บมา ลิงก์อาจหมดอายุแล้ว
+ru Сервер прислал веб-страницу. Возможно, ссылка устарела.
+pt-BR O servidor enviou uma página da web. O link pode ter expirado.
+
+= Too many download redirects.
+ja ダウンロードのリダイレクトが多すぎます。
+de Zu viele Weiterleitungen beim Download.
+fr Trop de redirections de téléchargement.
+it Troppi reindirizzamenti del download.
+es Demasiadas redirecciones de descarga.
+zh-CN 下载重定向次数过多。
+zh-TW 下載重新導向次數過多。
+ko 다운로드 리디렉션이 너무 많습니다.
+th ดาวน์โหลดถูกเปลี่ยนเส้นทางมากเกินไป
+ru Слишком много перенаправлений при загрузке.
+pt-BR Redirecionamentos de download demais.
+
+= Choose a .7z, .zip, .ips or .dif mod file.
+ja .7z、.zip、.ips、.difのいずれかのMODファイルを選んでください。
+de Wähle eine Mod-Datei im Format .7z, .zip, .ips oder .dif.
+fr Choisissez un fichier de mod .7z, .zip, .ips ou .dif.
+it Scegli un file mod .7z, .zip, .ips o .dif.
+es Elige un archivo de mod .7z, .zip, .ips o .dif.
+zh-CN 请选择 .7z、.zip、.ips 或 .dif 模组文件。
+zh-TW 請選擇 .7z、.zip、.ips 或 .dif 模組檔案。
+ko .7z, .zip, .ips, .dif 모드 파일을 선택하세요.
+th เลือกไฟล์ม็อด .7z, .zip, .ips หรือ .dif
+ru Выберите файл мода .7z, .zip, .ips или .dif.
+pt-BR Escolha um arquivo de mod .7z, .zip, .ips ou .dif.
+
+= Patch is too large.
+ja パッチが大きすぎます。
+de Der Patch ist zu groß.
+fr Le patch est trop volumineux.
+it La patch è troppo grande.
+es El parche es demasiado grande.
+zh-CN 补丁过大。
+zh-TW 修補檔過大。
+ko 패치가 너무 큽니다.
+th แพตช์ใหญ่เกินไป
+ru Патч слишком большой.
+pt-BR O patch é grande demais.
+
+= Free up space to download this mod.
+ja このMODをダウンロードするには空き容量を増やしてください。
+de Schaffe Platz, um diesen Mod herunterzuladen.
+fr Libérez de l'espace pour télécharger ce mod.
+it Libera spazio per scaricare questa mod.
+es Libera espacio para descargar este mod.
+zh-CN 请释放空间以下载此模组。
+zh-TW 請釋放空間以下載此模組。
+ko 이 모드를 다운로드하려면 공간을 확보하세요.
+th ลบไฟล์บางส่วนเพื่อดาวน์โหลดม็อดนี้
+ru Освободите место, чтобы скачать этот мод.
+pt-BR Libere espaço para baixar este mod.
+
+= The download ended early. Try again.
+ja ダウンロードが途中で終わりました。もう一度お試しください。
+de Der Download wurde vorzeitig beendet. Versuche es noch einmal.
+fr Le téléchargement s'est arrêté trop tôt. Réessayez.
+it Il download si è interrotto prima del tempo. Riprova.
+es La descarga terminó antes de tiempo. Inténtalo de nuevo.
+zh-CN 下载提前结束。请重试。
+zh-TW 下載提前結束。請重試。
+ko 다운로드가 도중에 끝났습니다. 다시 시도하세요.
+th การดาวน์โหลดจบก่อนเสร็จ ลองอีกครั้ง
+ru Загрузка оборвалась. Попробуйте ещё раз.
+pt-BR O download terminou antes da hora. Tente de novo.
+
+= File is too large.
+ja ファイルが大きすぎます。
+de Die Datei ist zu groß.
+fr Le fichier est trop volumineux.
+it Il file è troppo grande.
+es El archivo es demasiado grande.
+zh-CN 文件过大。
+zh-TW 檔案過大。
+ko 파일이 너무 큽니다.
+th ไฟล์ใหญ่เกินไป
+ru Файл слишком большой.
+pt-BR O arquivo é grande demais.
+
+= The mod archive is empty.
+ja MODのアーカイブが空です。
+de Das Mod-Archiv ist leer.
+fr L'archive du mod est vide.
+it L'archivio della mod è vuoto.
+es El archivo comprimido del mod está vacío.
+zh-CN 模组压缩包为空。
+zh-TW 模組壓縮檔為空。
+ko 모드 압축 파일이 비어 있습니다.
+th ไฟล์บีบอัดของม็อดว่างเปล่า
+ru Архив мода пуст.
+pt-BR O arquivo do mod está vazio.
+
+= Invalid DIF patch.
+ja 不正なDIFパッチです。
+de Ungültiger DIF-Patch.
+fr Patch DIF non valide.
+it Patch DIF non valida.
+es Parche DIF no válido.
+zh-CN DIF 补丁无效。
+zh-TW DIF 修補檔無效。
+ko 잘못된 DIF 패치입니다.
+th แพตช์ DIF ไม่ถูกต้อง
+ru Недопустимый патч DIF.
+pt-BR Patch DIF inválido.
+
+= Install canceled.
+ja インストールをキャンセルしました。
+de Installation abgebrochen.
+fr Installation annulée.
+it Installazione annullata.
+es Instalación cancelada.
+zh-CN 安装已取消。
+zh-TW 安裝已取消。
+ko 설치를 취소했습니다.
+th ยกเลิกการติดตั้งแล้ว
+ru Установка отменена.
+pt-BR Instalação cancelada.
+
+= %1$s of %2$.1f MiB
+ja %1$s / %2$.1f MiB
+de %1$s von %2$.1f MiB
+fr %1$s sur %2$.1f Mio
+it %1$s di %2$.1f MiB
+es %1$s de %2$.1f MiB
+zh-CN %1$s / %2$.1f MiB
+zh-TW %1$s / %2$.1f MiB
+ko %1$s / %2$.1f MiB
+th %1$s จาก %2$.1f MiB
+ru %1$s из %2$.1f МиБ
+pt-BR %1$s de %2$.1f MiB
+
+= Too many mods selected for one launch.
+ja 1回の起動で選べるMODの数を超えています。
+de Für einen Start sind zu viele Mods ausgewählt.
+fr Trop de mods sélectionnés pour un seul lancement.
+it Troppe mod selezionate per un solo avvio.
+es Hay demasiados mods seleccionados para un solo inicio.
+zh-CN 一次启动选择的模组过多。
+zh-TW 一次啟動選擇的模組過多。
+ko 한 번 실행에 선택한 모드가 너무 많습니다.
+th เลือกม็อดมากเกินไปสำหรับการเปิดเกมหนึ่งครั้ง
+ru Для одного запуска выбрано слишком много модов.
+pt-BR Mods demais selecionados para uma inicialização.
+
+= %s is missing. Install your selection in Mods.
+ja %s がありません。MODで選択した内容をインストールしてください。
+de %s fehlt. Installiere deine Auswahl unter Mods.
+fr %s est introuvable. Installez votre sélection dans Mods.
+it Manca %s. Installa la tua selezione in Mod.
+es Falta %s. Instala tu selección en Mods.
+zh-CN 缺少 %s。请在“模组”中安装你的选择。
+zh-TW 缺少 %s。請在「模組」中安裝你的選擇。
+ko %s이(가) 없습니다. 모드에서 선택 항목을 설치하세요.
+th ไม่พบ %s ติดตั้งสิ่งที่เลือกไว้ในหน้าม็อด
+ru Нет файла %s. Установите выбранное в разделе «Моды».
+pt-BR %s está faltando. Instale sua seleção em Mods.
+
+= %1$d mods, %2$d ROM patches, %3$d exe patches ready
+ja MOD %1$d個、ROMパッチ %2$d個、exeパッチ %3$d個の準備完了
+de %1$d Mods, %2$d ROM-Patches, %3$d EXE-Patches bereit
+fr %1$d mods, %2$d patchs ROM, %3$d patchs exe prêts
+it %1$d mod, %2$d patch ROM, %3$d patch exe pronte
+es %1$d mods, %2$d parches de ROM y %3$d parches de exe listos
+zh-CN 已准备好 %1$d 个模组、%2$d 个 ROM 补丁、%3$d 个 exe 补丁
+zh-TW 已準備好 %1$d 個模組、%2$d 個 ROM 修補、%3$d 個 exe 修補
+ko 모드 %1$d개, ROM 패치 %2$d개, exe 패치 %3$d개 준비 완료
+th ม็อด %1$d รายการ แพตช์ ROM %2$d รายการ แพตช์ exe %3$d รายการ พร้อมแล้ว
+ru Готово: модов %1$d, патчей ROM %2$d, патчей exe %3$d
+pt-BR %1$d mods, %2$d patches de ROM e %3$d patches de exe prontos
+
+= Could not finish extracting the archive.
+ja アーカイブの展開を完了できませんでした。
+de Das Archiv konnte nicht vollständig entpackt werden.
+fr Impossible de terminer l'extraction de l'archive.
+it Impossibile completare l'estrazione dell'archivio.
+es No se pudo terminar de extraer el archivo comprimido.
+zh-CN 无法完成解压。
+zh-TW 無法完成解壓。
+ko 압축 파일을 끝까지 풀지 못했습니다.
+th แตกไฟล์บีบอัดไม่สำเร็จ
+ru Не удалось до конца распаковать архив.
+pt-BR Não foi possível terminar de extrair o arquivo.
+
+= Archive entry has no filename.
+ja アーカイブ内の項目にファイル名がありません。
+de Ein Archiveintrag hat keinen Dateinamen.
+fr Une entrée de l'archive n'a pas de nom de fichier.
+it Una voce dell'archivio non ha nome.
+es Una entrada del archivo comprimido no tiene nombre.
+zh-CN 压缩包中有条目没有文件名。
+zh-TW 壓縮檔中有項目沒有檔名。
+ko 압축 파일 항목에 파일 이름이 없습니다.
+th รายการในไฟล์บีบอัดไม่มีชื่อไฟล์
+ru У записи в архиве нет имени файла.
+pt-BR Um item do arquivo não tem nome.
+
+= Invalid archive path %s
+ja 不正なアーカイブのパス：%s
+de Ungültiger Archivpfad %s
+fr Chemin d'archive non valide : %s
+it Percorso dell'archivio non valido: %s
+es Ruta del archivo comprimido no válida: %s
+zh-CN 压缩包路径无效：%s
+zh-TW 壓縮檔路徑無效：%s
+ko 잘못된 압축 파일 경로: %s
+th พาธในไฟล์บีบอัดไม่ถูกต้อง: %s
+ru Недопустимый путь в архиве: %s
+pt-BR Caminho de arquivo inválido: %s
+
+= Patching the game's ROM (%s)…
+ja ゲームのROMにパッチを適用中（%s）…
+de ROM des Spiels wird gepatcht (%s)…
+fr Application des patchs à la ROM du jeu (%s)…
+it Applicazione delle patch alla ROM del gioco (%s)…
+es Parcheando la ROM del juego (%s)…
+zh-CN 正在为游戏 ROM 打补丁（%s）…
+zh-TW 正在為遊戲 ROM 套用修補（%s）…
+ko 게임 ROM에 패치 적용 중 (%s)…
+th กำลังแพตช์ ROM ของเกม (%s)…
+ru Применение патчей к ROM игры (%s)…
+pt-BR Aplicando patches na ROM do jogo (%s)…
+
+= Preparing preview…
+ja 試聴を準備中…
+de Hörprobe wird vorbereitet…
+fr Préparation de l'écoute…
+it Preparazione dell'ascolto…
+es Preparando la escucha…
+zh-CN 正在准备试听…
+zh-TW 正在準備試聽…
+ko 미리 듣기 준비 중…
+th กำลังเตรียมฟังตัวอย่าง…
+ru Подготовка прослушивания…
+pt-BR Preparando a prévia…
+
+= Could not prepare this preview.
+ja この試聴を準備できませんでした。
+de Diese Hörprobe konnte nicht vorbereitet werden.
+fr Impossible de préparer cette écoute.
+it Impossibile preparare questo ascolto.
+es No se pudo preparar esta escucha.
+zh-CN 无法准备此试听。
+zh-TW 無法準備此試聽。
+ko 이 미리 듣기를 준비하지 못했습니다.
+th เตรียมตัวอย่างนี้ไม่สำเร็จ
+ru Не удалось подготовить прослушивание.
+pt-BR Não foi possível preparar esta prévia.
+
+= Choose your game folder to preview the original track.
+ja 元の曲を試聴するには、ゲームフォルダーを選んでください。
+de Wähle deinen Spielordner, um das Originalstück anzuhören.
+fr Choisissez le dossier du jeu pour écouter le morceau d'origine.
+it Scegli la cartella del gioco per ascoltare il brano originale.
+es Elige la carpeta del juego para escuchar la pista original.
+zh-CN 请选择游戏文件夹以试听原版曲目。
+zh-TW 請選擇遊戲資料夾以試聽原版曲目。
+ko 원곡을 미리 들으려면 게임 폴더를 선택하세요.
+th เลือกโฟลเดอร์เกมเพื่อฟังตัวอย่างเพลงต้นฉบับ
+ru Выберите папку игры, чтобы прослушать оригинальную композицию.
+pt-BR Escolha a pasta do jogo para ouvir a faixa original.
+
+= This track was not found in main.obb.
+ja この曲はmain.obbにありませんでした。
+de Dieses Stück wurde in main.obb nicht gefunden.
+fr Ce morceau est introuvable dans main.obb.
+it Questo brano non è stato trovato in main.obb.
+es Esta pista no se encontró en main.obb.
+zh-CN main.obb 中没有找到这首曲目。
+zh-TW main.obb 中找不到這首曲目。
+ko main.obb에서 이 곡을 찾지 못했습니다.
+th ไม่พบเพลงนี้ใน main.obb
+ru Эта композиция не найдена в main.obb.
+pt-BR Esta faixa não foi encontrada no main.obb.
+
+= This arrangement does not have a music archive.
+ja このアレンジには音楽アーカイブがありません。
+de Dieses Arrangement hat kein Musikarchiv.
+fr Cet arrangement n'a pas d'archive musicale.
+it Questo arrangiamento non ha un archivio musicale.
+es Este arreglo no tiene archivo de música.
+zh-CN 此编曲没有音乐压缩包。
+zh-TW 此編曲沒有音樂壓縮檔。
+ko 이 편곡에는 음악 압축 파일이 없습니다.
+th การเรียบเรียงนี้ไม่มีไฟล์เพลง
+ru У этой аранжировки нет музыкального архива.
+pt-BR Este arranjo não tem arquivo de música.
+
+= Downloading this arrangement…
+ja このアレンジをダウンロード中…
+de Dieses Arrangement wird heruntergeladen…
+fr Téléchargement de cet arrangement…
+it Download di questo arrangiamento…
+es Descargando este arreglo…
+zh-CN 正在下载此编曲…
+zh-TW 正在下載此編曲…
+ko 이 편곡을 다운로드하는 중…
+th กำลังดาวน์โหลดการเรียบเรียงนี้…
+ru Загрузка этой аранжировки…
+pt-BR Baixando este arranjo…
+
+= The arrangement file is unavailable.
+ja アレンジのファイルを利用できません。
+de Die Arrangement-Datei ist nicht verfügbar.
+fr Le fichier de l'arrangement n'est pas disponible.
+it Il file dell'arrangiamento non è disponibile.
+es El archivo del arreglo no está disponible.
+zh-CN 编曲文件不可用。
+zh-TW 編曲檔案無法使用。
+ko 편곡 파일을 사용할 수 없습니다.
+th ไม่มีไฟล์การเรียบเรียง
+ru Файл аранжировки недоступен.
+pt-BR O arquivo do arranjo não está disponível.
+
+= Preparing music…
+ja 音楽を準備中…
+de Musik wird vorbereitet…
+fr Préparation de la musique…
+it Preparazione della musica…
+es Preparando la música…
+zh-CN 正在准备音乐…
+zh-TW 正在準備音樂…
+ko 음악 준비 중…
+th กำลังเตรียมเพลง…
+ru Подготовка музыки…
+pt-BR Preparando a música…
+
+= This arrangement has no audio file for the song.
+ja このアレンジにはこの曲の音声ファイルがありません。
+de Dieses Arrangement hat keine Audiodatei für das Stück.
+fr Cet arrangement n'a pas de fichier audio pour ce morceau.
+it Questo arrangiamento non ha un file audio per il brano.
+es Este arreglo no tiene archivo de audio para la canción.
+zh-CN 此编曲没有这首歌的音频文件。
+zh-TW 此編曲沒有這首歌的音訊檔案。
+ko 이 편곡에는 이 곡의 오디오 파일이 없습니다.
+th การเรียบเรียงนี้ไม่มีไฟล์เสียงของเพลงนี้
+ru В этой аранжировке нет аудиофайла для композиции.
+pt-BR Este arranjo não tem arquivo de áudio para a música.
+
+= This track has no playable Ogg audio.
+ja この曲には再生できるOgg音声がありません。
+de Dieses Stück hat kein abspielbares Ogg-Audio.
+fr Ce morceau n'a pas d'audio Ogg lisible.
+it Questo brano non ha audio Ogg riproducibile.
+es Esta pista no tiene audio Ogg reproducible.
+zh-CN 这首曲目没有可播放的 Ogg 音频。
+zh-TW 這首曲目沒有可播放的 Ogg 音訊。
+ko 이 곡에는 재생할 수 있는 Ogg 오디오가 없습니다.
+th เพลงนี้ไม่มีไฟล์เสียง Ogg ที่เล่นได้
+ru У этой композиции нет воспроизводимого звука Ogg.
+pt-BR Esta faixa não tem áudio Ogg reproduzível.
+
+= Could not play this track.
+ja この曲を再生できませんでした。
+de Dieses Stück konnte nicht abgespielt werden.
+fr Impossible de lire ce morceau.
+it Impossibile riprodurre questo brano.
+es No se pudo reproducir esta pista.
+zh-CN 无法播放这首曲目。
+zh-TW 無法播放這首曲目。
+ko 이 곡을 재생하지 못했습니다.
+th เล่นเพลงนี้ไม่ได้
+ru Не удалось воспроизвести композицию.
+pt-BR Não foi possível tocar esta faixa.
+
+= Audio is unavailable. Try Preview again.
+ja 音声を利用できません。もう一度「試聴」をお試しください。
+de Audio ist nicht verfügbar. Versuche „Anhören“ noch einmal.
+fr L'audio n'est pas disponible. Réessayez Écouter.
+it L'audio non è disponibile. Riprova Ascolta.
+es El audio no está disponible. Vuelve a probar Escuchar.
+zh-CN 音频不可用。请再次尝试“试听”。
+zh-TW 音訊無法使用。請再次嘗試「試聽」。
+ko 오디오를 사용할 수 없습니다. 미리 듣기를 다시 시도하세요.
+th ไม่มีเสียง ลองกด ฟังตัวอย่าง อีกครั้ง
+ru Звук недоступен. Нажмите «Прослушать» ещё раз.
+pt-BR O áudio não está disponível. Tente Ouvir de novo.
+
+= Playing preview
+ja 試聴中
+de Hörprobe läuft
+fr Écoute en cours
+it Ascolto in corso
+es Reproduciendo muestra
+zh-CN 正在试听
+zh-TW 正在試聽
+ko 미리 듣는 중
+th กำลังเล่นตัวอย่าง
+ru Идёт прослушивание
+pt-BR Tocando prévia
+
+= Could not keep the preview download. Use To download to get the selected track.
+ja 試聴用のダウンロードを保存できませんでした。「ダウンロード待ち」から選んだ曲を取得してください。
+de Der Download der Hörprobe konnte nicht behalten werden. Hol dir das gewählte Stück über „Herunterzuladen“.
+fr Impossible de garder le téléchargement de l'écoute. Utilisez À télécharger pour obtenir le morceau choisi.
+it Impossibile conservare il download dell'ascolto. Usa Da scaricare per ottenere il brano scelto.
+es No se pudo conservar la descarga de la muestra. Usa Por descargar para obtener la pista elegida.
+zh-CN 无法保留试听下载。请用“待下载”获取所选曲目。
+zh-TW 無法保留試聽下載。請用「待下載」取得所選曲目。
+ko 미리 듣기 다운로드를 남기지 못했습니다. 다운로드할 항목에서 선택한 곡을 받으세요.
+th เก็บไฟล์ตัวอย่างที่ดาวน์โหลดไว้ไม่ได้ ใช้ รอดาวน์โหลด เพื่อรับเพลงที่เลือก
+ru Не удалось сохранить загрузку для прослушивания. Получите выбранную композицию через «К загрузке».
+pt-BR Não foi possível manter o download da prévia. Use Para baixar para obter a faixa escolhida.

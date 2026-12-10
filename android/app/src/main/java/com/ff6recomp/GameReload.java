@@ -37,12 +37,14 @@ public final class GameReload extends Activity {
         super.onCreate(state);
         game = Build.VERSION.SDK_INT >= 33 ? getIntent().getParcelableExtra(EXTRA_GAME, Intent.class)
                 : getIntent().getParcelableExtra(EXTRA_GAME);
+        // the game's language, which the in-game settings may have changed since the launcher's
+        if (game != null) Lang.use(this, game.getIntExtra(GameSettings.LANGUAGE.key, GameSettings.LANGUAGE.fallback));
         save = getIntent().getStringExtra(EXTRA_SAVE);
         place = getIntent().getStringExtra(EXTRA_PLACE);
         SaveStates.Save s = save == null ? null : SaveStates.readKept(new File(save));
         String time = s == null ? "" : s.time();
         String label = place == null || place.isEmpty() ? time : time.isEmpty() ? place : place + "  ·  " + time;
-        setContentView(GameActivity.coverView(this, "Loading your save…", label));
+        setContentView(GameActivity.coverView(this, Lang.t("Loading your save…"), label));
         immersive();
         if (state != null) return;                  // recreated: the first one is already at work
         new Thread(this::restart, "FF6 restart into a save").start();
@@ -64,9 +66,9 @@ public final class GameReload extends Activity {
         SaveStates.Save s = save == null ? null : SaveStates.readKept(new File(save));
         String gameDir = game == null ? null : game.getStringExtra(GameActivity.EXTRA_GAME_DIR);
         if (s == null || gameDir == null) {
-            failure = "The save state is missing or damaged.";
+            failure = Lang.t("The save state is missing or damaged.");
         } else if (!endGame()) {
-            failure = "The game did not close.";
+            failure = Lang.t("The game did not close.");
         } else {
             try {
                 autoload = SaveStates.prepareRestart(this, gameDir, s);
@@ -80,7 +82,7 @@ public final class GameReload extends Activity {
             if (isDestroyed()) return;
             if (why != null) {
                 Log.w(BuildInfo.LOG_TAG, "Load: could not restart into the save: " + why);
-                Toast.makeText(this, "Could not load the save. " + why, Toast.LENGTH_LONG).show();
+                Toast.makeText(this, Lang.t("Could not load the save.") + " " + why, Toast.LENGTH_LONG).show();
             } else {
                 Log.i(BuildInfo.LOG_TAG, "Load: starting the game into the save (" + chosen + ")");
                 game.putExtra(GameActivity.EXTRA_AUTOLOAD, chosen);
@@ -88,7 +90,7 @@ public final class GameReload extends Activity {
                 try {
                     startActivity(game);
                 } catch (RuntimeException e) {
-                    Toast.makeText(this, "Could not start the game. " + PlayJob.describe(e), Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, Lang.t("Could not start the game.") + " " + PlayJob.describe(e), Toast.LENGTH_LONG).show();
                 }
             }
             overridePendingTransition(0, 0);

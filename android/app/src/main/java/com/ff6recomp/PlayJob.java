@@ -164,7 +164,7 @@ final class PlayJob {
         State s = new State();
         s.status = Status.RUNNING;
         s.stage = MODS;
-        s.label = "Checking your mods";
+        s.label = Lang.t("Checking your mods");
         s.started = SystemClock.elapsedRealtime();
         prefs(app).edit().putBoolean(RUNNING_PREF, true).apply();
         publish(s);
@@ -252,7 +252,7 @@ final class PlayJob {
 
             @Override public void check() throws IOException {
                 ModsPrep.Progress.super.check();
-                if (cancel) throw new InterruptedIOException("Canceled.");
+                if (cancel) throw new InterruptedIOException(Lang.t("Canceled."));
             }
         };
         SharedPreferences prefs = prefs(app);
@@ -260,13 +260,13 @@ final class PlayJob {
         paceStage = -1;
         try {
             File game = new File(r.game());
-            if (!new File(game, "FF6.exe").isFile()) throw new IOException("The game folder " + r.game()
-                    + " is missing or was moved. Choose it again in Game Files.");
+            if (!new File(game, "FF6.exe").isFile()) throw new IOException(Lang.f("The game folder %s is missing or "
+                    + "was moved. Choose it again in Game Files.", r.game()));
             File profile = ModInstall.run(app, game, r.selection(), cancellation, update -> {
                 w.stage = MODS;
-                w.label = update.phase();
-                w.detail = (update.mods() > 0 ? String.format(Locale.US, "Mod %d of %d · ", Math.max(1, update.mod()),
-                        update.mods()) : "") + (update.detail() == null ? "" : update.detail());
+                w.label = Lang.t(update.phase());
+                w.detail = (update.mods() > 0 ? Lang.f("Mod %1$d of %2$d", Math.max(1, update.mod()), update.mods()) + " · " : "")
+                        + (update.detail() == null ? "" : update.detail());
                 w.percent = update.percent();
                 estimate(w, 0, 0);
                 post(w, false);
@@ -275,14 +275,14 @@ final class PlayJob {
             building = true;
             w.stage = BUILD;
             w.firstBuild = !DeviceBuild.hasLibrary(app);
-            w.label = w.firstBuild ? "Getting ready to build" : "Checking the game build";
+            w.label = Lang.t(w.firstBuild ? "Getting ready to build" : "Checking the game build");
             w.detail = "";
             w.percent = -1;
             if (w.firstBuild) {
                 long needed = Math.max(256L << 20, DeviceBuild.FIRST_BUILD_BYTES - DeviceBuild.workBytes(app));
                 long free = app.getFilesDir().getUsableSpace();
-                if (free < needed) throw new IOException(String.format(Locale.US, "The first build needs about "
-                        + "%.1f GB of free storage, and %.1f GB is free. Free up some space, then press Retry.",
+                if (free < needed) throw new IOException(Lang.f("The first build needs about "
+                        + "%1$.1f GB of free storage, and %2$.1f GB is free. Free up some space, then press Retry.",
                         needed / 1073741824.0, free / 1073741824.0));
             }
             long buildStarted = SystemClock.elapsedRealtime();
@@ -295,7 +295,7 @@ final class PlayJob {
                 w.compiling = step.full() || step.label().startsWith("Translating")
                         || step.label().startsWith("Compiling") && step.percent() < 99;
                 w.compiled |= w.compiling;
-                w.label = step.label();
+                w.label = Lang.t(step.label());          // English above: the checks read it
                 w.detail = step.detail();
                 w.percent = step.percent();
                 estimate(w, full[0] || w.firstBuild ? prior : 0, buildStarted);
@@ -320,19 +320,19 @@ final class PlayJob {
             w.status = Status.READY;
             w.stage = START;
             // a Screen off build waits here for Start game, so "ready", not "starting"
-            w.label = profile == null ? "Ready: the original game" : "Ready with your mods";
+            w.label = Lang.t(profile == null ? "Ready: the original game" : "Ready with your mods");
             w.detail = "";
             w.percent = 100;
             w.eta = -1;
         } catch (Exception | OutOfMemoryError e) {
             if (cancel) {
                 w.status = Status.IDLE;
-                main.post(() -> note = "Stopped. Steps that finished are kept, so the next Play does not repeat them.");
+                main.post(() -> note = Lang.t("Stopped. Steps that finished are kept, so the next Play does not repeat them."));
             } else {
                 Log.w(BuildInfo.LOG_TAG, "Play failed", e);
                 w.status = Status.FAILED;
                 w.buildFailed = building;
-                w.error = building ? "Could not build the game" : "Could not get the mods ready";
+                w.error = Lang.t(building ? "Could not build the game" : "Could not get the mods ready");
                 w.reason = describe(e);
             }
         } finally {

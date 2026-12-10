@@ -1,7 +1,7 @@
 # AtmaRecomp
 
 <p align="center">
-  <img alt="status" src="https://img.shields.io/badge/release-0.1.6-brightgreen"> <!-- PEANUTS -->
+  <img alt="status" src="https://img.shields.io/badge/release-0.2.0-brightgreen"> <!-- PEANUTS -->
   <img alt="license" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue">
   <img alt="platform" src="https://img.shields.io/badge/platform-Android%2013%2B-green">
 </p>
@@ -51,7 +51,10 @@ See the [engineering log](docs/NOTES.md) for development and device testing note
 - Random battles at None, Half, Normal or Double the game's rate.
 - All 12 languages in your copy of the game: Japanese, English, German, French, Italian, Spanish,
   Simplified and Traditional Chinese, Korean, Thai, Russian and Brazilian Portuguese. Choose one
-  in Settings or while you play; the companion's names follow it.
+  in Settings or while you play. The launcher, the in-game settings, the build screens and the
+  second screen (companion, map and story guide) switch to it too, using the game's own names for
+  places, characters and items. The mod pages' sections and option names are translated; mod names
+  and mod files stay as their authors wrote them.
 - A pre-game mod launcher with Atma Weapon's presets, gameplay and graphics options, and
   previews for the game's 75 songs. The catalog is bundled with the launcher.
 - Atma Weapon's mods applied without changing your game folder, including `.7z` and `.zip` archives
@@ -147,8 +150,8 @@ ratio stay in the launcher's Settings because they need a restart. Device sleep 
   about 4 s, behind a quiet "Loading your save" screen that names it.
 - **Settings:** each row says what it does. ◀ ▶ change the value; A opens the list of choices.
   Changes apply the next time the game starts.
-  - **Language:** Game language, one of the 12 the game has. Menus, dialogue and names (also on
-    the second screen) use it.
+  - **Language:** Game language, one of the 12 the game has. Menus, dialogue and names use it, and
+    so does the app's own text (launcher, in-game settings, second screen).
   - **Display:** Aspect ratio (Original 3:2, Widescreen 16:9 or Fill screen), Resolution (Lowest
     to Full; lower is cooler and easier on the battery), Frame rate counter, Screens turn off
     (after 3, 10 or 30 minutes without input, or Never).

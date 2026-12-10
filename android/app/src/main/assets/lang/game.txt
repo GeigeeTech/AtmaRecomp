@@ -1,0 +1,1445 @@
+# The in-game settings sheet, the game screen's notes and the second screen (companion).
+# See tools/lang_check.py for the format.
+
+= PAUSED
+ja 一時停止中
+de PAUSE
+fr PAUSE
+it IN PAUSA
+es EN PAUSA
+zh-CN 已暂停
+zh-TW 已暫停
+ko 일시 정지
+th หยุดชั่วคราว
+ru ПАУЗА
+pt-BR PAUSADO
+
+= Changes apply now, and next time you play.
+ja 変更はすぐに反映され、次回のプレイにも引き継がれます。
+de Änderungen gelten sofort und beim nächsten Spielen.
+fr Les changements s'appliquent tout de suite, et la prochaine fois.
+it Le modifiche valgono subito e anche la prossima volta.
+es Los cambios se aplican ya y también la próxima vez que juegues.
+zh-CN 更改立即生效，下次游戏时也会保留。
+zh-TW 變更立即生效，下次遊戲時也會保留。
+ko 변경 사항은 바로 적용되며 다음 플레이에도 유지됩니다.
+th การเปลี่ยนแปลงมีผลทันที และใช้ในครั้งถัดไปด้วย
+ru Изменения действуют сразу и в следующий раз.
+pt-BR As mudanças valem agora e na próxima vez que você jogar.
+
+= Resolution and aspect ratio are in the launcher's Settings.
+ja 解像度とアスペクト比はランチャーの設定にあります。
+de Auflösung und Seitenverhältnis findest du in den Einstellungen des Launchers.
+fr La résolution et le format d'image sont dans les Paramètres du lanceur.
+it Risoluzione e proporzioni sono nelle Impostazioni del launcher.
+es La resolución y la relación de aspecto están en los Ajustes del lanzador.
+zh-CN 分辨率和画面比例在启动器的设置中。
+zh-TW 解析度和畫面比例在啟動器的設定中。
+ko 해상도와 화면 비율은 런처의 설정에 있습니다.
+th ความละเอียดและอัตราส่วนภาพอยู่ในการตั้งค่าของตัวเปิดเกม
+ru Разрешение и соотношение сторон — в настройках лаунчера.
+pt-BR Resolução e proporção ficam nas Configurações do inicializador.
+
+= ◀ ▶  change      A  next      B  resume
+ja ◀ ▶  変更      A  次へ      B  再開
+de ◀ ▶  ändern      A  weiter      B  fortsetzen
+fr ◀ ▶  modifier      A  suivant      B  reprendre
+it ◀ ▶  cambia      A  avanti      B  riprendi
+es ◀ ▶  cambiar      A  siguiente      B  continuar
+zh-CN ◀ ▶  更改      A  下一项      B  继续
+zh-TW ◀ ▶  變更      A  下一項      B  繼續
+ko ◀ ▶  변경      A  다음      B  계속
+th ◀ ▶  เปลี่ยน      A  ถัดไป      B  เล่นต่อ
+ru ◀ ▶  изменить      A  далее      B  продолжить
+pt-BR ◀ ▶  alterar      A  próximo      B  continuar
+
+= Resume
+ja 再開
+de Fortsetzen
+fr Reprendre
+it Riprendi
+es Continuar
+zh-CN 继续游戏
+zh-TW 繼續遊戲
+ko 계속하기
+th เล่นต่อ
+ru Продолжить
+pt-BR Continuar
+
+= Leave game
+ja ゲームを終了
+de Spiel verlassen
+fr Quitter le jeu
+it Esci dal gioco
+es Salir del juego
+zh-CN 退出游戏
+zh-TW 離開遊戲
+ko 게임 나가기
+th ออกจากเกม
+ru Выйти из игры
+pt-BR Sair do jogo
+
+= Leave the game?
+ja ゲームを終了しますか？
+de Spiel verlassen?
+fr Quitter le jeu ?
+it Uscire dal gioco?
+es ¿Salir del juego?
+zh-CN 要退出游戏吗？
+zh-TW 要離開遊戲嗎？
+ko 게임을 나갈까요?
+th ออกจากเกมไหม
+ru Выйти из игры?
+pt-BR Sair do jogo?
+
+= Stay
+ja 続ける
+de Bleiben
+fr Rester
+it Resta
+es Quedarse
+zh-CN 留下
+zh-TW 留下
+ko 머무르기
+th อยู่ต่อ
+ru Остаться
+pt-BR Ficar
+
+= Leave
+ja 終了
+de Verlassen
+fr Quitter
+it Esci
+es Salir
+zh-CN 退出
+zh-TW 離開
+ko 나가기
+th ออก
+ru Выйти
+pt-BR Sair
+
+= Leave anyway
+ja それでも終了
+de Trotzdem verlassen
+fr Quitter quand même
+it Esci comunque
+es Salir de todos modos
+zh-CN 仍然退出
+zh-TW 仍然離開
+ko 그래도 나가기
+th ออกอยู่ดี
+ru Всё равно выйти
+pt-BR Sair mesmo assim
+
+= As the game mixes it
+ja ゲーム本来の音量
+de Wie im Spiel abgemischt
+fr Tel que le jeu le mixe
+it Come lo mixa il gioco
+es Como lo mezcla el juego
+zh-CN 与原版混音相同
+zh-TW 與原版混音相同
+ko 게임 본래의 음량
+th ตามที่เกมมิกซ์ไว้
+ru Как в игре
+pt-BR Como o jogo mixa
+
+= Every 5 min
+ja 5分ごと
+de Alle 5 Min.
+fr Toutes les 5 min
+it Ogni 5 min
+es Cada 5 min
+zh-CN 每 5 分钟
+zh-TW 每 5 分鐘
+ko 5분마다
+th ทุก 5 นาที
+ru Каждые 5 мин
+pt-BR A cada 5 min
+
+= Every 10 min
+ja 10分ごと
+de Alle 10 Min.
+fr Toutes les 10 min
+it Ogni 10 min
+es Cada 10 min
+zh-CN 每 10 分钟
+zh-TW 每 10 分鐘
+ko 10분마다
+th ทุก 10 นาที
+ru Каждые 10 мин
+pt-BR A cada 10 min
+
+= After 3 min
+ja 3分後
+de Nach 3 Min.
+fr Après 3 min
+it Dopo 3 min
+es Tras 3 min
+zh-CN 3 分钟后
+zh-TW 3 分鐘後
+ko 3분 후
+th หลัง 3 นาที
+ru Через 3 мин
+pt-BR Após 3 min
+
+= After 10 min
+ja 10分後
+de Nach 10 Min.
+fr Après 10 min
+it Dopo 10 min
+es Tras 10 min
+zh-CN 10 分钟后
+zh-TW 10 分鐘後
+ko 10분 후
+th หลัง 10 นาที
+ru Через 10 мин
+pt-BR Após 10 min
+
+= After 30 min
+ja 30分後
+de Nach 30 Min.
+fr Après 30 min
+it Dopo 30 min
+es Tras 30 min
+zh-CN 30 分钟后
+zh-TW 30 分鐘後
+ko 30분 후
+th หลัง 30 นาที
+ru Через 30 мин
+pt-BR Após 30 min
+
+= No controller
+ja コントローラーなし
+de Ohne Controller
+fr Sans manette
+it Senza controller
+es Sin mando
+zh-CN 无手柄时
+zh-TW 無手把時
+ko 컨트롤러 없음
+th ไม่มีคอนโทรลเลอร์
+ru Без контроллера
+pt-BR Sem controle
+
+= Companion screen
+ja コンパニオン画面
+de Begleiter-Bildschirm
+fr Écran compagnon
+it Schermo compagno
+es Pantalla acompañante
+zh-CN 辅助屏幕
+zh-TW 輔助螢幕
+ko 컴패니언 화면
+th หน้าจอคอมพาเนียน
+ru Экран компаньона
+pt-BR Tela do companheiro
+
+= Autosave is off: anything since your last save is lost.
+ja オートセーブはオフです：最後のセーブ以降の進行は失われます。
+de Automatisches Speichern ist aus: alles seit dem letzten Speichern geht verloren.
+fr La sauvegarde auto est désactivée : tout ce qui suit votre dernière sauvegarde sera perdu.
+it Il salvataggio automatico è disattivato: tutto ciò che segue l'ultimo salvataggio andrà perso.
+es El autoguardado está desactivado: se perderá todo lo que hayas hecho desde la última partida guardada.
+zh-CN 自动存档已关闭：上次存档后的进度都会丢失。
+zh-TW 自動存檔已關閉：上次存檔後的進度都會遺失。
+ko 자동 저장이 꺼져 있습니다: 마지막 세이브 이후의 진행은 사라집니다.
+th ปิดการบันทึกอัตโนมัติอยู่: ความคืบหน้าหลังการเซฟครั้งล่าสุดจะหายไป
+ru Автосохранение выключено: всё после последнего сохранения будет потеряно.
+pt-BR O salvamento automático está desligado: tudo desde o último save será perdido.
+
+= Your progress is autosaved first.
+ja 先に進行状況をオートセーブします。
+de Dein Fortschritt wird vorher automatisch gespeichert.
+fr Votre progression est d'abord sauvegardée automatiquement.
+it I tuoi progressi vengono prima salvati automaticamente.
+es Primero se guarda automáticamente tu progreso.
+zh-CN 会先自动保存你的进度。
+zh-TW 會先自動儲存你的進度。
+ko 먼저 진행 상황을 자동 저장합니다.
+th ความคืบหน้าจะถูกบันทึกอัตโนมัติก่อน
+ru Сначала прогресс будет сохранён автоматически.
+pt-BR Seu progresso é salvo automaticamente antes.
+
+= The game can't save during a battle: anything since your last save is lost.
+ja 戦闘中はセーブできません：最後のセーブ以降の進行は失われます。
+de Im Kampf kann das Spiel nicht speichern: alles seit dem letzten Speichern geht verloren.
+fr Le jeu ne peut pas sauvegarder en combat : tout ce qui suit votre dernière sauvegarde sera perdu.
+it Il gioco non può salvare durante una battaglia: tutto ciò che segue l'ultimo salvataggio andrà perso.
+es El juego no puede guardar durante un combate: se perderá todo lo que hayas hecho desde la última partida guardada.
+zh-CN 战斗中无法存档：上次存档后的进度都会丢失。
+zh-TW 戰鬥中無法存檔：上次存檔後的進度都會遺失。
+ko 전투 중에는 저장할 수 없습니다: 마지막 세이브 이후의 진행은 사라집니다.
+th เกมเซฟระหว่างการต่อสู้ไม่ได้: ความคืบหน้าหลังการเซฟครั้งล่าสุดจะหายไป
+ru В бою игра не может сохраниться: всё после последнего сохранения будет потеряно.
+pt-BR O jogo não pode salvar durante uma batalha: tudo desde o último save será perdido.
+
+= The game can't save right now: anything since your last save is lost.
+ja 今はセーブできません：最後のセーブ以降の進行は失われます。
+de Das Spiel kann gerade nicht speichern: alles seit dem letzten Speichern geht verloren.
+fr Le jeu ne peut pas sauvegarder maintenant : tout ce qui suit votre dernière sauvegarde sera perdu.
+it Il gioco non può salvare adesso: tutto ciò che segue l'ultimo salvataggio andrà perso.
+es El juego no puede guardar ahora: se perderá todo lo que hayas hecho desde la última partida guardada.
+zh-CN 现在无法存档：上次存档后的进度都会丢失。
+zh-TW 現在無法存檔：上次存檔後的進度都會遺失。
+ko 지금은 저장할 수 없습니다: 마지막 세이브 이후의 진행은 사라집니다.
+th ตอนนี้เกมเซฟไม่ได้: ความคืบหน้าหลังการเซฟครั้งล่าสุดจะหายไป
+ru Сейчас игра не может сохраниться: всё после последнего сохранения будет потеряно.
+pt-BR O jogo não pode salvar agora: tudo desde o último save será perdido.
+
+= Swipe in from the edge
+ja 画面の端からスワイプ
+de Vom Rand hineinwischen
+fr Balayez depuis le bord
+it Scorri dal bordo
+es Desliza desde el borde
+zh-CN 从屏幕边缘向内滑动
+zh-TW 從螢幕邊緣向內滑動
+ko 가장자리에서 안쪽으로 스와이프
+th ปัดเข้ามาจากขอบจอ
+ru Проведите от края экрана
+pt-BR Deslize a partir da borda
+
+= or press %s
+ja または %s を押す
+de oder %s drücken
+fr ou appuyez sur %s
+it oppure premi %s
+es o pulsa %s
+zh-CN 或按 %s
+zh-TW 或按 %s
+ko 또는 %s 누르기
+th หรือกด %s
+ru или нажмите %s
+pt-BR ou pressione %s
+
+= Leaving…
+ja 終了しています…
+de Wird verlassen…
+fr Fermeture…
+it Uscita…
+es Saliendo…
+zh-CN 正在退出…
+zh-TW 正在離開…
+ko 나가는 중…
+th กำลังออก…
+ru Выход…
+pt-BR Saindo…
+
+= Saving your progress
+ja 進行状況をセーブしています
+de Dein Fortschritt wird gespeichert
+fr Sauvegarde de votre progression
+it Salvataggio dei progressi
+es Guardando tu progreso
+zh-CN 正在保存进度
+zh-TW 正在儲存進度
+ko 진행 상황을 저장하는 중
+th กำลังบันทึกความคืบหน้า
+ru Сохранение прогресса
+pt-BR Salvando seu progresso
+
+= Autosave failed. Stay in the game, or leave using your last save.
+ja オートセーブに失敗しました。ゲームを続けるか、最後のセーブで終了してください。
+de Automatisches Speichern fehlgeschlagen. Bleib im Spiel oder verlasse es mit deinem letzten Spielstand.
+fr La sauvegarde auto a échoué. Restez dans le jeu, ou quittez avec votre dernière sauvegarde.
+it Salvataggio automatico non riuscito. Resta nel gioco o esci usando l'ultimo salvataggio.
+es El autoguardado falló. Sigue en el juego o sal usando tu última partida guardada.
+zh-CN 自动存档失败。请留在游戏中，或使用上次存档退出。
+zh-TW 自動存檔失敗。請留在遊戲中，或使用上次存檔離開。
+ko 자동 저장에 실패했습니다. 게임을 계속하거나 마지막 세이브로 나가세요.
+th บันทึกอัตโนมัติล้มเหลว อยู่ในเกมต่อ หรือออกโดยใช้เซฟครั้งล่าสุด
+ru Автосохранение не удалось. Останьтесь в игре или выйдите с последним сохранением.
+pt-BR O salvamento automático falhou. Fique no jogo ou saia usando seu último save.
+
+= Autosave hasn't finished. Stay in the game, or leave using your last save.
+ja オートセーブが終わっていません。ゲームを続けるか、最後のセーブで終了してください。
+de Automatisches Speichern ist nicht fertig. Bleib im Spiel oder verlasse es mit deinem letzten Spielstand.
+fr La sauvegarde auto n'est pas terminée. Restez dans le jeu, ou quittez avec votre dernière sauvegarde.
+it Il salvataggio automatico non è finito. Resta nel gioco o esci usando l'ultimo salvataggio.
+es El autoguardado no ha terminado. Sigue en el juego o sal usando tu última partida guardada.
+zh-CN 自动存档尚未完成。请留在游戏中，或使用上次存档退出。
+zh-TW 自動存檔尚未完成。請留在遊戲中，或使用上次存檔離開。
+ko 자동 저장이 끝나지 않았습니다. 게임을 계속하거나 마지막 세이브로 나가세요.
+th การบันทึกอัตโนมัติยังไม่เสร็จ อยู่ในเกมต่อ หรือออกโดยใช้เซฟครั้งล่าสุด
+ru Автосохранение не завершилось. Останьтесь в игре или выйдите с последним сохранением.
+pt-BR O salvamento automático não terminou. Fique no jogo ou saia usando seu último save.
+
+= Right hand
+ja 右手
+de Rechte Hand
+fr Main droite
+it Mano destra
+es Mano derecha
+zh-CN 右手
+zh-TW 右手
+ko 오른손
+th มือขวา
+ru Правая рука
+pt-BR Mão direita
+
+= Left hand
+ja 左手
+de Linke Hand
+fr Main gauche
+it Mano sinistra
+es Mano izquierda
+zh-CN 左手
+zh-TW 左手
+ko 왼손
+th มือซ้าย
+ru Левая рука
+pt-BR Mão esquerda
+
+= Head
+ja 頭
+de Kopf
+fr Tête
+it Testa
+es Cabeza
+zh-CN 头部
+zh-TW 頭部
+ko 머리
+th ศีรษะ
+ru Голова
+pt-BR Cabeça
+
+= Body
+ja 体
+de Körper
+fr Corps
+it Corpo
+es Cuerpo
+zh-CN 身体
+zh-TW 身體
+ko 몸
+th ลำตัว
+ru Тело
+pt-BR Corpo
+
+= Relic 1
+ja アクセサリ1
+de Relikt 1
+fr Relique 1
+it Reliquia 1
+es Reliquia 1
+zh-CN 饰品 1
+zh-TW 飾品 1
+ko 장신구 1
+th เครื่องประดับ 1
+ru Реликвия 1
+pt-BR Relíquia 1
+
+= Relic 2
+ja アクセサリ2
+de Relikt 2
+fr Relique 2
+it Reliquia 2
+es Reliquia 2
+zh-CN 饰品 2
+zh-TW 飾品 2
+ko 장신구 2
+th เครื่องประดับ 2
+ru Реликвия 2
+pt-BR Relíquia 2
+
+= Vigor
+ja ちから
+de Kraft
+fr Vigueur
+it Vigore
+es Vigor
+zh-CN 力量
+zh-TW 力量
+ko 힘
+th พลัง
+ru Сила
+pt-BR Vigor
+
+= Stamina
+ja たいりょく
+de Ausdauer
+fr Endurance
+it Resistenza
+es Aguante
+zh-CN 体力
+zh-TW 體力
+ko 체력
+th ความอึด
+ru Выносливость
+pt-BR Vitalidade
+
+= Magic
+ja まりょく
+de Magie
+fr Magie
+it Magia
+es Magia
+zh-CN 魔力
+zh-TW 魔力
+ko 마력
+th พลังเวท
+ru Магия
+pt-BR Magia
+
+= Overview
+ja 概要
+de Übersicht
+fr Aperçu
+it Panoramica
+es Resumen
+zh-CN 概览
+zh-TW 總覽
+ko 개요
+th ภาพรวม
+ru Обзор
+pt-BR Visão geral
+
+= Party
+ja パーティー
+de Gruppe
+fr Groupe
+it Gruppo
+es Grupo
+zh-CN 队伍
+zh-TW 隊伍
+ko 파티
+th ปาร์ตี้
+ru Отряд
+pt-BR Grupo
+
+= Map
+ja マップ
+de Karte
+fr Carte
+it Mappa
+es Mapa
+zh-CN 地图
+zh-TW 地圖
+ko 지도
+th แผนที่
+ru Карта
+pt-BR Mapa
+
+= Items
+ja アイテム
+de Items
+fr Objets
+it Oggetti
+es Objetos
+zh-CN 道具
+zh-TW 道具
+ko 아이템
+th ไอเท็ม
+ru Предметы
+pt-BR Itens
+
+= Key items
+ja だいじなもの
+de Schlüsselitems
+fr Objets clés
+it Oggetti chiave
+es Objetos clave
+zh-CN 重要道具
+zh-TW 重要道具
+ko 중요 아이템
+th ไอเท็มสำคัญ
+ru Ключевые предметы
+pt-BR Itens-chave
+
+= Extras
+ja その他
+de Extras
+fr Extras
+it Extra
+es Extras
+zh-CN 其他
+zh-TW 其他
+ko 기타
+th เพิ่มเติม
+ru Дополнительно
+pt-BR Extras
+
+= Save
+ja セーブ
+de Speichern
+fr Sauver
+it Salva
+es Guardar
+zh-CN 存档
+zh-TW 存檔
+ko 저장
+th เซฟ
+ru Сохранить
+pt-BR Salvar
+
+= Load
+ja ロード
+de Laden
+fr Charger
+it Carica
+es Cargar
+zh-CN 读档
+zh-TW 讀檔
+ko 불러오기
+th โหลด
+ru Загрузить
+pt-BR Carregar
+
+= Battles
+ja 戦闘
+de Kämpfe
+fr Combats
+it Battaglie
+es Combates
+zh-CN 遇敌
+zh-TW 遇敵
+ko 전투
+th การต่อสู้
+ru Бои
+pt-BR Batalhas
+
+= Auto
+ja オート
+de Auto
+fr Auto
+it Auto
+es Auto
+zh-CN 自动
+zh-TW 自動
+ko 자동
+th อัตโนมัติ
+ru Авто
+pt-BR Auto
+
+= Start or load a game to see your party.
+ja ゲームを始めるかロードすると、パーティーが表示されます。
+de Starte oder lade ein Spiel, um deine Gruppe zu sehen.
+fr Lancez ou chargez une partie pour voir votre groupe.
+it Avvia o carica una partita per vedere il tuo gruppo.
+es Empieza o carga una partida para ver tu grupo.
+zh-CN 开始或读取游戏即可查看队伍。
+zh-TW 開始或讀取遊戲即可查看隊伍。
+ko 게임을 시작하거나 불러오면 파티가 표시됩니다.
+th เริ่มหรือโหลดเกมเพื่อดูปาร์ตี้ของคุณ
+ru Начните или загрузите игру, чтобы увидеть отряд.
+pt-BR Comece ou carregue um jogo para ver seu grupo.
+
+= Load save state
+ja セーブステートをロード
+de Speicherstand laden
+fr Charger une sauvegarde d'état
+it Carica un salvataggio rapido
+es Cargar un estado guardado
+zh-CN 读取即时存档
+zh-TW 讀取即時存檔
+ko 세이브 스테이트 불러오기
+th โหลดเซฟสเตท
+ru Загрузить сохранение
+pt-BR Carregar estado salvo
+
+= Journal
+ja 記録
+de Tagebuch
+fr Journal
+it Diario
+es Diario
+zh-CN 日志
+zh-TW 日誌
+ko 기록
+th บันทึก
+ru Журнал
+pt-BR Diário
+
+= Gil
+ja ギル
+de Gil
+fr Gils
+it Guil
+es Guil
+zh-CN 金币
+zh-TW GIL
+ko GIL
+th กิล
+ru Гил
+pt-BR Gil
+
+= Time
+ja 時間
+de Zeit
+fr Temps
+it Tempo
+es Tiempo
+zh-CN 时间
+zh-TW 時間
+ko 시간
+th เวลา
+ru Время
+pt-BR Tempo
+
+= Battle
+ja 戦闘
+de Kampf
+fr Combat
+it Battaglia
+es Combate
+zh-CN 战斗
+zh-TW 戰鬥
+ko 전투
+th ต่อสู้
+ru Бой
+pt-BR Batalha
+
+= Battle %d×
+ja 戦闘 %d×
+de Kampf %d×
+fr Combat %d×
+it Battaglia %d×
+es Combate %d×
+zh-CN 战斗 %d×
+zh-TW 戰鬥 %d×
+ko 전투 %d×
+th ต่อสู้ %d×
+ru Бой %d×
+pt-BR Batalha %d×
+
+= Game %d×
+ja ゲーム %d×
+de Spiel %d×
+fr Jeu %d×
+it Gioco %d×
+es Juego %d×
+zh-CN 游戏 %d×
+zh-TW 遊戲 %d×
+ko 게임 %d×
+th เกม %d×
+ru Игра %d×
+pt-BR Jogo %d×
+
+= No battles
+ja 戦闘なし
+de Keine Kämpfe
+fr Aucun combat
+it Nessuna battaglia
+es Sin combates
+zh-CN 不遇敌
+zh-TW 不遇敵
+ko 전투 없음
+th ไม่มีการต่อสู้
+ru Без боёв
+pt-BR Sem batalhas
+
+= Battles ½
+ja 戦闘 ½
+de Kämpfe ½
+fr Combats ½
+it Battaglie ½
+es Combates ½
+zh-CN 遇敌 ½
+zh-TW 遇敵 ½
+ko 전투 ½
+th การต่อสู้ ½
+ru Бои ½
+pt-BR Batalhas ½
+
+= Battles 2×
+ja 戦闘 2×
+de Kämpfe 2×
+fr Combats 2×
+it Battaglie 2×
+es Combates 2×
+zh-CN 遇敌 2×
+zh-TW 遇敵 2×
+ko 전투 2×
+th การต่อสู้ 2×
+ru Бои 2×
+pt-BR Batalhas 2×
+
+= Auto: On
+ja オート：オン
+de Auto: An
+fr Auto : activé
+it Auto: sì
+es Auto: sí
+zh-CN 自动：开
+zh-TW 自動：開
+ko 자동: 켜짐
+th อัตโนมัติ: เปิด
+ru Авто: вкл.
+pt-BR Auto: ligado
+
+= Auto: Off
+ja オート：オフ
+de Auto: Aus
+fr Auto : désactivé
+it Auto: no
+es Auto: no
+zh-CN 自动：关
+zh-TW 自動：關
+ko 자동: 꺼짐
+th อัตโนมัติ: ปิด
+ru Авто: выкл.
+pt-BR Auto: desligado
+
+= Normal game speed
+ja 通常のゲームスピード
+de Normales Spieltempo
+fr Vitesse de jeu normale
+it Velocità di gioco normale
+es Velocidad de juego normal
+zh-CN 正常游戏速度
+zh-TW 正常遊戲速度
+ko 보통 게임 속도
+th ความเร็วเกมปกติ
+ru Обычная скорость игры
+pt-BR Velocidade normal do jogo
+
+= %d× on the field and world map
+ja フィールドとワールドマップで %d×
+de %d× auf dem Feld und der Weltkarte
+fr %d× sur le terrain et la carte du monde
+it %d× sul campo e sulla mappa del mondo
+es %d× en el campo y el mapa del mundo
+zh-CN 地图和世界地图上 %d×
+zh-TW 地圖和世界地圖上 %d×
+ko 필드와 월드맵에서 %d×
+th %d× บนฉากและแผนที่โลก
+ru %d× на поле и карте мира
+pt-BR %d× no mapa e no mapa-múndi
+
+= Normal speed once Auto is off
+ja オートをオフにすると通常スピード
+de Normales Tempo, sobald Auto aus ist
+fr Vitesse normale quand Auto sera désactivé
+it Velocità normale quando Auto si spegne
+es Velocidad normal cuando se desactive Auto
+zh-CN 关闭自动后恢复正常速度
+zh-TW 關閉自動後恢復正常速度
+ko 자동을 끄면 보통 속도
+th ความเร็วปกติเมื่อปิดอัตโนมัติ
+ru Обычная скорость после выключения «Авто»
+pt-BR Velocidade normal quando o Auto desligar
+
+= %d× once Auto is off
+ja オートをオフにすると %d×
+de %d×, sobald Auto aus ist
+fr %d× quand Auto sera désactivé
+it %d× quando Auto si spegne
+es %d× cuando se desactive Auto
+zh-CN 关闭自动后为 %d×
+zh-TW 關閉自動後為 %d×
+ko 자동을 끄면 %d×
+th %d× เมื่อปิดอัตโนมัติ
+ru %d× после выключения «Авто»
+pt-BR %d× quando o Auto desligar
+
+= Normal battle speed
+ja 通常の戦闘スピード
+de Normales Kampftempo
+fr Vitesse de combat normale
+it Velocità di battaglia normale
+es Velocidad de combate normal
+zh-CN 正常战斗速度
+zh-TW 正常戰鬥速度
+ko 보통 전투 속도
+th ความเร็วการต่อสู้ปกติ
+ru Обычная скорость боя
+pt-BR Velocidade normal de batalha
+
+= %d× during battles
+ja 戦闘中 %d×
+de %d× in Kämpfen
+fr %d× pendant les combats
+it %d× durante le battaglie
+es %d× durante los combates
+zh-CN 战斗中 %d×
+zh-TW 戰鬥中 %d×
+ko 전투 중 %d×
+th %d× ระหว่างต่อสู้
+ru %d× в бою
+pt-BR %d× durante as batalhas
+
+= No random battles
+ja ランダムエンカウントなし
+de Keine Zufallskämpfe
+fr Aucun combat aléatoire
+it Nessuna battaglia casuale
+es Sin combates aleatorios
+zh-CN 不会随机遇敌
+zh-TW 不會隨機遇敵
+ko 랜덤 인카운트 없음
+th ไม่มีการเจอศัตรูแบบสุ่ม
+ru Без случайных боёв
+pt-BR Sem batalhas aleatórias
+
+= Half as many random battles
+ja ランダムエンカウント半分
+de Halb so viele Zufallskämpfe
+fr Deux fois moins de combats aléatoires
+it La metà delle battaglie casuali
+es La mitad de combates aleatorios
+zh-CN 随机遇敌减半
+zh-TW 隨機遇敵減半
+ko 랜덤 인카운트 절반
+th เจอศัตรูแบบสุ่มครึ่งหนึ่ง
+ru Вдвое меньше случайных боёв
+pt-BR Metade das batalhas aleatórias
+
+= Twice as many random battles
+ja ランダムエンカウント2倍
+de Doppelt so viele Zufallskämpfe
+fr Deux fois plus de combats aléatoires
+it Il doppio delle battaglie casuali
+es El doble de combates aleatorios
+zh-CN 随机遇敌加倍
+zh-TW 隨機遇敵加倍
+ko 랜덤 인카운트 2배
+th เจอศัตรูแบบสุ่มสองเท่า
+ru Вдвое больше случайных боёв
+pt-BR O dobro de batalhas aleatórias
+
+= Normal random battles
+ja 通常のランダムエンカウント
+de Normale Zufallskämpfe
+fr Combats aléatoires normaux
+it Battaglie casuali normali
+es Combates aleatorios normales
+zh-CN 正常随机遇敌
+zh-TW 正常隨機遇敵
+ko 보통 랜덤 인카운트
+th เจอศัตรูแบบสุ่มปกติ
+ru Обычные случайные бои
+pt-BR Batalhas aleatórias normais
+
+= Auto off
+ja オートオフ
+de Auto aus
+fr Auto désactivé
+it Auto disattivato
+es Auto desactivado
+zh-CN 自动已关闭
+zh-TW 自動已關閉
+ko 자동 꺼짐
+th ปิดอัตโนมัติ
+ru Авто выкл.
+pt-BR Auto desligado
+
+= Auto on: battles play at 4×
+ja オートオン：戦闘は4×で進みます
+de Auto an: Kämpfe laufen mit 4×
+fr Auto activé : les combats tournent à 4×
+it Auto attivo: le battaglie vanno a 4×
+es Auto activado: los combates van a 4×
+zh-CN 自动已开启：战斗以 4× 进行
+zh-TW 自動已開啟：戰鬥以 4× 進行
+ko 자동 켜짐: 전투가 4×로 진행됩니다
+th เปิดอัตโนมัติ: การต่อสู้เล่นที่ 4×
+ru Авто вкл.: бои идут на 4×
+pt-BR Auto ligado: as batalhas rodam em 4×
+
+= Guest
+ja ゲスト
+de Gast
+fr Invité
+it Ospite
+es Invitado
+zh-CN 客人
+zh-TW 客人
+ko 게스트
+th แขก
+ru Гость
+pt-BR Convidado
+
+= No party yet
+ja まだパーティーがいません
+de Noch keine Gruppe
+fr Pas encore de groupe
+it Ancora nessun gruppo
+es Aún no hay grupo
+zh-CN 还没有队伍
+zh-TW 還沒有隊伍
+ko 아직 파티가 없습니다
+th ยังไม่มีปาร์ตี้
+ru Отряда пока нет
+pt-BR Ainda sem grupo
+
+= Back row
+ja 後列
+de Hintere Reihe
+fr Arrière
+it Retroguardia
+es Retaguardia
+zh-CN 后排
+zh-TW 後排
+ko 후열
+th แถวหลัง
+ru Задний ряд
+pt-BR Fileira de trás
+
+= Front row
+ja 前列
+de Vordere Reihe
+fr Avant
+it Avanguardia
+es Vanguardia
+zh-CN 前排
+zh-TW 前排
+ko 전열
+th แถวหน้า
+ru Передний ряд
+pt-BR Fileira da frente
+
+= Esper
+ja 幻獣
+de Esper
+fr Chimère
+it Esper
+es Esper
+zh-CN 幻兽
+zh-TW 幻獸
+ko 환수
+th อสูรมายา
+ru Эспер
+pt-BR Ésper
+
+= Tap a party member on the left to see them here
+ja 左のパーティーメンバーをタップすると、ここに表示されます
+de Tippe links auf ein Gruppenmitglied, um es hier zu sehen
+fr Touchez un membre du groupe à gauche pour le voir ici
+it Tocca un membro del gruppo a sinistra per vederlo qui
+es Toca a un miembro del grupo a la izquierda para verlo aquí
+zh-CN 点按左侧的队员即可在此查看
+zh-TW 點按左側的隊員即可在此查看
+ko 왼쪽의 파티원을 누르면 여기에 표시됩니다
+th แตะสมาชิกปาร์ตี้ทางซ้ายเพื่อดูที่นี่
+ru Коснитесь члена отряда слева, чтобы увидеть его здесь
+pt-BR Toque em um membro do grupo à esquerda para vê-lo aqui
+
+= Enemies
+ja 敵
+de Gegner
+fr Ennemis
+it Nemici
+es Enemigos
+zh-CN 敌人
+zh-TW 敵人
+ko 적
+th ศัตรู
+ru Враги
+pt-BR Inimigos
+
+= No enemies left
+ja 敵は残っていません
+de Keine Gegner mehr
+fr Plus aucun ennemi
+it Nessun nemico rimasto
+es No quedan enemigos
+zh-CN 没有剩余的敌人
+zh-TW 沒有剩餘的敵人
+ko 남은 적이 없습니다
+th ไม่มีศัตรูเหลือแล้ว
+ru Врагов не осталось
+pt-BR Nenhum inimigo restante
+
+= Waiting for a turn…
+ja ターンを待っています…
+de Warte auf einen Zug…
+fr En attente d'un tour…
+it In attesa di un turno…
+es Esperando un turno…
+zh-CN 等待行动回合…
+zh-TW 等待行動回合…
+ko 턴을 기다리는 중…
+th กำลังรอเทิร์น…
+ru Ожидание хода…
+pt-BR Esperando um turno…
+
+= %s's turn
+ja %sのターン
+de %s ist am Zug
+fr Tour de %s
+it Turno di %s
+es Turno de %s
+zh-CN %s 的回合
+zh-TW %s 的回合
+ko %s의 턴
+th เทิร์นของ %s
+ru Ход: %s
+pt-BR Vez de %s
+
+= Slot %d
+ja スロット%d
+de Platz %d
+fr Place %d
+it Posto %d
+es Puesto %d
+zh-CN 位置 %d
+zh-TW 位置 %d
+ko %d번 자리
+th ช่อง %d
+ru Место %d
+pt-BR Posição %d
+
+= The menu comes up here on a character's turn
+ja キャラクターのターンになると、ここにメニューが表示されます
+de Das Menü erscheint hier, wenn eine Figur am Zug ist
+fr Le menu apparaît ici au tour d'un personnage
+it Il menu compare qui al turno di un personaggio
+es El menú aparece aquí en el turno de un personaje
+zh-CN 角色的回合到来时，菜单会显示在这里
+zh-TW 角色的回合到來時，選單會顯示在這裡
+ko 캐릭터의 턴이 되면 여기에 메뉴가 표시됩니다
+th เมนูจะขึ้นที่นี่เมื่อถึงเทิร์นของตัวละคร
+ru Меню появится здесь в ход персонажа
+pt-BR O menu aparece aqui na vez de um personagem
+
+= Choose on the game screen with the controller, then OK
+ja コントローラーでゲーム画面から選び、OKを押してください
+de Wähle mit dem Controller auf dem Spielbildschirm, dann OK
+fr Choisissez sur l'écran de jeu avec la manette, puis OK
+it Scegli sullo schermo di gioco con il controller, poi OK
+es Elige en la pantalla del juego con el mando y luego OK
+zh-CN 用手柄在游戏画面上选择，然后按 OK
+zh-TW 用手把在遊戲畫面上選擇，然後按 OK
+ko 컨트롤러로 게임 화면에서 고른 뒤 OK를 누르세요
+th เลือกบนหน้าจอเกมด้วยคอนโทรลเลอร์ แล้วกด OK
+ru Выберите на экране игры контроллером, затем OK
+pt-BR Escolha na tela do jogo com o controle e depois OK
+
+= No commands
+ja コマンドなし
+de Keine Befehle
+fr Aucune commande
+it Nessun comando
+es Sin comandos
+zh-CN 没有指令
+zh-TW 沒有指令
+ko 명령 없음
+th ไม่มีคำสั่ง
+ru Нет команд
+pt-BR Sem comandos
+
+= Choose who
+ja 対象を選ぶ
+de Ziel wählen
+fr Choisir la cible
+it Scegli il bersaglio
+es Elige a quién
+zh-CN 选择对象
+zh-TW 選擇對象
+ko 대상 선택
+th เลือกเป้าหมาย
+ru Выберите цель
+pt-BR Escolha quem
+
+= Move the hand with the controller, then OK
+ja コントローラーで指カーソルを動かし、OKを押してください
+de Bewege die Hand mit dem Controller, dann OK
+fr Déplacez la main avec la manette, puis OK
+it Sposta la mano con il controller, poi OK
+es Mueve la mano con el mando y luego OK
+zh-CN 用手柄移动手形光标，然后按 OK
+zh-TW 用手把移動手形游標，然後按 OK
+ko 컨트롤러로 손 커서를 움직인 뒤 OK를 누르세요
+th เลื่อนเคอร์เซอร์มือด้วยคอนโทรลเลอร์ แล้วกด OK
+ru Переместите руку контроллером, затем OK
+pt-BR Mova a mão com o controle e depois OK
+
+= Ally
+ja 味方
+de Verbündeter
+fr Allié
+it Alleato
+es Aliado
+zh-CN 我方
+zh-TW 我方
+ko 아군
+th พันธมิตร
+ru Союзник
+pt-BR Aliado
+
+= No items
+ja アイテムなし
+de Keine Items
+fr Aucun objet
+it Nessun oggetto
+es Sin objetos
+zh-CN 没有道具
+zh-TW 沒有道具
+ko 아이템 없음
+th ไม่มีไอเท็ม
+ru Нет предметов
+pt-BR Sem itens
+
+= Use %s on…
+ja %sを誰に使う？
+de %s verwenden für…
+fr Utiliser %s sur…
+it Usa %s su…
+es Usar %s en…
+zh-CN 对谁使用%s？
+zh-TW 對誰使用%s？
+ko %s을(를) 누구에게?
+th ใช้ %s กับ…
+ru Применить %s к…
+pt-BR Usar %s em…
+
+= Using %s…
+ja %sを使用中…
+de %s wird verwendet…
+fr Utilisation de %s…
+it Uso di %s…
+es Usando %s…
+zh-CN 正在使用%s…
+zh-TW 正在使用%s…
+ko %s 사용 중…
+th กำลังใช้ %s…
+ru Применяется %s…
+pt-BR Usando %s…
+
+= No key items yet
+ja だいじなものはまだありません
+de Noch keine Schlüsselitems
+fr Pas encore d'objets clés
+it Ancora nessun oggetto chiave
+es Aún no hay objetos clave
+zh-CN 还没有重要道具
+zh-TW 還沒有重要道具
+ko 아직 중요 아이템이 없습니다
+th ยังไม่มีไอเท็มสำคัญ
+ru Ключевых предметов пока нет
+pt-BR Ainda sem itens-chave
+
+= Steps
+ja 歩数
+de Schritte
+fr Pas
+it Passi
+es Pasos
+zh-CN 步数
+zh-TW 步數
+ko 걸음 수
+th จำนวนก้าว
+ru Шаги
+pt-BR Passos
+
+= Espers
+ja 幻獣
+de Esper
+fr Chimères
+it Esper
+es Espers
+zh-CN 幻兽
+zh-TW 幻獸
+ko 환수
+th เอสเปอร์
+ru Эсперы
+pt-BR Espers
+
+= Bushido (Cyan)
+ja ひっさつけん（カイエン）
+de Kenjutsu (Cyan)
+fr Bushido (Cyan)
+it Bushido (Cyan)
+es Bushido (Cyan)
+zh-CN 必杀剑（加扬）
+zh-TW 必殺劍（加揚）
+ko 필살검 (카이엔)
+th บูชิโด (ไซอัน)
+ru Бусидо (Сайан)
+pt-BR Bushido (Cyan)
+
+= Blitzes (Sabin)
+ja ひっさつわざ（マッシュ）
+de Blitz-Tek (Sabin)
+fr Jujitsu (Sabin)
+it Jujitsu (Sabin)
+es Técnicas (Sabin)
+zh-CN 必杀技（马修）
+zh-TW 必殺技（馬修）
+ko 필살기 (마슈)
+th ท่าไม้ตายลับ (ซาบิน)
+ru Блиц (Сабин)
+pt-BR Blitz (Sabin)
+
+= Lores (Strago)
+ja おぼえたわざ（ストラゴス）
+de Kunde (Strago)
+fr Magie bleue (Strago)
+it Magia blu (Strago)
+es Bagaje (Strago)
+zh-CN 学识（斯特拉戈斯）
+zh-TW 學識（斯特拉戈斯）
+ko 터득한 기술 (스트라고스)
+th เวทย์เรียนรู้ (สตราโก)
+ru Знание (Страго)
+pt-BR Magia Azul (Strago)
+
+= Rages (Gau)
+ja あばれる（ガウ）
+de Wüten (Gau)
+fr Rage (Gau)
+it Furore (Gau)
+es Descontrol (Gau)
+zh-CN 狂怒（卡乌）
+zh-TW 狂怒（卡烏）
+ko 날뛰기 (가우)
+th อาละวาด (กาอู)
+ru Ярость (Гау)
+pt-BR Fúria (Gau)
+
+= Dances (Mog)
+ja おどる（モグ）
+de Tänze (Mog)
+fr Danses (Mog)
+it Danze (Mog)
+es Bailes (Mog)
+zh-CN 跳舞（莫古）
+zh-TW 跳舞（莫古）
+ko 춤추기 (모그)
+th เต้นรำ (ม็อก)
+ru Танцы (Мог)
+pt-BR Danças (Mog)
+
+= Visited this session
+ja 今回訪れた場所
+de In dieser Sitzung besucht
+fr Visités pendant cette session
+it Visitati in questa sessione
+es Visitados en esta sesión
+zh-CN 本次游玩去过的地方
+zh-TW 本次遊玩去過的地方
+ko 이번에 방문한 곳
+th ที่ไปมาในรอบนี้
+ru Посещено за этот сеанс
+pt-BR Visitados nesta sessão
+
+= Places appear as you explore
+ja 探索すると場所が表示されます
+de Orte erscheinen beim Erkunden
+fr Les lieux apparaissent au fil de l'exploration
+it I luoghi compaiono man mano che esplori
+es Los lugares aparecen a medida que exploras
+zh-CN 探索时会显示地点
+zh-TW 探索時會顯示地點
+ko 탐험하면 장소가 표시됩니다
+th สถานที่จะปรากฏเมื่อคุณสำรวจ
+ru Места появляются по мере исследования
+pt-BR Os lugares aparecem conforme você explora
+
+= Here
+ja 現在地
+de Hier
+fr Ici
+it Qui
+es Aquí
+zh-CN 当前位置
+zh-TW 目前位置
+ko 현재 위치
+th ที่นี่
+ru Здесь
+pt-BR Aqui
+
+= Show route
+ja ルートを表示
+de Route zeigen
+fr Afficher l'itinéraire
+it Mostra il percorso
+es Mostrar ruta
+zh-CN 显示路线
+zh-TW 顯示路線
+ko 경로 보기
+th แสดงเส้นทาง
+ru Показать путь
+pt-BR Mostrar rota
+
+= Blind
+ja 暗闇
+de Blind
+fr Aveugle
+it Cecità
+es Ceguera
+zh-CN 失明
+zh-TW 失明
+ko 암흑
+th ตาบอด
+ru Слепота
+pt-BR Cegueira
+
+= Zombie
+ja ゾンビ
+de Zombie
+fr Zombie
+it Zombie
+es Zombi
+zh-CN 僵尸
+zh-TW 殭屍
+ko 좀비
+th ซอมบี้
+ru Зомби
+pt-BR Zumbi
+
+= Poison
+ja 毒
+de Gift
+fr Poison
+it Veleno
+es Veneno
+zh-CN 中毒
+zh-TW 中毒
+ko 독
+th พิษ
+ru Яд
+pt-BR Veneno
+
+= Magitek
+ja 魔導アーマー
+de Magitek
+fr Magitech
+it Magitek
+es Magitec
+zh-CN 魔导
+zh-TW 魔導
+ko 마도
+th มาโด
+ru Магитех
+pt-BR Magitek
+
+= Clear
+ja 透明
+de Unsichtbar
+fr Invisible
+it Invisibile
+es Invisible
+zh-CN 透明
+zh-TW 透明
+ko 투명
+th ล่องหน
+ru Невидимость
+pt-BR Invisível
+
+= Imp
+ja カッパー
+de Kobold
+fr Kappa
+it Kappa
+es Kappa
+zh-CN 河童
+zh-TW 河童
+ko 갓파
+th อิมพ์
+ru Бес
+pt-BR Diabrete
+
+= Stone
+ja 石化
+de Stein
+fr Pierre
+it Pietra
+es Piedra
+zh-CN 石化
+zh-TW 石化
+ko 석화
+th กลายเป็นหิน
+ru Окаменение
+pt-BR Pedra

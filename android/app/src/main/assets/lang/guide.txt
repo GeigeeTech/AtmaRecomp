@@ -1,0 +1,1603 @@
+# The second screen map's story guide (StoryGuide) and its extra treasure notes (MapExtras).
+# Names follow each language's own game text in FF6.exe: places from its place-name table,
+# characters from its default-name table, items and espers from their tables.
+# See tools/lang_check.py for the format.
+
+= Escape the Narshe mines
+ja ナルシェの炭坑から逃げる
+de Flucht aus den Minen von Narshe
+fr Fuir les mines de Narshe
+it Fuggi dalle miniere di Narshe
+es Escapa de las minas de Narshe
+zh-CN 逃离纳尔谢的炭坑
+zh-TW 逃離納爾謝的炭坑
+ko 나르셰 탄광에서 탈출
+th หนีออกจากเหมืองนาเช่
+ru Сбегите из шахт Нарше
+pt-BR Fuja das minas de Narshe
+
+= Run deeper into the mines below Narshe. Help is on the way.
+ja ナルシェの地下の炭坑を奥へ進もう。助けが来る。
+de Lauf tiefer in die Minen unter Narshe. Hilfe ist unterwegs.
+fr Enfoncez-vous dans les mines sous Narshe. Les secours arrivent.
+it Addentrati nelle miniere sotto Narshe. Gli aiuti stanno arrivando.
+es Adéntrate en las minas bajo Narshe. La ayuda está en camino.
+zh-CN 向纳尔谢地下的炭坑深处逃跑。援手正在赶来。
+zh-TW 向納爾謝地下的炭坑深處逃跑。援手正在趕來。
+ko 나르셰 아래 탄광 깊숙이 달아나자. 도움이 오고 있다.
+th วิ่งลึกเข้าไปในเหมืองใต้นาเช่ ความช่วยเหลือกำลังมา
+ru Бегите вглубь шахт под Нарше. Помощь уже близко.
+pt-BR Corra mais fundo nas minas sob Narshe. A ajuda está a caminho.
+
+= Go to Figaro Castle
+ja フィガロ城へ行く
+de Geh zur Burg Figaro
+fr Allez au Château de Figaro
+it Vai al Castello di Figaro
+es Ve al Castillo de Fígaro
+zh-CN 前往费加罗城
+zh-TW 前往費加羅城
+ko 피가로성으로 가기
+th ไปปราสาทฟิกาโร
+ru Отправляйтесь в Замок Фигаро
+pt-BR Vá ao Castelo de Figaro
+
+= King Edgar rules the desert castle south of Narshe, a friend of the Returners.
+ja ナルシェの南、砂漠の城を治めるエドガー王はリターナーの味方だ。
+de König Edgar herrscht über die Wüstenburg südlich von Narshe. Er ist ein Freund der Rückkehrer.
+fr Le roi Edgar règne sur le château du désert au sud de Narshe. C'est un ami de la Résistance.
+it Re Edgar governa il castello nel deserto a sud di Narshe ed è amico della Resistenza.
+es El rey Edgar gobierna el castillo del desierto al sur de Narshe y es amigo de los Replicantes.
+zh-CN 埃德加国王统治着纳尔谢南方的沙漠城堡，他是回归者的朋友。
+zh-TW 埃德加國王統治著納爾謝南方的沙漠城堡，他是回歸者的朋友。
+ko 나르셰 남쪽 사막의 성을 다스리는 에드가 왕은 리터너의 편이다.
+th กษัตริย์ Edgar ปกครองปราสาทกลางทะเลทรายทางใต้ของนาเช่ และเป็นมิตรกับรีเทิร์นเนอร์
+ru Король Эдгар правит пустынным замком к югу от Нарше и дружит с реверсантами.
+pt-BR O rei Edgar governa o castelo no deserto ao sul de Narshe e é amigo dos Revanchistas.
+
+= Stay at Figaro Castle
+ja フィガロ城に泊まる
+de Bleib auf Burg Figaro
+fr Restez au Château de Figaro
+it Resta al Castello di Figaro
+es Quédate en el Castillo de Fígaro
+zh-CN 留在费加罗城
+zh-TW 留在費加羅城
+ko 피가로성에 머물기
+th พักที่ปราสาทฟิกาโร
+ru Останьтесь в Замке Фигаро
+pt-BR Fique no Castelo de Figaro
+
+= Talk with Edgar and rest. The Empire is coming.
+ja エドガーと話して休もう。帝国が迫っている。
+de Sprich mit Edgar und ruh dich aus. Das Imperium rückt an.
+fr Parlez avec Edgar et reposez-vous. L'Empire arrive.
+it Parla con Edgar e riposati. L'Impero sta arrivando.
+es Habla con Edgar y descansa. El Imperio se acerca.
+zh-CN 和埃德加交谈并休息。帝国就要来了。
+zh-TW 和埃德加交談並休息。帝國就要來了。
+ko 에드가와 이야기하고 쉬자. 제국이 다가오고 있다.
+th คุยกับ Edgar แล้วพักผ่อน จักรวรรดิกำลังมา
+ru Поговорите с Эдгаром и отдохните. Империя уже близко.
+pt-BR Converse com Edgar e descanse. O Império está chegando.
+
+= Cross Mt. Kolts
+ja コルツ山を越える
+de Überquere die Kolts-Berge
+fr Traversez le Mont Kolts
+it Attraversa il Monte Kolts
+es Cruza el M. Kolts
+zh-CN 翻越科尔兹山
+zh-TW 翻越科爾茲山
+ko 콜츠산 넘기
+th ข้ามภูเขาโคลทส์
+ru Перейдите Гору Кольтс
+pt-BR Atravesse o Mte. Kolts
+
+= Take the cave south to South Figaro, then climb Mt. Kolts to the east.
+ja 南の洞窟を抜けてサウスフィガロへ。そこから東のコルツ山を登ろう。
+de Nimm die Höhle nach Süden bis Süd-Figaro und steig dann östlich auf die Kolts-Berge.
+fr Prenez la grotte au sud jusqu'à Figaro-Sud, puis gravissez le Mont Kolts à l'est.
+it Prendi la grotta a sud fino a Figaro sud, poi scala il Monte Kolts a est.
+es Atraviesa la cueva hacia el sur hasta Fígaro del Sur y luego sube al M. Kolts, al este.
+zh-CN 穿过南边的洞窟到南费加罗镇，再攀登东边的科尔兹山。
+zh-TW 穿過南邊的洞窟到南費加羅鎮，再攀登東邊的科爾茲山。
+ko 남쪽 동굴을 지나 사우스피가로로 간 뒤 동쪽의 콜츠산을 오르자.
+th ผ่านถ้ำทางใต้ไปเซาท์ฟิกาโร แล้วปีนภูเขาโคลทส์ทางตะวันออก
+ru Пройдите пещерой на юг до Южного Фигаро, затем поднимитесь на Гору Кольтс к востоку.
+pt-BR Pegue a caverna ao sul até Figaro do Sul e depois suba o Mte. Kolts, a leste.
+
+= Find the Returners
+ja リターナーを探す
+de Finde die Rückkehrer
+fr Trouvez la Résistance
+it Trova la Resistenza
+es Encuentra a los Replicantes
+zh-CN 寻找回归者
+zh-TW 尋找回歸者
+ko 리터너 찾기
+th ตามหารีเทิร์นเนอร์
+ru Найдите реверсантов
+pt-BR Encontre os Revanchistas
+
+= The rebels' hideout is in the hills north of Mt. Kolts.
+ja 反乱軍の隠れ家はコルツ山の北の丘にある。
+de Das Versteck der Rebellen liegt in den Hügeln nördlich der Kolts-Berge.
+fr Le repaire des rebelles se trouve dans les collines au nord du Mont Kolts.
+it Il covo dei ribelli è tra le colline a nord del Monte Kolts.
+es La guarida rebelde está en las colinas al norte del M. Kolts.
+zh-CN 反抗军的据点在科尔兹山北边的山丘里。
+zh-TW 反抗軍的據點在科爾茲山北邊的山丘裡。
+ko 반란군의 은신처는 콜츠산 북쪽 언덕에 있다.
+th ฐานลับของกลุ่มกบฏอยู่ในเนินเขาทางเหนือของภูเขาโคลทส์
+ru Убежище повстанцев — в холмах к северу от Горы Кольтс.
+pt-BR O esconderijo dos rebeldes fica nas colinas ao norte do Mte. Kolts.
+
+= Ride the Lete River
+ja レテ川を下る
+de Fahr den Lethe-Strom hinunter
+fr Descendez les Rapides du Léthé
+it Naviga il Fiume Lethe
+es Navega por el Río Lete
+zh-CN 顺遗忘河而下
+zh-TW 順遺忘河而下
+ko 레테강 내려가기
+th ล่องแม่น้ำลีเธอ
+ru Сплавьтесь по Реке Лете
+pt-BR Desça o Rio Lethe
+
+= The river behind the hideout runs north toward Narshe.
+ja 隠れ家の裏の川は北のナルシェへ流れている。
+de Der Fluss hinter dem Versteck fließt nach Norden Richtung Narshe.
+fr La rivière derrière le repaire coule vers le nord, vers Narshe.
+it Il fiume dietro il covo scorre a nord verso Narshe.
+es El río tras la guarida corre hacia el norte, hacia Narshe.
+zh-CN 据点后面的河流向北通往纳尔谢。
+zh-TW 據點後面的河流向北通往納爾謝。
+ko 은신처 뒤의 강은 북쪽 나르셰 방향으로 흐른다.
+th แม่น้ำหลังฐานลับไหลขึ้นเหนือไปทางนาเช่
+ru Река за убежищем течёт на север, к Нарше.
+pt-BR O rio atrás do esconderijo corre para o norte, rumo a Narshe.
+
+= Defend Narshe
+ja ナルシェを守る
+de Verteidige Narshe
+fr Défendez Narshe
+it Difendi Narshe
+es Defiende Narshe
+zh-CN 保卫纳尔谢
+zh-TW 保衛納爾謝
+ko 나르셰 방어
+th ปกป้องนาเช่
+ru Защитите Нарше
+pt-BR Defenda Narshe
+
+= Hold the cliffs above Narshe against Kefka's troops.
+ja ナルシェの上の崖でケフカの軍勢を食い止めよう。
+de Halte die Klippen über Narshe gegen Kefkas Truppen.
+fr Tenez les falaises au-dessus de Narshe face aux troupes de Kefka.
+it Difendi le scogliere sopra Narshe dalle truppe di Kefka.
+es Defiende los riscos sobre Narshe de las tropas de Kefka.
+zh-CN 在纳尔谢上方的悬崖挡住凯夫卡的军队。
+zh-TW 在納爾謝上方的懸崖擋住凱夫卡的軍隊。
+ko 나르셰 위 절벽에서 케프카의 군대를 막아 내자.
+th ยึดหน้าผาเหนือนาเช่ไว้ต้านกองทัพของเคฟก้า
+ru Удержите скалы над Нарше от войск Кефки.
+pt-BR Defenda os penhascos acima de Narshe contra as tropas de Kefka.
+
+= Follow Terra to Kohlingen
+ja ティナを追ってコーリンゲンへ
+de Folge Terra nach Kohlingen
+fr Suivez Terra jusqu'à Kolinghen
+it Segui Terra fino a Kohlingen
+es Sigue a Terra hasta Kohlingen
+zh-CN 追随蒂娜前往科林根村
+zh-TW 追隨蒂娜前往科林根村
+ko 티나를 쫓아 코링겐으로
+th ตาม Terra ไปโคลิงเกน
+ru Следуйте за Террой в Кёлинген
+pt-BR Siga Terra até Kohlingen
+
+= Terra flew west. Take Figaro Castle under the sand, then go north to Kohlingen.
+ja ティナは西へ飛び去った。フィガロ城で砂の下を進み、北のコーリンゲンへ向かおう。
+de Terra flog nach Westen. Reise mit Burg Figaro unter dem Sand und geh dann nach Norden nach Kohlingen.
+fr Terra s'est envolée vers l'ouest. Passez sous le sable avec le Château de Figaro, puis allez au nord jusqu'à Kolinghen.
+it Terra è volata a ovest. Viaggia sotto la sabbia con il Castello di Figaro, poi vai a nord fino a Kohlingen.
+es Terra voló hacia el oeste. Viaja bajo la arena con el Castillo de Fígaro y luego ve al norte, a Kohlingen.
+zh-CN 蒂娜向西飞走了。搭乘费加罗城穿过沙地下方，再往北去科林根村。
+zh-TW 蒂娜向西飛走了。搭乘費加羅城穿過沙地下方，再往北去科林根村。
+ko 티나는 서쪽으로 날아갔다. 피가로성으로 모래 밑을 지나 북쪽의 코링겐으로 가자.
+th Terra บินไปทางตะวันตก ใช้ปราสาทฟิกาโรเดินทางใต้ผืนทราย แล้วขึ้นเหนือไปโคลิงเกน
+ru Терра улетела на запад. Проплывите под песками в Замке Фигаро, затем идите на север в Кёлинген.
+pt-BR Terra voou para o oeste. Viaje sob a areia com o Castelo de Figaro e depois vá ao norte até Kohlingen.
+
+= Search Zozo
+ja ゾゾを探す
+de Durchsuche Zozo
+fr Fouillez Zozo
+it Esplora Zozo
+es Registra Zozo
+zh-CN 搜索佐佐镇
+zh-TW 搜索佐佐鎮
+ko 조조 수색
+th ค้นหาในโซโซ่
+ru Обыщите Зозо
+pt-BR Vasculhe Zozo
+
+= Terra was seen in Zozo, the rainy town of thieves south of Jidoor.
+ja ティナはジドールの南、雨の降る盗賊の町ゾゾで目撃された。
+de Terra wurde in Zozo gesehen, der verregneten Diebesstadt südlich von Jidoor.
+fr Terra a été vue à Zozo, la ville pluvieuse des voleurs au sud de Jidor.
+it Terra è stata vista a Zozo, la piovosa città dei ladri a sud di Jidoor.
+es Vieron a Terra en Zozo, la lluviosa ciudad de ladrones al sur de Jidoor.
+zh-CN 有人在吉多尔镇南边阴雨绵绵的盗贼之城佐佐镇见到了蒂娜。
+zh-TW 有人在吉多爾鎮南邊陰雨綿綿的盜賊之城佐佐鎮見到了蒂娜。
+ko 티나는 지돌 남쪽, 비 내리는 도둑의 마을 조조에서 목격되었다.
+th มีคนเห็น Terra ที่โซโซ่ เมืองแห่งโจรที่ฝนตกตลอด ทางใต้ของจิดอร์
+ru Терру видели в Зозо — дождливом городе воров к югу от Дзидора.
+pt-BR Terra foi vista em Zozo, a cidade chuvosa dos ladrões ao sul de Jidoor.
+
+= Find Setzer at the Opera House
+ja オペラ劇場でセッツァーを見つける
+de Finde Setzer im Opernhaus
+fr Trouvez Setzer à l'Opéra
+it Trova Setzer al Teatro dell'opera
+es Encuentra a Setzer en la Ópera
+zh-CN 在歌剧院找到塞策
+zh-TW 在歌劇院找到塞策
+ko 오페라 극장에서 세처 찾기
+th ตามหา Setzer ที่โรงละครโอเปร่า
+ru Найдите Сетцера в Оперном театре
+pt-BR Encontre Setzer na Casa de Ópera
+
+= The gambler Setzer plans to steal the opera's star. Go to Jidoor's opera house.
+ja ギャンブラーのセッツァーがオペラの歌姫をさらおうとしている。ジドールのオペラ劇場へ行こう。
+de Der Spieler Setzer will den Star der Oper entführen. Geh zum Opernhaus bei Jidoor.
+fr Le joueur Setzer compte enlever la star de l'opéra. Rendez-vous à l'Opéra de Jidor.
+it Il giocatore d'azzardo Setzer vuole rapire la star dell'opera. Vai al teatro dell'opera di Jidoor.
+es El jugador Setzer planea raptar a la estrella de la ópera. Ve a la Ópera de Jidoor.
+zh-CN 赌徒塞策打算劫走歌剧的女主角。前往吉多尔镇的歌剧院。
+zh-TW 賭徒塞策打算劫走歌劇的女主角。前往吉多爾鎮的歌劇院。
+ko 도박꾼 세처가 오페라의 주연 배우를 노리고 있다. 지돌의 오페라 극장으로 가자.
+th นักพนัน Setzer วางแผนลักพาตัวนักร้องดาวเด่นของโอเปร่า ไปโรงละครโอเปร่าของจิดอร์
+ru Игрок Сетцер задумал похитить звезду оперы. Идите в Оперный театр Дзидора.
+pt-BR O apostador Setzer planeja sequestrar a estrela da ópera. Vá à Casa de Ópera de Jidoor.
+
+= Fly to the Southern Continent
+ja 南の大陸へ飛ぶ
+de Flieg zum Südkontinent
+fr Volez vers le continent sud
+it Vola al continente meridionale
+es Vuela al continente sur
+zh-CN 飞往南方大陆
+zh-TW 飛往南方大陸
+ko 남쪽 대륙으로 날아가기
+th บินไปทวีปทางใต้
+ru Летите на Южный континент
+pt-BR Voe ao continente sul
+
+= Setzer's airship can reach the Empire's continent.
+ja セッツァーの飛空艇なら帝国の大陸まで行ける。
+de Setzers Luftschiff kann den Kontinent des Imperiums erreichen.
+fr L'aéronef de Setzer peut rejoindre le continent de l'Empire.
+it L'aeronave di Setzer può raggiungere il continente dell'Impero.
+es La aeronave de Setzer puede llegar al continente del Imperio.
+zh-CN 塞策的飞空艇可以飞到帝国所在的大陆。
+zh-TW 塞策的飛空艇可以飛到帝國所在的大陸。
+ko 세처의 비공정이라면 제국의 대륙까지 갈 수 있다.
+th เรือเหาะของ Setzer ไปถึงทวีปของจักรวรรดิได้
+ru Дирижабль Сетцера долетит до континента Империи.
+pt-BR A aeronave de Setzer chega ao continente do Império.
+
+= Infiltrate Vector
+ja ベクタに潜入する
+de Schleich dich in Vector ein
+fr Infiltrez Vector
+it Infiltrati a Vector
+es Infíltrate en Vector
+zh-CN 潜入威克托
+zh-TW 潛入威克托
+ko 벡터에 잠입
+th แทรกซึมเวกเตอร์
+ru Проникните в Вектор
+pt-BR Infiltre-se em Vector
+
+= Sneak into the Magitek Factory in the imperial capital.
+ja 帝国の首都にある魔導工場に忍び込もう。
+de Schleich dich in die Magitek-Fabrik der Hauptstadt des Imperiums.
+fr Faufilez-vous dans l'Usine magitech de la capitale impériale.
+it Intrufolati nella Fabbrica Magitek della capitale imperiale.
+es Cuélate en la Factoría Magitec de la capital imperial.
+zh-CN 潜入帝国首都的魔导工厂。
+zh-TW 潛入帝國首都的魔導工廠。
+ko 제국 수도에 있는 마도공장에 숨어들자.
+th ลอบเข้าโรงงานมาจิเทคในเมืองหลวงของจักรวรรดิ
+ru Проберитесь на Фабрику Магитех в имперской столице.
+pt-BR Entre escondido na Fábrica Magitek da capital imperial.
+
+= Escape the Magitek Research Facility
+ja 魔導研究所から脱出する
+de Flieh aus dem Magitek-Labor
+fr Fuyez le Laboratoire magitech
+it Fuggi dall'Istituto di ricerca Magitek
+es Escapa de los Laboratorios Magitec
+zh-CN 逃离魔导研究所
+zh-TW 逃離魔導研究所
+ko 마도연구소에서 탈출
+th หนีออกจากศูนย์วิจัยมาจิเทค
+ru Сбегите из Центра исследований Магитех
+pt-BR Fuja do Centro de Pesquisa Magitek
+
+= Find a way out through the facility's mine carts.
+ja 研究所のトロッコで脱出口を探そう。
+de Finde mit den Loren der Anlage einen Weg nach draußen.
+fr Trouvez une sortie grâce aux wagonnets du laboratoire.
+it Trova una via d'uscita con i carrelli da miniera dell'istituto.
+es Encuentra una salida con las vagonetas de los laboratorios.
+zh-CN 借助研究所的矿车找到出路。
+zh-TW 借助研究所的礦車找到出路。
+ko 연구소의 광차로 빠져나갈 길을 찾자.
+th หาทางออกด้วยรถรางในศูนย์วิจัย
+ru Найдите выход на вагонетках центра.
+pt-BR Encontre uma saída pelos carrinhos de mina do centro.
+
+= Return to Zozo
+ja ゾゾへ戻る
+de Kehr nach Zozo zurück
+fr Retournez à Zozo
+it Torna a Zozo
+es Vuelve a Zozo
+zh-CN 返回佐佐镇
+zh-TW 返回佐佐鎮
+ko 조조로 돌아가기
+th กลับไปโซโซ่
+ru Вернитесь в Зозо
+pt-BR Volte a Zozo
+
+= Terra is waiting in Zozo.
+ja ティナがゾゾで待っている。
+de Terra wartet in Zozo.
+fr Terra attend à Zozo.
+it Terra ti aspetta a Zozo.
+es Terra te espera en Zozo.
+zh-CN 蒂娜在佐佐镇等着。
+zh-TW 蒂娜在佐佐鎮等著。
+ko 티나가 조조에서 기다리고 있다.
+th Terra รออยู่ที่โซโซ่
+ru Терра ждёт в Зозо.
+pt-BR Terra está esperando em Zozo.
+
+= Open the Sealed Gate
+ja 封魔壁を開く
+de Öffne den Siegelwall
+fr Ouvrez le Portail scellé
+it Apri il Portale sigillato
+es Abre el Portal sellado
+zh-CN 打开封魔壁
+zh-TW 打開封魔壁
+ko 봉마벽 열기
+th เปิดประตูต้องห้าม
+ru Откройте Запечатанные Врата
+pt-BR Abra o Portão Selado
+
+= Go through the Imperial Observation Post to the cave beyond it.
+ja 封魔壁監視所を抜けて、その先の洞窟へ進もう。
+de Geh durch den Imperialen Wachtposten zur Höhle dahinter.
+fr Traversez le Poste d'observation jusqu'à la grotte au-delà.
+it Attraversa il Posto di controllo sul portale fino alla grotta oltre.
+es Cruza el Puesto de control imperial hasta la cueva que hay detrás.
+zh-CN 穿过封魔壁监视所，前往后面的洞窟。
+zh-TW 穿過封魔壁監視所，前往後面的洞窟。
+ko 봉마벽 감시소를 지나 그 너머의 동굴로 가자.
+th ผ่านจุดสังเกตุการณ์ของจักรวรรดิไปยังถ้ำที่อยู่ถัดไป
+ru Пройдите через Имперский наблюдательный пункт к пещере за ним.
+pt-BR Passe pelo Posto de Observação Imperial até a caverna além dele.
+
+= Attend Vector's banquet
+ja ベクタの晩餐会に出る
+de Nimm am Bankett in Vector teil
+fr Assistez au banquet de Vector
+it Partecipa al banchetto di Vector
+es Asiste al banquete de Vector
+zh-CN 参加威克托的晚宴
+zh-TW 參加威克托的晚宴
+ko 벡터의 만찬회 참석
+th ร่วมงานเลี้ยงที่เวกเตอร์
+ru Посетите банкет в Векторе
+pt-BR Vá ao banquete de Vector
+
+= Talk to every soldier, then dine. Good answers earn a Tintinnabulum; a perfect dinner, a Ward Bangle too.
+ja 兵士全員と話してから会食しよう。よい受け答えでタマのすず、完璧ならたいまのうでわも手に入る。
+de Sprich mit jedem Soldaten und speise dann. Gute Antworten bringen eine Katzenglocke, ein perfektes Essen auch einen Meidreif.
+fr Parlez à chaque soldat, puis passez à table. De bonnes réponses rapportent une Clochette ; un dîner parfait, un Gri-gri en plus.
+it Parla con ogni soldato, poi cena. Buone risposte valgono un Sonaglio; una cena perfetta anche un'Armilla nemifuga.
+es Habla con todos los soldados y luego cena. Las buenas respuestas dan una Campanilla; una cena perfecta, también una Ajorca veladora.
+zh-CN 先和每个士兵交谈，再去用餐。回答得好能拿到珠铃；晚宴完美的话还有驱魔手镯。
+zh-TW 先和每個士兵交談，再去用餐。回答得好能拿到珠鈴；晚宴完美的話還有驅魔手鐲。
+ko 병사 모두와 이야기한 뒤 식사하자. 대답을 잘하면 야옹이의 방울, 완벽한 만찬이면 퇴마 팔찌도 받는다.
+th คุยกับทหารทุกคนแล้วค่อยร่วมโต๊ะ ตอบดีได้ปลอกคอกระดิ่ง ถ้ามื้อค่ำสมบูรณ์แบบได้โล่ข้อมือด้วย
+ru Поговорите со всеми солдатами, затем ужинайте. За хорошие ответы дают Тинтиннабулум, за идеальный ужин — ещё и Оборонный браслет.
+pt-BR Fale com todos os soldados e depois jante. Boas respostas rendem um Tintinábulo; um jantar perfeito, também um Bracelete da Sentinela.
+
+= Sail from Albrook
+ja アルブルグから出航する
+de Stich von Albrook aus in See
+fr Embarquez à Albrook
+it Salpa da Albrook
+es Zarpa desde Albrook
+zh-CN 从阿尔布鲁克镇出航
+zh-TW 從阿爾布魯克鎮出航
+ko 앨브룩에서 출항
+th ออกเรือจากอัลบรูค
+ru Отплывите из Альбрука
+pt-BR Zarpe de Albrook
+
+= Board the ship in Albrook with General Leo to look for the espers.
+ja レオ将軍とアルブルグで船に乗り、幻獣を探しに行こう。
+de Geh in Albrook mit General Leo an Bord, um die Esper zu suchen.
+fr Montez à bord du navire à Albrook avec le général Leo pour chercher les chimères.
+it Sali sulla nave ad Albrook con il generale Leo per cercare gli Esper.
+es Sube al barco en Albrook con el general Leo para buscar a los espers.
+zh-CN 在阿尔布鲁克镇和利奥将军一起登船，去寻找幻兽。
+zh-TW 在阿爾布魯克鎮和利奧將軍一起登船，去尋找幻獸。
+ko 앨브룩에서 레오 장군과 함께 배에 올라 환수를 찾으러 가자.
+th ขึ้นเรือที่อัลบรูคกับนายพล Leo เพื่อตามหาอสูรมายา
+ru Сядьте на корабль в Альбруке вместе с генералом Лео, чтобы найти эсперов.
+pt-BR Embarque no navio em Albrook com o general Leo para procurar os Éspers.
+
+= Help Thamasa
+ja サマサを助ける
+de Hilf Thamasa
+fr Aidez Thamasa
+it Aiuta Thamasa
+es Ayuda a Thamasa
+zh-CN 帮助萨玛莎村
+zh-TW 幫助薩瑪莎村
+ko 사마사 돕기
+th ช่วยทาร์มาซ่า
+ru Помогите Тамасе
+pt-BR Ajude Thamasa
+
+= A house is on fire in Thamasa.
+ja サマサで家が燃えている。
+de In Thamasa brennt ein Haus.
+fr Une maison brûle à Thamasa.
+it A Thamasa c'è una casa in fiamme.
+es Hay una casa en llamas en Thamasa.
+zh-CN 萨玛莎村有一栋房子着火了。
+zh-TW 薩瑪莎村有一棟房子著火了。
+ko 사마사에서 집이 불타고 있다.
+th บ้านหลังหนึ่งในทาร์มาซ่าไฟไหม้
+ru В Тамасе горит дом.
+pt-BR Uma casa está pegando fogo em Thamasa.
+
+= Climb Esper Mountain
+ja 幻獣の山を登る
+de Besteig den Esper-Berg
+fr Gravissez la montagne des chimères
+it Scala il Monte degli Esper
+es Sube al monte de los espers
+zh-CN 攀登幻兽之山
+zh-TW 攀登幻獸之山
+ko 환수의 산 오르기
+th ปีนภูเขาของอสูรมายา
+ru Поднимитесь на гору эсперов
+pt-BR Suba a montanha dos Éspers
+
+= The espers hide in the mountains north of Thamasa.
+ja 幻獣たちはサマサの北の山に隠れている。
+de Die Esper verstecken sich in den Bergen nördlich von Thamasa.
+fr Les chimères se cachent dans les montagnes au nord de Thamasa.
+it Gli Esper si nascondono sulle montagne a nord di Thamasa.
+es Los espers se ocultan en las montañas al norte de Thamasa.
+zh-CN 幻兽们藏在萨玛莎村北边的山里。
+zh-TW 幻獸們藏在薩瑪莎村北邊的山裡。
+ko 환수들은 사마사 북쪽의 산에 숨어 있다.
+th อสูรมายาซ่อนอยู่ในเทือกเขาทางเหนือของทาร์มาซ่า
+ru Эсперы скрываются в горах к северу от Тамасы.
+pt-BR Os Éspers se escondem nas montanhas ao norte de Thamasa.
+
+= Return to Thamasa
+ja サマサへ戻る
+de Kehr nach Thamasa zurück
+fr Retournez à Thamasa
+it Torna a Thamasa
+es Vuelve a Thamasa
+zh-CN 返回萨玛莎村
+zh-TW 返回薩瑪莎村
+ko 사마사로 돌아가기
+th กลับไปทาร์มาซ่า
+ru Вернитесь в Тамасу
+pt-BR Volte a Thamasa
+
+= Report back in Thamasa.
+ja サマサに戻って報告しよう。
+de Erstatte in Thamasa Bericht.
+fr Faites votre rapport à Thamasa.
+it Fai rapporto a Thamasa.
+es Informa en Thamasa.
+zh-CN 回萨玛莎村报告。
+zh-TW 回薩瑪莎村報告。
+ko 사마사로 돌아가 보고하자.
+th กลับไปรายงานที่ทาร์มาซ่า
+ru Вернитесь с докладом в Тамасу.
+pt-BR Volte para relatar em Thamasa.
+
+= Reach the Floating Continent
+ja 魔大陸へ向かう
+de Erreiche den Magischen Kontinent
+fr Atteignez le Continent flottant
+it Raggiungi il Continente fluttuante
+es Llega al Continente flotante
+zh-CN 前往魔大陆
+zh-TW 前往魔大陸
+ko 마대륙으로 가기
+th ไปให้ถึงทวีปลอยฟ้า
+ru Доберитесь до Парящего континента
+pt-BR Chegue ao Continente Flutuante
+
+= Take the Blackjack up to the continent in the sky.
+ja ブラックジャック号で空に浮かぶ大陸へ向かおう。
+de Flieg mit der Blackjack zum Kontinent am Himmel.
+fr Montez à bord du Blackjack jusqu'au continent dans le ciel.
+it Sali sulla Blackjack fino al continente nel cielo.
+es Sube con el Blackjack al continente del cielo.
+zh-CN 乘黑杰克号飞向空中的大陆。
+zh-TW 乘黑傑克號飛向空中的大陸。
+ko 블랙잭호를 타고 하늘의 대륙으로 가자.
+th ขึ้นเรือเหาะแบล็คแจ็คไปยังทวีปบนฟ้า
+ru Поднимитесь на «Блэк-джеке» к континенту в небе.
+pt-BR Suba com o Blackjack até o continente no céu.
+
+= Take Banon to Narshe
+ja バナンをナルシェへ
+de Bring Banon nach Narshe
+fr Escortez Banon jusqu'à Narshe
+it Porta Banon a Narshe
+es Lleva a Banon a Narshe
+zh-CN 带巴南前往纳尔谢
+zh-TW 帶巴南前往納爾謝
+ko 바난을 나르셰로
+th พา Banon ไปนาเช่
+ru Доставьте Банона в Нарше
+pt-BR Leve Banon a Narshe
+
+= Terra, Edgar and Banon go north to meet Narshe's elder.
+ja ティナ、エドガー、バナンは北へ向かい、ナルシェの長老に会う。
+de Terra, Edgar und Banon ziehen nach Norden, um den Ältesten von Narshe zu treffen.
+fr Terra, Edgar et Banon partent au nord voir le maire de Narshe.
+it Terra, Edgar e Banon vanno a nord per incontrare l'anziano di Narshe.
+es Terra, Edgar y Banon van al norte a ver al patriarca de Narshe.
+zh-CN 蒂娜、埃德加和巴南向北前去会见纳尔谢的长老。
+zh-TW 蒂娜、埃德加和巴南向北前去會見納爾謝的長老。
+ko 티나, 에드가, 바난은 북쪽으로 가서 나르셰의 장로를 만난다.
+th Terra, Edgar และ Banon มุ่งขึ้นเหนือไปพบผู้เฒ่าแห่งนาเช่
+ru Терра, Эдгар и Банон идут на север к старейшине Нарше.
+pt-BR Terra, Edgar e Banon vão ao norte encontrar o ancião de Narshe.
+
+= Rescue Celes
+ja セリスを救出する
+de Rette Celes
+fr Sauvez Celes
+it Salva Celes
+es Rescata a Celes
+zh-CN 救出塞丽丝
+zh-TW 救出塞麗絲
+ko 셀리스 구출
+th ช่วย Celes
+ru Спасите Селес
+pt-BR Resgate Celes
+
+= The Empire holds South Figaro. Slip past its soldiers to the prisoner below the mansion.
+ja サウスフィガロは帝国に占領されている。兵士の目をかいくぐり、屋敷の地下の捕虜のもとへ。
+de Das Imperium hält Süd-Figaro besetzt. Schleich dich an den Soldaten vorbei zur Gefangenen unter dem Anwesen.
+fr L'Empire occupe Figaro-Sud. Glissez-vous entre ses soldats jusqu'à la prisonnière sous le manoir.
+it L'Impero occupa Figaro sud. Sgattaiola tra i soldati fino alla prigioniera sotto la villa.
+es El Imperio ocupa Fígaro del Sur. Burla a sus soldados hasta la prisionera bajo la mansión.
+zh-CN 帝国占领了南费加罗镇。避开士兵，前往宅邸地下的囚犯那里。
+zh-TW 帝國佔領了南費加羅鎮。避開士兵，前往宅邸地下的囚犯那裡。
+ko 사우스피가로는 제국이 점령하고 있다. 병사들을 피해 저택 지하의 포로에게 가자.
+th จักรวรรดิยึดเซาท์ฟิกาโรไว้ แอบผ่านทหารไปหานักโทษใต้คฤหาสน์
+ru Южный Фигаро в руках Империи. Проскользните мимо солдат к пленнице под особняком.
+pt-BR O Império domina Figaro do Sul. Passe pelos soldados até a prisioneira sob a mansão.
+
+= Escape through the cave
+ja 洞窟から脱出する
+de Flieh durch die Höhle
+fr Fuyez par la grotte
+it Fuggi attraverso la grotta
+es Escapa por la cueva
+zh-CN 穿过洞窟逃走
+zh-TW 穿過洞窟逃走
+ko 동굴로 탈출
+th หนีผ่านถ้ำ
+ru Сбегите через пещеру
+pt-BR Fuja pela caverna
+
+= Leave South Figaro through the cave to the north.
+ja 北の洞窟を通ってサウスフィガロを出よう。
+de Verlass Süd-Figaro durch die Höhle im Norden.
+fr Quittez Figaro-Sud par la grotte au nord.
+it Lascia Figaro sud attraverso la grotta a nord.
+es Sal de Fígaro del Sur por la cueva del norte.
+zh-CN 从北边的洞窟离开南费加罗镇。
+zh-TW 從北邊的洞窟離開南費加羅鎮。
+ko 북쪽 동굴을 지나 사우스피가로를 떠나자.
+th ออกจากเซาท์ฟิกาโรผ่านถ้ำทางเหนือ
+ru Покиньте Южный Фигаро через пещеру на севере.
+pt-BR Saia de Figaro do Sul pela caverna ao norte.
+
+= Return to Narshe
+ja ナルシェへ戻る
+de Kehr nach Narshe zurück
+fr Retournez à Narshe
+it Torna a Narshe
+es Vuelve a Narshe
+zh-CN 返回纳尔谢
+zh-TW 返回納爾謝
+ko 나르셰로 돌아가기
+th กลับไปนาเช่
+ru Вернитесь в Нарше
+pt-BR Volte a Narshe
+
+= Locke and Celes head north to Narshe.
+ja ロックとセリスは北のナルシェへ向かう。
+de Lock und Celes ziehen nach Norden nach Narshe.
+fr Locke et Celes partent au nord vers Narshe.
+it Locke e Celes vanno a nord verso Narshe.
+es Locke y Celes van al norte, a Narshe.
+zh-CN 洛克和塞丽丝向北前往纳尔谢。
+zh-TW 洛克和塞麗絲向北前往納爾謝。
+ko 록과 셀리스는 북쪽의 나르셰로 향한다.
+th Locke และ Celes มุ่งขึ้นเหนือไปนาเช่
+ru Локк и Селес идут на север в Нарше.
+pt-BR Locke e Celes seguem para o norte, rumo a Narshe.
+
+= Escape the Imperial Camp
+ja 帝国軍陣地から脱出する
+de Flieh aus dem Imperialen Camp
+fr Fuyez le Camp impérial
+it Fuggi dall'Accampamento imperiale
+es Escapa del Campamento imperial
+zh-CN 逃离帝国军阵地
+zh-TW 逃離帝國軍陣地
+ko 제국군 진지에서 탈출
+th หนีออกจากค่ายของจักรวรรดิ
+ru Сбегите из Имперского лагеря
+pt-BR Fuja do Acampamento Imperial
+
+= Sabin and Shadow reach the Empire's camp near Doma.
+ja マッシュとシャドウはドマの近くの帝国軍陣地にたどり着く。
+de Sabin und Shadow erreichen das Lager des Imperiums bei Doma.
+fr Sabin et Shadow atteignent le camp de l'Empire près de Doma.
+it Sabin e Shadow raggiungono l'accampamento dell'Impero vicino a Doma.
+es Sabin y Shadow llegan al campamento del Imperio cerca de Doma.
+zh-CN 马修和暗影来到多玛附近的帝国军阵地。
+zh-TW 馬修和暗影來到多瑪附近的帝國軍陣地。
+ko 매시와 섀도는 도마 근처의 제국군 진지에 다다른다.
+th Sabin และ Shadow มาถึงค่ายของจักรวรรดิใกล้โดมา
+ru Сабин и Тень добираются до имперского лагеря возле Домы.
+pt-BR Sabin e Shadow chegam ao acampamento do Império perto de Doma.
+
+= Ride the Phantom Train
+ja 魔列車に乗る
+de Fahr mit dem Phantomzug
+fr Montez dans le Train fantôme
+it Sali sul Treno fantasma
+es Sube al Tren fantasma
+zh-CN 搭乘魔列车
+zh-TW 搭乘魔列車
+ko 마열차 타기
+th ขึ้นแฟนท่อม เทรน
+ru Прокатитесь на Призрачном поезде
+pt-BR Embarque no Trem-fantasma
+
+= The forest south of the camp hides a ghostly train.
+ja 陣地の南の森には幽霊列車が潜んでいる。
+de Der Wald südlich des Lagers verbirgt einen Geisterzug.
+fr La forêt au sud du camp cache un train spectral.
+it La foresta a sud dell'accampamento nasconde un treno spettrale.
+es El bosque al sur del campamento oculta un tren espectral.
+zh-CN 阵地南边的森林里藏着一列幽灵列车。
+zh-TW 陣地南邊的森林裡藏著一列幽靈列車。
+ko 진지 남쪽의 숲에는 유령 열차가 숨어 있다.
+th ป่าทางใต้ของค่ายซ่อนรถไฟผีไว้
+ru В лесу к югу от лагеря скрывается поезд-призрак.
+pt-BR A floresta ao sul do acampamento esconde um trem fantasma.
+
+= Reach Baren Falls
+ja バレンの滝へ向かう
+de Erreiche die Baren-Fälle
+fr Atteignez les Chutes de Baren
+it Raggiungi le Cascate di Baren
+es Llega a las Cataratas de Baren
+zh-CN 前往巴雷恩瀑布
+zh-TW 前往巴雷恩瀑布
+ko 바렌폭포로 가기
+th ไปให้ถึงน้ำตกบาเรน
+ru Доберитесь до Водопада Барен
+pt-BR Chegue às Cataratas de Baren
+
+= Leave the train's station and follow the river to the falls.
+ja 列車の駅を出て、川沿いに滝へ向かおう。
+de Verlass den Bahnhof des Zuges und folge dem Fluss zu den Fällen.
+fr Quittez la gare du train et suivez la rivière jusqu'aux chutes.
+it Lascia la stazione del treno e segui il fiume fino alle cascate.
+es Sal de la estación del tren y sigue el río hasta las cataratas.
+zh-CN 离开列车的车站，沿着河流前往瀑布。
+zh-TW 離開列車的車站，沿著河流前往瀑布。
+ko 열차 역을 나와 강을 따라 폭포로 가자.
+th ออกจากสถานีรถไฟแล้วเดินตามแม่น้ำไปยังน้ำตก
+ru Покиньте станцию поезда и идите вдоль реки к водопаду.
+pt-BR Saia da estação do trem e siga o rio até as cataratas.
+
+= Cross the Veldt
+ja 獣ケ原を越える
+de Durchquere das Bestienfeld
+fr Traversez le Veldt
+it Attraversa il Veldt
+es Cruza el Pastizal
+zh-CN 穿过兽原
+zh-TW 穿過獸原
+ko 야수의 평원 건너기
+th ข้ามเวลท์
+ru Пересеките Вельд
+pt-BR Atravesse a Veldt
+
+= The wild Veldt lies past the falls. Someone lives there.
+ja 滝の先には荒々しい獣ケ原が広がる。そこには誰かが住んでいる。
+de Hinter den Fällen liegt das wilde Bestienfeld. Dort lebt jemand.
+fr Le Veldt sauvage s'étend après les chutes. Quelqu'un y vit.
+it Oltre le cascate si stende il Veldt selvaggio. Qualcuno vive lì.
+es Tras las cataratas se extiende el salvaje Pastizal. Alguien vive allí.
+zh-CN 瀑布另一边是荒野兽原。那里住着某个人。
+zh-TW 瀑布另一邊是荒野獸原。那裡住著某個人。
+ko 폭포 너머에는 거친 야수의 평원이 펼쳐진다. 그곳에 누군가 살고 있다.
+th ถัดจากน้ำตกคือเวลท์อันป่าเถื่อน มีใครบางคนอาศัยอยู่ที่นั่น
+ru За водопадом лежит дикий Вельд. Там кто-то живёт.
+pt-BR Depois das cataratas fica a selvagem Veldt. Alguém vive lá.
+
+= Find a Diving Helmet
+ja 潜水ヘルメットを手に入れる
+de Finde einen Taucherhelm
+fr Trouvez un scaphandre
+it Trova un elmo da immersione
+es Encuentra una escafandra
+zh-CN 找到潜水头盔
+zh-TW 找到潛水頭盔
+ko 잠수 헬멧 찾기
+th หาหมวกดำน้ำ
+ru Найдите водолазный шлем
+pt-BR Encontre um capacete de mergulho
+
+= The Crescent Mountain cave across the Veldt holds a treasure.
+ja 獣ケ原の向こう、三日月山の洞窟に宝がある。
+de Die Höhle im Mondsichelberg jenseits des Bestienfelds birgt einen Schatz.
+fr La grotte du Mont du croissant, de l'autre côté du Veldt, renferme un trésor.
+it La grotta del Monte Crescente, oltre il Veldt, custodisce un tesoro.
+es La cueva del M. Medialuna, al otro lado del Pastizal, guarda un tesoro.
+zh-CN 兽原对面的新月山洞窟里藏着宝物。
+zh-TW 獸原對面的新月山洞窟裡藏著寶物。
+ko 야수의 평원 건너편 초승달산 동굴에 보물이 있다.
+th ถ้ำภูเขาเสี้ยวจันทร์อีกฟากของเวลท์มีสมบัติอยู่
+ru В пещере Горы Полумесяца за Вельдом спрятано сокровище.
+pt-BR A caverna da Montanha Crescente, do outro lado da Veldt, guarda um tesouro.
+
+= Reach Nikeah
+ja ニケアへ向かう
+de Erreiche Nikeah
+fr Atteignez Nikéa
+it Raggiungi Nikeah
+es Llega a Nikea
+zh-CN 前往尼凯亚
+zh-TW 前往尼凱亞
+ko 니케아로 가기
+th ไปให้ถึงนิเกอา
+ru Доберитесь до Никеи
+pt-BR Chegue a Nikeah
+
+= Dive through the Serpent Trench from the Crescent Mountain cave.
+ja 三日月山の洞窟から蛇の道を潜って進もう。
+de Tauche vom Mondsichelberg aus durch den Schlangengraben.
+fr Plongez dans l'Abysse du serpent depuis la grotte du Mont du croissant.
+it Immergiti nella Via del serpente dalla grotta del Monte Crescente.
+es Bucea por la Ruta serpentina desde la cueva del M. Medialuna.
+zh-CN 从新月山洞窟潜入蛇道前进。
+zh-TW 從新月山洞窟潛入蛇道前進。
+ko 초승달산 동굴에서 뱀의 길로 잠수해 나아가자.
+th ดำน้ำผ่านเส้นทางอสรพิษจากถ้ำภูเขาเสี้ยวจันทร์
+ru Нырните в Змеиную впадину из пещеры Горы Полумесяца.
+pt-BR Mergulhe pelo Caminho da Serpente a partir da caverna da Montanha Crescente.
+
+= Sail toward Narshe
+ja ナルシェへ向けて船出する
+de Segle Richtung Narshe
+fr Naviguez vers Narshe
+it Salpa verso Narshe
+es Navega hacia Narshe
+zh-CN 乘船前往纳尔谢
+zh-TW 乘船前往納爾謝
+ko 나르셰를 향해 출항
+th ล่องเรือไปทางนาเช่
+ru Плывите к Нарше
+pt-BR Navegue rumo a Narshe
+
+= Take the ferry from Nikeah and go on to Narshe.
+ja ニケアから連絡船に乗り、ナルシェへ向かおう。
+de Nimm die Fähre ab Nikeah und reise weiter nach Narshe.
+fr Prenez le ferry à Nikéa et continuez jusqu'à Narshe.
+it Prendi il traghetto da Nikeah e prosegui fino a Narshe.
+es Toma el ferri en Nikea y sigue hasta Narshe.
+zh-CN 在尼凯亚搭渡船，然后继续前往纳尔谢。
+zh-TW 在尼凱亞搭渡船，然後繼續前往納爾謝。
+ko 니케아에서 연락선을 타고 나르셰로 가자.
+th ขึ้นเรือข้ามฟากจากนิเกอาแล้วไปต่อที่นาเช่
+ru Сядьте на паром в Никее и отправляйтесь в Нарше.
+pt-BR Pegue a balsa em Nikeah e siga até Narshe.
+
+= Terra's scenario
+ja ティナのシナリオ
+de Terras Szenario
+fr Scénario de Terra
+it Scenario di Terra
+es Escenario de Terra
+zh-CN 蒂娜的剧情
+zh-TW 蒂娜的劇情
+ko 티나의 시나리오
+th เส้นเรื่องของ Terra
+ru Сценарий Терры
+pt-BR Cenário de Terra
+
+= Locke's scenario
+ja ロックのシナリオ
+de Locks Szenario
+fr Scénario de Locke
+it Scenario di Locke
+es Escenario de Locke
+zh-CN 洛克的剧情
+zh-TW 洛克的劇情
+ko 록의 시나리오
+th เส้นเรื่องของ Locke
+ru Сценарий Локка
+pt-BR Cenário de Locke
+
+= Sabin's scenario
+ja マッシュのシナリオ
+de Sabins Szenario
+fr Scénario de Sabin
+it Scenario di Sabin
+es Escenario de Sabin
+zh-CN 马修的剧情
+zh-TW 馬修的劇情
+ko 매시의 시나리오
+th เส้นเรื่องของ Sabin
+ru Сценарий Сабина
+pt-BR Cenário de Sabin
+
+= Regroup in Narshe
+ja ナルシェで合流する
+de Sammelt euch in Narshe
+fr Regroupez-vous à Narshe
+it Riunitevi a Narshe
+es Reagrupaos en Narshe
+zh-CN 在纳尔谢会合
+zh-TW 在納爾謝會合
+ko 나르셰에서 합류
+th รวมตัวที่นาเช่
+ru Соберитесь в Нарше
+pt-BR Reagrupe-se em Narshe
+
+= Everyone meets at the elder's house in Narshe.
+ja 全員がナルシェの長老の家に集まる。
+de Alle treffen sich im Haus des Dorfältesten in Narshe.
+fr Tout le monde se retrouve chez le maire de Narshe.
+it Tutti si ritrovano a casa dell'anziano di Narshe.
+es Todos se reúnen en la casa del patriarca de Narshe.
+zh-CN 大家在纳尔谢的长老家会合。
+zh-TW 大家在納爾謝的長老家會合。
+ko 모두 나르셰의 장로의 집에 모인다.
+th ทุกคนพบกันที่บ้านผู้เฒ่าในนาเช่
+ru Все встречаются в доме старейшины в Нарше.
+pt-BR Todos se encontram na casa do ancião em Narshe.
+
+= Care for Cid
+ja シドを看病する
+de Pflege Cid
+fr Soignez Cid
+it Prenditi cura di Cid
+es Cuida de Cid
+zh-CN 照顾西德
+zh-TW 照顧希德
+ko 시드 간호하기
+th ดูแล Cid
+ru Позаботьтесь о Сиде
+pt-BR Cuide de Cid
+
+= Catch healthy fish on the island's beach and feed Cid.
+ja 島の浜辺で元気な魚を捕まえてシドに食べさせよう。
+de Fang am Strand der Insel gesunde Fische und füttere Cid damit.
+fr Attrapez des poissons en bonne santé sur la plage de l'île et nourrissez Cid.
+it Pesca pesci sani sulla spiaggia dell'isola e dalli da mangiare a Cid.
+es Pesca peces sanos en la playa de la isla y dáselos a Cid.
+zh-CN 在岛上的海滩抓健康的鱼喂给西德。
+zh-TW 在島上的海灘抓健康的魚餵給希德。
+ko 섬의 해변에서 싱싱한 물고기를 잡아 시드에게 먹이자.
+th จับปลาที่แข็งแรงบนชายหาดของเกาะแล้วให้ Cid กิน
+ru Ловите на пляже острова здоровую рыбу и кормите Сида.
+pt-BR Pegue peixes saudáveis na praia da ilha e alimente Cid.
+
+= Look for your friends
+ja 仲間を探す
+de Suche deine Freunde
+fr Cherchez vos amis
+it Cerca i tuoi amici
+es Busca a tus amigos
+zh-CN 寻找同伴
+zh-TW 尋找同伴
+ko 동료 찾기
+th ตามหาเพื่อน ๆ
+ru Ищите друзей
+pt-BR Procure seus amigos
+
+= Raft off the island, then follow the rumors from Albrook to Tzen.
+ja いかだで島を出て、アルブルグからツェンへと噂をたどろう。
+de Verlass die Insel per Floß und folge den Gerüchten von Albrook nach Tzen.
+fr Quittez l'île en radeau, puis suivez les rumeurs d'Albrook à Tzen.
+it Lascia l'isola su una zattera, poi segui le voci da Albrook a Tzen.
+es Sal de la isla en balsa y sigue los rumores de Albrook a Tzen.
+zh-CN 乘木筏离开小岛，再从阿尔布鲁克镇顺着传闻去慈恩镇。
+zh-TW 乘木筏離開小島，再從阿爾布魯克鎮順著傳聞去慈恩鎮。
+ko 뗏목으로 섬을 떠난 뒤 앨브룩에서 츠엔까지 소문을 따라가자.
+th ล่องแพออกจากเกาะ แล้วตามข่าวลือจากอัลบรูคไปเซน
+ru Покиньте остров на плоту и идите по слухам от Альбрука до Цзена.
+pt-BR Saia da ilha de jangada e siga os boatos de Albrook até Tzen.
+
+= Sail from Nikeah
+ja ニケアから船出する
+de Stich von Nikeah aus in See
+fr Embarquez à Nikéa
+it Salpa da Nikeah
+es Zarpa desde Nikea
+zh-CN 从尼凯亚出航
+zh-TW 從尼凱亞出航
+ko 니케아에서 출항
+th ออกเรือจากนิเกอา
+ru Отплывите из Никеи
+pt-BR Zarpe de Nikeah
+
+= A band of thieves meets in Nikeah's café.
+ja ニケアの酒場に盗賊団が集まっている。
+de In der Taverne von Nikeah trifft sich eine Diebesbande.
+fr Une bande de voleurs se réunit dans la taverne de Nikéa.
+it Una banda di ladri si riunisce nella taverna di Nikeah.
+es Una banda de ladrones se reúne en el bar de Nikea.
+zh-CN 一伙盗贼在尼凯亚的酒馆聚会。
+zh-TW 一夥盜賊在尼凱亞的酒館聚會。
+ko 니케아의 술집에 도적단이 모여 있다.
+th กลุ่มโจรนัดพบกันที่ร้านเหล้าในนิเกอา
+ru В таверне Никеи собирается шайка воров.
+pt-BR Um bando de ladrões se reúne na taverna de Nikeah.
+
+= Follow Gerad to Figaro
+ja ジェフを追ってフィガロへ
+de Folge Gerad nach Figaro
+fr Suivez Gerad jusqu'à Figaro
+it Segui Gerad fino a Figaro
+es Sigue a Gerad hasta Fígaro
+zh-CN 跟随杰拉德前往费加罗
+zh-TW 跟隨傑拉德前往費加羅
+ko 제프를 쫓아 피가로로
+th ตามเจอราดไปฟิกาโร
+ru Следуйте за Гэрадом в Фигаро
+pt-BR Siga Gerad até Figaro
+
+= Trail the thieves from South Figaro through the cave to Figaro Castle.
+ja 盗賊団の後をつけ、サウスフィガロから洞窟を抜けてフィガロ城へ。
+de Folge den Dieben von Süd-Figaro durch die Höhle bis zur Burg Figaro.
+fr Filez les voleurs depuis Figaro-Sud, à travers la grotte, jusqu'au Château de Figaro.
+it Segui i ladri da Figaro sud attraverso la grotta fino al Castello di Figaro.
+es Sigue a los ladrones desde Fígaro del Sur por la cueva hasta el Castillo de Fígaro.
+zh-CN 从南费加罗镇跟踪盗贼，穿过洞窟前往费加罗城。
+zh-TW 從南費加羅鎮跟蹤盜賊，穿過洞窟前往費加羅城。
+ko 사우스피가로에서 도적단을 미행해 동굴을 지나 피가로성으로 가자.
+th สะกดรอยโจรจากเซาท์ฟิกาโรผ่านถ้ำไปยังปราสาทฟิกาโร
+ru Проследите за ворами от Южного Фигаро через пещеру до Замка Фигаро.
+pt-BR Siga os ladrões de Figaro do Sul pela caverna até o Castelo de Figaro.
+
+= Find Setzer in Kohlingen
+ja コーリンゲンでセッツァーを見つける
+de Finde Setzer in Kohlingen
+fr Trouvez Setzer à Kolinghen
+it Trova Setzer a Kohlingen
+es Encuentra a Setzer en Kohlingen
+zh-CN 在科林根村找到塞策
+zh-TW 在科林根村找到塞策
+ko 코링겐에서 세처 찾기
+th ตามหา Setzer ที่โคลิงเกน
+ru Найдите Сетцера в Кёлингене
+pt-BR Encontre Setzer em Kohlingen
+
+= Setzer is said to be in Kohlingen.
+ja セッツァーはコーリンゲンにいるらしい。
+de Setzer soll in Kohlingen sein.
+fr On dit que Setzer est à Kolinghen.
+it Si dice che Setzer sia a Kohlingen.
+es Dicen que Setzer está en Kohlingen.
+zh-CN 听说塞策在科林根村。
+zh-TW 聽說塞策在科林根村。
+ko 세처는 코링겐에 있다고 한다.
+th ว่ากันว่า Setzer อยู่ที่โคลิงเกน
+ru Говорят, Сетцер в Кёлингене.
+pt-BR Dizem que Setzer está em Kohlingen.
+
+= Raise the Falcon
+ja ファルコン号を復活させる
+de Hol den Falken zurück
+fr Ressuscitez le Faucon
+it Riporta in volo la Falcon
+es Recupera el Halcón
+zh-CN 让猎隼号重返天空
+zh-TW 讓獵隼號重返天空
+ko 팔콘호 되살리기
+th ปลุก Falcon ขึ้นมาอีกครั้ง
+ru Поднимите «Сокол»
+pt-BR Ressuscite o Falcão
+
+= Setzer's old friend rests in Darill's Tomb.
+ja セッツァーの旧友はダリルの墓に眠っている。
+de Setzers alte Freundin ruht in Darills Gruft.
+fr La vieille amie de Setzer repose dans la Tombe de Daryle.
+it La vecchia amica di Setzer riposa nella Tomba di Darill.
+es La vieja amiga de Setzer descansa en la Tumba de Darill.
+zh-CN 塞策的故友长眠在达莉尔的墓穴中。
+zh-TW 塞策的故友長眠在達莉爾的墓穴中。
+ko 세처의 옛 친구는 다릴의 무덤에 잠들어 있다.
+th เพื่อนเก่าของ Setzer หลับใหลอยู่ในสุสานของดาริล
+ru Старая подруга Сетцера покоится в Гробнице Дарилл.
+pt-BR A velha amiga de Setzer descansa na Tumba da Darill.
+
+= Terra in Mobliz
+ja モブリズのティナ
+de Terra in Mobliz
+fr Terra à Mobliz
+it Terra a Mobliz
+es Terra en Mobliz
+zh-CN 莫布里兹村的蒂娜
+zh-TW 莫布裡茲村的蒂娜
+ko 모블리즈의 티나
+th Terra ที่โมบลิซ
+ru Терра в Моблице
+pt-BR Terra em Mobliz
+
+= Visit the children of Mobliz.
+ja モブリズの子どもたちを訪ねよう。
+de Besuche die Kinder von Mobliz.
+fr Rendez visite aux enfants de Mobliz.
+it Fai visita ai bambini di Mobliz.
+es Visita a los niños de Mobliz.
+zh-CN 去探望莫布里兹村的孩子们。
+zh-TW 去探望莫布裡茲村的孩子們。
+ko 모블리즈의 아이들을 찾아가자.
+th ไปเยี่ยมเด็ก ๆ ที่โมบลิซ
+ru Навестите детей Моблица.
+pt-BR Visite as crianças de Mobliz.
+
+= Cyan on Mt. Zozo
+ja ゾゾ山のカイエン
+de Cyan auf den Zozo-Bergen
+fr Cyan sur le Mont Zozo
+it Cyan sul Monte Zozo
+es Cyan en el M. Zozo
+zh-CN 佐佐山的凯严
+zh-TW 佐佐山的凱嚴
+ko 조조산의 카이엔
+th Cyan บนภูเขาโซโซ่
+ru Кайен на Горе Зозо
+pt-BR Cyan no Mte. Zozo
+
+= Climb Mt. Zozo, behind the town of Zozo.
+ja ゾゾの町の裏にあるゾゾ山を登ろう。
+de Besteig die Zozo-Berge hinter der Stadt Zozo.
+fr Gravissez le Mont Zozo, derrière la ville de Zozo.
+it Scala il Monte Zozo, dietro la città di Zozo.
+es Sube al M. Zozo, detrás de la ciudad de Zozo.
+zh-CN 攀登佐佐镇后方的佐佐山。
+zh-TW 攀登佐佐鎮後方的佐佐山。
+ko 조조 마을 뒤의 조조산을 오르자.
+th ปีนภูเขาโซโซ่ที่อยู่หลังเมืองโซโซ่
+ru Поднимитесь на Гору Зозо за городом Зозо.
+pt-BR Suba o Mte. Zozo, atrás da cidade de Zozo.
+
+= Relm in Jidoor
+ja ジドールのリルム
+de Relm in Jidoor
+fr Relm à Jidor
+it Relm a Jidoor
+es Relm en Jidoor
+zh-CN 吉多尔镇的瑞姆
+zh-TW 吉多爾鎮的瑞姆
+ko 지돌의 릴름
+th Relm ที่จิดอร์
+ru Релм в Дзидоре
+pt-BR Relm em Jidoor
+
+= Owzer's mansion in Jidoor needs help.
+ja ジドールのアウザーのやしきで助けが必要だ。
+de In Owzers Anwesen in Jidoor wird Hilfe gebraucht.
+fr Le Manoir d'Owzer, à Jidor, a besoin d'aide.
+it La Villa di Owzer a Jidoor ha bisogno di aiuto.
+es La Mansión de Owzer, en Jidoor, necesita ayuda.
+zh-CN 吉多尔镇欧泽的公馆需要帮助。
+zh-TW 吉多爾鎮歐澤的公館需要幫助。
+ko 지돌에 있는 아우저의 저택에 도움이 필요하다.
+th คฤหาสน์ของอาวเซอร์ในจิดอร์ต้องการความช่วยเหลือ
+ru В особняке Оузера в Дзидоре нужна помощь.
+pt-BR A Mansão do Owzer, em Jidoor, precisa de ajuda.
+
+= Strago at the Cultists' Tower
+ja 狂信者の塔のストラゴス
+de Strago am Turm der Fanatiker
+fr Strago à la Tour des fanatiques
+it Strago alla Torre dei fanatici
+es Strago en la Torre de los fanáticos
+zh-CN 狂信者之塔的斯特拉格斯
+zh-TW 狂信者之塔的斯特拉格斯
+ko 광신자의 탑의 스트라고스
+th Strago ที่หอคอยของพวกคลั่งลัทธิ
+ru Страго у Башни фанатиков
+pt-BR Strago na Torre dos Fanáticos
+
+= Bring Relm to the Cultists' Tower.
+ja リルムを連れて狂信者の塔へ行こう。
+de Bring Relm zum Turm der Fanatiker.
+fr Emmenez Relm à la Tour des fanatiques.
+it Porta Relm alla Torre dei fanatici.
+es Lleva a Relm a la Torre de los fanáticos.
+zh-CN 带着瑞姆前往狂信者之塔。
+zh-TW 帶著瑞姆前往狂信者之塔。
+ko 릴름을 데리고 광신자의 탑으로 가자.
+th พา Relm ไปที่หอคอยของพวกคลั่งลัทธิ
+ru Приведите Релм к Башне фанатиков.
+pt-BR Leve Relm à Torre dos Fanáticos.
+
+= Locke in the Phoenix Cave
+ja フェニックスの洞窟のロック
+de Lock in der Phönix-Grotte
+fr Locke dans la Grotte du Phénix
+it Locke nella Grotta della fenice
+es Locke en la Cueva del Fénix
+zh-CN 不死鸟洞窟的洛克
+zh-TW 鳳凰洞窟的洛克
+ko 피닉스 동굴의 록
+th Locke ในถ้ำฟีนิกซ์
+ru Локк в Пещере Феникса
+pt-BR Locke na Caverna da Fênix
+
+= A cave in the eastern mountains holds what Locke seeks.
+ja 東の山中の洞窟に、ロックが探し求めるものがある。
+de Eine Höhle in den östlichen Bergen birgt, was Lock sucht.
+fr Une grotte dans les montagnes de l'est renferme ce que Locke cherche.
+it Una grotta tra le montagne a est custodisce ciò che Locke cerca.
+es Una cueva en las montañas del este guarda lo que Locke busca.
+zh-CN 东部山中的洞窟里有洛克在寻找的东西。
+zh-TW 東部山中的洞窟裡有洛克在尋找的東西。
+ko 동쪽 산속의 동굴에 록이 찾는 것이 있다.
+th ถ้ำในเทือกเขาทางตะวันออกมีสิ่งที่ Locke ตามหาอยู่
+ru В пещере в восточных горах хранится то, что ищет Локк.
+pt-BR Uma caverna nas montanhas do leste guarda o que Locke procura.
+
+= Gau on the Veldt
+ja 獣ケ原のガウ
+de Gau auf dem Bestienfeld
+fr Gau sur le Veldt
+it Gau sul Veldt
+es Gau en el Pastizal
+zh-CN 兽原的嘎呜
+zh-TW 獸原的嘎嗚
+ko 야수의 평원의 가우
+th Gau ที่เวลท์
+ru Гау в Вельде
+pt-BR Gau na Veldt
+
+= Bring Sabin to the Veldt and wait for Gau after a battle.
+ja マッシュを連れて獣ケ原へ行き、戦闘のあとでガウが来るのを待とう。
+de Bring Sabin aufs Bestienfeld und warte nach einem Kampf auf Gau.
+fr Emmenez Sabin sur le Veldt et attendez Gau après un combat.
+it Porta Sabin sul Veldt e aspetta Gau dopo una battaglia.
+es Lleva a Sabin al Pastizal y espera a Gau tras un combate.
+zh-CN 带马修去兽原，在战斗后等嘎呜出现。
+zh-TW 帶馬修去獸原，在戰鬥後等嘎嗚出現。
+ko 매시를 데리고 야수의 평원에 가서 전투 후 가우를 기다리자.
+th พา Sabin ไปเวลท์ แล้วรอ Gau หลังการต่อสู้
+ru Приведите Сабина в Вельд и дождитесь Гау после боя.
+pt-BR Leve Sabin à Veldt e espere Gau depois de uma batalha.
+
+= Shadow in the Cave on the Veldt
+ja 獣ケ原の洞窟のシャドウ
+de Shadow in der Höhle am Bestienfeld
+fr Shadow dans la Grotte du veldt
+it Shadow nella Grotta sul Veldt
+es Shadow en la Cueva del Pastizal
+zh-CN 兽原洞窟的暗影
+zh-TW 獸原洞窟的暗影
+ko 야수의 평원 동굴의 섀도
+th Shadow ในถ้ำแห่งเวลท์
+ru Тень в Пещере к Вельду
+pt-BR Shadow na Caverna na Veldt
+
+= Someone is lost in the cave on the Veldt.
+ja 獣ケ原の洞窟で誰かが迷っている。
+de In der Höhle am Bestienfeld hat sich jemand verirrt.
+fr Quelqu'un s'est perdu dans la grotte du veldt.
+it Qualcuno si è perso nella grotta sul Veldt.
+es Alguien se ha perdido en la cueva del Pastizal.
+zh-CN 有人在兽原的洞窟里迷路了。
+zh-TW 有人在獸原的洞窟裡迷路了。
+ko 야수의 평원 동굴에서 누군가 길을 잃었다.
+th มีคนหลงอยู่ในถ้ำแห่งเวลท์
+ru Кто-то заблудился в пещере у Вельда.
+pt-BR Alguém está perdido na caverna da Veldt.
+
+= Mog in the Narshe mines
+ja ナルシェの炭坑のモグ
+de Mog in den Minen von Narshe
+fr Mog dans les mines de Narshe
+it Mog nelle miniere di Narshe
+es Mog en las minas de Narshe
+zh-CN 纳尔谢炭坑的莫古
+zh-TW 納爾謝炭坑的莫古
+ko 나르셰 탄광의 모그
+th Mog ในเหมืองนาเช่
+ru Мог в шахтах Нарше
+pt-BR Mog nas minas de Narshe
+
+= Search the mines below Narshe.
+ja ナルシェの地下の炭坑を探そう。
+de Durchsuche die Minen unter Narshe.
+fr Fouillez les mines sous Narshe.
+it Esplora le miniere sotto Narshe.
+es Registra las minas bajo Narshe.
+zh-CN 搜索纳尔谢地下的炭坑。
+zh-TW 搜索納爾謝地下的炭坑。
+ko 나르셰 아래의 탄광을 뒤지자.
+th ค้นหาในเหมืองใต้นาเช่
+ru Обыщите шахты под Нарше.
+pt-BR Vasculhe as minas sob Narshe.
+
+= Umaro in the Narshe mines
+ja ナルシェの炭坑のウーマロ
+de Umaro in den Minen von Narshe
+fr Umaro dans les mines de Narshe
+it Umaro nelle miniere di Narshe
+es Umaro en las minas de Narshe
+zh-CN 纳尔谢炭坑的乌玛罗
+zh-TW 納爾謝炭坑的烏瑪羅
+ko 나르셰 탄광의 우마로
+th Umaro ในเหมืองนาเช่
+ru Умаро в шахтах Нарше
+pt-BR Umaro nas minas de Narshe
+
+= Bring Mog to the yeti's cave in the mines.
+ja モグを連れて炭坑にある雪男の洞窟へ行こう。
+de Bring Mog zur Höhle des Yetis in den Minen.
+fr Emmenez Mog à la grotte du yéti, dans les mines.
+it Porta Mog alla grotta dello yeti nelle miniere.
+es Lleva a Mog a la cueva del yeti en las minas.
+zh-CN 带莫古去炭坑里雪人的洞窟。
+zh-TW 帶莫古去炭坑裡雪人的洞窟。
+ko 모그를 데리고 탄광 안의 설인의 동굴로 가자.
+th พา Mog ไปที่ถ้ำของเยติในเหมือง
+ru Приведите Мога в пещеру йети в шахтах.
+pt-BR Leve Mog à caverna do pé grande nas minas.
+
+= Gogo in the Zone Eater
+ja ゾーンイーターのゴゴ
+de Gogo im Raumfresser
+fr Gogo dans le Glouton
+it Gogo nel Mangiazona
+es Gogo en el Tragaldabas
+zh-CN 吞空巨虫里的格格
+zh-TW 吞空巨蟲裡的格格
+ko 존 이터 속의 고고
+th Gogo ในโซน อีทเตอร์
+ru Гого в Зоноеде
+pt-BR Gogo no Devorador de Zonas
+
+= Let the Zone Eater on Triangle Island swallow the party.
+ja 三角島のゾーンイーターにパーティーを飲み込ませよう。
+de Lass dich mit der Party vom Raumfresser auf der Dreiecksinsel verschlucken.
+fr Laissez le Glouton de l'île Triangle avaler votre équipe.
+it Lascia che il Mangiazona sull'isola Triangolo inghiotta il gruppo.
+es Deja que el Tragaldabas de la isla Triángulo se trague al grupo.
+zh-CN 让三角岛上的吞空巨虫把队伍吞下去。
+zh-TW 讓三角島上的吞空巨蟲把隊伍吞下去。
+ko 삼각도의 존 이터에게 파티를 삼키게 하자.
+th ปล่อยให้โซน อีทเตอร์บนเกาะสามเหลี่ยมกลืนปาร์ตี้ลงไป
+ru Позвольте Зоноеду на Треугольном острове проглотить отряд.
+pt-BR Deixe o Devorador de Zonas da Ilha Triângulo engolir o grupo.
+
+= Kefka's Tower
+ja ケフカの塔
+de Kefkas Turm
+fr Tour de Kefka
+it Torre di Kefka
+es Torre de Kefka
+zh-CN 凯夫卡之塔
+zh-TW 凱夫卡之塔
+ko 케프카의 탑
+th หอคอยของเคฟก้า
+ru Башня Кефки
+pt-BR Torre de Kefka
+
+= When the party is ready, fly to the tower and end this.
+ja 準備が整ったら塔へ飛び、決着をつけよう。
+de Wenn die Party bereit ist, flieg zum Turm und bring es zu Ende.
+fr Quand l'équipe est prête, volez jusqu'à la tour et finissez-en.
+it Quando il gruppo è pronto, vola alla torre e metti fine a tutto.
+es Cuando el grupo esté listo, vuela a la torre y acaba con esto.
+zh-CN 队伍准备好后，飞往高塔，做个了断。
+zh-TW 隊伍準備好後，飛往高塔，做個了斷。
+ko 파티가 준비되면 탑으로 날아가 결판을 내자.
+th เมื่อปาร์ตี้พร้อม บินไปที่หอคอยแล้วปิดฉากเรื่องนี้
+ru Когда отряд будет готов, летите к башне и покончите с этим.
+pt-BR Quando o grupo estiver pronto, voe até a torre e acabe com isso.
+
+= Veldt
+ja 獣ケ原
+de Bestienfeld
+fr Veldt
+it Veldt
+es Pastizal
+zh-CN 兽原
+zh-TW 獸原
+ko 야수의 평원
+th เวลท์
+ru Вельд
+pt-BR Veldt
+
+= Buried under the big stairway, a soldier lets slip
+ja 大階段の下に埋まっている、と兵士がもらす
+de Unter der großen Treppe vergraben, verplappert sich ein Soldat
+fr Enterré sous le grand escalier, laisse échapper un soldat
+it Sepolto sotto la grande scalinata, si lascia sfuggire un soldato
+es Enterrado bajo la gran escalera, se le escapa a un soldado
+zh-CN 埋在大阶梯下面，一名士兵说漏了嘴
+zh-TW 埋在大階梯下面，一名士兵說漏了嘴
+ko 큰 계단 아래에 묻혀 있다고 병사가 무심코 말한다
+th ฝังอยู่ใต้บันไดใหญ่ ทหารคนหนึ่งเผลอพูดออกมา
+ru Зарыто под большой лестницей — проговорился солдат
+pt-BR Enterrado sob a grande escadaria, deixa escapar um soldado
+
+= A monster jumps out first
+ja 先にモンスターが飛び出してくる
+de Zuerst springt ein Monster heraus
+fr Un monstre surgit d'abord
+it Prima salta fuori un mostro
+es Primero sale un monstruo
+zh-CN 会先跳出一只怪物
+zh-TW 會先跳出一隻怪物
+ko 먼저 몬스터가 튀어나온다
+th มอนสเตอร์จะกระโดดออกมาก่อน
+ru Сначала выскакивает монстр
+pt-BR Primeiro salta um monstro
+
+= Gauntlet or Genji Glove
+ja ガントレットか、げんじのこてか
+de Gauntlet oder Genji-Fäustling
+fr Gantelet ou Gant de Genji
+it Manopole o Guanto di Genji
+es Guantelete o Guante de Genji
+zh-CN 臂甲或源氏之护手
+zh-TW 臂甲或源氏之護手
+ko 건틀렛 또는 겐지의 팔 덮개
+th ถุงมือนักดาบ หรือ ถุงมือเกนจิ
+ru Рукавица или Перчатка Гэндзи
+pt-BR Manopla ou Luva de Genji
+
+= Say yes to Banon for the Gauntlet. Say no first, then see the soldier in the treasure room for the Genji Glove. Only one.
+ja バナンに「はい」と答えるとガントレット。先に「いいえ」と答えてから宝物庫の兵士に話すとげんじのこて。どちらか一方のみ。
+de Sag Banon zu, um den Gauntlet zu bekommen. Sag zuerst nein und sprich dann mit dem Soldaten in der Schatzkammer, um den Genji-Fäustling zu erhalten. Nur eins von beiden.
+fr Dites oui à Banon pour le Gantelet. Dites d'abord non, puis voyez le soldat de la salle au trésor pour le Gant de Genji. Un seul des deux.
+it Di' di sì a Banon per le Manopole. Di' prima di no, poi parla con il soldato nella sala del tesoro per il Guanto di Genji. Solo uno dei due.
+es Di que sí a Banon para el Guantelete. Di que no primero y luego habla con el soldado de la sala del tesoro para el Guante de Genji. Solo uno de los dos.
+zh-CN 答应巴南可得臂甲。先拒绝，再找宝物室的士兵可得源氏之护手。只能二选一。
+zh-TW 答應巴南可得臂甲。先拒絕，再找寶物室的士兵可得源氏之護手。只能二選一。
+ko 바난에게 '예'라고 하면 건틀렛. 먼저 '아니요'라고 한 뒤 보물실의 병사에게 가면 겐지의 팔 덮개. 하나만 얻을 수 있다.
+th ตอบตกลงกับ Banon จะได้ถุงมือนักดาบ ถ้าปฏิเสธก่อนแล้วไปหาทหารในห้องสมบัติจะได้ถุงมือเกนจิ ได้เพียงอย่างเดียว
+ru Согласитесь с Баноном — получите Рукавицу. Сначала откажитесь, затем поговорите с солдатом в сокровищнице — получите Перчатку Гэндзи. Только что-то одно.
+pt-BR Diga sim a Banon para ganhar a Manopla. Diga não primeiro e depois fale com o soldado da sala do tesouro para a Luva de Genji. Só um dos dois.
+
+= If you turned Banon down, this soldier gives you the Genji Glove instead of the Gauntlet.
+ja バナンの誘いを断っていれば、この兵士がガントレットの代わりにげんじのこてをくれる。
+de Hast du Banon abgewiesen, gibt dir dieser Soldat den Genji-Fäustling statt des Gauntlet.
+fr Si vous avez refusé Banon, ce soldat vous donne le Gant de Genji au lieu du Gantelet.
+it Se hai rifiutato Banon, questo soldato ti dà il Guanto di Genji invece delle Manopole.
+es Si rechazaste a Banon, este soldado te da el Guante de Genji en lugar del Guantelete.
+zh-CN 如果你拒绝了巴南，这名士兵会给你源氏之护手而不是臂甲。
+zh-TW 如果你拒絕了巴南，這名士兵會給你源氏之護手而不是臂甲。
+ko 바난의 제안을 거절했다면 이 병사가 건틀렛 대신 겐지의 팔 덮개를 준다.
+th ถ้าคุณปฏิเสธ Banon ทหารคนนี้จะให้ถุงมือเกนจิแทนถุงมือนักดาบ
+ru Если вы отказали Банону, этот солдат даст Перчатку Гэндзи вместо Рукавицы.
+pt-BR Se você recusou Banon, este soldado dá a Luva de Genji em vez da Manopla.
+
+= Gold Hairpin or the moogle
+ja きんのかみかざりか、モーグリか
+de Goldspange oder der Mogry
+fr Broche d'or ou le mog
+it Forcina dorata o il moguri
+es Orquilla áurea o el moguri
+zh-CN 黄金发饰或莫古力
+zh-TW 黃金髮飾或莫古利
+ko 황금 머리장식 또는 모그리
+th ปิ่นทองคำ หรือ มูเกิล
+ru Золотая заколка или мугл
+pt-BR Grampo de Ouro ou o moogle
+
+= Lone Wolf holds a moogle: snatch his treasure for a Gold Hairpin, or save the moogle. Only one.
+ja こそドロ１匹オオカミがモーグリを人質にしている。宝を奪えばきんのかみかざり、またはモーグリを助けるか。どちらか一方のみ。
+de Wolfram von Stibitz hält einen Mogry fest: Schnapp dir seinen Schatz für eine Goldspange oder rette den Mogry. Nur eins von beiden.
+fr Loup solitaire retient un mog : prenez son trésor pour une Broche d'or, ou sauvez le mog. Un seul des deux.
+it Lupo solitario tiene un moguri: prendi il suo tesoro per una Forcina dorata, o salva il moguri. Solo uno dei due.
+es Lobo Solitario retiene a un moguri: quítale su tesoro para una Orquilla áurea o salva al moguri. Solo uno de los dos.
+zh-CN 独行盗挟持了一只莫古力：抢他的宝物可得黄金发饰，或者救下莫古力。只能二选一。
+zh-TW 獨行盜挾持了一隻莫古利：搶他的寶物可得黃金髮飾，或者救下莫古利。只能二選一。
+ko 한 마리 늑대가 모그리를 붙잡고 있다. 보물을 빼앗아 황금 머리장식을 얻거나 모그리를 구하자. 하나만 고를 수 있다.
+th โลนวูฟจับมูเกิลไว้ แย่งสมบัติของเขาเพื่อได้ปิ่นทองคำ หรือช่วยมูเกิล ได้เพียงอย่างเดียว
+ru Одинокий Волк держит мугла: отберите его сокровище ради Золотой заколки или спасите мугла. Только что-то одно.
+pt-BR Lobo Solitário prende um moogle: pegue o tesouro dele pelo Grampo de Ouro ou salve o moogle. Só um dos dois.
+
+= The old weapon smith's gift: keep it as magicite, or have it made into the Ragnarok sword. Only one.
+ja 年老いた武器職人からの贈り物。魔石のまま持つか、剣ラグナロクに鍛えてもらうか。どちらか一方のみ。
+de Das Geschenk des alten Waffenschmieds: Behalte es als Maginit oder lass daraus das Schwert Ragnarök schmieden. Nur eins von beiden.
+fr Le cadeau du vieux forgeron : gardez-le comme magilithe, ou faites-en l'épée Ragnarok. Un seul des deux.
+it Il dono del vecchio fabbro: tienilo come Magilite o fallo forgiare nella spada Ragnarok. Solo uno dei due.
+es El regalo del viejo herrero: consérvalo como magicita o haz que lo forje en la espada Ragnarok. Solo uno de los dos.
+zh-CN 老铁匠的礼物：保留为魔石，或请他打造成诸神之黄昏剑。只能二选一。
+zh-TW 老鐵匠的禮物：保留為魔石，或請他打造成諸神黃昏劍。只能二選一。
+ko 늙은 무기 장인의 선물. 마석으로 간직하거나 검 라그나로크로 만들어 달라고 하자. 하나만 고를 수 있다.
+th ของขวัญจากช่างตีอาวุธชรา เก็บไว้เป็นศิลาอสูร หรือให้ตีเป็นดาบแร็คน่าร็อค ได้เพียงอย่างเดียว
+ru Подарок старого оружейника: оставьте его магицитом или закажите из него меч Рагнарёк. Только что-то одно.
+pt-BR O presente do velho ferreiro: guarde-o como magicita ou mande forjar a espada Ragnarok. Só um dos dois.
+
+= A dying old man's gift
+ja 死に際の老人からの贈り物
+de Das Geschenk eines sterbenden alten Mannes
+fr Le cadeau d'un vieil homme mourant
+it Il dono di un vecchio morente
+es El regalo de un anciano moribundo
+zh-CN 垂死老人的礼物
+zh-TW 垂死老人的禮物
+ko 죽어 가는 노인의 선물
+th ของขวัญจากชายชราที่กำลังจะตาย
+ru Подарок умирающего старика
+pt-BR O presente de um velho moribundo
+
+= Send Lola in Maranda letters in his name, then come back to him
+ja 彼の名でマランダのローラに手紙を送り、また彼のもとへ戻ろう
+de Schick Lola in Maranda Briefe in seinem Namen und komm dann zu ihm zurück
+fr Envoyez des lettres à Lola, à Maranda, en son nom, puis revenez le voir
+it Manda lettere a Lola a Maranda a nome suo, poi torna da lui
+es Envía cartas a Lola, en Maranda, en su nombre y luego vuelve con él
+zh-CN 以他的名义给马兰达镇的洛拉寄信，然后回来找他
+zh-TW 以他的名義給馬蘭達鎮的洛拉寄信，然後回來找他
+ko 그의 이름으로 마란다의 로라에게 편지를 보낸 뒤 그에게 돌아오자
+th ส่งจดหมายในนามของเขาถึงโลล่าที่มาแรนด้า แล้วกลับมาหาเขา
+ru Отправьте от его имени письма Лоле в Маранду и вернитесь к нему
+pt-BR Mande cartas para Lola, em Maranda, em nome dele e depois volte até ele
+
+= He thanks you for the letters to Lola
+ja ローラへの手紙のお礼をくれる
+de Er dankt dir für die Briefe an Lola
+fr Il vous remercie pour les lettres à Lola
+it Ti ringrazia per le lettere a Lola
+es Te da las gracias por las cartas a Lola
+zh-CN 他感谢你替他给洛拉写信
+zh-TW 他感謝你替他給洛拉寫信
+ko 로라에게 보낸 편지에 대한 감사의 선물
+th เขาขอบคุณที่ส่งจดหมายถึงโลล่า
+ru Он благодарит вас за письма Лоле
+pt-BR Ele agradece pelas cartas para Lola
+
+= The children have it for you
+ja 子どもたちが預かっている
+de Die Kinder haben es für dich
+fr Les enfants l'ont gardé pour vous
+it Ce l'hanno i bambini per te
+es Los niños lo tienen para ti
+zh-CN 孩子们替你保管着
+zh-TW 孩子們替你保管著
+ko 아이들이 가지고 있다
+th เด็ก ๆ เก็บไว้ให้คุณ
+ru Его хранят для вас дети
+pt-BR As crianças guardaram para você
+
+= Lying here: pick it up
+ja ここに落ちている：拾おう
+de Liegt hier: heb es auf
+fr Posé ici : ramassez-le
+it Si trova qui: raccoglilo
+es Está aquí: recógelo
+zh-CN 掉在这里：捡起来
+zh-TW 掉在這裡：撿起來
+ko 여기 떨어져 있다: 줍자
+th วางอยู่ตรงนี้: เก็บไป
+ru Лежит здесь: подберите
+pt-BR Está aqui: pegue
+
+= Left behind after Cyan's dream
+ja カイエンの夢のあとに残されている
+de Nach Cyans Traum zurückgelassen
+fr Laissé après le rêve de Cyan
+it Lasciato dopo il sogno di Cyan
+es Queda tras el sueño de Cyan
+zh-CN 凯严的梦境之后留下的
+zh-TW 凱嚴的夢境之後留下的
+ko 카이엔의 꿈 이후 남겨진 것
+th ทิ้งไว้หลังความฝันของ Cyan
+ru Осталось после сна Кайена
+pt-BR Deixado após o sonho de Cyan
+
+= Examine the skull statue
+ja 骸骨の像を調べよう
+de Untersuche die Schädelstatue
+fr Examinez la statue en forme de crâne
+it Esamina la statua a forma di teschio
+es Examina la estatua de la calavera
+zh-CN 调查骷髅雕像
+zh-TW 調查骷髏雕像
+ko 해골 석상을 조사하자
+th ตรวจดูรูปปั้นหัวกะโหลก
+ru Осмотрите статую-череп
+pt-BR Examine a estátua de caveira
+
+= A man sells it
+ja 男が売っている
+de Ein Mann verkauft es
+fr Un homme le vend
+it Un uomo lo vende
+es Lo vende un hombre
+zh-CN 有个男人在卖
+zh-TW 有個男人在賣
+ko 남자가 팔고 있다
+th ชายคนหนึ่งขายอยู่
+ru Его продаёт мужчина
+pt-BR Um homem vende
+
+= Examine the statue of Odin
+ja オーディンの像を調べよう
+de Untersuche die Statue von Odin
+fr Examinez la statue d'Odin
+it Esamina la statua di Odino
+es Examina la estatua de Odín
+zh-CN 调查奥丁的雕像
+zh-TW 調查奧汀的雕像
+ko 오딘의 석상을 조사하자
+th ตรวจดูรูปปั้นโอดีน
+ru Осмотрите статую Одина
+pt-BR Examine a estátua de Odin
+
+= The queen's tear turns your Odin into Raiden. You keep only one.
+ja 王妃の涙でオーディンがライディーンに変わる。残るのはどちらか一方のみ。
+de Die Träne der Königin verwandelt deinen Odin in Raiden. Du behältst nur einen.
+fr La larme de la reine change votre Odin en Raiden. Vous n'en gardez qu'un.
+it La lacrima della regina trasforma il tuo Odino in Raiden. Ne tieni solo uno.
+es La lágrima de la reina convierte a tu Odín en Raiden. Solo te quedas con uno.
+zh-CN 王妃的眼泪会让奥丁变成莱丁。只能保留其中一个。
+zh-TW 王妃的眼淚會讓奧汀變成萊汀。只能保留其中一個。
+ko 왕비의 눈물로 오딘이 라이딘으로 바뀐다. 하나만 남는다.
+th น้ำตาของราชินีเปลี่ยนโอดีนเป็นไรเดน คุณจะเหลือเพียงตัวเดียว
+ru Слеза королевы превращает Одина в Райдена. Останется только один.
+pt-BR A lágrima da rainha transforma seu Odin em Raiden. Você fica com só um.
+
+= Auction house
+ja 競売場
+de Auktionshaus
+fr Maison de ventes aux enchères
+it Asta
+es Casa de subastas
+zh-CN 拍卖行
+zh-TW 拍賣行
+ko 경매장
+th ลานประมูลสินค้า
+ru Аукционный зал
+pt-BR Casa de Leilões

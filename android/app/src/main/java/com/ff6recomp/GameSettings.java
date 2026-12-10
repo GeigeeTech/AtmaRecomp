@@ -21,7 +21,8 @@ import java.util.Properties;
 final class GameSettings {
     private GameSettings() {}
 
-    /** A setting with a fixed list of values: what each is called, and a line about it. */
+    /** A setting with a fixed list of values: what each is called, and a line about it (both
+     *  English here, looked up when shown: labels(), detail()). */
     static final class Choice {
         final String key;
         final int[] values;
@@ -47,7 +48,18 @@ final class GameSettings {
         }
 
         String label(SharedPreferences p) {
-            return labels[index(get(p))];
+            return Lang.t(labels[index(get(p))]);
+        }
+
+        /** The values' names, in the current language. */
+        String[] labels() {
+            String[] shown = new String[labels.length];
+            for (int i = 0; i < labels.length; i++) shown[i] = Lang.t(labels[i]);
+            return shown;
+        }
+
+        String detail(int i) {
+            return Lang.t(details[i]);
         }
     }
 
@@ -55,27 +67,28 @@ final class GameSettings {
 
     /** Percent of the picture's size on screen the game draws at; the display scales it up. */
     static final Choice RESOLUTION = new Choice("render_scale", 100, new int[] {50, 67, 75, 85, 100},
-            new String[] {"Lowest", "Low", "Medium", "High", "Full"},
-            new String[] {"Coolest and longest battery", "", "", "", "Sharpest picture"});
+            new String[] {Lang.mark("Lowest"), Lang.mark("Low"), Lang.mark("Medium"), Lang.mark("High"), Lang.mark("Full")},
+            new String[] {Lang.mark("Coolest and longest battery"), "", "", "", Lang.mark("Sharpest picture")});
 
     static final String SHOW_FPS = "show_fps";
 
     /** Minutes without input before the screens may turn off while the game runs; 0 never. */
     static final Choice SCREEN_OFF = new Choice("idle_minutes", 3, new int[] {3, 10, 30, 0},
-            new String[] {"After 3 minutes idle", "After 10 minutes idle", "After 30 minutes idle", "Never while playing"},
-            new String[] {"Then the system's own screen timeout applies", "", "",
-                    "The screens stay on until you leave the game"});
+            new String[] {Lang.mark("After 3 minutes idle"), Lang.mark("After 10 minutes idle"),
+                    Lang.mark("After 30 minutes idle"), Lang.mark("Never while playing")},
+            new String[] {Lang.mark("Then the system's own screen timeout applies"), "", "",
+                    Lang.mark("The screens stay on until you leave the game")});
 
     // ---- controls ---------------------------------------------------------------------------------
 
     static final Choice TOUCH_SIZE = new Choice("touch_size", 100, new int[] {85, 100, 120},
-            new String[] {"Small", "Medium", "Large"},
-            new String[] {"Covers less of the picture", "", "Easier to hit"});
+            new String[] {Lang.mark("Small"), Lang.mark("Medium"), Lang.mark("Large")},
+            new String[] {Lang.mark("Covers less of the picture"), "", Lang.mark("Easier to hit")});
 
     /** Percent of the controls' usual opacity (they are see-through only over the picture). */
     static final Choice TOUCH_OPACITY = new Choice("touch_opacity", 100, new int[] {45, 100, 150},
-            new String[] {"Faint", "Medium", "Solid"},
-            new String[] {"See the game through them", "", "Easiest to see"});
+            new String[] {Lang.mark("Faint"), Lang.mark("Medium"), Lang.mark("Solid")},
+            new String[] {Lang.mark("See the game through them"), "", Lang.mark("Easiest to see")});
 
     static final String TOUCH_HAPTICS = "touch_haptics";
 
@@ -84,18 +97,18 @@ final class GameSettings {
     /** The battle speed a session starts with (R3 and the second screen change it while playing). */
     static final Choice BATTLE_SPEED = new Choice("battle_speed", 1, new int[] {1, 2, 3, 4},
             new String[] {"1×", "2×", "3×", "4×"},
-            new String[] {"As the game plays", "", "", "Fastest"});
+            new String[] {Lang.mark("As the game plays"), "", "", Lang.mark("Fastest")});
 
     /** The game speed a session starts with, on the field and the world map (menus stay at 1×;
      *  battles have BATTLE_SPEED). R3 out of battle and the second screen change it while playing. */
     static final Choice GAME_SPEED = new Choice("game_speed", 1, new int[] {1, 2, 3, 4},
             new String[] {"1×", "2×", "3×", "4×"},
-            new String[] {"As the game plays", "", "", "Fastest"});
+            new String[] {Lang.mark("As the game plays"), "", "", Lang.mark("Fastest")});
 
     /** Minutes of play between autosaves; 0 off. The old setting was a switch (GameActivity.EXTRA_AUTOSAVE). */
     static final Choice AUTOSAVE = new Choice("autosave_minutes", 1, new int[] {1, 5, 10, 0},
-            new String[] {"Every minute", "Every 5 minutes", "Every 10 minutes", "Off"},
-            new String[] {"Also when you leave the game", "", "", "Only the game's own saves"});
+            new String[] {Lang.mark("Every minute"), Lang.mark("Every 5 minutes"), Lang.mark("Every 10 minutes"), Lang.mark("Off")},
+            new String[] {Lang.mark("Also when you leave the game"), "", "", Lang.mark("Only the game's own saves")});
 
     static int autosaveMinutes(SharedPreferences p) {
         if (p.contains(AUTOSAVE.key)) return AUTOSAVE.get(p);
@@ -109,14 +122,15 @@ final class GameSettings {
     static final Choice LANGUAGE = new Choice("language", 1, new int[] {0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12},
             new String[] {"日本語", "English", "Deutsch", "Français", "Italiano", "Español", "简体中文", "繁體中文",
                     "한국어", "ไทย", "Русский", "Português"},
-            new String[] {"Japanese", "", "German", "French", "Italian", "Spanish", "Simplified Chinese",
-                    "Traditional Chinese", "Korean", "Thai", "Russian", "Brazilian Portuguese"});
+            new String[] {Lang.mark("Japanese"), "", Lang.mark("German"), Lang.mark("French"), Lang.mark("Italian"),
+                    Lang.mark("Spanish"), Lang.mark("Simplified Chinese"), Lang.mark("Traditional Chinese"), Lang.mark("Korean"),
+                    Lang.mark("Thai"), Lang.mark("Russian"), Lang.mark("Brazilian Portuguese")});
 
     // ---- sound ------------------------------------------------------------------------------------
 
     static final Choice VOLUME = new Choice("volume", 100, new int[] {20, 40, 60, 80, 100},
             new String[] {"20%", "40%", "60%", "80%", "100%"},
-            new String[] {"", "", "", "", "As the game mixes it"});
+            new String[] {"", "", "", "", Lang.mark("As the game mixes it")});
 
     // ---- to the game ------------------------------------------------------------------------------
 

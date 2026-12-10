@@ -91,7 +91,7 @@ final class ModChoiceDialog {
                     // what the game uses now, so moving the highlight never hides it
                     android.text.SpannableStringBuilder s = new android.text.SpannableStringBuilder(labels.get(position));
                     int start = s.length();
-                    s.append("  ·  In use");
+                    s.append("  ·  ").append(Lang.t("In use"));
                     s.setSpan(new android.text.style.ForegroundColorSpan(Ff6Menu.GOLD), start, s.length(), 0);
                     s.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), start, s.length(), 0);
                     row.setText(s);
@@ -100,7 +100,7 @@ final class ModChoiceDialog {
             }
         };
         choices.setAdapter(adapter);
-        choices.setContentDescription("Mod variants");
+        choices.setContentDescription(Lang.t("Mod variants"));
         choices.setOnItemClickListener((p, view, index, id) -> highlight(index));
         choices.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(android.widget.AdapterView<?> list, View row, int index, long id) {
@@ -120,13 +120,13 @@ final class ModChoiceDialog {
         body.setMinimumHeight((int) (height * 0.90f));
         AlertDialog.Builder builder = Ff6Menu.dialog(activity).setTitle(title).setView(body)
                 .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton("Use selection", (d, which) -> {
+                .setPositiveButton(Lang.t("Use selection"), (d, which) -> {
                     if (apply.test(values.get(highlighted)) && music && highlighted != original) {
                         confirmedArchive = values.get(highlighted);
                     }
                 });
         // left of the bar, away from Use selection; it asks before deleting anything
-        if (deleter != null) builder.setNeutralButton("Delete", null);
+        if (deleter != null) builder.setNeutralButton(Lang.t("Delete"), null);
         dialog = builder.create();
         dialog.setOnDismissListener(d -> {
             if (music) activity.closeMusicPreview(confirmedArchive);
@@ -185,10 +185,10 @@ final class ModChoiceDialog {
     /** What the buttons do for the highlighted choice: Delete only when it has files here. */
     private void buttons() {
         String name = names.get(highlighted);
-        if (use != null) use.setContentDescription("Use " + name);
+        if (use != null) use.setContentDescription(Lang.f("Use %s", name));
         if (delete != null) {
             delete.setEnabled(activity.deletable(option, values.get(highlighted)));
-            delete.setContentDescription("Delete " + name);
+            delete.setContentDescription(Lang.f("Delete %s", name));
         }
     }
 
@@ -202,9 +202,9 @@ final class ModChoiceDialog {
         playback = text("", 14, Ff6Menu.LABEL);
         playback.setGravity(Gravity.CENTER);
         playback.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        listen = Ff6Menu.button(activity, "Preview", v ->
+        listen = Ff6Menu.button(activity, Lang.t("Preview"), v ->
                 activity.previewMusic(option.substring(4), values.get(highlighted), (active, message) -> {
-                    listen.setText(active ? "Stop preview" : "Preview");
+                    listen.setText(active ? Lang.t("Stop preview") : Lang.t("Preview"));
                     playback.setText(message);
                 }));
         LinearLayout.LayoutParams space = new LinearLayout.LayoutParams(-2, -2);
@@ -219,15 +219,15 @@ final class ModChoiceDialog {
         after = new PreviewColumn(activity);
         page = text(" ", 13, MainActivity.DIM);
         page.setGravity(Gravity.CENTER);
-        previous = button("Previous", () -> { frame--; refresh(); });
-        next = button("Next", () -> { frame++; refresh(); });
+        previous = button(Lang.t("Previous"), () -> { frame--; refresh(); });
+        next = button(Lang.t("Next"), () -> { frame++; refresh(); });
         LinearLayout comparison = vertical();
         comparison.setPadding(dp(12), 0, 0, 0);
         panels = new LinearLayout(activity);
         panels.addView(before.root, new LinearLayout.LayoutParams(0, -1, 1));
         panels.addView(after.root, new LinearLayout.LayoutParams(0, -1, 1));
         comparison.addView(panels, new LinearLayout.LayoutParams(-1, 0, 1));
-        TextView hint = text("Tap a picture to see it full screen", 12, MainActivity.DIM);
+        TextView hint = text(Lang.t("Tap a picture to see it full screen"), 12, MainActivity.DIM);
         hint.setGravity(Gravity.CENTER);
         comparison.addView(hint);
         LinearLayout nav = new LinearLayout(activity);
@@ -260,8 +260,8 @@ final class ModChoiceDialog {
         boolean ready = previews.ready();
         String originalName = names.get(original);
         String modName = names.get(highlighted);
-        before.title("Original (Steam)", originalName);
-        after.title("Highlighted", modName);
+        before.title(Lang.t("Original (Steam)"), originalName);
+        after.title(Lang.t("Highlighted"), modName);
         int total = ready ? Math.max(originals.size(), mods.size()) : 0;
         frame = Math.max(0, Math.min(frame, total - 1));
         previous.setVisibility(total > 1 ? View.VISIBLE : View.GONE);
@@ -279,16 +279,16 @@ final class ModChoiceDialog {
             after.picture(null, summary(option, values.get(highlighted), highlighted == original));
             return;
         }
-        before.picture(null, originalPicture == null ? "No matching image" : "");
-        after.picture(null, modPicture == null ? "No matching image" : "");
+        before.picture(null, originalPicture == null ? Lang.t("No matching image") : "");
+        after.picture(null, modPicture == null ? Lang.t("No matching image") : "");
         render = io.submit(() -> {
             Bitmap left = decode(originalPicture);
             Bitmap right = originalPicture != null && originalPicture.equals(modPicture) ? left : decode(modPicture);
             activity.runOnUiThread(() -> {
                 if (request != imageRequest || !dialog.isShowing()) return;
                 arrange(left, right);
-                before.picture(left, originalPicture == null ? "No matching image" : "Image unavailable");
-                after.picture(right, modPicture == null ? "No matching image" : "Image unavailable");
+                before.picture(left, originalPicture == null ? Lang.t("No matching image") : Lang.t("Image unavailable"));
+                after.picture(right, modPicture == null ? Lang.t("No matching image") : Lang.t("Image unavailable"));
             });
         });
     }
@@ -321,25 +321,25 @@ final class ModChoiceDialog {
     }
 
     private static String summary(String key, String value, boolean original) {
-        if (original) return "Standard game assets and behavior.";
+        if (original) return Lang.t("Standard game assets and behavior.");
         String effect = effect(key, value);
-        return effect == null ? "Replaces assets for this option." : effect;
+        return effect == null ? Lang.t("Replaces assets for this option.") : effect;
     }
 
     /** What a choice does, in a sentence, for the options whose names do not say it (null: none). */
     static String effect(String key, String value) {
         switch (key) {
-            case "autorunsprintshoes": return "Makes running available without equipping Sprint Shoes.";
-            case "dissidiaweapons": return "Replaces weapon effects with Dissidia-style visuals.";
+            case "autorunsprintshoes": return Lang.t("Makes running available without equipping Sprint Shoes.");
+            case "dissidiaweapons": return Lang.t("Replaces weapon effects with Dissidia-style visuals.");
             case "difficulty": return value.equals("NIGHTMARE")
-                    ? "Applies the Nightmare Edition balance overhaul." : "Applies Atma Weapon's alternate difficulty balance.";
-            case "enemyoffset": return "Applies Atma Weapon's Enemy Offset Fix to the battle data.";
-            case "fps60chocoboairship": return "Raises chocobo and airship animation to 60 FPS.";
-            case "operafix": return "Resynchronizes the opera sequence with its music.";
-            case "celesresto": return "Restores the original Celes scene.";
+                    ? Lang.t("Applies the Nightmare Edition balance overhaul.") : Lang.t("Applies Atma Weapon's alternate difficulty balance.");
+            case "enemyoffset": return Lang.t("Applies Atma Weapon's Enemy Offset Fix to the battle data.");
+            case "fps60chocoboairship": return Lang.t("Raises chocobo and airship animation to 60 FPS.");
+            case "operafix": return Lang.t("Resynchronizes the opera sequence with its music.");
+            case "celesresto": return Lang.t("Restores the original Celes scene.");
             case "defilter": return value.equalsIgnoreCase("SANEUI")
-                    ? "Removes texture smoothing from the field and battle sprites while retaining interface filtering."
-                    : "Removes texture smoothing from sprites and interface textures.";
+                    ? Lang.t("Removes texture smoothing from the field and battle sprites while retaining interface filtering.")
+                    : Lang.t("Removes texture smoothing from sprites and interface textures.");
             default: return null;
         }
     }

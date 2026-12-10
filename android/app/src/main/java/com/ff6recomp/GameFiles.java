@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Locale;
 
 /** Finds and verifies the player's Steam "Final Fantasy 6" folder. */
 final class GameFiles {
@@ -28,34 +29,34 @@ final class GameFiles {
 
         /** Why a folder cannot be used and what to do about it, in a sentence or two. */
         String advice() {
-            if (error != null) return "Could not read that folder. Choose it again.";
-            if (!exeFound && gameSubfolder != null) return "The game is one folder deeper, in \"" + gameSubfolder
-                    + "\". Press Choose game folder again and open that folder.";
-            if (!exeFound) return "This is not the game folder: FF6.exe is not in it. Choose the folder you copied "
-                    + "from Steam, the one with FF6.exe inside.";
-            if (!exeMatches) return "This FF6.exe is a different version. AtmaRecomp needs the 2015 Steam release, "
-                    + "not the Pixel Remaster.";
+            if (error != null) return Lang.t("Could not read that folder. Choose it again.");
+            if (!exeFound && gameSubfolder != null) return Lang.f("The game is one folder deeper, in \"%s\". Press Choose "
+                    + "game folder again and open that folder.", gameSubfolder);
+            if (!exeFound) return Lang.t("This is not the game folder: FF6.exe is not in it. Choose the folder you copied "
+                    + "from Steam, the one with FF6.exe inside.");
+            if (!exeMatches) return Lang.t("This FF6.exe is a different version. AtmaRecomp needs the 2015 Steam release, "
+                    + "not the Pixel Remaster.");
             StringBuilder missing = new StringBuilder();
             if (!obbFound || obbSize == 0) missing.append(", main.obb");
             if (!msvcpFound) missing.append(", msvcp120.dll");
             if (!ftglFound) missing.append(", ftgl.dll");
-            if (!fontFound) missing.append(", the obb/font folder");
-            return "Some of the game's files are missing or empty (" + missing.substring(2)
-                    + "). Copy the whole folder from Steam again.";
+            if (!fontFound) missing.append(", ").append(Lang.t("the obb/font folder"));
+            return Lang.f("Some of the game's files are missing or empty (%s). Copy the whole folder from Steam again.",
+                    missing.substring(2));
         }
 
         String describe() {
-            if (error != null) return "Error: " + error;
+            if (error != null) return Lang.f("Error: %s", error);
             StringBuilder s = new StringBuilder();
-            if (!exeFound) s.append("FF6.exe: not found in this folder\n");
-            else if (exeMatches) s.append("FF6.exe: verified (2015 Steam release)\n");
-            else s.append("FF6.exe: unsupported version (SHA-1 ").append(exeSha1).append(")\n");
-            if (!obbFound) s.append("main.obb: not found\n");
-            else if (obbSize == 0) s.append("main.obb: empty. Copy it again from Steam.\n");
-            else s.append(String.format("main.obb: found (%,d MB)\n", obbSize >> 20));
-            if (!msvcpFound) s.append("msvcp120.dll: not found\n");
-            if (!ftglFound) s.append("ftgl.dll: not found\n");
-            if (!fontFound) s.append(STARTUP_FONT).append(": missing or unreadable. Copy the whole Steam folder.");
+            if (!exeFound) s.append("FF6.exe: ").append(Lang.t("not found in this folder")).append('\n');
+            else if (exeMatches) s.append("FF6.exe: ").append(Lang.t("verified (2015 Steam release)")).append('\n');
+            else s.append("FF6.exe: ").append(Lang.f("unsupported version (SHA-1 %s)", exeSha1)).append('\n');
+            if (!obbFound) s.append("main.obb: ").append(Lang.t("not found")).append('\n');
+            else if (obbSize == 0) s.append("main.obb: ").append(Lang.t("empty. Copy it again from Steam.")).append('\n');
+            else s.append("main.obb: ").append(String.format(Locale.US, Lang.t("found (%,d MB)"), obbSize >> 20)).append('\n');
+            if (!msvcpFound) s.append("msvcp120.dll: ").append(Lang.t("not found")).append('\n');
+            if (!ftglFound) s.append("ftgl.dll: ").append(Lang.t("not found")).append('\n');
+            if (!fontFound) s.append(STARTUP_FONT).append(": ").append(Lang.t("missing or unreadable. Copy the whole Steam folder."));
             return s.toString().trim();
         }
 

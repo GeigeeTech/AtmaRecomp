@@ -43,7 +43,7 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
             START = 10, SELECT = 11, BUTTONS = 12;
     private static final int NONE = -1, DPAD = 100, TOGGLE = 101;
     private static final int[] FACE = {A, B, X, Y};
-    private static final String[] FACE_ROLE = {"OK", "Cancel", "Hint", "Menu"};
+    private static final String[] FACE_ROLE = {Lang.mark("OK"), Lang.mark("Cancel"), Lang.mark("Hint"), Lang.mark("Menu")};
     private static final int GOLD_INK = 0xFF2B1D02;
 
     private final IntConsumer publish;
@@ -82,7 +82,7 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
         java.util.Arrays.fill(owner, NONE);
         java.util.Arrays.fill(direction, NONE);
         for (int i = 0; i < BUTTONS; i++) pills[i] = new RectF();
-        setContentDescription("Touch controls");
+        setContentDescription(Lang.t("Touch controls"));
         updateControllerState();
     }
 
@@ -449,7 +449,7 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
         c.drawOval(b, paint);
         String letter = bit == A ? "A" : bit == B ? "B" : bit == X ? "X" : "Y";
         label(c, letter, x, y + dp(3) * k, dp(21) * k, on ? GOLD_INK : Ff6Menu.TEXT, on ? 255 : Math.min(255, alpha + 50), Ff6Menu.SANS_BOLD);
-        label(c, FACE_ROLE[i], x, y + dp(19) * k, dp(10.5f) * k, on ? GOLD_INK : Ff6Menu.GOLD, on ? 255 : Math.min(255, alpha + 50), Ff6Menu.SANS_BOLD);
+        label(c, Lang.t(FACE_ROLE[i]), x, y + dp(19) * k, dp(10.5f) * k, on ? GOLD_INK : Ff6Menu.GOLD, on ? 255 : Math.min(255, alpha + 50), Ff6Menu.SANS_BOLD);
     }
 
     private void drawPill(Canvas c, int bit, String name, int alpha, boolean big) {

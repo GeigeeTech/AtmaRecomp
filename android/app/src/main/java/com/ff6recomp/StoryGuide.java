@@ -127,74 +127,75 @@ final class StoryGuide {
     private static final int SCENARIOS = -100;
 
     private static final Step[] BALANCE_STEPS = {
-        step(3, "Escape the Narshe mines", "Run deeper into the mines below Narshe. Help is on the way.", NONE),
-        step(4, "Go to Figaro Castle", "King Edgar rules the desert castle south of Narshe, a friend of the Returners.", FIGARO),
-        step(6, "Stay at Figaro Castle", "Talk with Edgar and rest. The Empire is coming.", FIGARO),
-        step(16, "Cross Mt. Kolts", "Take the cave south to South Figaro, then climb Mt. Kolts to the east.", 95),
-        step(24, "Find the Returners", "The rebels' hideout is in the hills north of Mt. Kolts.", 108),
-        step(26, "Ride the Lete River", "The river behind the hideout runs north toward Narshe.", 108),
+        step(3, Lang.mark("Escape the Narshe mines"), Lang.mark("Run deeper into the mines below Narshe. Help is on the way."), NONE),
+        step(4, Lang.mark("Go to Figaro Castle"), Lang.mark("King Edgar rules the desert castle south of Narshe, a friend of the Returners."), FIGARO),
+        step(6, Lang.mark("Stay at Figaro Castle"), Lang.mark("Talk with Edgar and rest. The Empire is coming."), FIGARO),
+        step(16, Lang.mark("Cross Mt. Kolts"), Lang.mark("Take the cave south to South Figaro, then climb Mt. Kolts to the east."), 95),
+        step(24, Lang.mark("Find the Returners"), Lang.mark("The rebels' hideout is in the hills north of Mt. Kolts."), 108),
+        step(26, Lang.mark("Ride the Lete River"), Lang.mark("The river behind the hideout runs north toward Narshe."), 108),
         step(SCENARIOS, null, null, NONE),
-        step(70, "Defend Narshe", "Hold the cliffs above Narshe against Kefka's troops.", 20),
-        step(75, "Follow Terra to Kohlingen", "Terra flew west. Take Figaro Castle under the sand, then go north to Kohlingen.", 188),
-        step(84, "Search Zozo", "Terra was seen in Zozo, the rainy town of thieves south of Jidoor.", 221),
-        step(270, "Find Setzer at the Opera House", "The gambler Setzer plans to steal the opera's star. Go to Jidoor's opera house.", 237),
-        new Step(94, "Fly to the Southern Continent", "Setzer's airship can reach the Empire's continent.", NONE, VECTOR),
-        new Step(95, "Infiltrate Vector", "Sneak into the Magitek Factory in the imperial capital.", NONE, VECTOR),
-        new Step(107, "Escape the Magitek Research Facility", "Find a way out through the facility's mine carts.", NONE, VECTOR),
-        step(112, "Return to Zozo", "Terra is waiting in Zozo.", 221),
-        step(121, "Open the Sealed Gate", "Go through the Imperial Observation Post to the cave beyond it.", 382),
-        new Step(125, "Attend Vector's banquet", "Talk to every soldier, then dine. Good answers earn a Tintinnabulum; a perfect dinner, a Ward Bangle too.", NONE, VECTOR),
-        step(137, "Sail from Albrook", "Board the ship in Albrook with General Leo to look for the espers.", 323),
-        new Step(144, "Help Thamasa", "A house is on fire in Thamasa.", NONE, THAMASA_WOB),
-        step(153, "Climb Esper Mountain", "The espers hide in the mountains north of Thamasa.", 375),
-        new Step(157, "Return to Thamasa", "Report back in Thamasa.", NONE, THAMASA_WOB),
-        step(164, "Reach the Floating Continent", "Take the Blackjack up to the continent in the sky.", NONE),
+        step(70, Lang.mark("Defend Narshe"), Lang.mark("Hold the cliffs above Narshe against Kefka's troops."), 20),
+        step(75, Lang.mark("Follow Terra to Kohlingen"), Lang.mark("Terra flew west. Take Figaro Castle under the sand, then go north to Kohlingen."), 188),
+        step(84, Lang.mark("Search Zozo"), Lang.mark("Terra was seen in Zozo, the rainy town of thieves south of Jidoor."), 221),
+        step(270, Lang.mark("Find Setzer at the Opera House"), Lang.mark("The gambler Setzer plans to steal the opera's star. Go to Jidoor's opera house."), 237),
+        new Step(94, Lang.mark("Fly to the Southern Continent"), Lang.mark("Setzer's airship can reach the Empire's continent."), NONE, VECTOR),
+        new Step(95, Lang.mark("Infiltrate Vector"), Lang.mark("Sneak into the Magitek Factory in the imperial capital."), NONE, VECTOR),
+        new Step(107, Lang.mark("Escape the Magitek Research Facility"), Lang.mark("Find a way out through the facility's mine carts."), NONE, VECTOR),
+        step(112, Lang.mark("Return to Zozo"), Lang.mark("Terra is waiting in Zozo."), 221),
+        step(121, Lang.mark("Open the Sealed Gate"), Lang.mark("Go through the Imperial Observation Post to the cave beyond it."), 382),
+        new Step(125, Lang.mark("Attend Vector's banquet"), Lang.mark("Talk to every soldier, then dine. Good answers earn a Tintinnabulum; a perfect dinner, a Ward Bangle too."), NONE, VECTOR),
+        step(137, Lang.mark("Sail from Albrook"), Lang.mark("Board the ship in Albrook with General Leo to look for the espers."), 323),
+        new Step(144, Lang.mark("Help Thamasa"), Lang.mark("A house is on fire in Thamasa."), NONE, THAMASA_WOB),
+        step(153, Lang.mark("Climb Esper Mountain"), Lang.mark("The espers hide in the mountains north of Thamasa."), 375),
+        new Step(157, Lang.mark("Return to Thamasa"), Lang.mark("Report back in Thamasa."), NONE, THAMASA_WOB),
+        step(164, Lang.mark("Reach the Floating Continent"), Lang.mark("Take the Blackjack up to the continent in the sky."), NONE),
     };
 
     /** The three scenarios after the Lete River: done switch, then steps in order. */
     private static final Step[][] SCENARIO_STEPS = {
         {   // Terra, Edgar and Banon
-            step(33, "Take Banon to Narshe", "Terra, Edgar and Banon go north to meet Narshe's elder.", 20),
+            step(33, Lang.mark("Take Banon to Narshe"), Lang.mark("Terra, Edgar and Banon go north to meet Narshe's elder."), 20),
         },
         {   // Locke
-            step(29, "Rescue Celes", "The Empire holds South Figaro. Slip past its soldiers to the prisoner below the mansion.", 75),
-            step(30, "Escape through the cave", "Leave South Figaro through the cave to the north.", 71),
-            step(32, "Return to Narshe", "Locke and Celes head north to Narshe.", 20),
+            step(29, Lang.mark("Rescue Celes"), Lang.mark("The Empire holds South Figaro. Slip past its soldiers to the prisoner below the mansion."), 75),
+            step(30, Lang.mark("Escape through the cave"), Lang.mark("Leave South Figaro through the cave to the north."), 71),
+            step(32, Lang.mark("Return to Narshe"), Lang.mark("Locke and Celes head north to Narshe."), 20),
         },
         {   // Sabin
-            new Step(55, "Escape the Imperial Camp", "Sabin and Shadow reach the Empire's camp near Doma.", 117, IMPERIAL_CAMP),
-            step(59, "Ride the Phantom Train", "The forest south of the camp hides a ghostly train.", 132),
-            step(60, "Reach Baren Falls", "Leave the train's station and follow the river to the falls.", 166),
-            new Step(63, "Cross the Veldt", "The wild Veldt lies past the falls. Someone lives there.", NONE, VELDT_WOB).optional(),
-            step(65, "Find a Diving Helmet", "The Crescent Mountain cave across the Veldt holds a treasure.", 167),
-            step(67, "Reach Nikeah", "Dive through the Serpent Trench from the Crescent Mountain cave.", 169),
-            step(68, "Sail toward Narshe", "Take the ferry from Nikeah and go on to Narshe.", 20),
+            new Step(55, Lang.mark("Escape the Imperial Camp"), Lang.mark("Sabin and Shadow reach the Empire's camp near Doma."), 117, IMPERIAL_CAMP),
+            step(59, Lang.mark("Ride the Phantom Train"), Lang.mark("The forest south of the camp hides a ghostly train."), 132),
+            step(60, Lang.mark("Reach Baren Falls"), Lang.mark("Leave the train's station and follow the river to the falls."), 166),
+            new Step(63, Lang.mark("Cross the Veldt"), Lang.mark("The wild Veldt lies past the falls. Someone lives there."), NONE, VELDT_WOB).optional(),
+            step(65, Lang.mark("Find a Diving Helmet"), Lang.mark("The Crescent Mountain cave across the Veldt holds a treasure."), 167),
+            step(67, Lang.mark("Reach Nikeah"), Lang.mark("Dive through the Serpent Trench from the Crescent Mountain cave."), 169),
+            step(68, Lang.mark("Sail toward Narshe"), Lang.mark("Take the ferry from Nikeah and go on to Narshe."), 20),
         },
     };
-    private static final String[] SCENARIO_NAMES = {"Terra's scenario", "Locke's scenario", "Sabin's scenario"};
+    private static final String[] SCENARIO_NAMES = {Lang.mark("Terra's scenario"), Lang.mark("Locke's scenario"),
+            Lang.mark("Sabin's scenario")};
     private static final int[] SCENARIO_LEAD = {0, 1, 5};           // Terra, Locke, Sabin
 
     private static final Step[] RUIN_STEPS = {
-        step(179, "Care for Cid", "Catch healthy fish on the island's beach and feed Cid.", 396),
-        step(757, "Look for your friends", "Raft off the island, then follow the rumors from Albrook to Tzen.", 305).optional(),
-        step(172, "Sail from Nikeah", "A band of thieves meets in Nikeah's café.", 169),
-        step(198, "Follow Gerad to Figaro", "Trail the thieves from South Figaro through the cave to Figaro Castle.", FIGARO),
-        step(202, "Find Setzer in Kohlingen", "Setzer is said to be in Kohlingen.", 189),
-        step(205, "Raise the Falcon", "Setzer's old friend rests in Darill's Tomb.", 297),
+        step(179, Lang.mark("Care for Cid"), Lang.mark("Catch healthy fish on the island's beach and feed Cid."), 396),
+        step(757, Lang.mark("Look for your friends"), Lang.mark("Raft off the island, then follow the rumors from Albrook to Tzen."), 305).optional(),
+        step(172, Lang.mark("Sail from Nikeah"), Lang.mark("A band of thieves meets in Nikeah's café."), 169),
+        step(198, Lang.mark("Follow Gerad to Figaro"), Lang.mark("Trail the thieves from South Figaro through the cave to Figaro Castle."), FIGARO),
+        step(202, Lang.mark("Find Setzer in Kohlingen"), Lang.mark("Setzer is said to be in Kohlingen."), 189),
+        step(205, Lang.mark("Raise the Falcon"), Lang.mark("Setzer's old friend rests in Darill's Tomb."), 297),
     };
 
     /** After the Falcon: the reunions, in any order, then the tower. */
     private static final Step[] REUNIONS = {
-        step(191, "Terra in Mobliz", "Visit the children of Mobliz.", 158),
-        step(210, "Cyan on Mt. Zozo", "Climb Mt. Zozo, behind the town of Zozo.", 221),
-        step(217, "Relm in Jidoor", "Owzer's mansion in Jidoor needs help.", 198),
-        step(186, "Strago at the Cultists' Tower", "Bring Relm to the Cultists' Tower.", 362),
-        at(215, "Locke in the Phoenix Cave", "A cave in the eastern mountains holds what Locke seeks.", PHOENIX_CAVE),
-        at(763, "Gau on the Veldt", "Bring Sabin to the Veldt and wait for Gau after a battle.", VELDT_WOR),
-        step(755, "Shadow in the Cave on the Veldt", "Someone is lost in the cave on the Veldt.", 353),
-        step(762, "Mog in the Narshe mines", "Search the mines below Narshe.", 32),
-        step(765, "Umaro in the Narshe mines", "Bring Mog to the yeti's cave in the mines.", 32),
-        step(764, "Gogo in the Zone Eater", "Let the Zone Eater on Triangle Island swallow the party.", NONE),
+        step(191, Lang.mark("Terra in Mobliz"), Lang.mark("Visit the children of Mobliz."), 158),
+        step(210, Lang.mark("Cyan on Mt. Zozo"), Lang.mark("Climb Mt. Zozo, behind the town of Zozo."), 221),
+        step(217, Lang.mark("Relm in Jidoor"), Lang.mark("Owzer's mansion in Jidoor needs help."), 198),
+        step(186, Lang.mark("Strago at the Cultists' Tower"), Lang.mark("Bring Relm to the Cultists' Tower."), 362),
+        at(215, Lang.mark("Locke in the Phoenix Cave"), Lang.mark("A cave in the eastern mountains holds what Locke seeks."), PHOENIX_CAVE),
+        at(763, Lang.mark("Gau on the Veldt"), Lang.mark("Bring Sabin to the Veldt and wait for Gau after a battle."), VELDT_WOR),
+        step(755, Lang.mark("Shadow in the Cave on the Veldt"), Lang.mark("Someone is lost in the cave on the Veldt."), 353),
+        step(762, Lang.mark("Mog in the Narshe mines"), Lang.mark("Search the mines below Narshe."), 32),
+        step(765, Lang.mark("Umaro in the Narshe mines"), Lang.mark("Bring Mog to the yeti's cave in the mines."), 32),
+        step(764, Lang.mark("Gogo in the Zone Eater"), Lang.mark("Let the Zone Eater on Triangle Island swallow the party."), NONE),
     };
 
     private StoryGuide() {
@@ -226,7 +227,7 @@ final class StoryGuide {
             int next = next(s, BALANCE_STEPS);
             if (next < BALANCE_STEPS.length && BALANCE_STEPS[next].done == SCENARIOS) {
                 scenarios(s, party, goals);
-                if (goals.isEmpty()) goals.add(goal(s, BALANCE, step(69, "Regroup in Narshe", "Everyone meets at the elder's house in Narshe.", 20)));
+                if (goals.isEmpty()) goals.add(goal(s, BALANCE, step(69, Lang.mark("Regroup in Narshe"), Lang.mark("Everyone meets at the elder's house in Narshe."), 20)));
             } else if (next < BALANCE_STEPS.length) {
                 goals.add(goal(s, BALANCE, BALANCE_STEPS[next]));
             }
@@ -238,7 +239,7 @@ final class StoryGuide {
             return goals;
         }
         for (Step r : REUNIONS) if (!s.map(r.done)) goals.add(goal(s, RUIN, r));
-        goals.add(new Goal("Kefka's Tower", "When the party is ready, fly to the tower and end this.", RUIN, NONE,
+        goals.add(new Goal(Lang.t("Kefka's Tower"), Lang.t("When the party is ready, fly to the tower and end this."), RUIN, NONE,
                 KEFKAS_TOWER[0], KEFKAS_TOWER[1]));
         return goals;
     }
@@ -272,17 +273,17 @@ final class StoryGuide {
             if (next >= steps.length) continue;
             Step st = steps[next];
             Goal g = goal(s, BALANCE, st);
-            goals.add(new Goal(g.title, SCENARIO_NAMES[i] + ": " + g.hint, g.world, g.map, g.x, g.y));
+            goals.add(new Goal(g.title, Lang.t(SCENARIO_NAMES[i]) + ": " + g.hint, g.world, g.map, g.x, g.y));
         }
     }
 
     private static Goal goal(Switches s, int world, Step st) {
         if (st.map == FIGARO) {
             float[] at = figaro(s, world);
-            return new Goal(st.title, st.hint, world, NONE, at[0], at[1]);
+            return new Goal(Lang.t(st.title), Lang.t(st.hint), world, NONE, at[0], at[1]);
         }
-        if (st.at != null) return new Goal(st.title, st.hint, world, st.map, st.at[0], st.at[1]);
-        return new Goal(st.title, st.hint, world, st.map, -1, -1);
+        if (st.at != null) return new Goal(Lang.t(st.title), Lang.t(st.hint), world, st.map, st.at[0], st.at[1]);
+        return new Goal(Lang.t(st.title), Lang.t(st.hint), world, st.map, -1, -1);
     }
 
     /** Where Figaro Castle stands: in the eastern desert, or after its trip under the sand, by
@@ -301,14 +302,14 @@ final class StoryGuide {
         if (world == BALANCE) {
             pins.add(new MapData.Pin(VECTOR[0], VECTOR[1], place.apply(242), MapData.Pin.TOWN, 242));
             pins.add(new MapData.Pin(THAMASA_WOB[0], THAMASA_WOB[1], place.apply(340), MapData.Pin.TOWN, 340));
-            pins.add(new MapData.Pin(VELDT_WOB[0], VELDT_WOB[1], "Veldt", MapData.Pin.PLACE, -1));
+            pins.add(new MapData.Pin(VELDT_WOB[0], VELDT_WOB[1], Lang.t("Veldt"), MapData.Pin.PLACE, -1));
             if (s.map(24) && !s.map(69)) {                      // the camp stands during the scenarios
                 pins.add(new MapData.Pin(IMPERIAL_CAMP[0], IMPERIAL_CAMP[1], place.apply(117), MapData.Pin.PLACE, 117));
             }
         } else {
             pins.add(new MapData.Pin(KEFKAS_TOWER[0], KEFKAS_TOWER[1], place.apply(334), MapData.Pin.DUNGEON, 334));
             pins.add(new MapData.Pin(PHOENIX_CAVE[0], PHOENIX_CAVE[1], place.apply(318), MapData.Pin.DUNGEON, 318));
-            pins.add(new MapData.Pin(VELDT_WOR[0], VELDT_WOR[1], "Veldt", MapData.Pin.PLACE, -1));
+            pins.add(new MapData.Pin(VELDT_WOR[0], VELDT_WOR[1], Lang.t("Veldt"), MapData.Pin.PLACE, -1));
         }
         return pins;
     }

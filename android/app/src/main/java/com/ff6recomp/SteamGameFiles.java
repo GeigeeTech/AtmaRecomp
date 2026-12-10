@@ -44,21 +44,21 @@ final class SteamGameFiles {
     private SteamGameFiles() {}
 
     static String install(SteamSession session, File directory, ModsPrep.Progress progress) throws Exception {
-        progress.step("Reading the FFVI file list from Steam…");
+        progress.step(Lang.t("Reading the FFVI file list from Steam…"));
         SteamApps apps = session.client.getHandler(SteamApps.class);
         SteamContent content = session.client.getHandler(SteamContent.class);
         long manifestId = manifestId(apps);
         var key = SteamSession.await(apps.getDepotDecryptionKey(DEPOT, APP).toFuture(), 30);
-        if (key.getResult() != EResult.OK) throw new SteamSession.Failure("Steam denied access to the FFVI game files.");
+        if (key.getResult() != EResult.OK) throw new SteamSession.Failure(Lang.t("Steam denied access to the FFVI game files."));
         var servers = SteamSession.await(FutureKt.asCompletableFuture(
                 content.getServersForSteamPipe(session.cell, 20, GlobalScope.INSTANCE)), 30).stream()
                 .filter(server -> server.getProtocol() == Server.ConnectionProtocol.HTTPS
                         && !server.getUseAsProxy() && ("CDN".equals(server.getType()) || "SteamCache".equals(server.getType())))
                 .collect(Collectors.toList());
-        if (servers.isEmpty()) throw new SteamSession.Failure("Steam returned no secure download server. Try again.");
+        if (servers.isEmpty()) throw new SteamSession.Failure(Lang.t("Steam returned no secure download server. Try again."));
         long code = SteamSession.await(FutureKt.asCompletableFuture(
                 content.getManifestRequestCode(DEPOT, APP, manifestId, "public", null, GlobalScope.INSTANCE)), 30);
-        if (code == 0) throw new SteamSession.Failure("Steam did not authorize the FFVI manifest.");
+        if (code == 0) throw new SteamSession.Failure(Lang.t("Steam did not authorize the FFVI manifest."));
         prepareDepotCrypto();
         Client cdn = new Client(session.client);
         try {
@@ -80,7 +80,7 @@ final class SteamGameFiles {
             if (id == null) id = branch.getValue();
             if (id != null) return Long.parseUnsignedLong(id);
         }
-        throw new SteamSession.Failure("Steam did not return the public FFVI depot.");
+        throw new SteamSession.Failure(Lang.t("Steam did not return the public FFVI depot."));
     }
 
     private static synchronized void prepareDepotCrypto() {
@@ -98,50 +98,50 @@ final class SteamGameFiles {
         DepotManifest manifest = depot.retry(server -> SteamSession.await(
                 depot.cdn.downloadManifestFuture(DEPOT, manifestId, code, server, depot.key), 45));
         if (manifest.getFilenamesEncrypted() && !manifest.decryptFilenames(depot.key)) {
-            throw new SteamSession.Failure("Could not read the FFVI depot filenames.");
+            throw new SteamSession.Failure(Lang.t("Could not read the FFVI depot filenames."));
         }
         File root = directory.getCanonicalFile();
         List<Entry> entries = new ArrayList<>();
         Set<String> names = new HashSet<>();
         for (FileData data : manifest.getFiles()) {
             if (data.getFlags().contains(EDepotFileFlag.Directory)) continue;
-            if (data.getFlags().contains(EDepotFileFlag.Symlink)) throw new SteamSession.Failure("Unexpected depot symlink.");
+            if (data.getFlags().contains(EDepotFileFlag.Symlink)) throw new SteamSession.Failure(Lang.t("Unexpected depot symlink."));
             String name = data.getFileName().replace('\\', '/');
             String key = name.toLowerCase(Locale.ROOT);
             if (key.equals("userdata") || key.startsWith("userdata/")) continue;
             if (!names.add(key) || key.equals(STAGING) || key.startsWith(STAGING + "/")) {
-                throw new SteamSession.Failure("Unexpected duplicate or reserved depot path.");
+                throw new SteamSession.Failure(Lang.t("Unexpected duplicate or reserved depot path."));
             }
             if (key.equals("ff6.exe")) {
                 if (!hex(data.getFileHash()).equals(GameFiles.FF6_EXE_SHA1))
-                    throw new SteamSession.Failure("Steam's FF6.exe does not match the build AtmaRecomp supports.");
+                    throw new SteamSession.Failure(Lang.t("Steam's FF6.exe does not match the build AtmaRecomp supports."));
                 name = "FF6.exe";
             }
             entries.add(new Entry(data, safe(root, name), safe(root, STAGING + "/" + name)));
         }
-        if (!names.containsAll(REQUIRED)) throw new SteamSession.Failure("The Steam depot is missing files AtmaRecomp needs.");
+        if (!names.containsAll(REQUIRED)) throw new SteamSession.Failure(Lang.t("The Steam depot is missing files AtmaRecomp needs."));
         long total = entries.stream().mapToLong(entry -> entry.data().getTotalSize()).sum();
         long done = 0;
         int repaired = 0;
         for (Entry entry : entries) {
             progress.check();
-            progress.transfer("Verifying FFVI files", done, total);
+            progress.transfer(Lang.t("Verifying FFVI files"), done, total);
             if (!matches(entry.target(), entry.data())) {
                 transfer(depot, entry, done, total, progress);
                 repaired++;
             }
             done += entry.data().getTotalSize();
         }
-        return repaired == 0 ? "All FFVI files match Steam." : "Verified FFVI files. Downloaded or repaired " + repaired + ".";
+        return repaired == 0 ? Lang.t("All FFVI files match Steam.") : Lang.f("Verified FFVI files. Downloaded or repaired %d.", repaired);
     }
 
     static File safe(File root, String relative) throws IOException {
         for (String part : relative.split("/", -1)) {
             if (part.isEmpty() || part.equals(".") || part.equals("..") || part.indexOf(':') >= 0
-                    || part.indexOf('\\') >= 0 || part.indexOf('\0') >= 0) throw new SteamSession.Failure("Invalid depot path.");
+                    || part.indexOf('\\') >= 0 || part.indexOf('\0') >= 0) throw new SteamSession.Failure(Lang.t("Invalid depot path."));
         }
         File path = new File(root, relative);
-        if (!path.getCanonicalFile().equals(path)) throw new SteamSession.Failure("A game path points outside its expected location.");
+        if (!path.getCanonicalFile().equals(path)) throw new SteamSession.Failure(Lang.t("A game path points outside its expected location."));
         return path;
     }
 
@@ -167,29 +167,29 @@ final class SteamGameFiles {
                 progress.check();
                 int count = chunk.getUncompressedLength(), bufferSize = Math.max(count, chunk.getCompressedLength());
                 if (chunk.getOffset() != offset || count <= 0 || count > size - offset || bufferSize > MAX_CHUNK_BYTES) {
-                    throw new SteamSession.Failure("Steam returned an invalid file range.");
+                    throw new SteamSession.Failure(Lang.t("Steam returned an invalid file range."));
                 }
                 byte[] buffer = new byte[bufferSize];
                 if (!readVerified(output, chunk, buffer, sha)) {
                     if (!readVerified(existing, chunk, buffer, sha)) {
                         if (part.getUsableSpace() < count && output.length() < offset + count)
-                            throw new SteamSession.Failure("Free up storage to continue the Steam download.");
+                            throw new SteamSession.Failure(Lang.t("Free up storage to continue the Steam download."));
                         int length = depot.retry(server -> SteamSession.await(
                                 depot.cdn.downloadDepotChunkFuture(DEPOT, chunk, server, buffer, depot.key), 45));
                         if (length != count || !verified(chunk, buffer, sha))
-                            throw new SteamSession.Failure("A Steam download chunk failed its integrity check.");
+                            throw new SteamSession.Failure(Lang.t("A Steam download chunk failed its integrity check."));
                     }
                     output.seek(offset);
                     output.write(buffer, 0, count);
                 }
                 offset += count;
-                progress.transfer("Verifying and downloading FFVI", done + offset, total);
+                progress.transfer(Lang.t("Verifying and downloading FFVI"), done + offset, total);
             }
-            if (offset != size) throw new SteamSession.Failure("Steam's file list is incomplete.");
+            if (offset != size) throw new SteamSession.Failure(Lang.t("Steam's file list is incomplete."));
             output.setLength(size);
             output.getFD().sync();
         }
-        if (!matches(part, entry.data())) throw new SteamSession.Failure("A downloaded file failed its Steam checksum.");
+        if (!matches(part, entry.data())) throw new SteamSession.Failure(Lang.t("A downloaded file failed its Steam checksum."));
         progress.check();
         Files.move(part.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
     }
@@ -236,7 +236,7 @@ final class SteamGameFiles {
                     throw interrupted;
                 } catch (Exception failure) {
                     next = (next + 1) % servers.size();
-                    if (retry == 3) throw new SteamSession.Failure("Steam's download server did not complete the request. Try again.");
+                    if (retry == 3) throw new SteamSession.Failure(Lang.t("Steam's download server did not complete the request. Try again."));
                     Thread.sleep(500L << retry);
                 }
             }

@@ -1,0 +1,2173 @@
+# The launcher's words: its menu, Play, Settings and Controller buttons. See tools/lang_check.py.
+# "= English" starts an entry; a line per language follows. \n is a new line, \s a space kept at an end.
+
+= Mods Options
+ja MODオプション
+de Mod-Optionen
+fr Options des mods
+it Opzioni mod
+es Opciones de mods
+zh-CN 模组选项
+zh-TW 模組選項
+ko 모드 옵션
+th ตัวเลือกม็อด
+ru Настройки модов
+pt-BR Opções de mods
+
+= Downloaded Mods
+ja ダウンロード済みMOD
+de Heruntergeladene Mods
+fr Mods téléchargés
+it Mod scaricate
+es Mods descargados
+zh-CN 已下载的模组
+zh-TW 已下載的模組
+ko 다운로드한 모드
+th ม็อดที่ดาวน์โหลดแล้ว
+ru Загруженные моды
+pt-BR Mods baixados
+
+= Save States
+ja セーブステート
+de Speicherstände
+fr Sauvegardes d'état
+it Salvataggi rapidi
+es Estados guardados
+zh-CN 即时存档
+zh-TW 即時存檔
+ko 세이브 스테이트
+th เซฟสเตท
+ru Сохранения
+pt-BR Estados salvos
+
+= Settings
+ja 設定
+de Einstellungen
+fr Paramètres
+it Impostazioni
+es Ajustes
+zh-CN 设置
+zh-TW 設定
+ko 설정
+th การตั้งค่า
+ru Настройки
+pt-BR Configurações
+
+= Game Files
+ja ゲームファイル
+de Spieldateien
+fr Fichiers du jeu
+it File di gioco
+es Archivos del juego
+zh-CN 游戏文件
+zh-TW 遊戲檔案
+ko 게임 파일
+th ไฟล์เกม
+ru Файлы игры
+pt-BR Arquivos do jogo
+
+= Play
+ja プレイ
+de Spielen
+fr Jouer
+it Gioca
+es Jugar
+zh-CN 开始游戏
+zh-TW 開始遊戲
+ko 플레이
+th เล่น
+ru Играть
+pt-BR Jogar
+
+= Change
+ja 変更
+de Ändern
+fr Modifier
+it Cambia
+es Cambiar
+zh-CN 更改
+zh-TW 變更
+ko 변경
+th เปลี่ยน
+ru Изменить
+pt-BR Alterar
+
+= Pick a button
+ja ボタンを選ぶ
+de Taste wählen
+fr Choisir un bouton
+it Scegli un tasto
+es Elegir un botón
+zh-CN 选择按键
+zh-TW 選擇按鍵
+ko 버튼 선택
+th เลือกปุ่ม
+ru Выбрать кнопку
+pt-BR Escolher um botão
+
+= Choose
+ja 決定
+de Auswählen
+fr Choisir
+it Scegli
+es Elegir
+zh-CN 选择
+zh-TW 選擇
+ko 선택
+th เลือก
+ru Выбрать
+pt-BR Escolher
+
+= Back
+ja 戻る
+de Zurück
+fr Retour
+it Indietro
+es Atrás
+zh-CN 返回
+zh-TW 返回
+ko 뒤로
+th กลับ
+ru Назад
+pt-BR Voltar
+
+= Stopping…
+ja 停止中…
+de Wird gestoppt…
+fr Arrêt…
+it Arresto…
+es Deteniendo…
+zh-CN 正在停止…
+zh-TW 正在停止…
+ko 중지하는 중…
+th กำลังหยุด…
+ru Остановка…
+pt-BR Parando…
+
+= Preparing…
+ja 準備中…
+de Wird vorbereitet…
+fr Préparation…
+it Preparazione…
+es Preparando…
+zh-CN 正在准备…
+zh-TW 正在準備…
+ko 준비하는 중…
+th กำลังเตรียม…
+ru Подготовка…
+pt-BR Preparando…
+
+= Start game
+ja ゲーム開始
+de Spiel starten
+fr Lancer le jeu
+it Avvia il gioco
+es Iniciar el juego
+zh-CN 开始游戏
+zh-TW 開始遊戲
+ko 게임 시작
+th เริ่มเกม
+ru Запустить игру
+pt-BR Iniciar o jogo
+
+= Ready. Press to start.
+ja 準備完了。押して開始します。
+de Bereit. Zum Starten drücken.
+fr Prêt. Appuyez pour lancer.
+it Pronto. Premi per avviare.
+es Listo. Pulsa para empezar.
+zh-CN 已就绪。按下即可开始。
+zh-TW 已就緒。按下即可開始。
+ko 준비 완료. 눌러서 시작하세요.
+th พร้อมแล้ว กดเพื่อเริ่ม
+ru Готово. Нажмите, чтобы начать.
+pt-BR Pronto. Toque para começar.
+
+= Repairing game files…
+ja ゲームファイルを修復中…
+de Spieldateien werden repariert…
+fr Réparation des fichiers du jeu…
+it Riparazione dei file di gioco…
+es Reparando los archivos del juego…
+zh-CN 正在修复游戏文件…
+zh-TW 正在修復遊戲檔案…
+ko 게임 파일을 복구하는 중…
+th กำลังซ่อมไฟล์เกม…
+ru Восстановление файлов игры…
+pt-BR Reparando os arquivos do jogo…
+
+= Loading the save…
+ja セーブデータを読み込み中…
+de Spielstand wird geladen…
+fr Chargement de la sauvegarde…
+it Caricamento del salvataggio…
+es Cargando la partida…
+zh-CN 正在读取存档…
+zh-TW 正在讀取存檔…
+ko 세이브를 불러오는 중…
+th กำลังโหลดเซฟ…
+ru Загрузка сохранения…
+pt-BR Carregando o save…
+
+= Set up
+ja セットアップ
+de Einrichten
+fr Configurer
+it Configura
+es Configurar
+zh-CN 设置向导
+zh-TW 設定精靈
+ko 설정하기
+th ตั้งค่าเริ่มต้น
+ru Настройка
+pt-BR Configurar
+
+= Choose your game folder and a mod preset to begin
+ja ゲームフォルダーとMODプリセットを選んで始めましょう
+de Wähle deinen Spielordner und eine Mod-Vorlage, um loszulegen
+fr Choisissez votre dossier de jeu et un préréglage de mods pour commencer
+it Scegli la cartella del gioco e un preset di mod per iniziare
+es Elige la carpeta del juego y un preajuste de mods para empezar
+zh-CN 选择游戏文件夹和模组预设即可开始
+zh-TW 選擇遊戲資料夾和模組預設即可開始
+ko 시작하려면 게임 폴더와 모드 프리셋을 선택하세요
+th เลือกโฟลเดอร์เกมและพรีเซ็ตม็อดเพื่อเริ่ม
+ru Выберите папку игры и набор модов, чтобы начать
+pt-BR Escolha a pasta do jogo e uma predefinição de mods para começar
+
+= Game folder needed: see Game Files
+ja ゲームフォルダーが必要です：ゲームファイルを確認してください
+de Spielordner fehlt: siehe Spieldateien
+fr Dossier du jeu requis : voir Fichiers du jeu
+it Serve la cartella del gioco: vedi File di gioco
+es Falta la carpeta del juego: ve a Archivos del juego
+zh-CN 需要游戏文件夹：请查看“游戏文件”
+zh-TW 需要遊戲資料夾：請查看「遊戲檔案」
+ko 게임 폴더가 필요합니다: 게임 파일을 확인하세요
+th ต้องมีโฟลเดอร์เกม: ดูที่ไฟล์เกม
+ru Нужна папка игры: см. «Файлы игры»
+pt-BR Pasta do jogo necessária: veja Arquivos do jogo
+
+= Start FINAL FANTASY VI
+ja FINAL FANTASY VIを始める
+de FINAL FANTASY VI starten
+fr Lancer FINAL FANTASY VI
+it Avvia FINAL FANTASY VI
+es Iniciar FINAL FANTASY VI
+zh-CN 开始 FINAL FANTASY VI
+zh-TW 開始 FINAL FANTASY VI
+ko FINAL FANTASY VI 시작
+th เริ่ม FINAL FANTASY VI
+ru Запустить FINAL FANTASY VI
+pt-BR Iniciar FINAL FANTASY VI
+
+= Allow access
+ja アクセスを許可
+de Zugriff erlauben
+fr Autoriser l'accès
+it Consenti l'accesso
+es Permitir acceso
+zh-CN 允许访问
+zh-TW 允許存取
+ko 접근 허용
+th อนุญาตการเข้าถึง
+ru Разрешить доступ
+pt-BR Permitir acesso
+
+= Next
+ja 次へ
+de Weiter
+fr Suivant
+it Avanti
+es Siguiente
+zh-CN 下一步
+zh-TW 下一步
+ko 다음
+th ถัดไป
+ru Далее
+pt-BR Próximo
+
+= Set up the game
+ja ゲームのセットアップ
+de Spiel einrichten
+fr Configurer le jeu
+it Configura il gioco
+es Configurar el juego
+zh-CN 设置游戏
+zh-TW 設定遊戲
+ko 게임 설정하기
+th ตั้งค่าเกม
+ru Настройка игры
+pt-BR Configurar o jogo
+
+= Three short steps and the game is yours:
+ja 3つの簡単なステップでゲームを始められます：
+de Drei kurze Schritte, und das Spiel gehört dir:
+fr Trois étapes rapides et le jeu est à vous :
+it Tre brevi passaggi e il gioco è tuo:
+es Tres pasos rápidos y el juego es tuyo:
+zh-CN 只需简单三步即可开始游戏：
+zh-TW 只需簡單三步即可開始遊戲：
+ko 간단한 세 단계면 게임을 즐길 수 있습니다:
+th เพียงสามขั้นตอนสั้น ๆ ก็เล่นเกมได้:
+ru Три коротких шага — и игра ваша:
+pt-BR Três passos rápidos e o jogo é seu:
+
+= Choose your Steam FINAL FANTASY VI folder (the 2015 release).
+ja SteamのFINAL FANTASY VIフォルダー（2015年版）を選びます。
+de Wähle deinen Steam-Ordner von FINAL FANTASY VI (die Version von 2015).
+fr Choisissez votre dossier Steam de FINAL FANTASY VI (la version de 2015).
+it Scegli la cartella Steam di FINAL FANTASY VI (la versione del 2015).
+es Elige tu carpeta de FINAL FANTASY VI de Steam (la versión de 2015).
+zh-CN 选择 Steam 版 FINAL FANTASY VI 的文件夹（2015 年版）。
+zh-TW 選擇 Steam 版 FINAL FANTASY VI 的資料夾（2015 年版）。
+ko Steam의 FINAL FANTASY VI 폴더(2015년판)를 선택합니다.
+th เลือกโฟลเดอร์ FINAL FANTASY VI จาก Steam (เวอร์ชันปี 2015)
+ru Выберите папку FINAL FANTASY VI из Steam (версия 2015 года).
+pt-BR Escolha a pasta de FINAL FANTASY VI do Steam (a versão de 2015).
+
+= Pick a mod preset, or play the original game.
+ja MODプリセットを選ぶか、オリジナルのままプレイします。
+de Wähle eine Mod-Vorlage oder spiele das Originalspiel.
+fr Choisissez un préréglage de mods ou jouez au jeu d'origine.
+it Scegli un preset di mod o gioca al gioco originale.
+es Elige un preajuste de mods o juega al juego original.
+zh-CN 选择一个模组预设，或游玩原版游戏。
+zh-TW 選擇一個模組預設，或遊玩原版遊戲。
+ko 모드 프리셋을 고르거나 원작 그대로 플레이합니다.
+th เลือกพรีเซ็ตม็อด หรือเล่นเกมต้นฉบับ
+ru Выберите набор модов или играйте в оригинальную игру.
+pt-BR Escolha uma predefinição de mods ou jogue o jogo original.
+
+= Press Play to build the game on this device.
+ja 「プレイ」を押すと、この端末でゲームをビルドします。
+de Drücke „Spielen“, um das Spiel auf diesem Gerät zu erstellen.
+fr Appuyez sur Jouer pour construire le jeu sur cet appareil.
+it Premi Gioca per creare il gioco su questo dispositivo.
+es Pulsa Jugar para crear el juego en este dispositivo.
+zh-CN 按“开始游戏”即可在本设备上构建游戏。
+zh-TW 按「開始遊戲」即可在本裝置上建置遊戲。
+ko 플레이를 누르면 이 기기에서 게임을 빌드합니다.
+th กด เล่น เพื่อสร้างเกมบนอุปกรณ์นี้
+ru Нажмите «Играть», чтобы собрать игру на этом устройстве.
+pt-BR Toque em Jogar para montar o jogo neste aparelho.
+
+= Start setup
+ja セットアップを開始
+de Einrichtung starten
+fr Commencer la configuration
+it Avvia la configurazione
+es Empezar la configuración
+zh-CN 开始设置
+zh-TW 開始設定
+ko 설정 시작
+th เริ่มตั้งค่า
+ru Начать настройку
+pt-BR Iniciar a configuração
+
+= Changes apply the next time the game starts.
+ja 変更は次にゲームを起動したときに反映されます。
+de Änderungen gelten ab dem nächsten Spielstart.
+fr Les changements s'appliquent au prochain lancement du jeu.
+it Le modifiche si applicano al prossimo avvio del gioco.
+es Los cambios se aplican la próxima vez que inicies el juego.
+zh-CN 更改将在下次启动游戏时生效。
+zh-TW 變更將在下次啟動遊戲時生效。
+ko 변경 사항은 다음에 게임을 시작할 때 적용됩니다.
+th การเปลี่ยนแปลงจะมีผลเมื่อเริ่มเกมครั้งถัดไป
+ru Изменения вступят в силу при следующем запуске игры.
+pt-BR As mudanças valem na próxima vez que o jogo iniciar.
+
+= Language
+ja 言語
+de Sprache
+fr Langue
+it Lingua
+es Idioma
+zh-CN 语言
+zh-TW 語言
+ko 언어
+th ภาษา
+ru Язык
+pt-BR Idioma
+
+= Game language
+ja ゲームの言語
+de Spielsprache
+fr Langue du jeu
+it Lingua del gioco
+es Idioma del juego
+zh-CN 游戏语言
+zh-TW 遊戲語言
+ko 게임 언어
+th ภาษาของเกม
+ru Язык игры
+pt-BR Idioma do jogo
+
+= Menus, dialogue and names. The in-game settings change it while you play
+ja メニュー、会話、名前。プレイ中はゲーム内設定で変更できます
+de Menüs, Dialoge und Namen. Die Einstellungen im Spiel ändern sie beim Spielen
+fr Menus, dialogues et noms. Les paramètres en jeu la changent pendant la partie
+it Menu, dialoghi e nomi. Le impostazioni di gioco la cambiano mentre giochi
+es Menús, diálogos y nombres. Los ajustes del juego lo cambian mientras juegas
+zh-CN 菜单、对话和名称。游戏中可在游戏内设置里更改
+zh-TW 選單、對話和名稱。遊戲中可在遊戲內設定裡變更
+ko 메뉴, 대화, 이름. 플레이 중에는 게임 내 설정에서 바꿀 수 있습니다
+th เมนู บทสนทนา และชื่อ ระหว่างเล่นเปลี่ยนได้ในการตั้งค่าในเกม
+ru Меню, диалоги и имена. Во время игры его меняют настройки в игре
+pt-BR Menus, diálogos e nomes. As configurações no jogo mudam isso enquanto você joga
+
+= Display
+ja 画面
+de Anzeige
+fr Affichage
+it Schermo
+es Pantalla
+zh-CN 显示
+zh-TW 顯示
+ko 화면
+th การแสดงผล
+ru Экран
+pt-BR Tela
+
+= Aspect ratio
+ja アスペクト比
+de Seitenverhältnis
+fr Format d'image
+it Proporzioni
+es Relación de aspecto
+zh-CN 画面比例
+zh-TW 畫面比例
+ko 화면 비율
+th อัตราส่วนภาพ
+ru Соотношение сторон
+pt-BR Proporção da tela
+
+= The picture's shape on the screen
+ja 画面に表示される映像の形
+de Die Form des Bildes auf dem Bildschirm
+fr La forme de l'image à l'écran
+it La forma dell'immagine sullo schermo
+es La forma de la imagen en la pantalla
+zh-CN 画面在屏幕上的形状
+zh-TW 畫面在螢幕上的形狀
+ko 화면에 표시되는 영상의 모양
+th รูปทรงของภาพบนหน้าจอ
+ru Форма изображения на экране
+pt-BR O formato da imagem na tela
+
+= Resolution
+ja 解像度
+de Auflösung
+fr Résolution
+it Risoluzione
+es Resolución
+zh-CN 分辨率
+zh-TW 解析度
+ko 해상도
+th ความละเอียด
+ru Разрешение
+pt-BR Resolução
+
+= Lower is softer, but cooler and easier on the battery
+ja 低いほど映像はぼやけますが、発熱とバッテリー消費が抑えられます
+de Niedriger ist weicher, aber kühler und schont den Akku
+fr Plus bas est plus flou, mais plus frais et économe en batterie
+it Più bassa è più morbida, ma più fresca e leggera sulla batteria
+es Más baja se ve más suave, pero calienta menos y ahorra batería
+zh-CN 越低画面越柔和，但发热更少、更省电
+zh-TW 越低畫面越柔和，但發熱更少、更省電
+ko 낮을수록 흐려지지만 발열과 배터리 소모가 줄어듭니다
+th ยิ่งต่ำภาพยิ่งนุ่ม แต่เครื่องเย็นกว่าและประหยัดแบตเตอรี่
+ru Ниже — мягче, но устройство холоднее и батарея живёт дольше
+pt-BR Mais baixa fica mais suave, mas esquenta menos e poupa bateria
+
+= Frame rate counter
+ja フレームレート表示
+de FPS-Anzeige
+fr Compteur d'images
+it Contatore FPS
+es Contador de FPS
+zh-CN 帧率显示
+zh-TW 影格率顯示
+ko 프레임 레이트 표시
+th ตัวนับเฟรมเรต
+ru Счётчик кадров
+pt-BR Contador de FPS
+
+= Frames per second in the top corner while you play
+ja プレイ中、画面の隅に毎秒フレーム数を表示します
+de Bilder pro Sekunde in der oberen Ecke beim Spielen
+fr Images par seconde dans le coin supérieur pendant la partie
+it Fotogrammi al secondo nell'angolo in alto mentre giochi
+es Fotogramas por segundo en la esquina superior mientras juegas
+zh-CN 游戏时在画面上角显示每秒帧数
+zh-TW 遊戲時在畫面上角顯示每秒影格數
+ko 플레이 중 화면 위쪽 구석에 초당 프레임을 표시합니다
+th แสดงจำนวนเฟรมต่อวินาทีที่มุมบนขณะเล่น
+ru Кадры в секунду в верхнем углу во время игры
+pt-BR Quadros por segundo no canto superior enquanto você joga
+
+= Screens turn off
+ja 画面の消灯
+de Bildschirme aus
+fr Extinction des écrans
+it Spegnimento schermi
+es Apagado de pantallas
+zh-CN 屏幕关闭
+zh-TW 螢幕關閉
+ko 화면 꺼짐
+th ปิดหน้าจอ
+ru Отключение экранов
+pt-BR Desligar as telas
+
+= How long the screens stay on without any input
+ja 操作がないときに画面が点灯し続ける時間
+de Wie lange die Bildschirme ohne Eingabe an bleiben
+fr Durée pendant laquelle les écrans restent allumés sans action
+it Quanto restano accesi gli schermi senza input
+es Cuánto tiempo siguen encendidas las pantallas sin actividad
+zh-CN 无操作时屏幕保持点亮的时长
+zh-TW 無操作時螢幕保持亮起的時間
+ko 입력이 없을 때 화면이 켜져 있는 시간
+th ระยะเวลาที่หน้าจอเปิดค้างไว้เมื่อไม่มีการกดใด ๆ
+ru Сколько экраны остаются включёнными без действий
+pt-BR Quanto tempo as telas ficam ligadas sem nenhum comando
+
+= Controls
+ja 操作
+de Steuerung
+fr Commandes
+it Controlli
+es Controles
+zh-CN 操作
+zh-TW 操作
+ko 조작
+th การควบคุม
+ru Управление
+pt-BR Controles
+
+= Controller buttons
+ja コントローラーのボタン
+de Controller-Tasten
+fr Boutons de la manette
+it Tasti del controller
+es Botones del mando
+zh-CN 手柄按键
+zh-TW 手把按鍵
+ko 컨트롤러 버튼
+th ปุ่มคอนโทรลเลอร์
+ru Кнопки контроллера
+pt-BR Botões do controle
+
+= Choose which button does what in the game
+ja ゲーム内で各ボタンが何をするかを選びます
+de Wähle, welche Taste im Spiel was macht
+fr Choisissez le rôle de chaque bouton dans le jeu
+it Scegli cosa fa ogni tasto nel gioco
+es Elige qué hace cada botón en el juego
+zh-CN 选择游戏中每个按键的功能
+zh-TW 選擇遊戲中每個按鍵的功能
+ko 게임에서 각 버튼이 하는 일을 정합니다
+th เลือกว่าปุ่มไหนทำอะไรในเกม
+ru Выберите, что делает каждая кнопка в игре
+pt-BR Escolha o que cada botão faz no jogo
+
+= Touch controls
+ja タッチ操作
+de Touch-Steuerung
+fr Commandes tactiles
+it Controlli touch
+es Controles táctiles
+zh-CN 触屏操作
+zh-TW 觸控操作
+ko 터치 조작
+th การควบคุมแบบสัมผัส
+ru Сенсорное управление
+pt-BR Controles de toque
+
+= The on-screen buttons over the game
+ja ゲーム画面の上に表示するボタン
+de Die Bildschirmtasten über dem Spiel
+fr Les boutons à l'écran par-dessus le jeu
+it I tasti a schermo sopra il gioco
+es Los botones en pantalla sobre el juego
+zh-CN 显示在游戏画面上的按键
+zh-TW 顯示在遊戲畫面上的按鍵
+ko 게임 위에 표시되는 화면 버튼
+th ปุ่มบนหน้าจอที่วางทับเกม
+ru Экранные кнопки поверх игры
+pt-BR Os botões na tela sobre o jogo
+
+= Touch control size
+ja タッチボタンの大きさ
+de Größe der Touch-Tasten
+fr Taille des commandes tactiles
+it Dimensione dei controlli touch
+es Tamaño de los controles táctiles
+zh-CN 触屏按键大小
+zh-TW 觸控按鍵大小
+ko 터치 버튼 크기
+th ขนาดปุ่มสัมผัส
+ru Размер сенсорных кнопок
+pt-BR Tamanho dos controles de toque
+
+= How big the on-screen buttons are
+ja 画面上のボタンの大きさ
+de Wie groß die Bildschirmtasten sind
+fr La taille des boutons à l'écran
+it Quanto sono grandi i tasti a schermo
+es El tamaño de los botones en pantalla
+zh-CN 屏幕按键的大小
+zh-TW 螢幕按鍵的大小
+ko 화면 버튼의 크기
+th ขนาดของปุ่มบนหน้าจอ
+ru Насколько велики экранные кнопки
+pt-BR O tamanho dos botões na tela
+
+= Touch control opacity
+ja タッチボタンの不透明度
+de Deckkraft der Touch-Tasten
+fr Opacité des commandes tactiles
+it Opacità dei controlli touch
+es Opacidad de los controles táctiles
+zh-CN 触屏按键不透明度
+zh-TW 觸控按鍵不透明度
+ko 터치 버튼 불투명도
+th ความทึบของปุ่มสัมผัส
+ru Непрозрачность сенсорных кнопок
+pt-BR Opacidade dos controles de toque
+
+= How solid they look over the picture
+ja 映像の上でどれだけはっきり見えるか
+de Wie deckend sie über dem Bild wirken
+fr Leur opacité par-dessus l'image
+it Quanto risultano pieni sopra l'immagine
+es Lo sólidos que se ven sobre la imagen
+zh-CN 按键覆盖在画面上的清晰程度
+zh-TW 按鍵覆蓋在畫面上的清晰程度
+ko 영상 위에서 얼마나 선명하게 보이는지
+th ความชัดของปุ่มเมื่อวางทับภาพ
+ru Насколько плотно они выглядят поверх изображения
+pt-BR O quanto aparecem sobre a imagem
+
+= Touch vibration
+ja タッチ時の振動
+de Touch-Vibration
+fr Vibration tactile
+it Vibrazione al tocco
+es Vibración táctil
+zh-CN 触屏振动
+zh-TW 觸控震動
+ko 터치 진동
+th การสั่นเมื่อแตะ
+ru Вибрация при касании
+pt-BR Vibração ao tocar
+
+= A short tick on each press
+ja 押すたびに短く振動します
+de Ein kurzes Ticken bei jedem Druck
+fr Un bref retour à chaque appui
+it Un breve tocco a ogni pressione
+es Un toque breve en cada pulsación
+zh-CN 每次按下时短暂振动
+zh-TW 每次按下時短暫震動
+ko 누를 때마다 짧게 진동합니다
+th สั่นสั้น ๆ ทุกครั้งที่กด
+ru Короткий отклик при каждом нажатии
+pt-BR Um toque curto a cada pressão
+
+= Gameplay
+ja ゲームプレイ
+de Spielablauf
+fr Jeu
+it Gioco
+es Jugabilidad
+zh-CN 游戏玩法
+zh-TW 遊戲玩法
+ko 게임플레이
+th การเล่น
+ru Игровой процесс
+pt-BR Jogabilidade
+
+= Game speed
+ja ゲームスピード
+de Spieltempo
+fr Vitesse du jeu
+it Velocità di gioco
+es Velocidad del juego
+zh-CN 游戏速度
+zh-TW 遊戲速度
+ko 게임 속도
+th ความเร็วเกม
+ru Скорость игры
+pt-BR Velocidade do jogo
+
+= Walking, the world map and scenes; menus stay at 1×. R3 out of battle changes it in play
+ja 移動、ワールドマップ、イベントシーン。メニューは1×のまま。戦闘外ではR3で変更できます
+de Laufen, Weltkarte und Szenen; Menüs bleiben bei 1×. R3 außerhalb von Kämpfen ändert es beim Spielen
+fr Marche, carte du monde et scènes ; les menus restent à 1×. R3 hors combat la change en jeu
+it Camminata, mappa del mondo e scene; i menu restano a 1×. R3 fuori dalle battaglie la cambia
+es Caminar, el mapa del mundo y las escenas; los menús siguen a 1×. R3 fuera de combate la cambia
+zh-CN 行走、世界地图和剧情；菜单保持 1×。战斗外按 R3 可随时更改
+zh-TW 行走、世界地圖和劇情；選單保持 1×。戰鬥外按 R3 可隨時變更
+ko 이동, 월드맵, 이벤트 장면. 메뉴는 1×로 유지됩니다. 전투 밖에서 R3로 바꿀 수 있습니다
+th การเดิน แผนที่โลก และฉากเหตุการณ์ เมนูคงที่ 1× กด R3 นอกการต่อสู้เพื่อเปลี่ยนระหว่างเล่น
+ru Ходьба, карта мира и сцены; меню остаются на 1×. R3 вне боя меняет её в игре
+pt-BR Caminhada, mapa-múndi e cenas; os menus ficam em 1×. R3 fora de batalha muda durante o jogo
+
+= Battle speed
+ja 戦闘スピード
+de Kampftempo
+fr Vitesse des combats
+it Velocità delle battaglie
+es Velocidad de combate
+zh-CN 战斗速度
+zh-TW 戰鬥速度
+ko 전투 속도
+th ความเร็วการต่อสู้
+ru Скорость боя
+pt-BR Velocidade das batalhas
+
+= Where battles start. R3 in battle changes it in play; Auto battle runs at 4×
+ja 戦闘開始時の速さ。戦闘中はR3で変更できます。オートバトルは4×です
+de Womit Kämpfe beginnen. R3 im Kampf ändert es beim Spielen; Auto-Kampf läuft mit 4×
+fr La vitesse de départ des combats. R3 en combat la change ; le combat auto tourne à 4×
+it La velocità iniziale delle battaglie. R3 in battaglia la cambia; la battaglia auto va a 4×
+es La velocidad al empezar los combates. R3 en combate la cambia; el combate automático va a 4×
+zh-CN 战斗开始时的速度。战斗中按 R3 可更改；自动战斗以 4× 进行
+zh-TW 戰鬥開始時的速度。戰鬥中按 R3 可變更；自動戰鬥以 4× 進行
+ko 전투가 시작될 때의 속도. 전투 중 R3로 바꿀 수 있으며 자동 전투는 4×입니다
+th ความเร็วตอนเริ่มการต่อสู้ กด R3 ระหว่างต่อสู้เพื่อเปลี่ยน การต่อสู้อัตโนมัติใช้ 4×
+ru С какой скоростью начинаются бои. R3 в бою меняет её; автобой идёт на 4×
+pt-BR A velocidade no início das batalhas. R3 na batalha muda; a batalha automática roda em 4×
+
+= Random battles
+ja ランダムエンカウント
+de Zufallskämpfe
+fr Combats aléatoires
+it Battaglie casuali
+es Combates aleatorios
+zh-CN 随机遇敌
+zh-TW 隨機遇敵
+ko 랜덤 인카운트
+th การเจอศัตรูแบบสุ่ม
+ru Случайные бои
+pt-BR Batalhas aleatórias
+
+= How often they happen. The second screen changes it in play
+ja 発生する頻度。プレイ中はセカンドスクリーンで変更できます
+de Wie oft sie vorkommen. Der zweite Bildschirm ändert es beim Spielen
+fr Leur fréquence. Le second écran la change pendant la partie
+it Quanto spesso capitano. Il secondo schermo la cambia mentre giochi
+es Con qué frecuencia ocurren. La segunda pantalla lo cambia mientras juegas
+zh-CN 遇敌频率。游戏中可在第二屏幕上更改
+zh-TW 遇敵頻率。遊戲中可在第二螢幕上變更
+ko 발생 빈도. 플레이 중에는 보조 화면에서 바꿀 수 있습니다
+th ความถี่ที่เกิดขึ้น เปลี่ยนได้จากหน้าจอที่สองระหว่างเล่น
+ru Как часто они случаются. Второй экран меняет это в игре
+pt-BR Com que frequência acontecem. A segunda tela muda isso durante o jogo
+
+= Autosave
+ja オートセーブ
+de Automatisches Speichern
+fr Sauvegarde auto
+it Salvataggio automatico
+es Autoguardado
+zh-CN 自动存档
+zh-TW 自動存檔
+ko 자동 저장
+th บันทึกอัตโนมัติ
+ru Автосохранение
+pt-BR Salvamento automático
+
+= Keeps the Autosave in Save States up to date while you play
+ja プレイ中、セーブステートのオートセーブを最新に保ちます
+de Hält den automatischen Speicherstand unter Speicherstände aktuell
+fr Tient à jour la sauvegarde auto des Sauvegardes d'état pendant la partie
+it Mantiene aggiornato il salvataggio automatico in Salvataggi rapidi
+es Mantiene al día el autoguardado de Estados guardados mientras juegas
+zh-CN 游戏时让即时存档中的自动存档保持最新
+zh-TW 遊戲時讓即時存檔中的自動存檔保持最新
+ko 플레이 중 세이브 스테이트의 자동 저장을 최신으로 유지합니다
+th อัปเดตเซฟอัตโนมัติในเซฟสเตทระหว่างเล่น
+ru Обновляет автосохранение в «Сохранениях» во время игры
+pt-BR Mantém o salvamento automático em Estados salvos em dia enquanto você joga
+
+= Sound
+ja サウンド
+de Ton
+fr Son
+it Audio
+es Sonido
+zh-CN 声音
+zh-TW 聲音
+ko 사운드
+th เสียง
+ru Звук
+pt-BR Som
+
+= Game volume
+ja ゲームの音量
+de Spiellautstärke
+fr Volume du jeu
+it Volume del gioco
+es Volumen del juego
+zh-CN 游戏音量
+zh-TW 遊戲音量
+ko 게임 음량
+th ระดับเสียงเกม
+ru Громкость игры
+pt-BR Volume do jogo
+
+= Music and sound effects, under the system volume
+ja 音楽と効果音（システム音量の範囲内）
+de Musik und Soundeffekte, unter der Systemlautstärke
+fr Musique et effets sonores, sous le volume du système
+it Musica ed effetti sonori, entro il volume di sistema
+es Música y efectos de sonido, dentro del volumen del sistema
+zh-CN 音乐和音效（在系统音量之内）
+zh-TW 音樂和音效（在系統音量之內）
+ko 음악과 효과음(시스템 음량 안에서)
+th เพลงและเสียงประกอบ ภายใต้ระดับเสียงของระบบ
+ru Музыка и звуковые эффекты, в пределах громкости системы
+pt-BR Música e efeitos sonoros, dentro do volume do sistema
+
+= Second screen
+ja セカンドスクリーン
+de Zweiter Bildschirm
+fr Second écran
+it Secondo schermo
+es Segunda pantalla
+zh-CN 第二屏幕
+zh-TW 第二螢幕
+ko 보조 화면
+th หน้าจอที่สอง
+ru Второй экран
+pt-BR Segunda tela
+
+= Companion
+ja コンパニオン
+de Begleiter
+fr Compagnon
+it Compagno
+es Acompañante
+zh-CN 辅助屏幕
+zh-TW 輔助螢幕
+ko 컴패니언
+th คอมพาเนียน
+ru Компаньон
+pt-BR Companheiro
+
+= Party status and quick commands on the second screen
+ja セカンドスクリーンにパーティーの状態とクイックコマンドを表示
+de Gruppenstatus und Schnellbefehle auf dem zweiten Bildschirm
+fr État du groupe et commandes rapides sur le second écran
+it Stato del gruppo e comandi rapidi sul secondo schermo
+es Estado del grupo y comandos rápidos en la segunda pantalla
+zh-CN 在第二屏幕上显示队伍状态和快捷指令
+zh-TW 在第二螢幕上顯示隊伍狀態和快捷指令
+ko 보조 화면에 파티 상태와 빠른 명령을 표시합니다
+th สถานะปาร์ตี้และคำสั่งด่วนบนหน้าจอที่สอง
+ru Состояние отряда и быстрые команды на втором экране
+pt-BR Estado do grupo e comandos rápidos na segunda tela
+
+= Launcher
+ja ランチャー
+de Launcher
+fr Lanceur
+it Launcher
+es Lanzador
+zh-CN 启动器
+zh-TW 啟動器
+ko 런처
+th ตัวเปิดเกม
+ru Лаунчер
+pt-BR Inicializador
+
+= Menu wallpaper
+ja メニューの壁紙
+de Menühintergrund
+fr Fond du menu
+it Sfondo del menu
+es Fondo del menú
+zh-CN 菜单壁纸
+zh-TW 選單桌布
+ko 메뉴 배경
+th วอลเปเปอร์เมนู
+ru Фон меню
+pt-BR Papel de parede do menu
+
+= The game's menu art behind this launcher
+ja ランチャーの背景にゲームのメニューアートを表示
+de Die Menügrafik des Spiels hinter diesem Launcher
+fr L'illustration du menu du jeu derrière ce lanceur
+it L'illustrazione del menu del gioco dietro questo launcher
+es El arte del menú del juego detrás de este lanzador
+zh-CN 在启动器背后显示游戏的菜单美术图
+zh-TW 在啟動器背後顯示遊戲的選單美術圖
+ko 런처 뒤에 게임의 메뉴 아트를 표시합니다
+th ภาพเมนูของเกมด้านหลังตัวเปิดเกมนี้
+ru Арт из меню игры за этим лаунчером
+pt-BR A arte do menu do jogo atrás deste inicializador
+
+= Check for updates
+ja アップデートを確認
+de Nach Updates suchen
+fr Rechercher des mises à jour
+it Cerca aggiornamenti
+es Buscar actualizaciones
+zh-CN 检查更新
+zh-TW 檢查更新
+ko 업데이트 확인
+th ตรวจหาอัปเดต
+ru Проверять обновления
+pt-BR Procurar atualizações
+
+= Look for new GitHub releases when the app opens
+ja アプリを開いたときにGitHubの新しいリリースを確認します
+de Beim Öffnen der App nach neuen GitHub-Versionen suchen
+fr Chercher de nouvelles versions sur GitHub à l'ouverture de l'appli
+it Cerca nuove versioni su GitHub all'apertura dell'app
+es Buscar nuevas versiones en GitHub al abrir la app
+zh-CN 打开应用时检查 GitHub 上的新版本
+zh-TW 開啟應用程式時檢查 GitHub 上的新版本
+ko 앱을 열 때 GitHub의 새 릴리스를 확인합니다
+th ค้นหารุ่นใหม่บน GitHub เมื่อเปิดแอป
+ru Искать новые версии на GitHub при запуске приложения
+pt-BR Procurar novas versões no GitHub ao abrir o app
+
+= Notifications
+ja 通知
+de Benachrichtigungen
+fr Notifications
+it Notifiche
+es Notificaciones
+zh-CN 通知
+zh-TW 通知
+ko 알림
+th การแจ้งเตือน
+ru Уведомления
+pt-BR Notificações
+
+= Build progress and "Game ready" while the launcher is away
+ja ランチャーが閉じているときのビルド進行状況と「ゲーム準備完了」
+de Build-Fortschritt und „Spiel bereit“, solange der Launcher nicht offen ist
+fr Progression de la construction et « Jeu prêt » quand le lanceur est fermé
+it Avanzamento della creazione e «Gioco pronto» quando il launcher non è aperto
+es Progreso de la creación y «Juego listo» mientras el lanzador no está abierto
+zh-CN 启动器不在前台时显示构建进度和“游戏已就绪”
+zh-TW 啟動器不在前景時顯示建置進度和「遊戲已就緒」
+ko 런처를 벗어나 있을 때 빌드 진행 상황과 "게임 준비 완료"
+th ความคืบหน้าการสร้างและ "เกมพร้อมแล้ว" ขณะที่ไม่ได้เปิดตัวเปิดเกม
+ru Ход сборки и «Игра готова», пока лаунчер закрыт
+pt-BR Progresso da montagem e "Jogo pronto" enquanto o inicializador está fechado
+
+= On
+ja オン
+de An
+fr Activé
+it Sì
+es Sí
+zh-CN 开
+zh-TW 開
+ko 켜기
+th เปิด
+ru Вкл.
+pt-BR Ligado
+
+= Off
+ja オフ
+de Aus
+fr Désactivé
+it No
+es No
+zh-CN 关
+zh-TW 關
+ko 끄기
+th ปิด
+ru Выкл.
+pt-BR Desligado
+
+= Restore default settings
+ja 設定を初期状態に戻す
+de Standardeinstellungen wiederherstellen
+fr Rétablir les paramètres par défaut
+it Ripristina le impostazioni predefinite
+es Restablecer los ajustes predeterminados
+zh-CN 恢复默认设置
+zh-TW 還原預設設定
+ko 기본 설정 복원
+th คืนค่าการตั้งค่าเริ่มต้น
+ru Сбросить настройки
+pt-BR Restaurar as configurações padrão
+
+= Every setting here back to how it started. Mods and saves stay
+ja ここにあるすべての設定を最初の状態に戻します。MODとセーブはそのまま残ります
+de Alle Einstellungen hier zurück auf den Anfang. Mods und Spielstände bleiben
+fr Tous les paramètres ici reviennent à leur état d'origine. Mods et sauvegardes restent
+it Ogni impostazione qui torna com'era all'inizio. Mod e salvataggi restano
+es Todos los ajustes de aquí vuelven a como estaban. Los mods y las partidas se quedan
+zh-CN 此处所有设置恢复初始状态。模组和存档保持不变
+zh-TW 此處所有設定還原為初始狀態。模組和存檔保持不變
+ko 여기의 모든 설정을 처음 상태로 되돌립니다. 모드와 세이브는 그대로 남습니다
+th ตั้งค่าทุกอย่างตรงนี้กลับเป็นค่าเริ่มต้น ม็อดและเซฟยังอยู่
+ru Все настройки здесь вернутся к исходным. Моды и сохранения останутся
+pt-BR Todas as configurações daqui voltam ao início. Mods e saves continuam
+
+= The game's own shape, with bars at the sides
+ja ゲーム本来の形。左右に帯が入ります
+de Die eigene Form des Spiels, mit Balken an den Seiten
+fr La forme d'origine du jeu, avec des bandes sur les côtés
+it La forma originale del gioco, con bande ai lati
+es La forma original del juego, con franjas a los lados
+zh-CN 游戏原本的比例，两侧有黑边
+zh-TW 遊戲原本的比例，兩側有黑邊
+ko 게임 본래의 모양, 양옆에 여백이 생깁니다
+th รูปทรงดั้งเดิมของเกม มีแถบที่ด้านข้าง
+ru Исходная форма игры, с полосами по бокам
+pt-BR O formato original do jogo, com barras nas laterais
+
+= Wider: more of the field at the sides
+ja ワイド：フィールドの左右がより広く見えます
+de Breiter: mehr vom Spielfeld an den Seiten
+fr Plus large : davantage du terrain sur les côtés
+it Più ampio: più campo visibile ai lati
+es Más ancho: se ve más del escenario a los lados
+zh-CN 更宽：两侧能看到更多场景
+zh-TW 更寬：兩側能看到更多場景
+ko 더 넓게: 필드의 양옆이 더 보입니다
+th กว้างขึ้น: เห็นฉากด้านข้างมากขึ้น
+ru Шире: больше поля по бокам
+pt-BR Mais larga: mais do cenário nas laterais
+
+= The original picture stretched to the screen
+ja 元の映像を画面いっぱいに引き伸ばします
+de Das Originalbild auf den Bildschirm gestreckt
+fr L'image d'origine étirée à l'écran
+it L'immagine originale allungata sullo schermo
+es La imagen original estirada a la pantalla
+zh-CN 将原始画面拉伸至全屏
+zh-TW 將原始畫面拉伸至全螢幕
+ko 원래 영상을 화면에 맞게 늘립니다
+th ยืดภาพต้นฉบับให้เต็มหน้าจอ
+ru Исходное изображение, растянутое на экран
+pt-BR A imagem original esticada para a tela
+
+= Original (3:2)
+ja オリジナル（3:2）
+de Original (3:2)
+fr Original (3:2)
+it Originale (3:2)
+es Original (3:2)
+zh-CN 原始（3:2）
+zh-TW 原始（3:2）
+ko 오리지널 (3:2)
+th ดั้งเดิม (3:2)
+ru Оригинал (3:2)
+pt-BR Original (3:2)
+
+= Widescreen (16:9)
+ja ワイド（16:9）
+de Breitbild (16:9)
+fr Écran large (16:9)
+it Panoramico (16:9)
+es Panorámica (16:9)
+zh-CN 宽屏（16:9）
+zh-TW 寬螢幕（16:9）
+ko 와이드 (16:9)
+th จอกว้าง (16:9)
+ru Широкий (16:9)
+pt-BR Widescreen (16:9)
+
+= Fill screen (stretch)
+ja 全画面（引き伸ばし）
+de Bildschirm füllen (gestreckt)
+fr Plein écran (étiré)
+it Riempi lo schermo (allungato)
+es Llenar la pantalla (estirada)
+zh-CN 填满屏幕（拉伸）
+zh-TW 填滿螢幕（拉伸）
+ko 화면 채우기 (늘이기)
+th เต็มจอ (ยืด)
+ru Во весь экран (растянуть)
+pt-BR Preencher a tela (esticar)
+
+= Never
+ja しない
+de Nie
+fr Jamais
+it Mai
+es Nunca
+zh-CN 从不
+zh-TW 從不
+ko 안 함
+th ไม่เลย
+ru Никогда
+pt-BR Nunca
+
+= Without a controller
+ja コントローラー未接続時
+de Ohne Controller
+fr Sans manette
+it Senza controller
+es Sin mando
+zh-CN 未连接手柄时
+zh-TW 未連接手把時
+ko 컨트롤러가 없을 때
+th เมื่อไม่มีคอนโทรลเลอร์
+ru Без контроллера
+pt-BR Sem controle
+
+= Always
+ja 常に
+de Immer
+fr Toujours
+it Sempre
+es Siempre
+zh-CN 始终
+zh-TW 一律
+ko 항상
+th ตลอดเวลา
+ru Всегда
+pt-BR Sempre
+
+= Play with a controller only
+ja コントローラーだけでプレイします
+de Nur mit Controller spielen
+fr Jouer uniquement à la manette
+it Gioca solo con il controller
+es Jugar solo con mando
+zh-CN 仅使用手柄游玩
+zh-TW 僅使用手把遊玩
+ko 컨트롤러로만 플레이합니다
+th เล่นด้วยคอนโทรลเลอร์เท่านั้น
+ru Играть только с контроллером
+pt-BR Jogar só com controle
+
+= Shown while no controller is connected
+ja コントローラーが接続されていないときに表示します
+de Angezeigt, solange kein Controller verbunden ist
+fr Affichées tant qu'aucune manette n'est connectée
+it Mostrati quando nessun controller è collegato
+es Se muestran mientras no haya un mando conectado
+zh-CN 未连接手柄时显示
+zh-TW 未連接手把時顯示
+ko 컨트롤러가 연결되지 않았을 때 표시합니다
+th แสดงเมื่อไม่ได้เชื่อมต่อคอนโทรลเลอร์
+ru Показываются, пока контроллер не подключён
+pt-BR Aparecem enquanto nenhum controle estiver conectado
+
+= Shown even with a controller
+ja コントローラー接続中も表示します
+de Auch mit Controller angezeigt
+fr Affichées même avec une manette
+it Mostrati anche con un controller
+es Se muestran incluso con un mando
+zh-CN 连接手柄时也显示
+zh-TW 連接手把時也顯示
+ko 컨트롤러가 있어도 표시합니다
+th แสดงแม้มีคอนโทรลเลอร์
+ru Показываются даже с контроллером
+pt-BR Aparecem mesmo com um controle
+
+= No random battles: explore freely
+ja ランダムエンカウントなし：自由に探索できます
+de Keine Zufallskämpfe: frei erkunden
+fr Aucun combat aléatoire : explorez librement
+it Nessuna battaglia casuale: esplora liberamente
+es Sin combates aleatorios: explora libremente
+zh-CN 没有随机遇敌：自由探索
+zh-TW 沒有隨機遇敵：自由探索
+ko 랜덤 인카운트 없음: 자유롭게 탐험하세요
+th ไม่มีการเจอศัตรูแบบสุ่ม: สำรวจได้อิสระ
+ru Без случайных боёв: исследуйте свободно
+pt-BR Sem batalhas aleatórias: explore à vontade
+
+= Half as many
+ja 半分
+de Halb so viele
+fr Deux fois moins
+it La metà
+es La mitad
+zh-CN 减半
+zh-TW 減半
+ko 절반
+th ครึ่งหนึ่ง
+ru Вдвое меньше
+pt-BR Metade
+
+= As the game plays
+ja ゲーム本来のまま
+de Wie im Originalspiel
+fr Comme dans le jeu
+it Come nel gioco
+es Como en el juego
+zh-CN 与原版相同
+zh-TW 與原版相同
+ko 게임 본래대로
+th ตามเกมต้นฉบับ
+ru Как в игре
+pt-BR Como no jogo
+
+= Twice as many: for leveling up
+ja 2倍：レベル上げに
+de Doppelt so viele: zum Leveln
+fr Deux fois plus : pour monter en niveau
+it Il doppio: per salire di livello
+es El doble: para subir de nivel
+zh-CN 加倍：适合练级
+zh-TW 加倍：適合練等
+ko 2배: 레벨 업용
+th สองเท่า: สำหรับเก็บเลเวล
+ru Вдвое больше: для прокачки
+pt-BR O dobro: para subir de nível
+
+= Random
+ja ランダム
+de Zufällig
+fr Aléatoire
+it Casuale
+es Aleatorio
+zh-CN 随机
+zh-TW 隨機
+ko 무작위
+th สุ่ม
+ru Случайно
+pt-BR Aleatório
+
+= Wallpaper %d
+ja 壁紙 %d
+de Hintergrund %d
+fr Fond %d
+it Sfondo %d
+es Fondo %d
+zh-CN 壁纸 %d
+zh-TW 桌布 %d
+ko 배경 %d
+th วอลเปเปอร์ %d
+ru Фон %d
+pt-BR Papel de parede %d
+
+= None
+ja なし
+de Keine
+fr Aucun
+it Nessuno
+es Ninguno
+zh-CN 无
+zh-TW 無
+ko 없음
+th ไม่มี
+ru Нет
+pt-BR Nenhum
+
+= A different one each time the launcher starts
+ja ランチャーを起動するたびに変わります
+de Bei jedem Start des Launchers ein anderer
+fr Un différent à chaque ouverture du lanceur
+it Uno diverso a ogni avvio del launcher
+es Uno distinto cada vez que se abre el lanzador
+zh-CN 每次打开启动器时更换
+zh-TW 每次開啟啟動器時更換
+ko 런처를 시작할 때마다 바뀝니다
+th เปลี่ยนทุกครั้งที่เปิดตัวเปิดเกม
+ru Каждый раз новый при запуске лаунчера
+pt-BR Um diferente a cada vez que o inicializador abre
+
+= Half
+ja 半分
+de Halb
+fr Moitié
+it Metà
+es Mitad
+zh-CN 一半
+zh-TW 一半
+ko 절반
+th ครึ่ง
+ru Половина
+pt-BR Metade
+
+= Double
+ja 2倍
+de Doppelt
+fr Double
+it Doppio
+es Doble
+zh-CN 加倍
+zh-TW 加倍
+ko 2배
+th สองเท่า
+ru Вдвое
+pt-BR Dobro
+
+= Normal
+ja ふつう
+de Normal
+fr Normal
+it Normale
+es Normal
+zh-CN 正常
+zh-TW 正常
+ko 보통
+th ปกติ
+ru Обычно
+pt-BR Normal
+
+= Talk, search and choose
+ja 話す、調べる、決定
+de Sprechen, untersuchen und auswählen
+fr Parler, fouiller et choisir
+it Parla, cerca e scegli
+es Hablar, buscar y elegir
+zh-CN 对话、调查和确认
+zh-TW 對話、調查和確認
+ko 대화, 조사, 결정
+th พูดคุย ค้นหา และเลือก
+ru Говорить, искать и выбирать
+pt-BR Falar, procurar e escolher
+
+= Go back
+ja 戻る
+de Zurück
+fr Revenir
+it Torna indietro
+es Volver
+zh-CN 返回
+zh-TW 返回
+ko 뒤로 가기
+th ย้อนกลับ
+ru Назад
+pt-BR Voltar
+
+= The hint banner on the field, Auto battle in battles
+ja フィールドではヒント表示、戦闘ではオートバトル
+de Das Hinweisbanner auf dem Feld, Auto-Kampf in Kämpfen
+fr La bannière d'aide sur le terrain, le combat auto en combat
+it Il riquadro dei suggerimenti sul campo, la battaglia auto in battaglia
+es El aviso de pistas en el campo, el combate automático en combate
+zh-CN 在地图上显示提示横幅，在战斗中切换自动战斗
+zh-TW 在地圖上顯示提示橫幅，在戰鬥中切換自動戰鬥
+ko 필드에서는 힌트 배너, 전투에서는 자동 전투
+th แถบคำใบ้บนฉาก และต่อสู้อัตโนมัติในการต่อสู้
+ru Подсказка на поле, автобой в бою
+pt-BR A faixa de dicas no mapa, batalha automática nas batalhas
+
+= Open the main menu
+ja メインメニューを開く
+de Das Hauptmenü öffnen
+fr Ouvrir le menu principal
+it Apri il menu principale
+es Abrir el menú principal
+zh-CN 打开主菜单
+zh-TW 開啟主選單
+ko 메인 메뉴 열기
+th เปิดเมนูหลัก
+ru Открыть главное меню
+pt-BR Abrir o menu principal
+
+= Depends on the screen
+ja 画面によって変わります
+de Je nach Bildschirm
+fr Selon l'écran
+it Dipende dalla schermata
+es Depende de la pantalla
+zh-CN 视画面而定
+zh-TW 視畫面而定
+ko 화면에 따라 다릅니다
+th ขึ้นอยู่กับหน้าจอ
+ru Зависит от экрана
+pt-BR Depende da tela
+
+= Game speed, or battle speed in battle: 1× to 4×
+ja ゲームスピード（戦闘中は戦闘スピード）：1×～4×
+de Spieltempo, im Kampf Kampftempo: 1× bis 4×
+fr Vitesse du jeu, ou des combats en combat : de 1× à 4×
+it Velocità di gioco, o delle battaglie in battaglia: da 1× a 4×
+es Velocidad del juego, o de combate en combate: de 1× a 4×
+zh-CN 游戏速度（战斗中为战斗速度）：1× 至 4×
+zh-TW 遊戲速度（戰鬥中為戰鬥速度）：1× 至 4×
+ko 게임 속도(전투 중에는 전투 속도): 1×~4×
+th ความเร็วเกม หรือความเร็วการต่อสู้ระหว่างต่อสู้: 1× ถึง 4×
+ru Скорость игры, в бою — скорость боя: от 1× до 4×
+pt-BR Velocidade do jogo, ou das batalhas em batalha: de 1× a 4×
+
+= Choose a function, then press its new button. The function that had that button takes the old one. The launcher's own menus keep A and B.
+ja 機能を選んでから、新しいボタンを押してください。そのボタンを使っていた機能には元のボタンが割り当てられます。ランチャーのメニューはAとBのままです。
+de Wähle eine Funktion und drücke dann ihre neue Taste. Die Funktion, die diese Taste hatte, bekommt die alte. Die Menüs des Launchers behalten A und B.
+fr Choisissez une fonction, puis appuyez sur son nouveau bouton. La fonction qui avait ce bouton prend l'ancien. Les menus du lanceur gardent A et B.
+it Scegli una funzione, poi premi il suo nuovo tasto. La funzione che aveva quel tasto prende quello vecchio. I menu del launcher mantengono A e B.
+es Elige una función y pulsa su nuevo botón. La función que tenía ese botón se queda con el anterior. Los menús del lanzador mantienen A y B.
+zh-CN 选择一个功能，然后按下它的新按键。原本使用该按键的功能会换到旧按键上。启动器自身的菜单仍使用 A 和 B。
+zh-TW 選擇一個功能，然後按下它的新按鍵。原本使用該按鍵的功能會換到舊按鍵上。啟動器本身的選單仍使用 A 和 B。
+ko 기능을 고른 다음 새 버튼을 누르세요. 그 버튼을 쓰던 기능은 원래 버튼을 받습니다. 런처 메뉴는 A와 B를 그대로 씁니다.
+th เลือกฟังก์ชัน แล้วกดปุ่มใหม่ของมัน ฟังก์ชันที่เคยใช้ปุ่มนั้นจะได้ปุ่มเดิมไป เมนูของตัวเปิดเกมยังใช้ A และ B
+ru Выберите функцию, затем нажмите её новую кнопку. Функция, у которой была эта кнопка, получит старую. Меню лаунчера сохраняют A и B.
+pt-BR Escolha uma função e pressione o novo botão dela. A função que usava esse botão fica com o antigo. Os menus do inicializador mantêm A e B.
+
+= Standard layout
+ja 標準の配置
+de Standardbelegung
+fr Disposition standard
+it Configurazione standard
+es Distribución estándar
+zh-CN 标准布局
+zh-TW 標準配置
+ko 기본 배치
+th รูปแบบมาตรฐาน
+ru Стандартная раскладка
+pt-BR Layout padrão
+
+= Every function back on its own button
+ja すべての機能を元のボタンに戻します
+de Jede Funktion zurück auf ihre eigene Taste
+fr Chaque fonction revient sur son bouton
+it Ogni funzione torna sul suo tasto
+es Cada función vuelve a su botón
+zh-CN 所有功能恢复到原本的按键
+zh-TW 所有功能還原到原本的按鍵
+ko 모든 기능을 원래 버튼으로 되돌립니다
+th ทุกฟังก์ชันกลับไปใช้ปุ่มเดิมของมัน
+ru Каждая функция возвращается на свою кнопку
+pt-BR Cada função volta ao próprio botão
+
+= In use
+ja 使用中
+de In Verwendung
+fr Utilisé
+it In uso
+es En uso
+zh-CN 使用中
+zh-TW 使用中
+ko 사용 중
+th กำลังใช้
+ru Используется
+pt-BR Em uso
+
+= The buttons already have the standard layout.
+ja ボタンはすでに標準の配置です。
+de Die Tasten haben bereits die Standardbelegung.
+fr Les boutons ont déjà la disposition standard.
+it I tasti hanno già la configurazione standard.
+es Los botones ya tienen la distribución estándar.
+zh-CN 按键已经是标准布局。
+zh-TW 按鍵已經是標準配置。
+ko 버튼이 이미 기본 배치입니다.
+th ปุ่มเป็นรูปแบบมาตรฐานอยู่แล้ว
+ru У кнопок уже стандартная раскладка.
+pt-BR Os botões já estão no layout padrão.
+
+= Controller buttons are back to the standard layout.
+ja コントローラーのボタンを標準の配置に戻しました。
+de Die Controller-Tasten sind wieder in der Standardbelegung.
+fr Les boutons de la manette sont revenus à la disposition standard.
+it I tasti del controller sono tornati alla configurazione standard.
+es Los botones del mando vuelven a la distribución estándar.
+zh-CN 手柄按键已恢复为标准布局。
+zh-TW 手把按鍵已還原為標準配置。
+ko 컨트롤러 버튼을 기본 배치로 되돌렸습니다.
+th ปุ่มคอนโทรลเลอร์กลับเป็นรูปแบบมาตรฐานแล้ว
+ru Кнопки контроллера вернулись к стандартной раскладке.
+pt-BR Os botões do controle voltaram ao layout padrão.
+
+= Lowest
+ja 最低
+de Am niedrigsten
+fr Minimale
+it Minima
+es Mínima
+zh-CN 最低
+zh-TW 最低
+ko 최저
+th ต่ำสุด
+ru Минимальное
+pt-BR Mínima
+
+= Low
+ja 低
+de Niedrig
+fr Basse
+it Bassa
+es Baja
+zh-CN 低
+zh-TW 低
+ko 낮음
+th ต่ำ
+ru Низкое
+pt-BR Baixa
+
+= Medium
+ja 中
+de Mittel
+fr Moyenne
+it Media
+es Media
+zh-CN 中
+zh-TW 中
+ko 중간
+th ปานกลาง
+ru Среднее
+pt-BR Média
+
+= High
+ja 高
+de Hoch
+fr Haute
+it Alta
+es Alta
+zh-CN 高
+zh-TW 高
+ko 높음
+th สูง
+ru Высокое
+pt-BR Alta
+
+= Full
+ja 最高
+de Voll
+fr Maximale
+it Piena
+es Completa
+zh-CN 完整
+zh-TW 完整
+ko 최고
+th เต็ม
+ru Полное
+pt-BR Total
+
+= Coolest and longest battery
+ja 発熱が最も少なく、バッテリーが最も長持ち
+de Am kühlsten, längste Akkulaufzeit
+fr Le plus frais, la meilleure autonomie
+it La più fresca, la batteria dura di più
+es La más fresca y la batería dura más
+zh-CN 发热最少，续航最长
+zh-TW 發熱最少，續航最長
+ko 발열이 가장 적고 배터리가 가장 오래갑니다
+th เย็นที่สุดและแบตเตอรี่อยู่ได้นานที่สุด
+ru Холоднее всего, дольше всего от батареи
+pt-BR Mais fria e com a bateria durando mais
+
+= Sharpest picture
+ja 最も鮮明な映像
+de Schärfstes Bild
+fr L'image la plus nette
+it L'immagine più nitida
+es La imagen más nítida
+zh-CN 画面最清晰
+zh-TW 畫面最清晰
+ko 가장 선명한 영상
+th ภาพคมชัดที่สุด
+ru Самое чёткое изображение
+pt-BR Imagem mais nítida
+
+= After 3 minutes idle
+ja 操作なしで3分後
+de Nach 3 Minuten ohne Eingabe
+fr Après 3 minutes d'inactivité
+it Dopo 3 minuti di inattività
+es Tras 3 minutos sin actividad
+zh-CN 闲置 3 分钟后
+zh-TW 閒置 3 分鐘後
+ko 3분 동안 입력이 없으면
+th หลังไม่มีการใช้งาน 3 นาที
+ru Через 3 минуты бездействия
+pt-BR Após 3 minutos parado
+
+= After 10 minutes idle
+ja 操作なしで10分後
+de Nach 10 Minuten ohne Eingabe
+fr Après 10 minutes d'inactivité
+it Dopo 10 minuti di inattività
+es Tras 10 minutos sin actividad
+zh-CN 闲置 10 分钟后
+zh-TW 閒置 10 分鐘後
+ko 10분 동안 입력이 없으면
+th หลังไม่มีการใช้งาน 10 นาที
+ru Через 10 минут бездействия
+pt-BR Após 10 minutos parado
+
+= After 30 minutes idle
+ja 操作なしで30分後
+de Nach 30 Minuten ohne Eingabe
+fr Après 30 minutes d'inactivité
+it Dopo 30 minuti di inattività
+es Tras 30 minutos sin actividad
+zh-CN 闲置 30 分钟后
+zh-TW 閒置 30 分鐘後
+ko 30분 동안 입력이 없으면
+th หลังไม่มีการใช้งาน 30 นาที
+ru Через 30 минут бездействия
+pt-BR Após 30 minutos parado
+
+= Never while playing
+ja プレイ中は消灯しない
+de Nie während des Spielens
+fr Jamais pendant la partie
+it Mai mentre giochi
+es Nunca mientras juegas
+zh-CN 游戏时从不关闭
+zh-TW 遊戲時從不關閉
+ko 플레이 중에는 끄지 않음
+th ไม่ปิดระหว่างเล่น
+ru Никогда во время игры
+pt-BR Nunca enquanto joga
+
+= Then the system's own screen timeout applies
+ja その後はシステムの画面消灯設定に従います
+de Danach gilt die Bildschirmzeit des Systems
+fr Ensuite, la mise en veille du système s'applique
+it Poi vale lo spegnimento dello schermo del sistema
+es Después se aplica el tiempo de pantalla del sistema
+zh-CN 之后按系统的屏幕超时设置
+zh-TW 之後依系統的螢幕逾時設定
+ko 그 뒤에는 시스템의 화면 꺼짐 시간을 따릅니다
+th จากนั้นใช้เวลาปิดหน้าจอของระบบ
+ru Затем действует тайм-аут экрана системы
+pt-BR Depois vale o tempo de tela do sistema
+
+= The screens stay on until you leave the game
+ja ゲームを終了するまで画面は点灯したままです
+de Die Bildschirme bleiben an, bis du das Spiel verlässt
+fr Les écrans restent allumés jusqu'à ce que vous quittiez le jeu
+it Gli schermi restano accesi finché non esci dal gioco
+es Las pantallas siguen encendidas hasta que salgas del juego
+zh-CN 屏幕会一直亮着，直到退出游戏
+zh-TW 螢幕會一直亮著，直到離開遊戲
+ko 게임을 나갈 때까지 화면이 켜져 있습니다
+th หน้าจอเปิดค้างไว้จนกว่าจะออกจากเกม
+ru Экраны не гаснут, пока вы не выйдете из игры
+pt-BR As telas ficam ligadas até você sair do jogo
+
+= Small
+ja 小
+de Klein
+fr Petite
+it Piccola
+es Pequeño
+zh-CN 小
+zh-TW 小
+ko 작게
+th เล็ก
+ru Маленький
+pt-BR Pequeno
+
+= Large
+ja 大
+de Groß
+fr Grande
+it Grande
+es Grande
+zh-CN 大
+zh-TW 大
+ko 크게
+th ใหญ่
+ru Большой
+pt-BR Grande
+
+= Covers less of the picture
+ja 映像を隠す範囲が小さくなります
+de Verdeckt weniger vom Bild
+fr Masque moins l'image
+it Copre meno l'immagine
+es Tapa menos la imagen
+zh-CN 遮挡的画面更少
+zh-TW 遮擋的畫面更少
+ko 영상을 덜 가립니다
+th บังภาพน้อยลง
+ru Меньше закрывает изображение
+pt-BR Cobre menos a imagem
+
+= Easier to hit
+ja 押しやすくなります
+de Leichter zu treffen
+fr Plus faciles à toucher
+it Più facili da premere
+es Más fáciles de pulsar
+zh-CN 更容易按到
+zh-TW 更容易按到
+ko 누르기 쉬워집니다
+th กดง่ายขึ้น
+ru Легче попасть
+pt-BR Mais fáceis de acertar
+
+= Faint
+ja 薄い
+de Schwach
+fr Léger
+it Tenue
+es Tenue
+zh-CN 淡
+zh-TW 淡
+ko 흐리게
+th จาง
+ru Слабо
+pt-BR Fraco
+
+= Solid
+ja 濃い
+de Deckend
+fr Opaque
+it Pieno
+es Sólido
+zh-CN 实
+zh-TW 實
+ko 진하게
+th ทึบ
+ru Плотно
+pt-BR Sólido
+
+= See the game through them
+ja ボタン越しにゲームが見えます
+de Das Spiel scheint durch
+fr On voit le jeu à travers
+it Si vede il gioco attraverso
+es Se ve el juego a través de ellos
+zh-CN 可透过按键看到游戏
+zh-TW 可透過按鍵看到遊戲
+ko 버튼 너머로 게임이 보입니다
+th มองเห็นเกมผ่านปุ่มได้
+ru Игра видна сквозь них
+pt-BR Dá para ver o jogo através deles
+
+= Easiest to see
+ja 最も見やすい
+de Am besten zu sehen
+fr Les plus visibles
+it I più visibili
+es Los más visibles
+zh-CN 最醒目
+zh-TW 最醒目
+ko 가장 잘 보입니다
+th มองเห็นง่ายที่สุด
+ru Лучше всего видно
+pt-BR Mais fáceis de ver
+
+= Fastest
+ja 最速
+de Am schnellsten
+fr Le plus rapide
+it La più veloce
+es La más rápida
+zh-CN 最快
+zh-TW 最快
+ko 가장 빠름
+th เร็วที่สุด
+ru Быстрее всего
+pt-BR Mais rápida
+
+= Every minute
+ja 1分ごと
+de Jede Minute
+fr Chaque minute
+it Ogni minuto
+es Cada minuto
+zh-CN 每分钟
+zh-TW 每分鐘
+ko 1분마다
+th ทุกนาที
+ru Каждую минуту
+pt-BR A cada minuto
+
+= Every 5 minutes
+ja 5分ごと
+de Alle 5 Minuten
+fr Toutes les 5 minutes
+it Ogni 5 minuti
+es Cada 5 minutos
+zh-CN 每 5 分钟
+zh-TW 每 5 分鐘
+ko 5분마다
+th ทุก 5 นาที
+ru Каждые 5 минут
+pt-BR A cada 5 minutos
+
+= Every 10 minutes
+ja 10分ごと
+de Alle 10 Minuten
+fr Toutes les 10 minutes
+it Ogni 10 minuti
+es Cada 10 minutos
+zh-CN 每 10 分钟
+zh-TW 每 10 分鐘
+ko 10분마다
+th ทุก 10 นาที
+ru Каждые 10 минут
+pt-BR A cada 10 minutos
+
+= Also when you leave the game
+ja ゲームを終了するときにも保存します
+de Auch beim Verlassen des Spiels
+fr Aussi quand vous quittez le jeu
+it Anche quando esci dal gioco
+es También al salir del juego
+zh-CN 退出游戏时也会保存
+zh-TW 離開遊戲時也會存檔
+ko 게임을 나갈 때도 저장합니다
+th บันทึกเมื่อออกจากเกมด้วย
+ru А также при выходе из игры
+pt-BR Também quando você sai do jogo
+
+= Only the game's own saves
+ja ゲーム本来のセーブのみ
+de Nur die eigenen Spielstände des Spiels
+fr Seulement les sauvegardes du jeu
+it Solo i salvataggi del gioco
+es Solo las partidas del propio juego
+zh-CN 仅使用游戏自身的存档
+zh-TW 僅使用遊戲本身的存檔
+ko 게임 본래의 세이브만
+th เฉพาะการเซฟของเกมเอง
+ru Только сохранения самой игры
+pt-BR Só os saves do próprio jogo
+
+= Japanese
+ja 日本語
+de Japanisch
+fr Japonais
+it Giapponese
+es Japonés
+zh-CN 日语
+zh-TW 日語
+ko 일본어
+th ภาษาญี่ปุ่น
+ru Японский
+pt-BR Japonês
+
+= German
+ja ドイツ語
+de Deutsch
+fr Allemand
+it Tedesco
+es Alemán
+zh-CN 德语
+zh-TW 德語
+ko 독일어
+th ภาษาเยอรมัน
+ru Немецкий
+pt-BR Alemão
+
+= French
+ja フランス語
+de Französisch
+fr Français
+it Francese
+es Francés
+zh-CN 法语
+zh-TW 法語
+ko 프랑스어
+th ภาษาฝรั่งเศส
+ru Французский
+pt-BR Francês
+
+= Italian
+ja イタリア語
+de Italienisch
+fr Italien
+it Italiano
+es Italiano
+zh-CN 意大利语
+zh-TW 義大利語
+ko 이탈리아어
+th ภาษาอิตาลี
+ru Итальянский
+pt-BR Italiano
+
+= Spanish
+ja スペイン語
+de Spanisch
+fr Espagnol
+it Spagnolo
+es Español
+zh-CN 西班牙语
+zh-TW 西班牙語
+ko 스페인어
+th ภาษาสเปน
+ru Испанский
+pt-BR Espanhol
+
+= Simplified Chinese
+ja 中国語（簡体字）
+de Chinesisch (vereinfacht)
+fr Chinois simplifié
+it Cinese semplificato
+es Chino simplificado
+zh-CN 简体中文
+zh-TW 簡體中文
+ko 중국어(간체)
+th ภาษาจีนตัวย่อ
+ru Китайский (упрощённый)
+pt-BR Chinês simplificado
+
+= Traditional Chinese
+ja 中国語（繁体字）
+de Chinesisch (traditionell)
+fr Chinois traditionnel
+it Cinese tradizionale
+es Chino tradicional
+zh-CN 繁体中文
+zh-TW 繁體中文
+ko 중국어(번체)
+th ภาษาจีนตัวเต็ม
+ru Китайский (традиционный)
+pt-BR Chinês tradicional
+
+= Korean
+ja 韓国語
+de Koreanisch
+fr Coréen
+it Coreano
+es Coreano
+zh-CN 韩语
+zh-TW 韓語
+ko 한국어
+th ภาษาเกาหลี
+ru Корейский
+pt-BR Coreano
+
+= Thai
+ja タイ語
+de Thailändisch
+fr Thaï
+it Thailandese
+es Tailandés
+zh-CN 泰语
+zh-TW 泰語
+ko 태국어
+th ภาษาไทย
+ru Тайский
+pt-BR Tailandês
+
+= Russian
+ja ロシア語
+de Russisch
+fr Russe
+it Russo
+es Ruso
+zh-CN 俄语
+zh-TW 俄語
+ko 러시아어
+th ภาษารัสเซีย
+ru Русский
+pt-BR Russo
+
+= Brazilian Portuguese
+ja ポルトガル語（ブラジル）
+de Portugiesisch (Brasilien)
+fr Portugais (Brésil)
+it Portoghese (Brasile)
+es Portugués (Brasil)
+zh-CN 巴西葡萄牙语
+zh-TW 巴西葡萄牙語
+ko 포르투갈어(브라질)
+th ภาษาโปรตุเกส (บราซิล)
+ru Португальский (Бразилия)
+pt-BR Português (Brasil)
+
+= Confirm
+ja 決定
+de Bestätigen
+fr Confirmer
+it Conferma
+es Confirmar
+zh-CN 确认
+zh-TW 確認
+ko 결정
+th ยืนยัน
+ru Подтвердить
+pt-BR Confirmar
+
+= Cancel
+ja キャンセル
+de Abbrechen
+fr Annuler
+it Annulla
+es Cancelar
+zh-CN 取消
+zh-TW 取消
+ko 취소
+th ยกเลิก
+ru Отмена
+pt-BR Cancelar
+
+= Hint · Auto battle
+ja ヒント・オートバトル
+de Hinweis · Auto-Kampf
+fr Aide · Combat auto
+it Suggerimento · Battaglia auto
+es Pista · Combate automático
+zh-CN 提示 · 自动战斗
+zh-TW 提示 · 自動戰鬥
+ko 힌트 · 자동 전투
+th คำใบ้ · ต่อสู้อัตโนมัติ
+ru Подсказка · Автобой
+pt-BR Dica · Batalha automática
+
+= Hint
+ja ヒント
+de Hinweis
+fr Aide
+it Suggerimento
+es Pista
+zh-CN 提示
+zh-TW 提示
+ko 힌트
+th คำใบ้
+ru Подсказка
+pt-BR Dica
+
+= Menu
+ja メニュー
+de Menü
+fr Menu
+it Menu
+es Menú
+zh-CN 菜单
+zh-TW 選單
+ko 메뉴
+th เมนู
+ru Меню
+pt-BR Menu
+
+= L button
+ja Lボタン
+de L-Taste
+fr Bouton L
+it Tasto L
+es Botón L
+zh-CN L 键
+zh-TW L 鍵
+ko L 버튼
+th ปุ่ม L
+ru Кнопка L
+pt-BR Botão L
+
+= R button
+ja Rボタン
+de R-Taste
+fr Bouton R
+it Tasto R
+es Botón R
+zh-CN R 键
+zh-TW R 鍵
+ko R 버튼
+th ปุ่ม R
+ru Кнопка R
+pt-BR Botão R
+
+= Start button
+ja STARTボタン
+de Start-Taste
+fr Bouton Start
+it Tasto Start
+es Botón Start
+zh-CN Start 键
+zh-TW Start 鍵
+ko START 버튼
+th ปุ่ม Start
+ru Кнопка Start
+pt-BR Botão Start
+
+= Select button
+ja SELECTボタン
+de Select-Taste
+fr Bouton Select
+it Tasto Select
+es Botón Select
+zh-CN Select 键
+zh-TW Select 鍵
+ko SELECT 버튼
+th ปุ่ม Select
+ru Кнопка Select
+pt-BR Botão Select
+
+= In-game settings
+ja ゲーム内設定
+de Einstellungen im Spiel
+fr Paramètres en jeu
+it Impostazioni di gioco
+es Ajustes del juego
+zh-CN 游戏内设置
+zh-TW 遊戲內設定
+ko 게임 내 설정
+th การตั้งค่าในเกม
+ru Настройки в игре
+pt-BR Configurações no jogo
+
+= Speed
+ja スピード
+de Tempo
+fr Vitesse
+it Velocità
+es Velocidad
+zh-CN 速度
+zh-TW 速度
+ko 속도
+th ความเร็ว
+ru Скорость
+pt-BR Velocidade
+
+= Standard
+ja 標準
+de Standard
+fr Standard
+it Standard
+es Estándar
+zh-CN 标准
+zh-TW 標準
+ko 기본
+th มาตรฐาน
+ru Стандарт
+pt-BR Padrão
+
+= %1$s on %2$s
+ja %1$s：%2$s
+de %1$s auf %2$s
+fr %1$s sur %2$s
+it %1$s su %2$s
+es %1$s en %2$s
+zh-CN %1$s：%2$s
+zh-TW %1$s：%2$s
+ko %1$s: %2$s
+th %1$s: %2$s
+ru %1$s на %2$s
+pt-BR %1$s em %2$s
+
+= Press the button for %1$s.\n\nIt is %2$s now. Press %2$s to keep it.
+ja %1$sに使うボタンを押してください。\n\n現在は%2$sです。そのままにするには%2$sを押します。
+de Drücke die Taste für %1$s.\n\nAktuell ist es %2$s. Drücke %2$s, um sie zu behalten.
+fr Appuyez sur le bouton pour %1$s.\n\nC'est %2$s pour l'instant. Appuyez sur %2$s pour le garder.
+it Premi il tasto per %1$s.\n\nOra è %2$s. Premi %2$s per tenerlo.
+es Pulsa el botón para %1$s.\n\nAhora es %2$s. Pulsa %2$s para mantenerlo.
+zh-CN 请按下用于“%1$s”的按键。\n\n当前为 %2$s。按 %2$s 可保持不变。
+zh-TW 請按下用於「%1$s」的按鍵。\n\n目前為 %2$s。按 %2$s 可保持不變。
+ko %1$s에 쓸 버튼을 누르세요.\n\n지금은 %2$s입니다. 그대로 두려면 %2$s를 누르세요.
+th กดปุ่มสำหรับ %1$s\n\nตอนนี้คือ %2$s กด %2$s เพื่อใช้ปุ่มเดิม
+ru Нажмите кнопку для «%1$s».\n\nСейчас это %2$s. Нажмите %2$s, чтобы оставить.
+pt-BR Pressione o botão para %1$s.\n\nAgora é %2$s. Pressione %2$s para manter.
+
+= Choose from a list
+ja リストから選ぶ
+de Aus einer Liste wählen
+fr Choisir dans une liste
+it Scegli da un elenco
+es Elegir de una lista
+zh-CN 从列表中选择
+zh-TW 從清單中選擇
+ko 목록에서 선택
+th เลือกจากรายการ
+ru Выбрать из списка
+pt-BR Escolher de uma lista
+
+= Choose A, B, X, Y, L, R, Start, Select, L3 or R3.
+ja A、B、X、Y、L、R、Start、Select、L3、R3から選んでください。
+de Wähle A, B, X, Y, L, R, Start, Select, L3 oder R3.
+fr Choisissez A, B, X, Y, L, R, Start, Select, L3 ou R3.
+it Scegli A, B, X, Y, L, R, Start, Select, L3 o R3.
+es Elige A, B, X, Y, L, R, Start, Select, L3 o R3.
+zh-CN 请选择 A、B、X、Y、L、R、Start、Select、L3 或 R3。
+zh-TW 請選擇 A、B、X、Y、L、R、Start、Select、L3 或 R3。
+ko A, B, X, Y, L, R, Start, Select, L3, R3 중에서 고르세요.
+th เลือก A, B, X, Y, L, R, Start, Select, L3 หรือ R3
+ru Выберите A, B, X, Y, L, R, Start, Select, L3 или R3.
+pt-BR Escolha A, B, X, Y, L, R, Start, Select, L3 ou R3.

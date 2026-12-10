@@ -1,0 +1,1706 @@
+# Our mod view: Mods Options, Downloaded Mods, the choice and preset pickers. Only our own words:
+# mod names, files and the catalog's sections, titles and choices are never translated.
+# See tools/lang_check.py for the format.
+
+= Presets
+ja プリセット
+de Voreinstellungen
+fr Préréglages
+it Preimpostazioni
+es Preajustes
+zh-CN 预设
+zh-TW 預設組合
+ko 프리셋
+th พรีเซ็ต
+ru Наборы
+pt-BR Predefinições
+
+= Music
+ja 音楽
+de Musik
+fr Musique
+it Musica
+es Música
+zh-CN 音乐
+zh-TW 音樂
+ko 음악
+th เพลง
+ru Музыка
+pt-BR Música
+
+= Other mods
+ja その他のMOD
+de Weitere Mods
+fr Autres mods
+it Altre mod
+es Otros mods
+zh-CN 其他模组
+zh-TW 其他模組
+ko 기타 모드
+th ม็อดอื่น ๆ
+ru Другие моды
+pt-BR Outros mods
+
+= Customize mods
+ja MODをカスタマイズ
+de Mods anpassen
+fr Personnaliser les mods
+it Personalizza le mod
+es Personalizar mods
+zh-CN 自定义模组
+zh-TW 自訂模組
+ko 모드 사용자 설정
+th ปรับแต่งม็อด
+ru Настроить моды
+pt-BR Personalizar mods
+
+= To download
+ja ダウンロード待ち
+de Herunterzuladen
+fr À télécharger
+it Da scaricare
+es Por descargar
+zh-CN 待下载
+zh-TW 待下載
+ko 다운로드할 항목
+th รอดาวน์โหลด
+ru К загрузке
+pt-BR Para baixar
+
+= Add mod file
+ja MODファイルを追加
+de Mod-Datei hinzufügen
+fr Ajouter un fichier de mod
+it Aggiungi file mod
+es Añadir archivo de mod
+zh-CN 添加模组文件
+zh-TW 加入模組檔案
+ko 모드 파일 추가
+th เพิ่มไฟล์ม็อด
+ru Добавить файл мода
+pt-BR Adicionar arquivo de mod
+
+= Install selection
+ja 選択をインストール
+de Auswahl installieren
+fr Installer la sélection
+it Installa selezione
+es Instalar selección
+zh-CN 安装所选内容
+zh-TW 安裝所選內容
+ko 선택 항목 설치
+th ติดตั้งสิ่งที่เลือก
+ru Установить выбранное
+pt-BR Instalar seleção
+
+= Install and play
+ja インストールしてプレイ
+de Installieren und spielen
+fr Installer et jouer
+it Installa e gioca
+es Instalar y jugar
+zh-CN 安装并开始游戏
+zh-TW 安裝並開始遊戲
+ko 설치하고 플레이
+th ติดตั้งแล้วเล่น
+ru Установить и играть
+pt-BR Instalar e jogar
+
+= (%d files)
+ja （%dファイル）
+de (%d Dateien)
+fr (%d fichiers)
+it (%d file)
+es (%d archivos)
+zh-CN （%d 个文件）
+zh-TW （%d 個檔案）
+ko (파일 %d개)
+th (%d ไฟล์)
+ru (файлов: %d)
+pt-BR (%d arquivos)
+
+= Other mod
+ja その他のMOD
+de Weiterer Mod
+fr Autre mod
+it Altra mod
+es Otro mod
+zh-CN 其他模组
+zh-TW 其他模組
+ko 기타 모드
+th ม็อดอื่น
+ru Другой мод
+pt-BR Outro mod
+
+= Nothing to download
+ja ダウンロードするものはありません
+de Nichts herunterzuladen
+fr Rien à télécharger
+it Niente da scaricare
+es Nada que descargar
+zh-CN 没有要下载的内容
+zh-TW 沒有要下載的內容
+ko 다운로드할 항목 없음
+th ไม่มีอะไรต้องดาวน์โหลด
+ru Загружать нечего
+pt-BR Nada para baixar
+
+= 1 file to download
+ja ダウンロードするファイル：1個
+de 1 Datei herunterzuladen
+fr 1 fichier à télécharger
+it 1 file da scaricare
+es 1 archivo por descargar
+zh-CN 1 个文件待下载
+zh-TW 1 個檔案待下載
+ko 다운로드할 파일 1개
+th ไฟล์ที่ต้องดาวน์โหลด 1 ไฟล์
+ru 1 файл к загрузке
+pt-BR 1 arquivo para baixar
+
+= %d files to download
+ja ダウンロードするファイル：%d個
+de %d Dateien herunterzuladen
+fr %d fichiers à télécharger
+it %d file da scaricare
+es %d archivos por descargar
+zh-CN %d 个文件待下载
+zh-TW %d 個檔案待下載
+ko 다운로드할 파일 %d개
+th ไฟล์ที่ต้องดาวน์โหลด %d ไฟล์
+ru Файлов к загрузке: %d
+pt-BR %d arquivos para baixar
+
+= Everything you chose is on this device.
+ja 選んだものはすべてこの端末にあります。
+de Alles, was du gewählt hast, ist auf diesem Gerät.
+fr Tout ce que vous avez choisi est sur cet appareil.
+it Tutto ciò che hai scelto è su questo dispositivo.
+es Todo lo que elegiste está en este dispositivo.
+zh-CN 你选择的内容都已在本设备上。
+zh-TW 你選擇的內容都已在本裝置上。
+ko 선택한 항목이 모두 이 기기에 있습니다.
+th ทุกอย่างที่เลือกอยู่ในอุปกรณ์นี้แล้ว
+ru Всё выбранное уже на этом устройстве.
+pt-BR Tudo o que você escolheu está neste aparelho.
+
+= Tap a mod to take it off the list.
+ja MODをタップすると一覧から外せます。
+de Tippe auf einen Mod, um ihn von der Liste zu nehmen.
+fr Touchez un mod pour le retirer de la liste.
+it Tocca una mod per toglierla dall'elenco.
+es Toca un mod para quitarlo de la lista.
+zh-CN 点按模组可将其移出列表。
+zh-TW 點按模組可將其移出清單。
+ko 모드를 탭하면 목록에서 뺍니다.
+th แตะม็อดเพื่อนำออกจากรายการ
+ru Нажмите на мод, чтобы убрать его из списка.
+pt-BR Toque em um mod para tirá-lo da lista.
+
+= Download all
+ja すべてダウンロード
+de Alle herunterladen
+fr Tout télécharger
+it Scarica tutto
+es Descargar todo
+zh-CN 全部下载
+zh-TW 全部下載
+ko 모두 다운로드
+th ดาวน์โหลดทั้งหมด
+ru Скачать всё
+pt-BR Baixar tudo
+
+= Deleting %d mods…
+ja %d個のMODを削除中…
+de %d Mods werden gelöscht…
+fr Suppression de %d mods…
+it Eliminazione di %d mod…
+es Eliminando %d mods…
+zh-CN 正在删除 %d 个模组…
+zh-TW 正在刪除 %d 個模組…
+ko 모드 %d개 삭제 중…
+th กำลังลบม็อด %d รายการ…
+ru Удаление модов: %d…
+pt-BR Excluindo %d mods…
+
+= Deleting %s…
+ja %s を削除中…
+de %s wird gelöscht…
+fr Suppression de %s…
+it Eliminazione di %s…
+es Eliminando %s…
+zh-CN 正在删除 %s…
+zh-TW 正在刪除 %s…
+ko %s 삭제 중…
+th กำลังลบ %s…
+ru Удаление %s…
+pt-BR Excluindo %s…
+
+= Could not delete %s.
+ja %s を削除できませんでした。
+de %s konnte nicht gelöscht werden.
+fr Impossible de supprimer %s.
+it Impossibile eliminare %s.
+es No se pudo eliminar %s.
+zh-CN 无法删除 %s。
+zh-TW 無法刪除 %s。
+ko %s을(를) 삭제하지 못했습니다.
+th ลบ %s ไม่สำเร็จ
+ru Не удалось удалить %s.
+pt-BR Não foi possível excluir %s.
+
+= %s is deleted from this device.
+ja %s をこの端末から削除しました。
+de %s wurde von diesem Gerät gelöscht.
+fr %s a été supprimé de cet appareil.
+it %s è stato eliminato da questo dispositivo.
+es %s se ha eliminado de este dispositivo.
+zh-CN 已从本设备删除 %s。
+zh-TW 已從本裝置刪除 %s。
+ko %s을(를) 이 기기에서 삭제했습니다.
+th ลบ %s ออกจากอุปกรณ์นี้แล้ว
+ru %s удалён с этого устройства.
+pt-BR %s foi excluído deste aparelho.
+
+= %d mods are deleted from this device.
+ja %d個のMODをこの端末から削除しました。
+de %d Mods wurden von diesem Gerät gelöscht.
+fr %d mods ont été supprimés de cet appareil.
+it %d mod sono state eliminate da questo dispositivo.
+es Se han eliminado %d mods de este dispositivo.
+zh-CN 已从本设备删除 %d 个模组。
+zh-TW 已從本裝置刪除 %d 個模組。
+ko 모드 %d개를 이 기기에서 삭제했습니다.
+th ลบม็อด %d รายการออกจากอุปกรณ์นี้แล้ว
+ru С устройства удалено модов: %d.
+pt-BR %d mods foram excluídos deste aparelho.
+
+= Step %1$d of %2$d
+ja ステップ %1$d / %2$d
+de Schritt %1$d von %2$d
+fr Étape %1$d sur %2$d
+it Passo %1$d di %2$d
+es Paso %1$d de %2$d
+zh-CN 第 %1$d 步，共 %2$d 步
+zh-TW 第 %1$d 步，共 %2$d 步
+ko %2$d단계 중 %1$d단계
+th ขั้นที่ %1$d จาก %2$d
+ru Шаг %1$d из %2$d
+pt-BR Etapa %1$d de %2$d
+
+= Done
+ja 完了
+de Fertig
+fr Terminé
+it Fatto
+es Listo
+zh-CN 完成
+zh-TW 完成
+ko 완료
+th เสร็จ
+ru Готово
+pt-BR Concluído
+
+= Tap a row to see its choices side by side with the original game. Rows you leave alone stay original.
+ja 行をタップすると、選択肢をオリジナル版と並べて見られます。触らない行はオリジナルのままです。
+de Tippe auf eine Zeile, um ihre Optionen neben dem Originalspiel zu sehen. Unberührte Zeilen bleiben original.
+fr Touchez une ligne pour voir ses choix à côté du jeu d'origine. Les lignes non modifiées restent d'origine.
+it Tocca una riga per vedere le sue scelte accanto al gioco originale. Le righe che non tocchi restano originali.
+es Toca una fila para ver sus opciones junto al juego original. Las filas que no toques se quedan como el original.
+zh-CN 点按一行，可将其选项与原版游戏并排比较。未改动的行保持原版。
+zh-TW 點按一列，可將其選項與原版遊戲並排比較。未改動的列保持原版。
+ko 행을 탭하면 선택지를 오리지널 게임과 나란히 볼 수 있습니다. 건드리지 않은 행은 그대로 유지됩니다.
+th แตะแถวเพื่อดูตัวเลือกเทียบกับเกมต้นฉบับ แถวที่ไม่แตะจะเป็นแบบต้นฉบับ
+ru Нажмите на строку, чтобы сравнить варианты с оригинальной игрой. Нетронутые строки остаются оригинальными.
+pt-BR Toque em uma linha para ver as opções lado a lado com o jogo original. Linhas que você não mexer ficam originais.
+
+= Tap a row to change it, or press Done.
+ja 行をタップして変更するか、「完了」を押してください。
+de Tippe auf eine Zeile, um sie zu ändern, oder drücke „Fertig“.
+fr Touchez une ligne pour la modifier, ou appuyez sur Terminé.
+it Tocca una riga per cambiarla, oppure premi Fatto.
+es Toca una fila para cambiarla o pulsa Listo.
+zh-CN 点按一行进行更改，或按“完成”。
+zh-TW 點按一列進行變更，或按「完成」。
+ko 행을 탭해 바꾸거나 완료를 누르세요.
+th แตะแถวเพื่อเปลี่ยน หรือกด เสร็จ
+ru Нажмите на строку, чтобы изменить её, или нажмите «Готово».
+pt-BR Toque em uma linha para mudá-la ou toque em Concluído.
+
+= Tap a row to change it, or press Next.
+ja 行をタップして変更するか、「次へ」を押してください。
+de Tippe auf eine Zeile, um sie zu ändern, oder drücke „Weiter“.
+fr Touchez une ligne pour la modifier, ou appuyez sur Suivant.
+it Tocca una riga per cambiarla, oppure premi Avanti.
+es Toca una fila para cambiarla o pulsa Siguiente.
+zh-CN 点按一行进行更改，或按“下一步”。
+zh-TW 點按一列進行變更，或按「下一步」。
+ko 행을 탭해 바꾸거나 다음을 누르세요.
+th แตะแถวเพื่อเปลี่ยน หรือกด ถัดไป
+ru Нажмите на строку, чтобы изменить её, или нажмите «Далее».
+pt-BR Toque em uma linha para mudá-la ou toque em Próximo.
+
+= %d files
+ja %dファイル
+de %d Dateien
+fr %d fichiers
+it %d file
+es %d archivos
+zh-CN %d 个文件
+zh-TW %d 個檔案
+ko 파일 %d개
+th %d ไฟล์
+ru Файлов: %d
+pt-BR %d arquivos
+
+= Start from the original game, then choose mods group by group
+ja オリジナル版から始めて、グループごとにMODを選びます
+de Starte mit dem Originalspiel und wähle dann Mods Gruppe für Gruppe
+fr Partez du jeu d'origine, puis choisissez les mods groupe par groupe
+it Parti dal gioco originale, poi scegli le mod gruppo per gruppo
+es Empieza con el juego original y elige mods grupo por grupo
+zh-CN 从原版游戏开始，再逐组选择模组
+zh-TW 從原版遊戲開始，再逐組選擇模組
+ko 오리지널 게임에서 시작해 그룹별로 모드를 고릅니다
+th เริ่มจากเกมต้นฉบับ แล้วเลือกม็อดทีละกลุ่ม
+ru Начните с оригинальной игры и выбирайте моды по группам
+pt-BR Comece pelo jogo original e escolha os mods grupo por grupo
+
+= Original track
+ja オリジナル曲
+de Originalstück
+fr Morceau d'origine
+it Brano originale
+es Pista original
+zh-CN 原版曲目
+zh-TW 原版曲目
+ko 원곡
+th เพลงต้นฉบับ
+ru Оригинальная композиция
+pt-BR Faixa original
+
+= No other mods downloaded.
+ja その他のMODはダウンロードされていません。
+de Keine weiteren Mods heruntergeladen.
+fr Aucun autre mod téléchargé.
+it Nessun'altra mod scaricata.
+es No hay otros mods descargados.
+zh-CN 没有下载其他模组。
+zh-TW 沒有下載其他模組。
+ko 다운로드한 기타 모드가 없습니다.
+th ไม่มีม็อดอื่นที่ดาวน์โหลดไว้
+ru Других модов не загружено.
+pt-BR Nenhum outro mod baixado.
+
+= Add a .7z, .zip, .ips or .dif file to use a local mod.
+ja 端末内のMODを使うには、.7z、.zip、.ips、.difファイルを追加してください。
+de Füge eine .7z-, .zip-, .ips- oder .dif-Datei hinzu, um einen lokalen Mod zu nutzen.
+fr Ajoutez un fichier .7z, .zip, .ips ou .dif pour utiliser un mod local.
+it Aggiungi un file .7z, .zip, .ips o .dif per usare una mod locale.
+es Añade un archivo .7z, .zip, .ips o .dif para usar un mod local.
+zh-CN 添加 .7z、.zip、.ips 或 .dif 文件即可使用本地模组。
+zh-TW 加入 .7z、.zip、.ips 或 .dif 檔案即可使用本機模組。
+ko 로컬 모드를 쓰려면 .7z, .zip, .ips, .dif 파일을 추가하세요.
+th เพิ่มไฟล์ .7z, .zip, .ips หรือ .dif เพื่อใช้ม็อดในเครื่อง
+ru Добавьте файл .7z, .zip, .ips или .dif, чтобы использовать локальный мод.
+pt-BR Adicione um arquivo .7z, .zip, .ips ou .dif para usar um mod local.
+
+= Selected
+ja 選択中
+de Ausgewählt
+fr Sélectionné
+it Selezionato
+es Seleccionado
+zh-CN 已选择
+zh-TW 已選擇
+ko 선택됨
+th เลือกแล้ว
+ru Выбрано
+pt-BR Selecionado
+
+= Original
+ja オリジナル
+de Original
+fr Original
+it Originale
+es Original
+zh-CN 原版
+zh-TW 原版
+ko 오리지널
+th ต้นฉบับ
+ru Оригинал
+pt-BR Original
+
+= This also deletes %s, which needs the same file.
+ja 同じファイルを使う %s も削除されます。
+de Damit wird auch %s gelöscht, das dieselbe Datei braucht.
+fr Cela supprime aussi %s, qui utilise le même fichier.
+it Così viene eliminata anche %s, che usa lo stesso file.
+es Esto también elimina %s, que usa el mismo archivo.
+zh-CN 这也会删除 %s，因为它需要同一个文件。
+zh-TW 這也會刪除 %s，因為它需要同一個檔案。
+ko 같은 파일이 필요한 %s도 함께 삭제됩니다.
+th การนี้จะลบ %s ด้วย เพราะใช้ไฟล์เดียวกัน
+ru Также будет удалён %s: ему нужен тот же файл.
+pt-BR Isso também exclui %s, que precisa do mesmo arquivo.
+
+= It is in use now, so %s goes back to the original track.
+ja 現在使用中のため、%s はオリジナル曲に戻ります。
+de Es ist gerade in Gebrauch, daher wird %s wieder zum Originalstück.
+fr Il est utilisé en ce moment, donc %s revient au morceau d'origine.
+it È in uso ora, quindi %s torna al brano originale.
+es Está en uso ahora, así que %s vuelve a la pista original.
+zh-CN 它正在使用中，因此 %s 会恢复为原版曲目。
+zh-TW 它正在使用中，因此 %s 會恢復為原版曲目。
+ko 지금 사용 중이므로 %s은(는) 원곡으로 돌아갑니다.
+th กำลังใช้อยู่ %s จึงกลับไปเป็นเพลงต้นฉบับ
+ru Он сейчас используется, поэтому %s вернётся к оригинальной композиции.
+pt-BR Ele está em uso agora, então %s volta para a faixa original.
+
+= %1$s is in use now, so %2$s goes back to the original track.
+ja %1$s は現在使用中のため、%2$s はオリジナル曲に戻ります。
+de %1$s ist gerade in Gebrauch, daher wird %2$s wieder zum Originalstück.
+fr %1$s est utilisé en ce moment, donc %2$s revient au morceau d'origine.
+it %1$s è in uso ora, quindi %2$s torna al brano originale.
+es %1$s está en uso ahora, así que %2$s vuelve a la pista original.
+zh-CN %1$s 正在使用中，因此 %2$s 会恢复为原版曲目。
+zh-TW %1$s 正在使用中，因此 %2$s 會恢復為原版曲目。
+ko %1$s은(는) 지금 사용 중이므로 %2$s은(는) 원곡으로 돌아갑니다.
+th %1$s กำลังใช้อยู่ %2$s จึงกลับไปเป็นเพลงต้นฉบับ
+ru %1$s сейчас используется, поэтому %2$s вернётся к оригинальной композиции.
+pt-BR %1$s está em uso agora, então %2$s volta para a faixa original.
+
+= %1$s is in use now, so %2$s goes back to the original game.
+ja %1$s は現在使用中のため、%2$s はオリジナル版に戻ります。
+de %1$s ist gerade in Gebrauch, daher wird %2$s wieder wie im Originalspiel.
+fr %1$s est utilisé en ce moment, donc %2$s revient au jeu d'origine.
+it %1$s è in uso ora, quindi %2$s torna come nel gioco originale.
+es %1$s está en uso ahora, así que %2$s vuelve al juego original.
+zh-CN %1$s 正在使用中，因此 %2$s 会恢复为原版游戏。
+zh-TW %1$s 正在使用中，因此 %2$s 會恢復為原版遊戲。
+ko %1$s은(는) 지금 사용 중이므로 %2$s은(는) 오리지널 게임으로 돌아갑니다.
+th %1$s กำลังใช้อยู่ %2$s จึงกลับไปเป็นแบบเกมต้นฉบับ
+ru %1$s сейчас используется, поэтому %2$s вернётся к оригинальной игре.
+pt-BR %1$s está em uso agora, então %2$s volta ao jogo original.
+
+= File required
+ja ファイルが必要
+de Datei nötig
+fr Fichier requis
+it File richiesto
+es Archivo necesario
+zh-CN 需要文件
+zh-TW 需要檔案
+ko 파일 필요
+th ต้องมีไฟล์
+ru Нужен файл
+pt-BR Arquivo necessário
+
+= Download
+ja ダウンロード
+de Herunterladen
+fr Télécharger
+it Scarica
+es Descargar
+zh-CN 下载
+zh-TW 下載
+ko 다운로드
+th ดาวน์โหลด
+ru Скачать
+pt-BR Baixar
+
+= On device
+ja 端末内
+de Auf dem Gerät
+fr Sur l'appareil
+it Sul dispositivo
+es En el dispositivo
+zh-CN 已在设备上
+zh-TW 已在裝置上
+ko 기기에 있음
+th อยู่ในเครื่อง
+ru На устройстве
+pt-BR No aparelho
+
+= Replace your current mod choices?
+ja 現在のMODの選択を置き換えますか？
+de Deine aktuelle Mod-Auswahl ersetzen?
+fr Remplacer vos choix de mods actuels ?
+it Sostituire le scelte di mod attuali?
+es ¿Reemplazar tu selección de mods actual?
+zh-CN 要替换当前的模组选择吗？
+zh-TW 要取代目前的模組選擇嗎？
+ko 현재 모드 선택을 바꿀까요?
+th แทนที่ตัวเลือกม็อดปัจจุบันหรือไม่
+ru Заменить текущий выбор модов?
+pt-BR Substituir suas escolhas de mods atuais?
+
+= Use preset
+ja プリセットを使う
+de Voreinstellung verwenden
+fr Utiliser le préréglage
+it Usa preimpostazione
+es Usar preajuste
+zh-CN 使用预设
+zh-TW 使用預設組合
+ko 프리셋 사용
+th ใช้พรีเซ็ต
+ru Применить набор
+pt-BR Usar predefinição
+
+= 1 mod file chosen
+ja MODファイルを1個選択
+de 1 Mod-Datei gewählt
+fr 1 fichier de mod choisi
+it 1 file mod scelto
+es 1 archivo de mod elegido
+zh-CN 已选择 1 个模组文件
+zh-TW 已選擇 1 個模組檔案
+ko 모드 파일 1개 선택
+th เลือกไฟล์ม็อด 1 ไฟล์
+ru Выбран 1 файл мода
+pt-BR 1 arquivo de mod escolhido
+
+= %d mod files chosen
+ja MODファイルを%d個選択
+de %d Mod-Dateien gewählt
+fr %d fichiers de mod choisis
+it %d file mod scelti
+es %d archivos de mod elegidos
+zh-CN 已选择 %d 个模组文件
+zh-TW 已選擇 %d 個模組檔案
+ko 모드 파일 %d개 선택
+th เลือกไฟล์ม็อด %d ไฟล์
+ru Выбрано файлов модов: %d
+pt-BR %d arquivos de mod escolhidos
+
+= Nothing changed yet: the original game
+ja まだ何も変更していません：オリジナル版
+de Noch nichts geändert: das Originalspiel
+fr Rien de changé pour l'instant : le jeu d'origine
+it Ancora nessuna modifica: il gioco originale
+es Aún no has cambiado nada: el juego original
+zh-CN 尚未更改：原版游戏
+zh-TW 尚未變更：原版遊戲
+ko 아직 바꾼 것 없음: 오리지널 게임
+th ยังไม่ได้เปลี่ยนอะไร: เกมต้นฉบับ
+ru Пока ничего не изменено: оригинальная игра
+pt-BR Nada mudou ainda: o jogo original
+
+= all on this device.
+ja すべてこの端末にあります。
+de alle auf diesem Gerät.
+fr tous sur cet appareil.
+it tutti su questo dispositivo.
+es todos en este dispositivo.
+zh-CN 均已在本设备上。
+zh-TW 均已在本裝置上。
+ko 모두 이 기기에 있습니다.
+th อยู่ในอุปกรณ์นี้ทั้งหมด
+ru все на этом устройстве.
+pt-BR todos neste aparelho.
+
+= Play downloads it.
+ja 「プレイ」でダウンロードされます。
+de „Spielen“ lädt sie herunter.
+fr Jouer le télécharge.
+it Gioca lo scarica.
+es Jugar lo descarga.
+zh-CN 开始游戏时会下载。
+zh-TW 開始遊戲時會下載。
+ko 플레이를 누르면 다운로드합니다.
+th กด เล่น เพื่อดาวน์โหลด
+ru «Играть» скачает его.
+pt-BR Jogar baixa o arquivo.
+
+= Play downloads them.
+ja 「プレイ」でダウンロードされます。
+de „Spielen“ lädt sie herunter.
+fr Jouer les télécharge.
+it Gioca li scarica.
+es Jugar los descarga.
+zh-CN 开始游戏时会下载。
+zh-TW 開始遊戲時會下載。
+ko 플레이를 누르면 다운로드합니다.
+th กด เล่น เพื่อดาวน์โหลด
+ru «Играть» скачает их.
+pt-BR Jogar baixa os arquivos.
+
+= Play downloads the %d not on this device yet.
+ja この端末にまだない%d個は「プレイ」でダウンロードされます。
+de „Spielen“ lädt die %d herunter, die noch nicht auf dem Gerät sind.
+fr Jouer télécharge les %d qui ne sont pas encore sur l'appareil.
+it Gioca scarica i %d non ancora sul dispositivo.
+es Jugar descarga los %d que aún no están en el dispositivo.
+zh-CN 开始游戏时会下载本设备上还没有的 %d 个。
+zh-TW 開始遊戲時會下載本裝置上還沒有的 %d 個。
+ko 이 기기에 아직 없는 %d개는 플레이를 누르면 다운로드합니다.
+th กด เล่น เพื่อดาวน์โหลดอีก %d ไฟล์ที่ยังไม่มีในเครื่อง
+ru «Играть» скачает недостающие файлы: %d.
+pt-BR Jogar baixa os %d que ainda não estão no aparelho.
+
+= %d file selected
+ja %dファイルを選択中
+de %d Datei ausgewählt
+fr %d fichier sélectionné
+it %d file selezionato
+es %d archivo seleccionado
+zh-CN 已选择 %d 个文件
+zh-TW 已選擇 %d 個檔案
+ko 파일 %d개 선택됨
+th เลือก %d ไฟล์
+ru Выбран файл: %d
+pt-BR %d arquivo selecionado
+
+= %d files selected
+ja %dファイルを選択中
+de %d Dateien ausgewählt
+fr %d fichiers sélectionnés
+it %d file selezionati
+es %d archivos seleccionados
+zh-CN 已选择 %d 个文件
+zh-TW 已選擇 %d 個檔案
+ko 파일 %d개 선택됨
+th เลือก %d ไฟล์
+ru Выбрано файлов: %d
+pt-BR %d arquivos selecionados
+
+= Importing mod…
+ja MODを取り込み中…
+de Mod wird importiert…
+fr Importation du mod…
+it Importazione della mod…
+es Importando mod…
+zh-CN 正在导入模组…
+zh-TW 正在匯入模組…
+ko 모드를 가져오는 중…
+th กำลังนำเข้าม็อด…
+ru Импорт мода…
+pt-BR Importando mod…
+
+= Importing %s
+ja %s を取り込み中
+de %s wird importiert
+fr Importation de %s
+it Importazione di %s
+es Importando %s
+zh-CN 正在导入 %s
+zh-TW 正在匯入 %s
+ko %s 가져오는 중
+th กำลังนำเข้า %s
+ru Импорт %s
+pt-BR Importando %s
+
+= %s is on this device.
+ja %s はこの端末にあります。
+de %s ist auf diesem Gerät.
+fr %s est sur cet appareil.
+it %s è su questo dispositivo.
+es %s está en este dispositivo.
+zh-CN %s 已在本设备上。
+zh-TW %s 已在本裝置上。
+ko %s이(가) 이 기기에 있습니다.
+th %s อยู่ในอุปกรณ์นี้แล้ว
+ru %s на этом устройстве.
+pt-BR %s está neste aparelho.
+
+= Could not read the mod filename.
+ja MODのファイル名を読み込めませんでした。
+de Der Dateiname des Mods konnte nicht gelesen werden.
+fr Impossible de lire le nom du fichier du mod.
+it Impossibile leggere il nome del file della mod.
+es No se pudo leer el nombre del archivo del mod.
+zh-CN 无法读取模组文件名。
+zh-TW 無法讀取模組檔名。
+ko 모드 파일 이름을 읽지 못했습니다.
+th อ่านชื่อไฟล์ม็อดไม่ได้
+ru Не удалось прочитать имя файла мода.
+pt-BR Não foi possível ler o nome do arquivo do mod.
+
+= Catalog
+ja カタログ
+de Katalog
+fr Catalogue
+it Catalogo
+es Catálogo
+zh-CN 目录
+zh-TW 目錄
+ko 카탈로그
+th แคตตาล็อก
+ru Каталог
+pt-BR Catálogo
+
+= Checking selected mods…
+ja 選択したMODを確認中…
+de Ausgewählte Mods werden geprüft…
+fr Vérification des mods sélectionnés…
+it Controllo delle mod selezionate…
+es Comprobando los mods seleccionados…
+zh-CN 正在检查所选模组…
+zh-TW 正在檢查所選模組…
+ko 선택한 모드 확인 중…
+th กำลังตรวจสอบม็อดที่เลือก…
+ru Проверка выбранных модов…
+pt-BR Verificando os mods selecionados…
+
+= Original game ready.
+ja オリジナル版の準備ができました。
+de Originalspiel bereit.
+fr Jeu d'origine prêt.
+it Gioco originale pronto.
+es Juego original listo.
+zh-CN 原版游戏已就绪。
+zh-TW 原版遊戲已就緒。
+ko 오리지널 게임 준비 완료.
+th เกมต้นฉบับพร้อมแล้ว
+ru Оригинальная игра готова.
+pt-BR Jogo original pronto.
+
+= Mod setup ready.
+ja MODの設定ができました。
+de Mod-Einrichtung bereit.
+fr Configuration des mods prête.
+it Configurazione delle mod pronta.
+es Configuración de mods lista.
+zh-CN 模组设置已就绪。
+zh-TW 模組設定已就緒。
+ko 모드 설정 준비 완료.
+th ตั้งค่าม็อดพร้อมแล้ว
+ru Настройка модов готова.
+pt-BR Configuração dos mods pronta.
+
+= Files ready. Import your Steam folder to apply them.
+ja ファイルの準備ができました。適用するにはSteamのフォルダーを取り込んでください。
+de Dateien bereit. Importiere deinen Steam-Ordner, um sie anzuwenden.
+fr Fichiers prêts. Importez votre dossier Steam pour les appliquer.
+it File pronti. Importa la cartella di Steam per applicarli.
+es Archivos listos. Importa tu carpeta de Steam para aplicarlos.
+zh-CN 文件已就绪。导入你的 Steam 文件夹即可应用。
+zh-TW 檔案已就緒。匯入你的 Steam 資料夾即可套用。
+ko 파일 준비 완료. 적용하려면 Steam 폴더를 가져오세요.
+th ไฟล์พร้อมแล้ว นำเข้าโฟลเดอร์ Steam เพื่อใช้งาน
+ru Файлы готовы. Импортируйте папку Steam, чтобы применить их.
+pt-BR Arquivos prontos. Importe sua pasta da Steam para aplicá-los.
+
+= Canceled.
+ja キャンセルしました。
+de Abgebrochen.
+fr Annulé.
+it Annullato.
+es Cancelado.
+zh-CN 已取消。
+zh-TW 已取消。
+ko 취소했습니다.
+th ยกเลิกแล้ว
+ru Отменено.
+pt-BR Cancelado.
+
+= Canceled. Completed files are still on this device.
+ja キャンセルしました。完了したファイルはこの端末に残っています。
+de Abgebrochen. Fertige Dateien sind noch auf diesem Gerät.
+fr Annulé. Les fichiers terminés restent sur cet appareil.
+it Annullato. I file completati sono ancora su questo dispositivo.
+es Cancelado. Los archivos completados siguen en este dispositivo.
+zh-CN 已取消。已完成的文件仍在本设备上。
+zh-TW 已取消。已完成的檔案仍在本裝置上。
+ko 취소했습니다. 완료된 파일은 이 기기에 남아 있습니다.
+th ยกเลิกแล้ว ไฟล์ที่เสร็จแล้วยังอยู่ในอุปกรณ์นี้
+ru Отменено. Готовые файлы остались на устройстве.
+pt-BR Cancelado. Os arquivos concluídos continuam neste aparelho.
+
+= Canceling…
+ja キャンセル中…
+de Wird abgebrochen…
+fr Annulation…
+it Annullamento…
+es Cancelando…
+zh-CN 正在取消…
+zh-TW 正在取消…
+ko 취소하는 중…
+th กำลังยกเลิก…
+ru Отмена…
+pt-BR Cancelando…
+
+= Delete mods
+ja MODを削除
+de Mods löschen
+fr Supprimer des mods
+it Elimina mod
+es Eliminar mods
+zh-CN 删除模组
+zh-TW 刪除模組
+ko 모드 삭제
+th ลบม็อด
+ru Удалить моды
+pt-BR Excluir mods
+
+= Tap the mods you want to delete, then press Delete. Tap a picture to see it full screen.
+ja 削除したいMODをタップしてから「削除」を押してください。画像をタップすると全画面で見られます。
+de Tippe auf die Mods, die du löschen willst, und drücke dann „Löschen“. Tippe auf ein Bild, um es im Vollbild zu sehen.
+fr Touchez les mods à supprimer, puis appuyez sur Supprimer. Touchez une image pour la voir en plein écran.
+it Tocca le mod da eliminare, poi premi Elimina. Tocca un'immagine per vederla a schermo intero.
+es Toca los mods que quieras eliminar y pulsa Eliminar. Toca una imagen para verla a pantalla completa.
+zh-CN 点按要删除的模组，然后按“删除”。点按图片可全屏查看。
+zh-TW 點按要刪除的模組，然後按「刪除」。點按圖片可全螢幕查看。
+ko 삭제할 모드를 탭한 뒤 삭제를 누르세요. 그림을 탭하면 전체 화면으로 봅니다.
+th แตะม็อดที่ต้องการลบ แล้วกด ลบ แตะรูปเพื่อดูแบบเต็มหน้าจอ
+ru Отметьте моды, которые хотите удалить, и нажмите «Удалить». Нажмите на картинку, чтобы открыть её во весь экран.
+pt-BR Toque nos mods que quer excluir e depois em Excluir. Toque em uma imagem para vê-la em tela cheia.
+
+= No mods are downloaded.
+ja ダウンロード済みのMODはありません。
+de Es sind keine Mods heruntergeladen.
+fr Aucun mod n'est téléchargé.
+it Nessuna mod scaricata.
+es No hay mods descargados.
+zh-CN 没有已下载的模组。
+zh-TW 沒有已下載的模組。
+ko 다운로드한 모드가 없습니다.
+th ไม่มีม็อดที่ดาวน์โหลดไว้
+ru Нет загруженных модов.
+pt-BR Nenhum mod baixado.
+
+= Close
+ja 閉じる
+de Schließen
+fr Fermer
+it Chiudi
+es Cerrar
+zh-CN 关闭
+zh-TW 關閉
+ko 닫기
+th ปิด
+ru Закрыть
+pt-BR Fechar
+
+= Delete
+ja 削除
+de Löschen
+fr Supprimer
+it Elimina
+es Eliminar
+zh-CN 删除
+zh-TW 刪除
+ko 삭제
+th ลบ
+ru Удалить
+pt-BR Excluir
+
+= Unmark all
+ja すべて選択解除
+de Alle abwählen
+fr Tout désélectionner
+it Deseleziona tutto
+es Desmarcar todo
+zh-CN 全部取消标记
+zh-TW 全部取消標記
+ko 모두 선택 해제
+th ยกเลิกการเลือกทั้งหมด
+ru Снять все отметки
+pt-BR Desmarcar tudo
+
+= Added from a mod file
+ja MODファイルから追加
+de Aus einer Mod-Datei hinzugefügt
+fr Ajouté depuis un fichier de mod
+it Aggiunta da un file mod
+es Añadido desde un archivo de mod
+zh-CN 从模组文件添加
+zh-TW 從模組檔案加入
+ko 모드 파일에서 추가함
+th เพิ่มจากไฟล์ม็อด
+ru Добавлен из файла мода
+pt-BR Adicionado de um arquivo de mod
+
+= Atma Weapon extra, not an option here
+ja Atma Weaponの追加ファイル（ここでは選択肢なし）
+de Atma-Weapon-Extra, hier keine Option
+fr Extra d'Atma Weapon, pas une option ici
+it Extra di Atma Weapon, qui non è un'opzione
+es Extra de Atma Weapon, aquí no es una opción
+zh-CN Atma Weapon 附加内容，此处不是选项
+zh-TW Atma Weapon 附加內容，此處不是選項
+ko Atma Weapon 추가 파일 (여기서는 선택지 아님)
+th ส่วนเสริมของ Atma Weapon ไม่ใช่ตัวเลือกในหน้านี้
+ru Дополнение Atma Weapon, здесь не выбирается
+pt-BR Extra do Atma Weapon, não é uma opção aqui
+
+= Needed by %s
+ja %s で使用
+de Gebraucht von %s
+fr Requis par %s
+it Richiesto da %s
+es Necesario para %s
+zh-CN %s 需要
+zh-TW %s 需要
+ko %s에 필요
+th %s ต้องใช้
+ru Нужен для %s
+pt-BR Necessário para %s
+
+= Part of this option
+ja このオプションの一部
+de Teil dieser Option
+fr Fait partie de cette option
+it Parte di questa opzione
+es Parte de esta opción
+zh-CN 此选项的一部分
+zh-TW 此選項的一部分
+ko 이 옵션의 일부
+th เป็นส่วนหนึ่งของตัวเลือกนี้
+ru Часть этого варианта
+pt-BR Parte desta opção
+
+= Mark all
+ja すべて選択
+de Alle markieren
+fr Tout sélectionner
+it Seleziona tutto
+es Marcar todo
+zh-CN 全部标记
+zh-TW 全部標記
+ko 모두 선택
+th เลือกทั้งหมด
+ru Отметить все
+pt-BR Marcar tudo
+
+= See %s full screen
+ja %s を全画面で見る
+de %s im Vollbild ansehen
+fr Voir %s en plein écran
+it Vedi %s a schermo intero
+es Ver %s a pantalla completa
+zh-CN 全屏查看 %s
+zh-TW 全螢幕查看 %s
+ko %s 전체 화면으로 보기
+th ดู %s แบบเต็มหน้าจอ
+ru Открыть %s во весь экран
+pt-BR Ver %s em tela cheia
+
+= Marked to delete:
+ja 削除対象：
+de Zum Löschen markiert:
+fr Marqué pour suppression :
+it Da eliminare:
+es Marcado para eliminar:
+zh-CN 已标记删除：
+zh-TW 已標記刪除：
+ko 삭제 표시:
+th ทำเครื่องหมายลบ:
+ru Отмечено для удаления:
+pt-BR Marcado para excluir:
+
+= in use
+ja 使用中
+de in Gebrauch
+fr utilisé
+it in uso
+es en uso
+zh-CN 使用中
+zh-TW 使用中
+ko 사용 중
+th กำลังใช้
+ru используется
+pt-BR em uso
+
+= Deleting…
+ja 削除中…
+de Wird gelöscht…
+fr Suppression…
+it Eliminazione…
+es Eliminando…
+zh-CN 正在删除…
+zh-TW 正在刪除…
+ko 삭제하는 중…
+th กำลังลบ…
+ru Удаление…
+pt-BR Excluindo…
+
+= %d to delete
+ja 削除対象 %d個
+de %d zum Löschen
+fr %d à supprimer
+it %d da eliminare
+es %d para eliminar
+zh-CN 待删除 %d 个
+zh-TW 待刪除 %d 個
+ko 삭제할 항목 %d개
+th จะลบ %d รายการ
+ru К удалению: %d
+pt-BR %d para excluir
+
+= of %s on this device
+ja （この端末の%s中）
+de von %s auf diesem Gerät
+fr sur %s sur cet appareil
+it su %s su questo dispositivo
+es de %s en este dispositivo
+zh-CN （本设备共 %s）
+zh-TW （本裝置共 %s）
+ko (이 기기의 %s 중)
+th จาก %s ในอุปกรณ์นี้
+ru из %s на устройстве
+pt-BR de %s neste aparelho
+
+= %s on this device
+ja この端末に%s
+de %s auf diesem Gerät
+fr %s sur cet appareil
+it %s su questo dispositivo
+es %s en este dispositivo
+zh-CN 本设备上有 %s
+zh-TW 本裝置上有 %s
+ko 이 기기에 %s
+th %s ในอุปกรณ์นี้
+ru На устройстве: %s
+pt-BR %s neste aparelho
+
+= Delete %s
+ja %s を削除
+de %s löschen
+fr Supprimer %s
+it Elimina %s
+es Eliminar %s
+zh-CN 删除 %s
+zh-TW 刪除 %s
+ko %s 삭제
+th ลบ %s
+ru Удалить %s
+pt-BR Excluir %s
+
+= …and %d more
+ja …ほか%d件
+de …und %d weitere
+fr …et %d de plus
+it …e altre %d
+es …y %d más
+zh-CN …以及另外 %d 个
+zh-TW …以及另外 %d 個
+ko …외 %d개
+th …และอีก %d รายการ
+ru …и ещё %d
+pt-BR …e mais %d
+
+= %s in all.
+ja 合計%s。
+de Insgesamt %s.
+fr %s au total.
+it %s in tutto.
+es %s en total.
+zh-CN 共 %s。
+zh-TW 共 %s。
+ko 총 %s.
+th รวมทั้งหมด %s
+ru Всего %s.
+pt-BR %s no total.
+
+= It is in use now, so %s goes back to the original game.
+ja 現在使用中のため、%s はオリジナル版に戻ります。
+de Er ist gerade in Gebrauch, daher wird %s wieder wie im Originalspiel.
+fr Il est utilisé en ce moment, donc %s revient au jeu d'origine.
+it È in uso ora, quindi %s torna come nel gioco originale.
+es Está en uso ahora, así que %s vuelve al juego original.
+zh-CN 它正在使用中，因此 %s 会恢复为原版游戏。
+zh-TW 它正在使用中，因此 %s 會恢復為原版遊戲。
+ko 지금 사용 중이므로 %s은(는) 오리지널 게임으로 돌아갑니다.
+th กำลังใช้อยู่ %s จึงกลับไปเป็นแบบเกมต้นฉบับ
+ru Он сейчас используется, поэтому %s вернётся к оригинальной игре.
+pt-BR Ele está em uso agora, então %s volta ao jogo original.
+
+= %s is in use now and goes back to the original game.
+ja %s は現在使用中のため、オリジナル版に戻ります。
+de %s ist gerade in Gebrauch und wird wieder wie im Originalspiel.
+fr %s est utilisé en ce moment et revient au jeu d'origine.
+it %s è in uso ora e torna come nel gioco originale.
+es %s está en uso ahora y vuelve al juego original.
+zh-CN %s 正在使用中，会恢复为原版游戏。
+zh-TW %s 正在使用中，會恢復為原版遊戲。
+ko %s은(는) 지금 사용 중이므로 오리지널 게임으로 돌아갑니다.
+th %s กำลังใช้อยู่ และจะกลับไปเป็นแบบเกมต้นฉบับ
+ru %s сейчас используется и вернётся к оригинальной игре.
+pt-BR %s está em uso agora e volta ao jogo original.
+
+= %1$d are in use now and go back to the original game: %2$s.
+ja %1$d個が現在使用中のため、オリジナル版に戻ります：%2$s。
+de %1$d sind gerade in Gebrauch und werden wieder wie im Originalspiel: %2$s.
+fr %1$d sont utilisés en ce moment et reviennent au jeu d'origine : %2$s.
+it %1$d sono in uso ora e tornano come nel gioco originale: %2$s.
+es %1$d están en uso ahora y vuelven al juego original: %2$s.
+zh-CN 有 %1$d 个正在使用中，会恢复为原版游戏：%2$s。
+zh-TW 有 %1$d 個正在使用中，會恢復為原版遊戲：%2$s。
+ko %1$d개가 지금 사용 중이므로 오리지널 게임으로 돌아갑니다: %2$s.
+th %1$d รายการกำลังใช้อยู่ และจะกลับไปเป็นแบบเกมต้นฉบับ: %2$s
+ru Сейчас используются (%1$d) и вернутся к оригинальной игре: %2$s.
+pt-BR %1$d estão em uso agora e voltam ao jogo original: %2$s.
+
+= To use it again, download it in Mods Options.
+ja 再び使うには、MODオプションでダウンロードしてください。
+de Um ihn wieder zu nutzen, lade ihn unter Mod-Optionen herunter.
+fr Pour le réutiliser, téléchargez-le dans Options des mods.
+it Per usarla di nuovo, scaricala in Opzioni mod.
+es Para volver a usarlo, descárgalo en Opciones de mods.
+zh-CN 如需再次使用，请在“模组选项”中下载。
+zh-TW 如需再次使用，請在「模組選項」中下載。
+ko 다시 쓰려면 모드 옵션에서 다운로드하세요.
+th หากจะใช้อีก ให้ดาวน์โหลดในตัวเลือกม็อด
+ru Чтобы снова использовать его, скачайте его в «Настройках модов».
+pt-BR Para usá-lo de novo, baixe-o em Opções de mods.
+
+= To use them again, download them in Mods Options.
+ja 再び使うには、MODオプションでダウンロードしてください。
+de Um sie wieder zu nutzen, lade sie unter Mod-Optionen herunter.
+fr Pour les réutiliser, téléchargez-les dans Options des mods.
+it Per usarle di nuovo, scaricale in Opzioni mod.
+es Para volver a usarlos, descárgalos en Opciones de mods.
+zh-CN 如需再次使用，请在“模组选项”中下载。
+zh-TW 如需再次使用，請在「模組選項」中下載。
+ko 다시 쓰려면 모드 옵션에서 다운로드하세요.
+th หากจะใช้อีก ให้ดาวน์โหลดในตัวเลือกม็อด
+ru Чтобы снова использовать их, скачайте их в «Настройках модов».
+pt-BR Para usá-los de novo, baixe-os em Opções de mods.
+
+= Delete %s?
+ja %s を削除しますか？
+de %s löschen?
+fr Supprimer %s ?
+it Eliminare %s?
+es ¿Eliminar %s?
+zh-CN 要删除 %s 吗？
+zh-TW 要刪除 %s 嗎？
+ko %s을(를) 삭제할까요?
+th ลบ %s หรือไม่
+ru Удалить %s?
+pt-BR Excluir %s?
+
+= Delete this mod?
+ja このMODを削除しますか？
+de Diesen Mod löschen?
+fr Supprimer ce mod ?
+it Eliminare questa mod?
+es ¿Eliminar este mod?
+zh-CN 要删除此模组吗？
+zh-TW 要刪除此模組嗎？
+ko 이 모드를 삭제할까요?
+th ลบม็อดนี้หรือไม่
+ru Удалить этот мод?
+pt-BR Excluir este mod?
+
+= Keep
+ja 残す
+de Behalten
+fr Garder
+it Mantieni
+es Conservar
+zh-CN 保留
+zh-TW 保留
+ko 유지
+th เก็บไว้
+ru Оставить
+pt-BR Manter
+
+= 1 mod
+ja 1個のMOD
+de 1 Mod
+fr 1 mod
+it 1 mod
+es 1 mod
+zh-CN 1 个模组
+zh-TW 1 個模組
+ko 모드 1개
+th 1 ม็อด
+ru 1 мод
+pt-BR 1 mod
+
+= %d mods
+ja %d個のMOD
+de %d Mods
+fr %d mods
+it %d mod
+es %d mods
+zh-CN %d 个模组
+zh-TW %d 個模組
+ko 모드 %d개
+th %d ม็อด
+ru модов: %d
+pt-BR %d mods
+
+= Mod variants
+ja MODのバリエーション
+de Mod-Varianten
+fr Variantes du mod
+it Varianti della mod
+es Variantes del mod
+zh-CN 模组变体
+zh-TW 模組變體
+ko 모드 변형
+th รูปแบบของม็อด
+ru Варианты мода
+pt-BR Variantes do mod
+
+= Use selection
+ja 選択したものを使う
+de Auswahl verwenden
+fr Utiliser la sélection
+it Usa la selezione
+es Usar selección
+zh-CN 使用所选项
+zh-TW 使用所選項
+ko 선택 항목 사용
+th ใช้สิ่งที่เลือก
+ru Использовать выбранное
+pt-BR Usar seleção
+
+= Use %s
+ja %s を使う
+de %s verwenden
+fr Utiliser %s
+it Usa %s
+es Usar %s
+zh-CN 使用 %s
+zh-TW 使用 %s
+ko %s 사용
+th ใช้ %s
+ru Использовать %s
+pt-BR Usar %s
+
+= Preview
+ja 試聴
+de Anhören
+fr Écouter
+it Ascolta
+es Escuchar
+zh-CN 试听
+zh-TW 試聽
+ko 미리 듣기
+th ฟังตัวอย่าง
+ru Прослушать
+pt-BR Ouvir
+
+= Stop preview
+ja 試聴を止める
+de Anhören beenden
+fr Arrêter l'écoute
+it Ferma l'ascolto
+es Detener la escucha
+zh-CN 停止试听
+zh-TW 停止試聽
+ko 미리 듣기 중지
+th หยุดฟังตัวอย่าง
+ru Остановить прослушивание
+pt-BR Parar prévia
+
+= Previous
+ja 前へ
+de Zurück
+fr Précédent
+it Precedente
+es Anterior
+zh-CN 上一个
+zh-TW 上一個
+ko 이전
+th ก่อนหน้า
+ru Назад
+pt-BR Anterior
+
+= Tap a picture to see it full screen
+ja 画像をタップすると全画面で見られます
+de Tippe auf ein Bild, um es im Vollbild zu sehen
+fr Touchez une image pour la voir en plein écran
+it Tocca un'immagine per vederla a schermo intero
+es Toca una imagen para verla a pantalla completa
+zh-CN 点按图片可全屏查看
+zh-TW 點按圖片可全螢幕查看
+ko 그림을 탭하면 전체 화면으로 봅니다
+th แตะรูปเพื่อดูแบบเต็มหน้าจอ
+ru Нажмите на картинку, чтобы открыть её во весь экран
+pt-BR Toque em uma imagem para vê-la em tela cheia
+
+= Original (Steam)
+ja オリジナル（Steam）
+de Original (Steam)
+fr Original (Steam)
+it Originale (Steam)
+es Original (Steam)
+zh-CN 原版（Steam）
+zh-TW 原版（Steam）
+ko 오리지널 (Steam)
+th ต้นฉบับ (Steam)
+ru Оригинал (Steam)
+pt-BR Original (Steam)
+
+= Highlighted
+ja 選択中
+de Markiert
+fr En surbrillance
+it Evidenziata
+es Resaltada
+zh-CN 当前高亮
+zh-TW 目前醒目
+ko 강조 표시
+th ที่ไฮไลต์
+ru Выделенный
+pt-BR Destacada
+
+= No matching image
+ja 対応する画像がありません
+de Kein passendes Bild
+fr Aucune image correspondante
+it Nessuna immagine corrispondente
+es No hay imagen correspondiente
+zh-CN 没有对应的图片
+zh-TW 沒有對應的圖片
+ko 해당 그림 없음
+th ไม่มีรูปที่ตรงกัน
+ru Нет подходящего изображения
+pt-BR Nenhuma imagem correspondente
+
+= Image unavailable
+ja 画像を利用できません
+de Bild nicht verfügbar
+fr Image indisponible
+it Immagine non disponibile
+es Imagen no disponible
+zh-CN 图片不可用
+zh-TW 圖片無法使用
+ko 그림을 사용할 수 없음
+th ไม่มีรูปภาพ
+ru Изображение недоступно
+pt-BR Imagem indisponível
+
+= Standard game assets and behavior.
+ja ゲーム本来の素材と動作です。
+de Die normalen Inhalte und das normale Verhalten des Spiels.
+fr Ressources et comportement standard du jeu.
+it Risorse e comportamento standard del gioco.
+es Recursos y comportamiento estándar del juego.
+zh-CN 游戏的标准素材和行为。
+zh-TW 遊戲的標準素材和行為。
+ko 게임 기본 리소스와 동작입니다.
+th ทรัพยากรและการทำงานมาตรฐานของเกม
+ru Стандартные ресурсы и поведение игры.
+pt-BR Recursos e comportamento padrão do jogo.
+
+= Replaces assets for this option.
+ja このオプションの素材を置き換えます。
+de Ersetzt die Inhalte dieser Option.
+fr Remplace les ressources de cette option.
+it Sostituisce le risorse di questa opzione.
+es Reemplaza los recursos de esta opción.
+zh-CN 替换此选项的素材。
+zh-TW 取代此選項的素材。
+ko 이 옵션의 리소스를 교체합니다.
+th แทนที่ทรัพยากรของตัวเลือกนี้
+ru Заменяет ресурсы этого варианта.
+pt-BR Substitui os recursos desta opção.
+
+= Makes running available without equipping Sprint Shoes.
+ja ダッシュシューズを装備しなくても走れるようにします。
+de Ermöglicht Rennen, ohne Sprintschuhe auszurüsten.
+fr Permet de courir sans équiper de Chaussures de sprint.
+it Permette di correre senza equipaggiare le Scarpe da corsa.
+es Permite correr sin equipar las Botas de sprint.
+zh-CN 无需装备冲刺鞋即可奔跑。
+zh-TW 無需裝備衝刺鞋即可奔跑。
+ko 대시 슈즈를 장비하지 않아도 달릴 수 있게 합니다.
+th วิ่งได้โดยไม่ต้องสวมรองเท้าวิ่ง
+ru Позволяет бегать без Беговых ботинок.
+pt-BR Permite correr sem equipar os Sapatos de Corrida.
+
+= Replaces weapon effects with Dissidia-style visuals.
+ja 武器のエフェクトをディシディア風の見た目に置き換えます。
+de Ersetzt Waffeneffekte durch Grafiken im Dissidia-Stil.
+fr Remplace les effets des armes par des visuels façon Dissidia.
+it Sostituisce gli effetti delle armi con grafica in stile Dissidia.
+es Reemplaza los efectos de las armas por gráficos al estilo Dissidia.
+zh-CN 将武器特效替换为 Dissidia 风格的画面。
+zh-TW 將武器特效替換為 Dissidia 風格的畫面。
+ko 무기 이펙트를 디시디아 스타일로 바꿉니다.
+th เปลี่ยนเอฟเฟกต์อาวุธเป็นภาพสไตล์ Dissidia
+ru Заменяет эффекты оружия на графику в стиле Dissidia.
+pt-BR Substitui os efeitos das armas por visuais no estilo Dissidia.
+
+= Applies Atma Weapon's alternate difficulty balance.
+ja Atma Weaponの別の難易度バランスを適用します。
+de Wendet die alternative Schwierigkeitsbalance von Atma Weapon an.
+fr Applique l'autre équilibrage de difficulté d'Atma Weapon.
+it Applica il bilanciamento di difficoltà alternativo di Atma Weapon.
+es Aplica el equilibrio de dificultad alternativo de Atma Weapon.
+zh-CN 应用 Atma Weapon 的另一套难度平衡。
+zh-TW 套用 Atma Weapon 的另一套難度平衡。
+ko Atma Weapon의 대체 난이도 밸런스를 적용합니다.
+th ใช้สมดุลความยากแบบอื่นของ Atma Weapon
+ru Применяет альтернативный баланс сложности Atma Weapon.
+pt-BR Aplica o balanceamento de dificuldade alternativo do Atma Weapon.
+
+= Applies the Nightmare Edition balance overhaul.
+ja Nightmare Editionのバランス調整を適用します。
+de Wendet die Balance-Überarbeitung der Nightmare Edition an.
+fr Applique la refonte d'équilibrage de la Nightmare Edition.
+it Applica la revisione del bilanciamento della Nightmare Edition.
+es Aplica la revisión de equilibrio de la Nightmare Edition.
+zh-CN 应用 Nightmare Edition 的平衡大改。
+zh-TW 套用 Nightmare Edition 的平衡大改。
+ko Nightmare Edition의 밸런스 개편을 적용합니다.
+th ใช้การปรับสมดุลของ Nightmare Edition
+ru Применяет переработанный баланс Nightmare Edition.
+pt-BR Aplica a reformulação de balanceamento da Nightmare Edition.
+
+= Applies Atma Weapon's Enemy Offset Fix to the battle data.
+ja Atma WeaponのEnemy Offset Fixを戦闘データに適用します。
+de Wendet den Enemy Offset Fix von Atma Weapon auf die Kampfdaten an.
+fr Applique l'Enemy Offset Fix d'Atma Weapon aux données de combat.
+it Applica l'Enemy Offset Fix di Atma Weapon ai dati di battaglia.
+es Aplica el Enemy Offset Fix de Atma Weapon a los datos de combate.
+zh-CN 将 Atma Weapon 的 Enemy Offset Fix 应用到战斗数据。
+zh-TW 將 Atma Weapon 的 Enemy Offset Fix 套用到戰鬥資料。
+ko Atma Weapon의 Enemy Offset Fix를 전투 데이터에 적용합니다.
+th ใช้ Enemy Offset Fix ของ Atma Weapon กับข้อมูลการต่อสู้
+ru Применяет Enemy Offset Fix из Atma Weapon к данным боя.
+pt-BR Aplica o Enemy Offset Fix do Atma Weapon aos dados de batalha.
+
+= Raises chocobo and airship animation to 60 FPS.
+ja チョコボと飛空艇のアニメーションを60FPSにします。
+de Hebt die Animation von Chocobo und Luftschiff auf 60 FPS.
+fr Passe l'animation du chocobo et de l'aéronef à 60 FPS.
+it Porta a 60 FPS l'animazione di chocobo e aeronave.
+es Sube la animación del chocobo y la aeronave a 60 FPS.
+zh-CN 将陆行鸟和飞空艇的动画提升到 60 FPS。
+zh-TW 將陸行鳥和飛空艇的動畫提升到 60 FPS。
+ko 초코보와 비공정 애니메이션을 60FPS로 높입니다.
+th เพิ่มแอนิเมชันโชโคโบะและเรือเหาะเป็น 60 FPS
+ru Повышает анимацию чокобо и дирижабля до 60 FPS.
+pt-BR Eleva a animação do chocobo e da aeronave para 60 FPS.
+
+= Resynchronizes the opera sequence with its music.
+ja オペラの場面を音楽と同期し直します。
+de Synchronisiert die Opernszene wieder mit ihrer Musik.
+fr Resynchronise la scène de l'opéra avec sa musique.
+it Risincronizza la scena dell'opera con la sua musica.
+es Vuelve a sincronizar la escena de la ópera con su música.
+zh-CN 让歌剧场景重新与音乐同步。
+zh-TW 讓歌劇場景重新與音樂同步。
+ko 오페라 장면을 음악과 다시 맞춥니다.
+th ซิงก์ฉากโอเปร่ากับเพลงใหม่
+ru Заново синхронизирует сцену в опере с музыкой.
+pt-BR Ressincroniza a cena da ópera com a música.
+
+= Restores the original Celes scene.
+ja セリスの元の場面を復元します。
+de Stellt die ursprüngliche Szene mit Celes wieder her.
+fr Rétablit la scène d'origine de Celes.
+it Ripristina la scena originale di Celes.
+es Restaura la escena original de Celes.
+zh-CN 恢复塞丽丝的原版场景。
+zh-TW 還原塞麗絲的原版場景。
+ko 셀리스의 원래 장면을 되살립니다.
+th คืนฉากเดิมของ Celes
+ru Возвращает оригинальную сцену с Селес.
+pt-BR Restaura a cena original da Celes.
+
+= Removes texture smoothing from the field and battle sprites while retaining interface filtering.
+ja フィールドと戦闘のスプライトのテクスチャ補間を外し、インターフェースの補間は残します。
+de Entfernt die Texturglättung von Feld- und Kampfsprites, die Oberfläche bleibt gefiltert.
+fr Retire le lissage des textures des sprites de terrain et de combat, en gardant le filtrage de l'interface.
+it Rimuove lo smussamento delle texture dagli sprite del campo e delle battaglie, mantenendo il filtro dell'interfaccia.
+es Quita el suavizado de texturas de los sprites del mapa y del combate, pero mantiene el filtrado de la interfaz.
+zh-CN 去除场景和战斗角色图的纹理平滑，保留界面过滤。
+zh-TW 去除場景和戰鬥角色圖的紋理平滑，保留介面濾鏡。
+ko 필드와 전투 스프라이트의 텍스처 스무딩을 없애고 인터페이스 필터링은 유지합니다.
+th เอาการเกลี่ยพื้นผิวออกจากสไปรต์ในฉากและการต่อสู้ แต่คงการกรองของอินเทอร์เฟซไว้
+ru Убирает сглаживание текстур со спрайтов на карте и в бою, сохраняя фильтрацию интерфейса.
+pt-BR Remove a suavização das texturas dos sprites do mapa e da batalha, mantendo a filtragem da interface.
+
+= Removes texture smoothing from sprites and interface textures.
+ja スプライトとインターフェースのテクスチャ補間を外します。
+de Entfernt die Texturglättung von Sprites und Oberflächentexturen.
+fr Retire le lissage des textures des sprites et de l'interface.
+it Rimuove lo smussamento delle texture da sprite e interfaccia.
+es Quita el suavizado de texturas de los sprites y de la interfaz.
+zh-CN 去除角色图和界面纹理的平滑。
+zh-TW 去除角色圖和介面紋理的平滑。
+ko 스프라이트와 인터페이스 텍스처의 스무딩을 없앱니다.
+th เอาการเกลี่ยพื้นผิวออกจากสไปรต์และอินเทอร์เฟซ
+ru Убирает сглаживание текстур со спрайтов и интерфейса.
+pt-BR Remove a suavização das texturas dos sprites e da interface.
+
+= Keep current choices
+ja 現在の選択を維持
+de Aktuelle Auswahl behalten
+fr Garder les choix actuels
+it Mantieni le scelte attuali
+es Mantener la selección actual
+zh-CN 保留当前选择
+zh-TW 保留目前選擇
+ko 현재 선택 유지
+th คงตัวเลือกปัจจุบัน
+ru Оставить текущий выбор
+pt-BR Manter as escolhas atuais
+
+= Starts from the original game. Next, you go through the mods one group at a time (party sprites, portraits, music, ...) and choose what to change.
+ja オリジナル版から始めます。次に、MODをグループごと（パーティーのスプライト、顔グラフィック、音楽など）に見て、変えたいものを選びます。
+de Startet mit dem Originalspiel. Danach gehst du die Mods Gruppe für Gruppe durch (Party-Sprites, Porträts, Musik, …) und wählst, was du ändern willst.
+fr Part du jeu d'origine. Ensuite, vous parcourez les mods groupe par groupe (sprites de l'équipe, portraits, musique…) et choisissez ce qui change.
+it Parte dal gioco originale. Poi scorri le mod un gruppo alla volta (sprite del gruppo, ritratti, musica…) e scegli cosa cambiare.
+es Empieza con el juego original. Después recorres los mods grupo por grupo (sprites del grupo, retratos, música…) y eliges qué cambiar.
+zh-CN 从原版游戏开始。接着逐组浏览模组（队伍角色图、头像、音乐……），选择要更改的内容。
+zh-TW 從原版遊戲開始。接著逐組瀏覽模組（隊伍角色圖、頭像、音樂……），選擇要變更的內容。
+ko 오리지널 게임에서 시작합니다. 그다음 모드를 그룹별로(파티 스프라이트, 초상화, 음악 등) 살펴보며 바꿀 것을 고릅니다.
+th เริ่มจากเกมต้นฉบับ จากนั้นดูม็อดทีละกลุ่ม (สไปรต์ปาร์ตี้ ภาพตัวละคร เพลง ...) แล้วเลือกสิ่งที่จะเปลี่ยน
+ru Начинает с оригинальной игры. Затем вы проходите моды по группам (спрайты отряда, портреты, музыка…) и выбираете, что изменить.
+pt-BR Começa pelo jogo original. Depois, você passa pelos mods um grupo por vez (sprites do grupo, retratos, música…) e escolhe o que mudar.
+
+= Your current mods
+ja 現在のMOD
+de Deine aktuellen Mods
+fr Vos mods actuels
+it Le tue mod attuali
+es Tus mods actuales
+zh-CN 你当前的模组
+zh-TW 你目前的模組
+ko 현재 모드
+th ม็อดปัจจุบันของคุณ
+ru Ваши текущие моды
+pt-BR Seus mods atuais
+
+= Picture unavailable
+ja 画像を利用できません
+de Bild nicht verfügbar
+fr Image indisponible
+it Immagine non disponibile
+es Imagen no disponible
+zh-CN 图片不可用
+zh-TW 圖片無法使用
+ko 그림을 사용할 수 없음
+th ไม่มีรูปภาพ
+ru Изображение недоступно
+pt-BR Imagem indisponível
+
+= The original has no picture
+ja オリジナルには画像がありません
+de Das Original hat kein Bild
+fr L'original n'a pas d'image
+it L'originale non ha immagine
+es El original no tiene imagen
+zh-CN 原版没有图片
+zh-TW 原版沒有圖片
+ko 오리지널에는 그림이 없습니다
+th ต้นฉบับไม่มีรูปภาพ
+ru У оригинала нет изображения
+pt-BR O original não tem imagem
+
+= With the mod
+ja MOD適用後
+de Mit dem Mod
+fr Avec le mod
+it Con la mod
+es Con el mod
+zh-CN 使用模组后
+zh-TW 使用模組後
+ko 모드 적용
+th เมื่อใช้ม็อด
+ru С модом
+pt-BR Com o mod
+
+= new recordings for %d song
+ja %d曲の新録音
+de Neuaufnahmen für %d Stück
+fr nouveaux enregistrements pour %d morceau
+it nuove registrazioni per %d brano
+es nuevas grabaciones para %d canción
+zh-CN %d 首歌曲的新录音
+zh-TW %d 首歌曲的新錄音
+ko %d곡의 새 녹음
+th บันทึกเสียงใหม่ %d เพลง
+ru новые записи для %d композиции
+pt-BR novas gravações para %d música
+
+= new recordings for %d songs
+ja %d曲の新録音
+de Neuaufnahmen für %d Stücke
+fr nouveaux enregistrements pour %d morceaux
+it nuove registrazioni per %d brani
+es nuevas grabaciones para %d canciones
+zh-CN %d 首歌曲的新录音
+zh-TW %d 首歌曲的新錄音
+ko %d곡의 새 녹음
+th บันทึกเสียงใหม่ %d เพลง
+ru новые записи для композиций: %d
+pt-BR novas gravações para %d músicas
+
+= Changes nothing: the original game.
+ja 何も変更しません：オリジナル版です。
+de Ändert nichts: das Originalspiel.
+fr Ne change rien : le jeu d'origine.
+it Non cambia nulla: il gioco originale.
+es No cambia nada: el juego original.
+zh-CN 不做更改：原版游戏。
+zh-TW 不做變更：原版遊戲。
+ko 아무것도 바꾸지 않습니다: 오리지널 게임.
+th ไม่เปลี่ยนอะไร: เกมต้นฉบับ
+ru Ничего не меняет: оригинальная игра.
+pt-BR Não muda nada: o jogo original.
+
+= Changes %1$d things: %2$s and %3$d more.
+ja %1$d項目を変更：%2$s、ほか%3$d項目。
+de Ändert %1$d Dinge: %2$s und %3$d weitere.
+fr Change %1$d éléments : %2$s et %3$d de plus.
+it Cambia %1$d cose: %2$s e altre %3$d.
+es Cambia %1$d cosas: %2$s y %3$d más.
+zh-CN 更改 %1$d 项：%2$s，以及另外 %3$d 项。
+zh-TW 變更 %1$d 項：%2$s，以及另外 %3$d 項。
+ko %1$d가지 변경: %2$s 외 %3$d가지.
+th เปลี่ยน %1$d อย่าง: %2$s และอีก %3$d อย่าง
+ru Изменений: %1$d — %2$s и ещё %3$d.
+pt-BR Muda %1$d coisas: %2$s e mais %3$d.
+
+= Changes %1$d thing: %2$s.
+ja %1$d項目を変更：%2$s。
+de Ändert %1$d Sache: %2$s.
+fr Change %1$d élément : %2$s.
+it Cambia %1$d cosa: %2$s.
+es Cambia %1$d cosa: %2$s.
+zh-CN 更改 %1$d 项：%2$s。
+zh-TW 變更 %1$d 項：%2$s。
+ko %1$d가지 변경: %2$s.
+th เปลี่ยน %1$d อย่าง: %2$s
+ru Изменений: %1$d — %2$s.
+pt-BR Muda %1$d coisa: %2$s.
+
+= Changes %1$d things: %2$s.
+ja %1$d項目を変更：%2$s。
+de Ändert %1$d Dinge: %2$s.
+fr Change %1$d éléments : %2$s.
+it Cambia %1$d cose: %2$s.
+es Cambia %1$d cosas: %2$s.
+zh-CN 更改 %1$d 项：%2$s。
+zh-TW 變更 %1$d 項：%2$s。
+ko %1$d가지 변경: %2$s.
+th เปลี่ยน %1$d อย่าง: %2$s
+ru Изменений: %1$d — %2$s.
+pt-BR Muda %1$d coisas: %2$s.
+
+= Party sprites
+ja パーティーのスプライト
+de Party-Sprites
+fr Sprites de l'équipe
+it Sprite del gruppo
+es Sprites del grupo
+zh-CN 队伍角色图
+zh-TW 隊伍角色圖
+ko 파티 스프라이트
+th สไปรต์ปาร์ตี้
+ru Спрайты отряда
+pt-BR Sprites do grupo
+
+= %s sprite
+ja %sのスプライト
+de Sprite: %s
+fr Sprite de %s
+it Sprite di %s
+es Sprite de %s
+zh-CN %s 的角色图
+zh-TW %s 的角色圖
+ko %s 스프라이트
+th สไปรต์ %s
+ru Спрайт: %s
+pt-BR Sprite de %s

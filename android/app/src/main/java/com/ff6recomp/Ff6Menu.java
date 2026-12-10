@@ -246,7 +246,8 @@ final class Ff6Menu {
         } else {
             col.addView(picture, new LinearLayout.LayoutParams(-1, 0, 1));
         }
-        TextView label = text(a, caption + (tall ? "   ·   scroll to see all   ·   tap to close" : "   ·   tap to close"), 16, LABEL, true);
+        TextView label = text(a, caption + "   ·   " + (tall ? Lang.t("scroll to see all") + "   ·   " : "") + Lang.t("tap to close"),
+                16, LABEL, true);
         label.setGravity(Gravity.CENTER);
         label.setPadding(0, 8, 0, 16);
         col.addView(label);
@@ -441,7 +442,7 @@ final class Ff6Menu {
                 float x = face.right + 16 * d, right = w - 12 * d, s = Math.min(19 * d, rowH * 0.19f);
                 float col2 = x + Math.min(210 * d, (right - x) * 0.4f);
                 label(c, m.name, x, top + rowH * 0.36f, s, TEXT, Paint.Align.LEFT, SERIF);
-                label(c, "Lv " + m.level, x, top + rowH * 0.7f, s * 0.86f, LABEL, Paint.Align.LEFT, SANS_BOLD);
+                label(c, Lang.f("Lv %d", m.level), x, top + rowH * 0.7f, s * 0.86f, LABEL, Paint.Align.LEFT, SANS_BOLD);
                 // HP and MP: numbers over thin bars
                 float bw = right - col2;
                 label(c, "HP", col2, top + rowH * 0.32f, s * 0.8f, LABEL, Paint.Align.LEFT, SANS_BOLD);
@@ -463,14 +464,14 @@ final class Ff6Menu {
             float y = h - footer + 26 * d, s = 16 * d;
             label(c, data.place(save.map), 10 * d, y, s * 1.08f, TEXT, Paint.Align.LEFT, SERIF);
             label(c, save.title + (save.savedAt > 0 ? "  ·  " + java.text.DateFormat.getDateTimeInstance(
-                    java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(new java.util.Date(save.savedAt * 1000)) : ""),
+                    java.text.DateFormat.SHORT, java.text.DateFormat.SHORT, Lang.locale()).format(new java.util.Date(save.savedAt * 1000)) : ""),
                     w - 10 * d, y, 13 * d, LABEL, Paint.Align.RIGHT, SANS);
             y += 30 * d;
-            label(c, "Time", 10 * d, y, s, LABEL, Paint.Align.LEFT, SANS_BOLD);
+            label(c, Lang.t("Time"), 10 * d, y, s, LABEL, Paint.Align.LEFT, SANS_BOLD);
             label(c, save.time(), 70 * d, y, s, TEXT, Paint.Align.LEFT, SANS_BOLD);
-            label(c, "Steps", w * 0.38f, y, s, LABEL, Paint.Align.LEFT, SANS_BOLD);
+            label(c, Lang.t("Steps"), w * 0.38f, y, s, LABEL, Paint.Align.LEFT, SANS_BOLD);
             label(c, String.format(Locale.US, "%,d", save.steps), w * 0.38f + 64 * d, y, s, TEXT, Paint.Align.LEFT, SANS_BOLD);
-            label(c, "Gil", w * 0.7f, y, s, LABEL, Paint.Align.LEFT, SANS_BOLD);
+            label(c, Lang.t("Gil"), w * 0.7f, y, s, LABEL, Paint.Align.LEFT, SANS_BOLD);
             label(c, String.format(Locale.US, "%,d", save.gil), w - 10 * d, y, s, GOLD, Paint.Align.RIGHT, SANS_BOLD);
         }
     }

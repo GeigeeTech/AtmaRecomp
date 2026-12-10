@@ -52,7 +52,7 @@ final class SteamSession implements AutoCloseable {
         callbacks.subscribe(LoggedOffCallback.class, status -> client.disconnect());
         callbacks.subscribe(DisconnectedCallback.class, status -> {
             open = false;
-            IOException ended = new IOException("The connection to Steam ended. Try again.");
+            IOException ended = new IOException(Lang.t("The connection to Steam ended. Try again."));
             connected.completeExceptionally(ended);
             signedIn.completeExceptionally(ended);
             disconnected.run();
@@ -91,11 +91,11 @@ final class SteamSession implements AutoCloseable {
                 logon.setLoginID(new SecureRandom().nextInt(Integer.MAX_VALUE - 1) + 1);
                 session.user.logOn(logon);
                 LoggedOnCallback status = await(session.signedIn, 25);
-                if (status.getResult() != EResult.OK) throw new Failure("Steam did not approve this session. Scan a new QR code.");
+                if (status.getResult() != EResult.OK) throw new Failure(Lang.t("Steam did not approve this session. Scan a new QR code."));
                 session.cell = status.getCellID();
                 SteamApps apps = session.client.getHandler(SteamApps.class);
                 if (await(apps.getAppOwnershipTicket(APP_ID).toFuture(), 25).getResult() != EResult.OK) {
-                    throw new Failure("Steam could not verify access to FINAL FANTASY VI (2015) for this account.");
+                    throw new Failure(Lang.t("Steam could not verify access to FINAL FANTASY VI (2015) for this account."));
                 }
                 return session;
             } catch (Exception failure) {

@@ -34,9 +34,10 @@ public final class BuildService extends Service implements PlayJob.Listener {
     public void onCreate() {
         super.onCreate();
         notifications = getSystemService(NotificationManager.class);
-        notifications.createNotificationChannel(new NotificationChannel(CHANNEL, "Game build",
+        Lang.fromSettings(this);                    // its notifications in the launcher's language
+        notifications.createNotificationChannel(new NotificationChannel(CHANNEL, Lang.t("Game build"),
                 NotificationManager.IMPORTANCE_LOW));
-        notifications.createNotificationChannel(new NotificationChannel(DONE_CHANNEL, "Game ready",
+        notifications.createNotificationChannel(new NotificationChannel(DONE_CHANNEL, Lang.t("Game ready"),
                 NotificationManager.IMPORTANCE_DEFAULT));
     }
 
@@ -87,8 +88,8 @@ public final class BuildService extends Service implements PlayJob.Listener {
         // A Screen off build leaves the screen as it is (nobody may be there): it says it is over
         // here, even under the launcher's black cover, and the game waits for Start.
         if (!PlayJob.get().launcherVisible() || Boolean.FALSE.equals(PlayJob.get().fastBuild())) {
-            if (s.status == PlayJob.Status.READY) notifications.notify(DONE, done("FINAL FANTASY VI is ready",
-                    "Tap to start the game.", true));
+            if (s.status == PlayJob.Status.READY) notifications.notify(DONE, done(Lang.t("FINAL FANTASY VI is ready"),
+                    Lang.t("Tap to start the game."), true));
             else if (s.status == PlayJob.Status.FAILED) notifications.notify(DONE, done(s.error, s.reason, false));
         }
         stopSelf();
@@ -109,8 +110,8 @@ public final class BuildService extends Service implements PlayJob.Listener {
         String text = s.label + (s.percent >= 0 ? " · " + s.percent + "%" : "");
         Notification.Builder b = new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(android.R.drawable.stat_sys_download)
-                .setContentTitle(s.canceling ? "Stopping…" : s.stage == PlayJob.BUILD ? "Building FINAL FANTASY VI"
-                        : "Getting your mods ready")
+                .setContentTitle(Lang.t(s.canceling ? "Stopping…" : s.stage == PlayJob.BUILD ? "Building FINAL FANTASY VI"
+                        : "Getting your mods ready"))
                 .setContentText(text)
                 .setProgress(100, Math.max(0, s.percent), s.percent < 0)
                 .setContentIntent(openLauncher(false))
@@ -119,7 +120,7 @@ public final class BuildService extends Service implements PlayJob.Listener {
                 .setCategory(Notification.CATEGORY_PROGRESS);
         if (android.os.Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
         if (left >= 0) b.setSubText(PlayProgressView.timeLeft(left));
-        if (!s.canceling) b.addAction(new Notification.Action.Builder(null, "Stop", stop).build());
+        if (!s.canceling) b.addAction(new Notification.Action.Builder(null, Lang.t("Stop"), stop).build());
         return b.build();
     }
 

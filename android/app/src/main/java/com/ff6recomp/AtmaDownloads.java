@@ -50,7 +50,7 @@ final class AtmaDownloads {
                 }
             }
             if (catalog.entry(file) == null)
-                throw new IOException("No download link for " + file + ". Import the Atma catalog or add the mod file.");
+                throw new IOException(Lang.f("No download link for %s. Import the Atma catalog or add the mod file.", file));
             pending.add(file);
         }
         return pending;
@@ -62,7 +62,7 @@ final class AtmaDownloads {
 
     static void downloadTo(AtmaCatalog catalog, String file, File dest, ModsPrep.Progress progress) throws IOException {
         AtmaCatalog.Entry entry = catalog.entry(file);
-        if (entry == null) throw new IOException("No download link for " + file + ". Import the Atma catalog or add the mod file.");
+        if (entry == null) throw new IOException(Lang.f("No download link for %s. Import the Atma catalog or add the mod file.", file));
         try {
             fetch(entry, file, dest, progress);
         } catch (IOException e) {
@@ -83,7 +83,7 @@ final class AtmaDownloads {
         }
         for (int redirects = 0; redirects <= 8; redirects++) {
             progress.check();
-            if (!url.getProtocol().equalsIgnoreCase("https")) throw new IOException("Download URLs must use HTTPS.");
+            if (!url.getProtocol().equalsIgnoreCase("https")) throw new IOException(Lang.t("Download URLs must use HTTPS."));
             HttpURLConnection conn = (HttpURLConnection) url.openConnection();
             try {
                 conn.setInstanceFollowRedirects(false);
@@ -93,14 +93,14 @@ final class AtmaDownloads {
                 int status = conn.getResponseCode();
                 if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
                     String location = conn.getHeaderField("Location");
-                    if (location == null) throw new IOException("The host redirected without a download URL.");
+                    if (location == null) throw new IOException(Lang.t("The host redirected without a download URL."));
                     url = new URL(url, location);
                     continue;
                 }
-                if (status != HttpURLConnection.HTTP_OK) throw new IOException("Download host returned HTTP " + status + ".");
+                if (status != HttpURLConnection.HTTP_OK) throw new IOException(Lang.f("Download host returned HTTP %d.", status));
                 String type = conn.getContentType();
                 if (type != null && type.toLowerCase(Locale.ROOT).startsWith("text/html")) {
-                    throw new IOException("The host sent a web page. The link may have expired.");
+                    throw new IOException(Lang.t("The host sent a web page. The link may have expired."));
                 }
                 long size = conn.getContentLengthLong();
                 try (InputStream in = conn.getInputStream()) {
@@ -111,17 +111,17 @@ final class AtmaDownloads {
                 conn.disconnect();
             }
         }
-        throw new IOException("Too many download redirects.");
+        throw new IOException(Lang.t("Too many download redirects."));
     }
 
     static void save(Context c, String file, InputStream in, long size, String title, ModsPrep.Progress progress)
             throws IOException {
-        if (in == null) throw new IOException("Choose a .7z, .zip, .ips or .dif mod file.");
+        if (in == null) throw new IOException(Lang.t("Choose a .7z, .zip, .ips or .dif mod file."));
         save(file, destination(c, file), in, size, title, progress);
     }
 
     private static File destination(Context c, String file) throws IOException {
-        if (!ModsPrep.supported(file)) throw new IOException("Choose a .7z, .zip, .ips or .dif mod file.");
+        if (!ModsPrep.supported(file)) throw new IOException(Lang.t("Choose a .7z, .zip, .ips or .dif mod file."));
         File old = ModsPrep.local(c, file);
         File dir = ModsPrep.isArchive(file) ? ModsPrep.modsDir(c) : ModsPrep.patchesDir(c);
         return old == null ? new File(dir, file) : old;
@@ -133,8 +133,8 @@ final class AtmaDownloads {
         long limit = ModsPrep.isArchive(file) ? Long.MAX_VALUE : MAX_PATCH_BYTES;
         File tmp = File.createTempFile(".atma-", ".part", dir);
         try {
-            if (size > limit) throw new IOException("Patch is too large.");
-            if (size > dir.getUsableSpace()) throw new IOException("Free up space to download this mod.");
+            if (size > limit) throw new IOException(Lang.t("Patch is too large."));
+            if (size > dir.getUsableSpace()) throw new IOException(Lang.t("Free up space to download this mod."));
             long[] updated = {0};
             long written = copy(in, tmp, limit, count -> {
                 progress.check();
@@ -143,7 +143,7 @@ final class AtmaDownloads {
                 updated[0] = now;
                 progress.transfer(title, count, size);
             });
-            if (size >= 0 && written != size) throw new IOException("The download ended early. Try again.");
+            if (size >= 0 && written != size) throw new IOException(Lang.t("The download ended early. Try again."));
             validate(tmp, file);
             progress.check();
             Files.move(tmp.toPath(), dest.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
@@ -158,7 +158,7 @@ final class AtmaDownloads {
         try (OutputStream out = Files.newOutputStream(to.toPath())) {
             for (int n; (n = in.read(buf)) != -1; ) {
                 size += n;
-                if (size > limit) throw new IOException("File is too large.");
+                if (size > limit) throw new IOException(Lang.t("File is too large."));
                 if (callback != null) callback.transferred(size);
                 out.write(buf, 0, n);
             }
@@ -171,23 +171,23 @@ final class AtmaDownloads {
         if (ModsPrep.isArchive(name)) {
             if (name.endsWith(".7z")) {
                 try (SevenZFile archive = SevenZFile.builder().setFile(source).setMaxMemoryLimitKb(SEVEN_Z_MEMORY_KB).get()) {
-                    if (!archive.getEntries().iterator().hasNext()) throw new IOException("The mod archive is empty.");
+                    if (!archive.getEntries().iterator().hasNext()) throw new IOException(Lang.t("The mod archive is empty."));
                 }
             } else {
                 try (ZipFile archive = new ZipFile(source)) {
-                    if (archive.size() == 0) throw new IOException("The mod archive is empty.");
+                    if (archive.size() == 0) throw new IOException(Lang.t("The mod archive is empty."));
                 }
             }
             return;
         }
-        if (source.length() > MAX_PATCH_BYTES) throw new IOException("Patch is too large.");
+        if (source.length() > MAX_PATCH_BYTES) throw new IOException(Lang.t("Patch is too large."));
         byte[] data = Files.readAllBytes(source.toPath());
         if (name.endsWith(".ips")) Ips.validate(data);
         else if (name.endsWith(".dif")) {
             String patch = new String(data, StandardCharsets.ISO_8859_1);
             for (String line : patch.split("\\r?\\n"))
                 if (DIF_LINE.matcher(line.trim()).matches()) return;
-            throw new IOException("Invalid DIF patch.");
+            throw new IOException(Lang.t("Invalid DIF patch."));
         }
     }
 }

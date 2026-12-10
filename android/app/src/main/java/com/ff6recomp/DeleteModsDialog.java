@@ -92,20 +92,20 @@ final class DeleteModsDialog {
         LinearLayout top = new LinearLayout(activity);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(24), dp(16), dp(24), dp(2));
-        top.addView(Ff6Menu.title(activity, "Delete mods", 24));
+        top.addView(Ff6Menu.title(activity, Lang.t("Delete mods"), 24));
         summary = Ff6Menu.text(activity, "", 17, Ff6Menu.TEXT, true);
         summary.setGravity(Gravity.END);
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, -2, 1);
         sl.leftMargin = dp(24);
         top.addView(summary, sl);
-        hint = Ff6Menu.text(activity, "Tap the mods you want to delete, then press Delete. Tap a picture to see it full screen.",
+        hint = Ff6Menu.text(activity, Lang.t("Tap the mods you want to delete, then press Delete. Tap a picture to see it full screen."),
                 14, Ff6Menu.LABEL, false);
         hint.setPadding(dp(2), 0, 0, dp(6));
         body.addView(hint);
         list = new LinearLayout(activity);
         list.setOrientation(LinearLayout.VERTICAL);
         list.setPadding(0, 0, dp(6), dp(8));
-        empty = Ff6Menu.text(activity, "No mods are downloaded.", 16, Ff6Menu.TEXT, false);
+        empty = Ff6Menu.text(activity, Lang.t("No mods are downloaded."), 16, Ff6Menu.TEXT, false);
         empty.setPadding(dp(8), dp(12), 0, dp(12));
         list.addView(empty);
         boolean first = true;
@@ -124,9 +124,9 @@ final class DeleteModsDialog {
         int height = activity.getResources().getDisplayMetrics().heightPixels;
         body.setMinimumHeight((int) (height * 0.90f));
         dialog = Ff6Menu.dialog(activity).setCustomTitle(top).setView(body)
-                .setNegativeButton("Close", null)
-                .setPositiveButton("Delete", null)
-                .setNeutralButton("Unmark all", null)
+                .setNegativeButton(Lang.t("Close"), null)
+                .setPositiveButton(Lang.t("Delete"), null)
+                .setNeutralButton(Lang.t("Unmark all"), null)
                 .create();
         dialog.setOnDismissListener(d -> pictures.shutdownNow());
         dialog.show();
@@ -172,13 +172,13 @@ final class DeleteModsDialog {
                 e.rank = songs.indexOf(song);
             } else if (option != null) {
                 e.section = option.section;
-                e.title = option.title;
+                e.title = Lang.catalog(option.title);
                 e.rank = options.indexOf(option.key);
                 describe(e, option, item);
             } else {
                 e.section = ModsActivity.OTHER;
                 e.title = file;
-                e.name = item == null ? "Added from a mod file" : "Atma Weapon extra, not an option here";
+                e.name = Lang.t(item == null ? "Added from a mod file" : "Atma Weapon extra, not an option here");
                 e.rank = Integer.MAX_VALUE;
             }
             all.add(e);
@@ -207,10 +207,14 @@ final class DeleteModsDialog {
             }
         }
         String effect = first == null ? null : ModChoiceDialog.effect(option.key, first);
-        if (names.size() > 1) e.name = "Needed by " + String.join(", ", names);
-        else if (names.isEmpty()) e.name = "Part of this option";
+        if (names.size() > 1) {
+            List<String> shown = new ArrayList<>();
+            for (String name : names) shown.add(ModsActivity.choiceName(name));
+            e.name = Lang.f("Needed by %s", String.join(", ", shown));
+        }
+        else if (names.isEmpty()) e.name = Lang.t("Part of this option");
         else if (effect != null && (names.get(0).equalsIgnoreCase("On") || names.get(0).equalsIgnoreCase("Yes"))) e.name = effect;
-        else e.name = names.get(0);
+        else e.name = ModsActivity.choiceName(names.get(0));
         if (first != null) {
             List<String> shots = previews.pictures(option.key, first);
             if (!shots.isEmpty()) e.picture = shots.get(0);
@@ -221,12 +225,12 @@ final class DeleteModsDialog {
         LinearLayout h = new LinearLayout(activity);
         h.setGravity(Gravity.CENTER_VERTICAL);
         h.setPadding(dp(6), first ? dp(2) : dp(14), 0, dp(4));
-        h.addView(Ff6Menu.title(activity, s.name, 20));
+        h.addView(Ff6Menu.title(activity, ModsActivity.label(s.name), 20));
         s.stats = Ff6Menu.text(activity, "", 14, Ff6Menu.LABEL, false);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
         lp.leftMargin = dp(14);
         h.addView(s.stats, lp);
-        s.all = Ff6Menu.button(activity, "Mark all", v -> {
+        s.all = Ff6Menu.button(activity, Lang.t("Mark all"), v -> {
             boolean every = true;
             for (Entry e : s.entries) every &= e.marked;
             for (Entry e : s.entries) mark(e, !every);
@@ -277,7 +281,7 @@ final class DeleteModsDialog {
             e.image = new PreviewPicture(activity);
             thumb.addView(e.image, new FrameLayout.LayoutParams(-1, -1));
             thumb.setOnClickListener(v -> enlarge(e));
-            thumb.setContentDescription("See " + e.title + ", " + e.name + " full screen");
+            thumb.setContentDescription(Lang.f("See %s full screen", e.title + ", " + e.name));
         }
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(dp(80), dp(52));
         tp.leftMargin = dp(2);
@@ -307,7 +311,7 @@ final class DeleteModsDialog {
         TextView size = Ff6Menu.text(activity, Formatter.formatShortFileSize(activity, e.size), 15, Ff6Menu.TEXT, false);
         size.setGravity(Gravity.END);
         side.addView(size);
-        e.badge = Ff6Menu.text(activity, "In use", 12, 0xFF141A3C, true);
+        e.badge = Ff6Menu.text(activity, Lang.t("In use"), 12, 0xFF141A3C, true);
         e.badge.setShadowLayer(0, 0, 0, 0);
         GradientDrawable pill = new GradientDrawable();
         pill.setColor(Ff6Menu.GOLD);
@@ -349,8 +353,8 @@ final class DeleteModsDialog {
         e.row.setBackground(bg);
         e.box.setChecked(e.marked);
         e.badge.setVisibility(e.used ? View.VISIBLE : View.GONE);
-        e.row.setContentDescription((e.marked ? "Marked to delete: " : "") + e.title + ", " + e.name
-                + (e.used ? ", in use" : "") + ", " + Formatter.formatShortFileSize(activity, e.size));
+        e.row.setContentDescription((e.marked ? Lang.t("Marked to delete:") + " " : "") + e.title + ", " + e.name
+                + (e.used ? ", " + Lang.t("in use") : "") + ", " + Formatter.formatShortFileSize(activity, e.size));
     }
 
     /** The counts, the sections' Mark all, and the buttons, after any change. */
@@ -371,26 +375,26 @@ final class DeleteModsDialog {
             count += s.entries.size();
             total += bytes;
             s.stats.setText(mods(s.entries.size()) + " · " + Formatter.formatShortFileSize(activity, bytes));
-            s.all.setText(every ? "Unmark all" : "Mark all");
+            s.all.setText(Lang.t(every ? "Unmark all" : "Mark all"));
             s.all.setEnabled(!deleting);
         }
         SpannableStringBuilder line = new SpannableStringBuilder();
         if (deleting) {
-            line.append("Deleting…");
+            line.append(Lang.t("Deleting…"));
         } else if (marked > 0) {
-            line.append(marked + " to delete · " + Formatter.formatShortFileSize(activity, chosen));
+            line.append(Lang.f("%d to delete", marked) + " · " + Formatter.formatShortFileSize(activity, chosen));
             line.setSpan(new ForegroundColorSpan(Ff6Menu.RED), 0, line.length(), 0);
             int start = line.length();
-            line.append("   of " + mods(count) + " on this device · " + Formatter.formatShortFileSize(activity, total));
+            line.append("   " + Lang.f("of %s on this device", mods(count)) + " · " + Formatter.formatShortFileSize(activity, total));
             line.setSpan(new ForegroundColorSpan(Ff6Menu.LABEL), start, line.length(), 0);
             line.setSpan(new StyleSpan(android.graphics.Typeface.NORMAL), start, line.length(), 0);
         } else {
-            line.append(mods(count) + " on this device · " + Formatter.formatShortFileSize(activity, total));
+            line.append(Lang.f("%s on this device", mods(count)) + " · " + Formatter.formatShortFileSize(activity, total));
         }
         summary.setText(line);
         hint.setVisibility(count == 0 ? View.GONE : View.VISIBLE);
         empty.setVisibility(count == 0 ? View.VISIBLE : View.GONE);
-        delete.setText(marked == 0 ? "Delete" : "Delete " + mods(marked));
+        delete.setText(marked == 0 ? Lang.t("Delete") : Lang.f("Delete %s", mods(marked)));
         delete.setEnabled(marked > 0 && !deleting);
         unmark.setVisibility(marked > 0 ? View.VISIBLE : View.GONE);
         unmark.setEnabled(!deleting);
@@ -420,28 +424,29 @@ final class DeleteModsDialog {
             m.append(": ").append(e.name);
             if (!one) dim(m, "  " + Formatter.formatShortFileSize(activity, e.size));
         }
-        if (marked.size() > shown) dim(m, "\n…and " + (marked.size() - shown) + " more");
+        if (marked.size() > shown) dim(m, "\n" + Lang.f("…and %d more", marked.size() - shown));
         if (one) {
             int start = m.length() + 1;
             m.append('\n').append(marked.get(0).file).append(" · ").append(Formatter.formatShortFileSize(activity, bytes));
             m.setSpan(new ForegroundColorSpan(Ff6Menu.LABEL), start, m.length(), 0);
         } else {
-            m.append("\n\n").append(Formatter.formatShortFileSize(activity, bytes)).append(" in all.");
+            m.append("\n\n").append(Lang.f("%s in all.", Formatter.formatShortFileSize(activity, bytes)));
         }
         if (one) m.append('\n');
         if (!used.isEmpty()) {
             String first = used.iterator().next();
-            m.append('\n').append(one ? "It is in use now, so " + first + " goes back to the original game."
-                    : used.size() == 1 ? first + " is in use now and goes back to the original game."
-                    : used.size() + " are in use now and go back to the original game: " + String.join(", ", used) + ".");
+            m.append('\n').append(one ? Lang.f("It is in use now, so %s goes back to the original game.", first)
+                    : used.size() == 1 ? Lang.f("%s is in use now and goes back to the original game.", first)
+                    : Lang.f("%1$d are in use now and go back to the original game: %2$s.", used.size(), String.join(", ", used)));
         }
-        m.append(one ? "\nTo use it again, download it in Mods Options." : "\nTo use them again, download them in Mods Options.");
+        m.append("\n").append(Lang.t(one ? "To use it again, download it in Mods Options."
+                : "To use them again, download them in Mods Options."));
 
         List<String> files = new ArrayList<>();
         for (Entry e : marked) files.add(e.file);
-        Ff6Menu.showDelete(Ff6Menu.dialog(activity).setTitle(one ? "Delete this mod?" : "Delete " + mods(marked.size()) + "?")
+        Ff6Menu.showDelete(Ff6Menu.dialog(activity).setTitle(one ? Lang.t("Delete this mod?") : Lang.f("Delete %s?", mods(marked.size())))
                 .setMessage(m)
-                .setPositiveButton("Delete", (d, w) -> {
+                .setPositiveButton(Lang.t("Delete"), (d, w) -> {
                     deleting = activity.deleteFiles(files, () -> {
                         deleting = false;
                         removeGone();
@@ -449,7 +454,7 @@ final class DeleteModsDialog {
                     });
                     update();
                 })
-                .setNegativeButton("Keep", null));
+                .setNegativeButton(Lang.t("Keep"), null));
     }
 
     /** After a delete: rows whose file is gone leave, then sections with no rows; In use follows
@@ -522,7 +527,7 @@ final class DeleteModsDialog {
     }
 
     private static String mods(int n) {
-        return n == 1 ? "1 mod" : n + " mods";
+        return n == 1 ? Lang.t("1 mod") : Lang.f("%d mods", n);
     }
 
     private int dp(int n) {

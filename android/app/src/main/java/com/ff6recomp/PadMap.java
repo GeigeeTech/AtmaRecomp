@@ -36,8 +36,11 @@ final class PadMap {
     static final String[] BUTTON_NAMES = {"A", "B", "X", "Y", "L", "R", "Start", "Select", "L3", "R3"};
     /** What the game does with each of BUTTONS, as it expects them. L, R, Start and Select
      *  are named after their buttons: what they do depends on the screen. */
-    static final String[] FUNCTIONS = {"Confirm", "Cancel", "Hint · Auto battle", "Menu", "L button",
-            "R button", "Start button", "Select button", "In-game settings", "Speed"};
+    static final String[] FUNCTIONS = {Lang.mark("Confirm"), Lang.mark("Cancel"), Lang.mark("Hint · Auto battle"),
+            Lang.mark("Menu"), Lang.mark("L button"), Lang.mark("R button"), Lang.mark("Start button"),
+            Lang.mark("Select button"), Lang.mark("In-game settings"), Lang.mark("Speed")};
+    /** shortName's part of a function's name (English, as FUNCTIONS: looked up when shown). */
+    private static final String HINT = Lang.mark("Hint");
 
     /** physical[i]: the button that does function i (the game's BUTTONS[i]). */
     private final int[] physical = BUTTONS.clone();
@@ -111,14 +114,14 @@ final class PadMap {
 
     /** The settings row's value: "Standard", or the functions that moved ("Menu on X, Hint on Y"). */
     String label() {
-        if (isDefault()) return "Standard";
+        if (isDefault()) return Lang.t("Standard");
         StringBuilder b = new StringBuilder();
         for (int i = 0; i < BUTTONS.length; i++) {
             if (physical[i] == BUTTONS[i] || FUNCTIONS[i].isEmpty()) continue;
             if (b.length() > 0) b.append(", ");
-            b.append(shortName(i)).append(" on ").append(name(physical[i]));
+            b.append(Lang.f("%1$s on %2$s", shortName(i), name(physical[i])));
         }
-        return b.length() == 0 ? "Standard" : b.toString();
+        return b.length() == 0 ? Lang.t("Standard") : b.toString();
     }
 
     /** A button in the chooser, with the function it has now when that says more than its name:
@@ -130,10 +133,15 @@ final class PadMap {
         return FUNCTIONS[f].isEmpty() || own ? BUTTON_NAMES[b] : BUTTON_NAMES[b] + "  ·  " + shortName(f);
     }
 
+    /** A function's name in the current language. */
+    static String functionName(int function) {
+        return Lang.t(FUNCTIONS[function]);
+    }
+
     static String shortName(int function) {
         String f = FUNCTIONS[function];
         int dot = f.indexOf(" · ");
-        return dot < 0 ? f : f.substring(0, dot);
+        return Lang.t(dot < 0 ? f : f.substring(0, dot));
     }
 
     static int index(int button) {
@@ -144,16 +152,15 @@ final class PadMap {
     /** A press counts on release, after the dialog has received its matching down event. */
     void capture(Context context, int function, IntConsumer bound, Function<AlertDialog.Builder, AlertDialog> show) {
         String current = name(button(function));
-        String prompt = "Press the button for " + shortName(function) + ".\n\nIt is " + current
-                + " now. Press " + current + " to keep it.";
+        String prompt = Lang.f("Press the button for %1$s.\n\nIt is %2$s now. Press %2$s to keep it.", shortName(function), current);
         AlertDialog dialog = show.apply(Ff6Menu.dialog(context)
-                .setTitle(FUNCTIONS[function])
+                .setTitle(functionName(function))
                 .setMessage(prompt)
-                .setNeutralButton("Choose from a list", (d, w) -> {
+                .setNeutralButton(Lang.t("Choose from a list"), (d, w) -> {
                     String[] names = new String[BUTTONS.length];
                     for (int b = 0; b < names.length; b++) names[b] = buttonLabel(b);
                     controllerListKeys(show.apply(Ff6Menu.dialog(context)
-                            .setTitle(FUNCTIONS[function])
+                            .setTitle(functionName(function))
                             .setSingleChoiceItems(names, index(button(function)), (list, which) -> {
                                 list.dismiss();
                                 bound.accept(BUTTONS[which]);
@@ -176,7 +183,7 @@ final class PadMap {
             if (code == KeyEvent.KEYCODE_BUTTON_A && focused instanceof Button) {
                 focused.performClick();
             } else if (index(code) < 0) {
-                dialog.setMessage(prompt + "\n\nChoose A, B, X, Y, L, R, Start, Select, L3 or R3.");
+                dialog.setMessage(prompt + "\n\n" + Lang.t("Choose A, B, X, Y, L, R, Start, Select, L3 or R3."));
             } else {
                 d.dismiss();
                 bound.accept(code);

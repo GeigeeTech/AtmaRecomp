@@ -69,11 +69,11 @@ final class SteamAchievements {
                 stats = read(session, account);
             }
             if (stats.getResult() != EResult.OK) {
-                throw new SteamSession.Failure("Steam did not provide this game's achievements. Try again later.");
+                throw new SteamSession.Failure(Lang.t("Steam did not provide this game's achievements. Try again later."));
             }
             Map<String, Bit> schema = schema(stats.getSchemaKeyValues());
             if (schema.isEmpty()) {
-                throw new SteamSession.Failure("Steam did not provide this game's achievements. Try again later.");
+                throw new SteamSession.Failure(Lang.t("Steam did not provide this game's achievements. Try again later."));
             }
             try {
                 cacheTitles(folder, schema);
@@ -118,7 +118,7 @@ final class SteamAchievements {
                     pending = true;
                 }
             }
-            if (pending) throw new SteamSession.Failure("Some unlocks are still waiting for Steam.");
+            if (pending) throw new SteamSession.Failure(Lang.t("Some unlocks are still waiting for Steam."));
         } finally {
             if (presence) setPlaying(session, false);
         }
@@ -132,7 +132,7 @@ final class SteamAchievements {
             try {
                 titles.put(entry.getKey(), title);
             } catch (JSONException invalid) {
-                throw new IOException("Could not prepare achievement titles.", invalid);
+                throw new IOException(Lang.t("Could not prepare achievement titles."), invalid);
             }
         }
         Path target = new File(folder, "titles.json").toPath();

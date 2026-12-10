@@ -32,6 +32,7 @@ import android.text.format.Formatter;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.RelativeSizeSpan;
 import android.util.Log;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.InputDevice;
 import android.view.KeyEvent;
@@ -147,7 +148,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     private int setupStep, page = PAGE_PARTY, gameChecks;
     private boolean checkingGame, loadingSave, repairing, resumed, invalidGame, statusError, startReadyAsked;
     private Runnable afterCheck;        // afterGameCheck: the press to run when the check ends
-    private String gameMessage = "Checking the game folder…", statusMessage = "", setupMessage = "";
+    private String gameMessage = Lang.t("Checking the game folder…"), statusMessage = "", setupMessage = "";
     private String highlightedPreset;
     /** The mod choices before setup's "Customize mods" started from the original game: put back
      *  if the player backs out of it. */
@@ -177,6 +178,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = getSharedPreferences("ff6recomp", MODE_PRIVATE);
+        Lang.fromSettings(this);
         setupStep = Math.min(prefs.getInt(SETUP_STEP, HOME), READY);
         // before anything below writes a setting: firstRun() reads an empty store as a fresh install
         welcome = state != null ? state.getBoolean("welcome", false)
@@ -197,8 +199,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         render();
         if (!job.running() && prefs.getBoolean(PlayJob.RUNNING_PREF, false)) {
             prefs.edit().remove(PlayJob.RUNNING_PREF).apply();
-            report("Preparing stopped before it finished because Android closed the app. Press Play to carry on: "
-                    + "finished work is reused.", true);
+            report(Lang.t("Preparing stopped before it finished because Android closed the app. Press Play to carry on: "
+                    + "finished work is reused."), true);
         }
         refreshGame(false);
     }
@@ -236,7 +238,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     private boolean afterGameCheck(Runnable action) {
         if (!checkingGame) return false;
         afterCheck = action;
-        report("Checking the game folder…", false);
+        report(Lang.t("Checking the game folder…"), false);
         return true;
     }
 
@@ -297,7 +299,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         left.setGravity(Gravity.CENTER_VERTICAL);
         left.setPadding(0, 0, dp(4), 0);
         root.addView(scroller(left), new LinearLayout.LayoutParams(0, -1, 0.46f));
-        TextView hello = Ff6Menu.text(this, "WELCOME TO", 13, Ff6Menu.LABEL, true);
+        TextView hello = Ff6Menu.text(this, Lang.t("WELCOME TO"), 13, Ff6Menu.LABEL, true);
         hello.setLetterSpacing(0.3f);
         hello.setPadding(dp(4), 0, 0, 0);
         left.addView(hello);
@@ -307,18 +309,18 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         brand.setAutoSizeTextTypeUniformWithConfiguration(16, 32, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
         brand.setPadding(dp(4), 0, 0, 0);
         left.addView(brand, new LinearLayout.LayoutParams(-1, dp(48)));
-        TextView tag = Ff6Menu.text(this, "Final Fantasy VI for Android", 15, Ff6Menu.LABEL, false);
+        TextView tag = Ff6Menu.text(this, Lang.t("Final Fantasy VI for Android"), 15, Ff6Menu.LABEL, false);
         tag.setLetterSpacing(0.08f);
         tag.setPadding(dp(4), 0, 0, 0);
         left.addView(tag);
         left.addView(hairline(), hairlineParams());
-        TextView pitch = Ff6Menu.text(this, "Your own copy of the 2015 Steam release, rebuilt to run natively on this "
-                + "device. Play it as it shipped, or with the Atma Weapon mods.", 16, Ff6Menu.TEXT, false);
+        TextView pitch = Ff6Menu.text(this, Lang.t("Your own copy of the 2015 Steam release, rebuilt to run natively on this "
+                + "device. Play it as it shipped, or with the Atma Weapon mods."), 16, Ff6Menu.TEXT, false);
         pitch.setLineSpacing(0, 1.12f);
         pitch.setPadding(dp(4), 0, 0, 0);
         left.addView(pitch);
 
-        Ff6Menu.Row begin = goldRow("Begin", "Three short steps, then the first build");
+        Ff6Menu.Row begin = goldRow(Lang.t("Begin"), Lang.t("Three short steps, then the first build"));
         begin.setOnClickListener(v -> {
             if (!debounce()) leaveWelcome(true);
         });
@@ -327,7 +329,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         bp.topMargin = dp(16);
         left.addView(begin, bp);
         welcomeBegin = begin;
-        Ff6Menu.Row later = new Ff6Menu.Row(this, "Look around first", 17, Ff6Menu.TEXT);
+        Ff6Menu.Row later = new Ff6Menu.Row(this, Lang.t("Look around first"), 17, Ff6Menu.TEXT);
         later.setOnClickListener(v -> {
             if (!debounce()) leaveWelcome(false);
         });
@@ -346,18 +348,18 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         root.addView(right, rp);
         LinearLayout list = column();
         right.addView(scroller(list), new LinearLayout.LayoutParams(-1, 0, 1));
-        header(list, "What you need", null);
-        checkItem(list, "1", Ff6Menu.GOLD, "Your copy of the game",
-                "The FINAL FANTASY VI folder from Steam on your PC: the 2015 release, not the Pixel Remaster.");
+        header(list, Lang.t("What you need"), null);
+        checkItem(list, "1", Ff6Menu.GOLD, Lang.t("Your copy of the game"),
+                Lang.t("The FINAL FANTASY VI folder from Steam on your PC: the 2015 release, not the Pixel Remaster."));
         long free = freeSpace();
-        TextView space = checkItem(list, "2", Ff6Menu.GOLD, "About " + gigabytes(SETUP_BYTES) + " of free space",
-                free >= SETUP_BYTES ? "✓  " + Formatter.formatShortFileSize(this, free) + " free on this device."
-                        : "Only " + Formatter.formatShortFileSize(this, free) + " free on this device: free up some "
-                        + "space before the first build.");
+        TextView space = checkItem(list, "2", Ff6Menu.GOLD, Lang.f("About %s of free space", gigabytes(SETUP_BYTES)),
+                free >= SETUP_BYTES ? "✓  " + Lang.f("%s free on this device.", Formatter.formatShortFileSize(this, free))
+                        : Lang.f("Only %s free on this device: free up some space before the first build.",
+                        Formatter.formatShortFileSize(this, free)));
         space.setTextColor(free >= SETUP_BYTES ? Ff6Menu.HP : Ff6Menu.ERROR);
-        checkItem(list, "3", Ff6Menu.GOLD, "First launch builds the game",
-                "Build time depends on the device. Later launches reuse the build.");
-        Button help = button("How do I copy the game?");
+        checkItem(list, "3", Ff6Menu.GOLD, Lang.t("First launch builds the game"),
+                Lang.t("Build time depends on the device. Later launches reuse the build."));
+        Button help = button(Lang.t("How do I copy the game?"));
         help.setOnClickListener(v -> {
             if (!debounce()) copyHelp();
         });
@@ -365,7 +367,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         hp.topMargin = dp(8);
         list.addView(help, hp);
         list.addView(new View(this), new LinearLayout.LayoutParams(-1, 0, 1));    // the note sits at the bottom
-        TextView fine = Ff6Menu.text(this, "AtmaRecomp builds the game from your own copy.",
+        TextView fine = Ff6Menu.text(this, Lang.t("AtmaRecomp builds the game from your own copy."),
                 12, Ff6Menu.DISABLED, false);
         fine.setPadding(0, dp(10), 0, 0);
         list.addView(fine);
@@ -388,16 +390,16 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     /** How the game folder gets from the PC to this device, step by step. */
     private void copyHelp() {
-        showDialog(Ff6Menu.dialog(this).setTitle("Copying the game to this device")
-                .setMessage("AtmaRecomp builds the game from the files of your own Steam copy of FINAL FANTASY VI "
+        showDialog(Ff6Menu.dialog(this).setTitle(Lang.t("Copying the game to this device"))
+                .setMessage(Lang.t("AtmaRecomp builds the game from the files of your own Steam copy of FINAL FANTASY VI "
                         + "(the 2015 release).\n\n"
                         + "1.  In Steam on your PC, right-click FINAL FANTASY VI, then choose Manage › Browse local "
                         + "files.\n\n"
                         + "2.  Connect this device to the PC with a USB cable and allow File transfer on the device.\n\n"
                         + "3.  Copy that whole folder (the one with FF6.exe in it) to this device's internal storage, "
                         + "for example into a folder named Games.\n\n"
-                        + "Then choose that folder in setup. A folder on an SD card does not work yet.")
-                .setPositiveButton("Got it", null));
+                        + "Then choose that folder in setup. A folder on an SD card does not work yet."))
+                .setPositiveButton(Lang.t("Got it"), null));
     }
 
     /** A checklist line: a small badge (a number or a mark), a serif title, and a line under it
@@ -515,11 +517,11 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, 0, 1);
         mp.topMargin = dp(10);
         left.addView(menu, mp);
-        modsRow = row(menu, "Mods Options", () -> openMods(false, false));
-        downloadedRow = row(menu, "Downloaded Mods", () -> openMods(false, true));
-        statesRow = row(menu, "Save States", () -> showPage(PAGE_STATES, true));
-        settingsRow = row(menu, "Settings", () -> showPage(PAGE_SETTINGS, true));
-        filesRow = row(menu, "Game Files", () -> showPage(PAGE_FILES, true));
+        modsRow = row(menu, Lang.t("Mods Options"), () -> openMods(false, false));
+        downloadedRow = row(menu, Lang.t("Downloaded Mods"), () -> openMods(false, true));
+        statesRow = row(menu, Lang.t("Save States"), () -> showPage(PAGE_STATES, true));
+        settingsRow = row(menu, Lang.t("Settings"), () -> showPage(PAGE_SETTINGS, true));
+        filesRow = row(menu, Lang.t("Game Files"), () -> showPage(PAGE_FILES, true));
 
         LinearLayout right = column();
         right.setBackground(Ff6Menu.window(this));
@@ -553,6 +555,20 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         r.label.setShadowLayer(0, 0, 0, 0);
         r.label.setSingleLine(true);
         r.label.setEllipsize(TextUtils.TruncateAt.END);
+        // a title too wide for the card ("Wird vorbereitet…") shrinks instead of being cut off;
+        // the card keeps its height so it doesn't jump between titles
+        float full = r.label.getTextSize();
+        r.label.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        r.label.setMinHeight(r.label.getMeasuredHeight());
+        r.label.setGravity(Gravity.CENTER_VERTICAL);
+        r.label.addOnLayoutChangeListener((v, left, top, right, bottom, ol, ot, or, ob) -> {
+            if (right - left != or - ol) v.post(() -> fitTitle((TextView) v, full));
+        });
+        r.label.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
+            @Override public void afterTextChanged(android.text.Editable s) { fitTitle(r.label, full); }
+        });
         LinearLayout card = column();
         card.setPadding(dp(18), dp(8), dp(14), dp(10));
         card.setBackground(Ff6Menu.hero(this, true));
@@ -569,9 +585,20 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         return r;
     }
 
+    /** The gold card's title at its full size, or smaller (down to 60%) if that won't fit its width. */
+    private static void fitTitle(TextView t, float full) {
+        int room = t.getWidth() - t.getPaddingLeft() - t.getPaddingRight();
+        if (room <= 0) return;                      // not laid out yet: the layout listener comes back
+        android.graphics.Paint p = new android.graphics.Paint(t.getPaint());
+        p.setTextSize(full);
+        float wide = p.measureText(t.getText().toString());
+        float size = wide <= room ? full : Math.max(full * 0.6f, full * room / wide * 0.98f);
+        if (Math.abs(t.getTextSize() - size) > 0.5f) t.setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
+    }
+
     /** Play: the gold card, saying what it will do. */
     private Ff6Menu.Row heroRow() {
-        Ff6Menu.Row r = goldRow("Play", "");
+        Ff6Menu.Row r = goldRow(Lang.t("Play"), "");
         heroCard = (LinearLayout) r.getChildAt(1);
         heroLine = (TextView) heroCard.getChildAt(1);
         r.setOnClickListener(v -> {
@@ -617,10 +644,10 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     private void updateHints() {
         if (hintBar == null) return;
         hintBar.removeAllViews();
-        if (page == PAGE_SETTINGS) hint(hintBar, "◀ ▶", "Change");
-        hint(hintBar, "A", page == PAGE_CONTROLS ? "Pick a button" : "Choose");
-        hint(hintBar, "B", "Back");
-        hint(hintBar, "START", "Play");
+        if (page == PAGE_SETTINGS) hint(hintBar, "◀ ▶", Lang.t("Change"));
+        hint(hintBar, "A", page == PAGE_CONTROLS ? Lang.t("Pick a button") : Lang.t("Choose"));
+        hint(hintBar, "B", Lang.t("Back"));
+        hint(hintBar, "START", Lang.t("Play"));
     }
 
     private void hint(LinearLayout h, String key, String what) {
@@ -701,25 +728,25 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         String title, line;
         boolean lit = true;
         if (job.running()) {
-            title = job.canceling ? "Stopping…" : "Preparing…";
+            title = job.canceling ? Lang.t("Stopping…") : Lang.t("Preparing…");
             line = job.label + (job.percent >= 0 ? "  ·  " + job.percent + "%" : "");
         } else if (job.status == PlayJob.Status.READY) {
-            title = "Start game";
-            line = "Ready. Press to start.";
+            title = Lang.t("Start game");
+            line = Lang.t("Ready. Press to start.");
         } else if (loadingSave || repairing) {
-            title = "Play";
-            line = repairing ? "Repairing game files…" : "Loading the save…";
+            title = Lang.t("Play");
+            line = repairing ? Lang.t("Repairing game files…") : Lang.t("Loading the save…");
             lit = false;
         } else if (!setupDone()) {
-            title = "Set up";
-            line = "Choose your game folder and a mod preset to begin";
+            title = Lang.t("Set up");
+            line = Lang.t("Choose your game folder and a mod preset to begin");
         } else if (gamePath == null) {
-            title = "Play";
-            line = checkingGame ? "Checking the game folder…" : "Game folder needed: see Game Files";
+            title = Lang.t("Play");
+            line = checkingGame ? Lang.t("Checking the game folder…") : Lang.t("Game folder needed: see Game Files");
             lit = false;
         } else {
-            title = "Play";
-            line = summary.isEmpty() ? "Start FINAL FANTASY VI" : summary;
+            title = Lang.t("Play");
+            line = summary.isEmpty() ? Lang.t("Start FINAL FANTASY VI") : summary;
         }
         hero.label.setText(title);
         heroLine.setText(line);
@@ -755,7 +782,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         boolean needAccess = setupStep == GAME && gamePath != null && !checkingGame && !canAccessGame();
         if (nextButton != null) {
             nextButton.setEnabled(idle && (setupStep != GAME || gamePath != null && !checkingGame));
-            nextButton.setText(needAccess ? "Allow access" : "Next");
+            nextButton.setText(needAccess ? Lang.t("Allow access") : Lang.t("Next"));
         }
         if (accessNote != null) accessNote.setVisibility(needAccess ? View.VISIBLE : View.GONE);
         if (setupPlay != null) setupPlay.setEnabled(idle && gamePath != null && !checkingGame);
@@ -812,17 +839,17 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     private void pageParty() {
         if (!setupDone()) {
             LinearLayout col = column();
-            header(col, "Set up the game", null);
-            col.addView(Ff6Menu.text(this, "Three short steps and the game is yours:", 17, Ff6Menu.TEXT, false));
-            String[] steps = {"Choose your Steam FINAL FANTASY VI folder (the 2015 release).",
-                    "Pick a mod preset, or play the original game.",
-                    "Press Play to build the game on this device."};
+            header(col, Lang.t("Set up the game"), null);
+            col.addView(Ff6Menu.text(this, Lang.t("Three short steps and the game is yours:"), 17, Ff6Menu.TEXT, false));
+            String[] steps = {Lang.t("Choose your Steam FINAL FANTASY VI folder (the 2015 release)."),
+                    Lang.t("Pick a mod preset, or play the original game."),
+                    Lang.t("Press Play to build the game on this device.")};
             for (int i = 0; i < steps.length; i++) {
                 TextView t = Ff6Menu.text(this, (i + 1) + ".  " + steps[i], 15, Ff6Menu.LABEL, false);
                 t.setPadding(dp(8), dp(8), 0, 0);
                 col.addView(t);
             }
-            Button start = Ff6Menu.button(this, "Start setup", v -> {
+            Button start = Ff6Menu.button(this, Lang.t("Start setup"), v -> {
                 if (!debounce()) goTo(GAME);
             });
             Ff6Menu.accent(start);
@@ -841,9 +868,9 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     private void showParty() {
         if (partyPanel == null) return;
-        String empty = gamePath == null ? (checkingGame ? "Checking the game folder…" : "Choose your game folder in Game Files")
-                : !canAccessGame() ? "Press Play and allow \"All files access\" to see your party here"
-                : !latestRead ? "Reading your saves…" : "No saved game yet: press Play to begin";
+        String empty = gamePath == null ? (checkingGame ? Lang.t("Checking the game folder…") : Lang.t("Choose your game folder in Game Files"))
+                : !canAccessGame() ? Lang.t("Press Play and allow \"All files access\" to see your party here")
+                : !latestRead ? Lang.t("Reading your saves…") : Lang.t("No saved game yet: press Play to begin");
         partyPanel.show(gamePath == null ? null : latest, art, names, empty);
     }
 
@@ -865,10 +892,10 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 if (n == null || n.language != language) n = CompanionData.load(game, language);
                 if (a == null) a = new CompanionArt(game, profile);
                 newest = access ? SaveStates.latest(this, game) : null;
-                line = (!access ? "" : newest == null ? "New game\n"
-                        : "Last save: " + n.place(newest.map) + "  ·  " + newest.time() + "\n") + modsSummary();
+                line = (!access ? "" : newest == null ? Lang.t("New game") + "\n"
+                        : Lang.f("Last save: %s", n.place(newest.map) + "  ·  " + newest.time()) + "\n") + modsSummary();
             } catch (RuntimeException error) {
-                Log.w(BuildInfo.LOG_TAG, "Could not read the saves", error);
+                Log.w(BuildInfo.LOG_TAG, Lang.t("Could not read the saves"), error);
             }
             CompanionData readNames = n;
             CompanionArt readArt = a;
@@ -894,12 +921,13 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     /** The mod setup in a few words (off the UI thread: the presets are read from assets). */
     private String modsSummary() {
         Set<String> selected = ModsPrep.loadSelection(this);
-        if (selected.isEmpty()) return "Original game";
+        if (selected.isEmpty()) return Lang.t("Original game");
         String preset = currentPreset();
         int missing = missingMods(selected);
         String base = PresetPicker.OWN.equals(preset) || PresetPicker.KEEP.equals(preset)
-                ? "Custom mods (" + selected.size() + (selected.size() == 1 ? " file)" : " files)") : preset + " preset";
-        return missing > 0 ? base + "  ·  " + missing + " to download" : base;
+                ? Lang.f(selected.size() == 1 ? Lang.t("Custom mods (%d file)") : Lang.t("Custom mods (%d files)"), selected.size())
+                : Lang.f("%s preset", Lang.catalog(preset));
+        return missing > 0 ? base + "  ·  " + Lang.f("%d to download", missing) : base;
     }
 
     private String profilePath() {
@@ -913,18 +941,18 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     private void pageStates() {
         LinearLayout col = column();
-        header(col, "Save States", "Choose a save to start the game there. States kept by the second screen's Save "
-                + "button can be deleted with their Delete button.");
+        header(col, Lang.t("Save States"), Lang.t("Choose a save to start the game there. States kept by the second screen's Save "
+                + "button can be deleted with their Delete button."));
         LinearLayout list = column();
         ScrollView scroll = new ScrollView(this);
         scroll.addView(list);
         col.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         pageHost.addView(col);
         if (gamePath == null) {
-            list.addView(Ff6Menu.text(this, "Choose your game folder in Game Files first.", 16, Ff6Menu.TEXT, false));
+            list.addView(Ff6Menu.text(this, Lang.t("Choose your game folder in Game Files first."), 16, Ff6Menu.TEXT, false));
             return;
         }
-        list.addView(Ff6Menu.text(this, "Reading your saves…", 15, Ff6Menu.LABEL, false));
+        list.addView(Ff6Menu.text(this, Lang.t("Reading your saves…"), 15, Ff6Menu.LABEL, false));
         String game = gamePath;
         CompanionData knownNames = names;
         int language = GameSettings.LANGUAGE.get(prefs);
@@ -951,10 +979,10 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 if (readNames != null && (names == null || names.language != readNames.language)) names = readNames;
                 list.removeAllViews();
                 if (readFailure != null) {
-                    list.addView(Ff6Menu.text(this, "Could not read your saves. " + readFailure, 15, Ff6Menu.ERROR, false));
+                    list.addView(Ff6Menu.text(this, Lang.t("Could not read your saves.") + " " + readFailure, 15, Ff6Menu.ERROR, false));
                 } else if (all.isEmpty()) {
-                    list.addView(Ff6Menu.text(this, "No saves yet. Save in the game, or with the second screen's Save "
-                            + "button while playing.", 15, Ff6Menu.TEXT, false));
+                    list.addView(Ff6Menu.text(this, Lang.t("No saves yet. Save in the game, or with the second screen's Save "
+                            + "button while playing."), 15, Ff6Menu.TEXT, false));
                 }
                 for (SaveStates.Save s : all) list.addView(stateRow(s));
             });
@@ -962,7 +990,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     }
 
     private View stateRow(SaveStates.Save s) {
-        String title = s.empty ? s.title + "  ·  Empty" : s.title + "  ·  " + place(s);
+        String title = s.title + "  ·  " + (s.empty ? Lang.t("Empty") : place(s));
         Ff6Menu.Row r = new Ff6Menu.Row(this, title, 18, s.empty ? Ff6Menu.DISABLED : Ff6Menu.TEXT);
         r.label.setSingleLine(true);
         r.label.setEllipsize(TextUtils.TruncateAt.END);
@@ -971,9 +999,9 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             r.setClickable(false);
             return r;
         }
-        String lead = s.party.isEmpty() ? "" : s.party.get(0).name + " Lv " + s.party.get(0).level + "  ·  ";
+        String lead = s.party.isEmpty() ? "" : s.party.get(0).name + " " + Lang.f("Lv %d", s.party.get(0).level) + "  ·  ";
         String when = when(s);
-        TextView sub = Ff6Menu.text(this, lead + s.time() + "  ·  " + String.format(Locale.US, "%,d gil", s.gil)
+        TextView sub = Ff6Menu.text(this, lead + s.time() + "  ·  " + String.format(Locale.US, Lang.t("%,d gil"), s.gil)
                 + (when.isEmpty() ? "" : "  ·  " + when), 13, Ff6Menu.LABEL, false);
         sub.setSingleLine(true);
         sub.setEllipsize(TextUtils.TruncateAt.END);
@@ -989,8 +1017,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         LinearLayout line = new LinearLayout(this);
         line.setGravity(Gravity.CENTER_VERTICAL);
         line.addView(box, new LinearLayout.LayoutParams(0, -2, 1));
-        Button delete = button("Delete");
-        delete.setContentDescription("Delete " + s.title);
+        Button delete = button(Lang.t("Delete"));
+        delete.setContentDescription(Lang.f("Delete %s", s.title));
         delete.setOnClickListener(v -> {
             if (!debounce()) confirmDelete(s);
         });
@@ -1001,17 +1029,17 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     }
 
     private static String when(SaveStates.Save s) {
-        return s.savedAt > 0 ? DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+        return s.savedAt > 0 ? DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, Lang.locale())
                 .format(new Date(s.savedAt * 1000)) : "";
     }
 
     private void confirmDelete(SaveStates.Save s) {
-        showDialog(Ff6Menu.dialog(this).setTitle("Delete this save state?")
-                .setMessage(place(s) + "  ·  " + s.time() + (when(s).isEmpty() ? "" : "\nSaved " + when(s))
-                        + "\n\nThis cannot be undone.")
-                .setPositiveButton("Delete", (d, w) -> {
+        showDialog(Ff6Menu.dialog(this).setTitle(Lang.t("Delete this save state?"))
+                .setMessage(place(s) + "  ·  " + s.time() + (when(s).isEmpty() ? "" : "\n" + Lang.f("Saved %s", when(s)))
+                        + "\n\n" + Lang.t("This cannot be undone."))
+                .setPositiveButton(Lang.t("Delete"), (d, w) -> {
                     boolean gone = s.file.delete() || !s.file.exists();
-                    report(gone ? "Save state deleted." : "Could not delete that save state.", !gone);
+                    report(gone ? Lang.t("Save state deleted.") : Lang.t("Could not delete that save state."), !gone);
                     if (page == PAGE_STATES) showPage(PAGE_STATES, false);
                     if (statesRow != null) statesRow.requestFocus();
                     latestRead = false;
@@ -1023,7 +1051,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     private void loadAndPlay(SaveStates.Save s) {
         if (busy() || afterGameCheck(() -> loadAndPlay(s))) return;
         if (!setupDone()) {
-            report("Finish the setup first.", true);
+            report(Lang.t("Finish the setup first."), true);
             return;
         }
         if (gamePath == null) {
@@ -1037,7 +1065,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         String game = gamePath;
         loadingSave = true;
         updateState();
-        report("Loading " + s.title + "…", false);
+        report(Lang.f("Loading %s…", s.title), false);
         background(work, () -> {
             String failure = null, autoload = null;
             try {
@@ -1052,7 +1080,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 if (isDestroyed()) return;
                 loadingSave = false;
                 updateState();
-                if (readFailure != null) report("Could not load that save. " + readFailure, true);
+                if (readFailure != null) report(Lang.t("Could not load that save.") + " " + readFailure, true);
                 else play(chosen);
             });
         });
@@ -1141,7 +1169,6 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     }
 
     private static final int ABOUT = 0xFFA9B6DC;
-    private static final String[] OFF_ON = {"Off", "On"};
 
     private static void arrow(SpannableStringBuilder s, String arrow, boolean lit) {
         int start = s.length();
@@ -1213,7 +1240,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     private SettingRow toggle(LinearLayout list, String title, String about, String key, boolean fallback) {
         SettingRow s = option(list, title, about, new Options() {
             @Override String[] labels() {
-                return OFF_ON;
+                return new String[] {Lang.t("Off"), Lang.t("On")};
             }
 
             @Override int index() {
@@ -1237,55 +1264,55 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     private void pageSettings() {
         LinearLayout col = column();
-        header(col, "Settings", "Changes apply the next time the game starts.");
+        header(col, Lang.t("Settings"), Lang.t("Changes apply the next time the game starts."));
         ScrollView scroll = fading(new ScrollView(this));
         LinearLayout list = column();
         scroll.addView(list);
         col.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         pageHost.addView(col);
 
-        section(list, "Language");
-        option(list, "Game language", "Menus, dialogue and names. The in-game settings change it while you play",
+        section(list, Lang.t("Language"));
+        option(list, Lang.t("Game language"), Lang.t("Menus, dialogue and names. The in-game settings change it while you play"),
                 choice(GameSettings.LANGUAGE));
 
-        section(list, "Display");
-        option(list, "Aspect ratio", "The picture's shape on the screen", aspectOptions());
-        option(list, "Resolution", "Lower is softer, but cooler and easier on the battery", resolutionOptions());
-        toggle(list, "Frame rate counter", "Frames per second in the top corner while you play", GameSettings.SHOW_FPS, false);
-        option(list, "Screens turn off", "How long the screens stay on without any input",
+        section(list, Lang.t("Display"));
+        option(list, Lang.t("Aspect ratio"), Lang.t("The picture's shape on the screen"), aspectOptions());
+        option(list, Lang.t("Resolution"), Lang.t("Lower is softer, but cooler and easier on the battery"), resolutionOptions());
+        toggle(list, Lang.t("Frame rate counter"), Lang.t("Frames per second in the top corner while you play"), GameSettings.SHOW_FPS, false);
+        option(list, Lang.t("Screens turn off"), Lang.t("How long the screens stay on without any input"),
                 choice(GameSettings.SCREEN_OFF));
 
-        section(list, "Controls");
-        controllerRow = action(list, "Controller buttons", "Choose which button does what in the game",
+        section(list, Lang.t("Controls"));
+        controllerRow = action(list, Lang.t("Controller buttons"), Lang.t("Choose which button does what in the game"),
                 () -> padMap().label() + "   ›", this::openControls).row;
-        option(list, "Touch controls", "The on-screen buttons over the game", touchOptions());
+        option(list, Lang.t("Touch controls"), Lang.t("The on-screen buttons over the game"), touchOptions());
         BooleanSupplier touch = () -> !"0".equals(prefs.getString(TOUCH_CONTROLS, "auto"));
-        option(list, "Touch control size", "How big the on-screen buttons are", choice(GameSettings.TOUCH_SIZE)).enabled = touch;
-        option(list, "Touch control opacity", "How solid they look over the picture", choice(GameSettings.TOUCH_OPACITY))
+        option(list, Lang.t("Touch control size"), Lang.t("How big the on-screen buttons are"), choice(GameSettings.TOUCH_SIZE)).enabled = touch;
+        option(list, Lang.t("Touch control opacity"), Lang.t("How solid they look over the picture"), choice(GameSettings.TOUCH_OPACITY))
                 .enabled = touch;
-        toggle(list, "Touch vibration", "A short tick on each press", GameSettings.TOUCH_HAPTICS, true).enabled = touch;
+        toggle(list, Lang.t("Touch vibration"), Lang.t("A short tick on each press"), GameSettings.TOUCH_HAPTICS, true).enabled = touch;
 
-        section(list, "Gameplay");
-        option(list, "Game speed", "Walking, the world map and scenes; menus stay at 1×. R3 out of battle changes it in play",
+        section(list, Lang.t("Gameplay"));
+        option(list, Lang.t("Game speed"), Lang.t("Walking, the world map and scenes; menus stay at 1×. R3 out of battle changes it in play"),
                 choice(GameSettings.GAME_SPEED));
-        option(list, "Battle speed", "Where battles start. R3 in battle changes it in play; Auto battle runs at 4×",
+        option(list, Lang.t("Battle speed"), Lang.t("Where battles start. R3 in battle changes it in play; Auto battle runs at 4×"),
                 choice(GameSettings.BATTLE_SPEED));
-        option(list, "Random battles", "How often they happen. The second screen changes it in play",
+        option(list, Lang.t("Random battles"), Lang.t("How often they happen. The second screen changes it in play"),
                 encounterOptions());
-        option(list, "Autosave", "Keeps the Autosave in Save States up to date while you play", autosaveOptions());
+        option(list, Lang.t("Autosave"), Lang.t("Keeps the Autosave in Save States up to date while you play"), autosaveOptions());
 
-        section(list, "Sound");
-        option(list, "Game volume", "Music and sound effects, under the system volume", choice(GameSettings.VOLUME));
+        section(list, Lang.t("Sound"));
+        option(list, Lang.t("Game volume"), Lang.t("Music and sound effects, under the system volume"), choice(GameSettings.VOLUME));
 
-        section(list, "Second screen");
-        toggle(list, "Companion", "Party status and quick commands on the second screen", "companion", true);
+        section(list, Lang.t("Second screen"));
+        toggle(list, Lang.t("Companion"), Lang.t("Party status and quick commands on the second screen"), "companion", true);
 
-        section(list, "Launcher");
-        option(list, "Menu wallpaper", "The game's menu art behind this launcher", wallpaperOptions());
-        toggle(list, "Check for updates", "Look for new GitHub releases when the app opens", CHECK_FOR_UPDATES, true);
-        notifyValue = action(list, "Notifications", "Build progress and \"Game ready\" while the launcher is away",
-                () -> notificationsOn() ? "On" : "Off", this::notificationSettings).value;
-        action(list, "Restore default settings", "Every setting here back to how it started. Mods and saves stay",
+        section(list, Lang.t("Launcher"));
+        option(list, Lang.t("Menu wallpaper"), Lang.t("The game's menu art behind this launcher"), wallpaperOptions());
+        toggle(list, Lang.t("Check for updates"), Lang.t("Look for new GitHub releases when the app opens"), CHECK_FOR_UPDATES, true);
+        notifyValue = action(list, Lang.t("Notifications"), Lang.t("Build progress and \"Game ready\" while the launcher is away"),
+                () -> notificationsOn() ? Lang.t("On") : Lang.t("Off"), this::notificationSettings).value;
+        action(list, Lang.t("Restore default settings"), Lang.t("Every setting here back to how it started. Mods and saves stay"),
                 () -> "", this::confirmDefaults);
         refreshSettings();
 
@@ -1331,11 +1358,11 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     private Options choice(GameSettings.Choice c) {
         return new Options() {
             @Override String[] labels() {
-                return c.labels;
+                return c.labels();
             }
 
             @Override String detail(int i) {
-                return c.details[i];
+                return c.detail(i);
             }
 
             @Override int index() {
@@ -1344,18 +1371,30 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
             @Override void set(int i) {
                 prefs.edit().putInt(c.key, c.values[i]).apply();
+                if (c == GameSettings.LANGUAGE && Lang.use(MainActivity.this, c.values[i])) languageChanged();
             }
         };
+    }
+
+    /** Another language: the launcher again in its words, with what was read in the old one (the
+     *  party's names, Play's line, the game folder's message) read again. Settings keeps the
+     *  Language row under the cursor. */
+    private void languageChanged() {
+        names = null;
+        latestRead = false;
+        render();
+        if (page == PAGE_SETTINGS && !settingRows.isEmpty()) settingRows.get(0).row.requestFocus();
+        if (!checkingGame && setupStep == HOME) refreshGame(true);
     }
 
     private Options aspectOptions() {
         GameActivity.AspectRatio[] ratios = GameActivity.AspectRatio.values();
         String[] labels = new String[ratios.length], details = new String[ratios.length];
         for (int i = 0; i < ratios.length; i++) {
-            labels[i] = ratios[i].label;
-            details[i] = ratios[i] == GameActivity.AspectRatio.ORIGINAL ? "The game's own shape, with bars at the sides"
-                    : ratios[i] == GameActivity.AspectRatio.WIDESCREEN ? "Wider: more of the field at the sides"
-                    : "The original picture stretched to the screen";
+            labels[i] = Lang.t(ratios[i].label);
+            details[i] = ratios[i] == GameActivity.AspectRatio.ORIGINAL ? Lang.t("The game's own shape, with bars at the sides")
+                    : ratios[i] == GameActivity.AspectRatio.WIDESCREEN ? Lang.t("Wider: more of the field at the sides")
+                    : Lang.t("The original picture stretched to the screen");
         }
         return new Options() {
             @Override String[] labels() {
@@ -1386,7 +1425,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 int[] size = pictureSize();
                 String[] l = new String[c.values.length];
                 for (int i = 0; i < l.length; i++) {
-                    l[i] = c.labels[i] + "  ·  " + Math.round(size[0] * c.values[i] / 100f) + "×"
+                    l[i] = Lang.t(c.labels[i]) + "  ·  " + Math.round(size[0] * c.values[i] / 100f) + "×"
                             + Math.round(size[1] * c.values[i] / 100f);
                 }
                 return l;
@@ -1421,9 +1460,9 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     private Options touchOptions() {
         String[] values = {"0", "auto", "1"};
-        String[] labels = {"Never", "Without a controller", "Always"};
-        String[] details = {"Play with a controller only", "Shown while no controller is connected",
-                "Shown even with a controller"};
+        String[] labels = {Lang.t("Never"), Lang.t("Without a controller"), Lang.t("Always")};
+        String[] details = {Lang.t("Play with a controller only"), Lang.t("Shown while no controller is connected"),
+                Lang.t("Shown even with a controller")};
         return new Options() {
             @Override String[] labels() {
                 return labels;
@@ -1449,8 +1488,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         int[] values = {0, 50, 100, 200};
         String[] labels = new String[values.length];
         for (int i = 0; i < values.length; i++) labels[i] = encountersLabel(values[i]);
-        String[] details = {"No random battles: explore freely", "Half as many", "As the game plays",
-                "Twice as many: for leveling up"};
+        String[] details = {Lang.t("No random battles: explore freely"), Lang.t("Half as many"), Lang.t("As the game plays"),
+                Lang.t("Twice as many: for leveling up")};
         return new Options() {
             @Override String[] labels() {
                 return labels;
@@ -1478,11 +1517,11 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         Options plain = choice(c);
         return new Options() {
             @Override String[] labels() {
-                return c.labels;
+                return c.labels();
             }
 
             @Override String detail(int i) {
-                return c.details[i];
+                return c.detail(i);
             }
 
             @Override int index() {
@@ -1499,13 +1538,13 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     private Options wallpaperOptions() {
         int n = LauncherWallpaper.COUNT;
         String[] labels = new String[n + 2], values = new String[n + 2];
-        labels[0] = "Random";
+        labels[0] = Lang.t("Random");
         values[0] = "random";
         for (int i = 0; i < n; i++) {
-            labels[i + 1] = "Wallpaper " + (i + 1);
+            labels[i + 1] = Lang.f("Wallpaper %d", i + 1);
             values[i + 1] = String.valueOf(i);
         }
-        labels[n + 1] = "None";
+        labels[n + 1] = Lang.t("None");
         values[n + 1] = "off";
         return new Options() {
             @Override String[] labels() {
@@ -1513,7 +1552,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             }
 
             @Override String detail(int i) {
-                return i == 0 ? "A different one each time the launcher starts" : "";
+                return i == 0 ? Lang.t("A different one each time the launcher starts") : "";
             }
 
             @Override int index() {
@@ -1537,7 +1576,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     }
 
     static String encountersLabel(int rate) {
-        return rate == 0 ? "None" : rate == 50 ? "Half" : rate == 200 ? "Double" : "Normal";
+        return rate == 0 ? Lang.t("None") : rate == 50 ? Lang.t("Half") : rate == 200 ? Lang.t("Double") : Lang.t("Normal");
     }
 
     /** A setting: its name, its value on the right; choosing it changes the value in place. */
@@ -1561,10 +1600,10 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     // ---- Controller buttons ---------------------------------------------------------------------
 
     /** What each of the game's functions does (PadMap.FUNCTIONS). */
-    private static final String[] FUNCTION_ABOUT = {"Talk, search and choose", "Go back",
-            "The hint banner on the field, Auto battle in battles", "Open the main menu",
-            "Depends on the screen", "Depends on the screen", "Depends on the screen", "Depends on the screen", "",
-            "Game speed, or battle speed in battle: 1× to 4×"};
+    private static final String[] FUNCTION_ABOUT = {Lang.mark("Talk, search and choose"), Lang.mark("Go back"),
+            Lang.mark("The hint banner on the field, Auto battle in battles"), Lang.mark("Open the main menu"),
+            Lang.mark("Depends on the screen"), Lang.mark("Depends on the screen"), Lang.mark("Depends on the screen"), Lang.mark("Depends on the screen"), "",
+            Lang.mark("Game speed, or battle speed in battle: 1× to 4×")};
 
     private PadMap padMap() {
         return PadMap.parse(prefs.getString(PadMap.PREF, ""));
@@ -1574,12 +1613,12 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
      *  waits for the button to press (captureButton). */
     private void pageControls() {
         LinearLayout col = column();
-        TextView up = Ff6Menu.text(this, "‹  Settings", 14, Ff6Menu.LABEL, true);
+        TextView up = Ff6Menu.text(this, "‹  " + Lang.t("Settings"), 14, Ff6Menu.LABEL, true);
         up.setPadding(0, 0, dp(16), dp(4));
         up.setOnClickListener(v -> backToSettings());
         col.addView(up, new LinearLayout.LayoutParams(-2, -2));
-        header(col, "Controller buttons", "Choose a function, then press its new button. The function that had that "
-                + "button takes the old one. The launcher's own menus keep A and B.");
+        header(col, Lang.t("Controller buttons"), Lang.t("Choose a function, then press its new button. The function that had that "
+                + "button takes the old one. The launcher's own menus keep A and B."));
         ScrollView scroll = fading(new ScrollView(this));
         LinearLayout list = column();
         scroll.addView(list);
@@ -1588,17 +1627,17 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         for (int f = 0; f < PadMap.BUTTONS.length; f++) {
             if (PadMap.FUNCTIONS[f].isEmpty()) continue;
             int function = f;
-            action(list, PadMap.FUNCTIONS[f], FUNCTION_ABOUT[f], () -> buttonValue(function), () -> captureButton(function));
+            action(list, PadMap.functionName(f), Lang.t(FUNCTION_ABOUT[f]), () -> buttonValue(function), () -> captureButton(function));
         }
-        action(list, "Standard layout", "Every function back on its own button",
-                () -> padMap().isDefault() ? "In use" : "", () -> {
+        action(list, Lang.t("Standard layout"), Lang.t("Every function back on its own button"),
+                () -> padMap().isDefault() ? Lang.t("In use") : "", () -> {
                     if (padMap().isDefault()) {
-                        report("The buttons already have the standard layout.", false);
+                        report(Lang.t("The buttons already have the standard layout."), false);
                         return;
                     }
                     prefs.edit().remove(PadMap.PREF).apply();
                     refreshSettings();
-                    report("Controller buttons are back to the standard layout.", false);
+                    report(Lang.t("Controller buttons are back to the standard layout."), false);
                 });
         refreshSettings();
     }
@@ -1642,7 +1681,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         PadMap map = padMap();
         int old = map.button(function);
         if (old == button) {
-            report(PadMap.shortName(function) + " stays on " + PadMap.name(button) + ".", false);
+            report(Lang.f("%1$s stays on %2$s.", PadMap.shortName(function), PadMap.name(button)), false);
             return;
         }
         int other = PadMap.index(map.gameButton(button));
@@ -1650,8 +1689,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         prefs.edit().putString(PadMap.PREF, map.toString()).apply();
         refreshSettings();
         String moved = other < 0 || PadMap.FUNCTIONS[other].isEmpty() ? ""
-                : " " + PadMap.shortName(other) + " moved to " + PadMap.name(old) + ".";
-        report(PadMap.shortName(function) + " is on " + PadMap.name(button) + " now." + moved, false);
+                : " " + Lang.f("%1$s moved to %2$s.", PadMap.shortName(other), PadMap.name(old));
+        report(Lang.f("%1$s is on %2$s now.", PadMap.shortName(function), PadMap.name(button)) + moved, false);
     }
 
     private static int wallpaperIndex(String choice) {
@@ -1709,7 +1748,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                     .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
         } catch (ActivityNotFoundException error) {
-            report("This device has no notification settings page for apps.", true);
+            report(Lang.t("This device has no notification settings page for apps."), true);
         }
     }
 
@@ -1723,21 +1762,21 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     @Override
     public void onRequestPermissionsResult(int req, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(req, permissions, results);
-        if (notifyValue != null) notifyValue.setText(notificationsOn() ? "On" : "Off");
+        if (notifyValue != null) notifyValue.setText(notificationsOn() ? Lang.t("On") : Lang.t("Off"));
     }
 
     private void confirmDefaults() {
-        showDialog(Ff6Menu.dialog(this).setTitle("Restore default settings?")
-                .setMessage("Every setting on this page goes back to its default: display, controls and controller "
-                        + "buttons, gameplay, sound, the second screen and launcher settings. Your mods and saves are not touched.")
-                .setPositiveButton("Restore", (d, w) -> {
+        showDialog(Ff6Menu.dialog(this).setTitle(Lang.t("Restore default settings?"))
+                .setMessage(Lang.t("Every setting on this page goes back to its default: display, controls and controller "
+                        + "buttons, gameplay, sound, the second screen and launcher settings. Your mods and saves are not touched."))
+                .setPositiveButton(Lang.t("Restore"), (d, w) -> {
                     SharedPreferences.Editor e = prefs.edit().remove("companion").remove(GameActivity.EXTRA_ENCOUNTERS)
                             .remove(GameActivity.ASPECT_RATIO).remove(TOUCH_CONTROLS)
                             .remove(PadMap.PREF).remove(WALLPAPER).remove(CHECK_FOR_UPDATES);
                     GameSettings.clear(e);
                     e.apply();
                     applyWallpaper();
-                    report("Settings are back to their defaults.", false);
+                    report(Lang.t("Settings are back to their defaults."), false);
                     showPage(PAGE_SETTINGS, false);
                     if (settingsRow != null) settingsRow.requestFocus();
                 })
@@ -1746,7 +1785,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     private void pageFiles() {
         LinearLayout col = column();
-        header(col, "Game Files", null);
+        header(col, Lang.t("Game Files"), null);
         ScrollView scroll = new ScrollView(this);
         LinearLayout list = column();
         scroll.addView(list);
@@ -1755,27 +1794,27 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         gameStatus = Ff6Menu.text(this, gameMessage, 15, invalidGame ? Ff6Menu.ERROR : Ff6Menu.TEXT, false);
         gameStatus.setPadding(dp(8), 0, 0, dp(8));
         list.addView(gameStatus);
-        setting(list, "Choose game folder", gamePath == null ? "Not set" : new File(gamePath).getName(), v -> pickGameFolder());
-        setting(list, "Download from Steam…", "2015 release", v -> fromSteam(false));
-        setting(list, "Repair from Steam", "Verify the base game", v -> fromSteam(true));
-        setting(list, "Steam achievements", "Automatic sync", v -> steamAchievements());
-        setting(list, "Steam Cloud saves", "Import or upload", v -> steamCloud());
+        setting(list, Lang.t("Choose game folder"), gamePath == null ? Lang.t("Not set") : new File(gamePath).getName(), v -> pickGameFolder());
+        setting(list, Lang.t("Download from Steam…"), Lang.t("2015 release"), v -> fromSteam(false));
+        setting(list, Lang.t("Repair from Steam"), Lang.t("Verify the base game"), v -> fromSteam(true));
+        setting(list, Lang.t("Steam achievements"), Lang.t("Automatic sync"), v -> steamAchievements());
+        setting(list, Lang.t("Steam Cloud saves"), Lang.t("Import or upload"), v -> steamCloud());
         steamSessionValue = setting(list, "", "", v -> changeSteamSession());
         refreshSteamAccount();
-        setting(list, setupDone() ? "Run setup again" : "Run setup", "", v -> goTo(GAME));
-        TextView size = setting(list, "Repair game files", "", v -> confirmRepair());
-        setting(list, "Report a problem", "On GitHub", v -> reportProblem());
-        setting(list, "Download build log", "", v -> downloadLog("Build log", DeviceBuild.logFile(this)));
-        setting(list, "Download game log", "", v -> downloadLog("Game log", GameActivity.logFile(this)));
-        TextView about = Ff6Menu.text(this, "Repair deletes the downloaded mods and their extracted files, so the original "
-                + "game plays until you choose mods again. Your saves are kept.", 13, Ff6Menu.LABEL, false);
+        setting(list, setupDone() ? Lang.t("Run setup again") : Lang.t("Run setup"), "", v -> goTo(GAME));
+        TextView size = setting(list, Lang.t("Repair game files"), "", v -> confirmRepair());
+        setting(list, Lang.t("Report a problem"), Lang.t("On GitHub"), v -> reportProblem());
+        setting(list, Lang.t("Download build log"), "", v -> downloadLog("Build log", DeviceBuild.logFile(this)));
+        setting(list, Lang.t("Download game log"), "", v -> downloadLog("Game log", GameActivity.logFile(this)));
+        TextView about = Ff6Menu.text(this, Lang.t("Repair deletes the downloaded mods and their extracted files, so the original "
+                + "game plays until you choose mods again. Your saves are kept."), 13, Ff6Menu.LABEL, false);
         about.setPadding(dp(8), dp(10), 0, 0);
         list.addView(about);
         background(io, () -> {
             long bytes = treeSize(ModsPrep.root(this));
             runOnUiThread(() -> {
-                if (!isDestroyed()) size.setText(bytes == 0 ? "No mods" : (bytes < 1 << 20
-                        ? Formatter.formatShortFileSize(this, bytes) : megabytesOrGigabytes(bytes)) + " of mods");
+                if (!isDestroyed()) size.setText(bytes == 0 ? Lang.t("No mods") : Lang.f("%s of mods", bytes < 1 << 20
+                        ? Formatter.formatShortFileSize(this, bytes) : megabytesOrGigabytes(bytes)));
             });
         });
     }
@@ -1784,18 +1823,18 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         if (steamSessionValue == null || isFinishing() || isDestroyed()) return;
         boolean signedIn = steam.signedIn();
         Ff6Menu.Row row = (Ff6Menu.Row) steamSessionValue.getParent();
-        row.label.setText(signedIn ? "Sign out of Steam" : "Sign in to Steam");
-        steamSessionValue.setText(signedIn ? "End this session" : "Scan with Steam Guard");
+        row.label.setText(signedIn ? Lang.t("Sign out of Steam") : Lang.t("Sign in to Steam"));
+        steamSessionValue.setText(signedIn ? Lang.t("End this session") : Lang.t("Scan with Steam Guard"));
     }
 
     private void changeSteamSession() {
         if (steam.signedIn()) {
             steam.signOut();
             refreshSteamAccount();
-            report("Steam session ended.", false);
+            report(Lang.t("Steam session ended."), false);
             return;
         }
-        steam.run("Sign in to Steam", (session, progress) -> "Signed in to Steam.", (result, ok) -> {
+        steam.run(Lang.t("Sign in to Steam"), (session, progress) -> Lang.t("Signed in to Steam."), (result, ok) -> {
             report(result, !ok);
             updateState();
         });
@@ -1806,7 +1845,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         if (busy()) return;
         File storage = getExternalFilesDir(null);
         if (storage == null) {
-            report("Device storage is unavailable.", true);
+            report(Lang.t("Device storage is unavailable."), true);
             return;
         }
         String selected = gamePath;
@@ -1816,16 +1855,16 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         }
         File managed = new File(storage, "game"), target = selected == null ? managed : new File(selected);
         if (!target.equals(managed) && !Environment.isExternalStorageManager()) {
-            report("Allow file access or choose a folder AtmaRecomp can write to.", true);
+            report(Lang.t("Allow file access or choose a folder AtmaRecomp can write to."), true);
             return;
         }
-        String title = repair ? "Repair from Steam" : "Download from Steam";
+        String title = repair ? Lang.t("Repair from Steam") : Lang.t("Download from Steam");
         showDialog(Ff6Menu.dialog(this).setTitle(title)
-                .setMessage((repair ? "Verify the original game files and repair missing or damaged data."
-                        : "Download the 2015 FINAL FANTASY VI from your Steam library.")
-                        + "\n\nYour mods and saves stay in place. Steam may ask you to scan a QR code.")
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton(repair ? "Verify and repair" : "Continue", (d, w) -> {
+                .setMessage((repair ? Lang.t("Verify the original game files and repair missing or damaged data.")
+                        : Lang.t("Download the 2015 FINAL FANTASY VI from your Steam library."))
+                        + "\n\n" + Lang.t("Your mods and saves stay in place. Steam may ask you to scan a QR code."))
+                .setNegativeButton(Lang.t("Cancel"), null)
+                .setPositiveButton(repair ? Lang.t("Verify and repair") : Lang.t("Continue"), (d, w) -> {
                     steam.run(title, (session, progress) -> SteamGameFiles.install(session, target, progress), (result, ok) -> {
                         if (ok) {
                             if (target.equals(managed)) prefs.edit().remove("game_tree").apply();
@@ -1841,33 +1880,33 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     private void steamAchievements() {
         if (busy()) return;
         boolean signedIn = steam.signedIn();
-        AlertDialog.Builder dialog = Ff6Menu.dialog(this).setTitle("Steam achievements")
-                .setMessage("After you sign in, achievements appear while you play and sync automatically. "
-                        + "If Steam is unavailable, queued unlocks sync when you reconnect to the same account.");
-        if (signedIn) dialog.setPositiveButton("Close", null);
-        else dialog.setNegativeButton("Cancel", null)
-                .setPositiveButton("Sign in to Steam", (d, w) -> changeSteamSession());
+        AlertDialog.Builder dialog = Ff6Menu.dialog(this).setTitle(Lang.t("Steam achievements"))
+                .setMessage(Lang.t("After you sign in, achievements appear while you play and sync automatically. "
+                        + "If Steam is unavailable, queued unlocks sync when you reconnect to the same account."));
+        if (signedIn) dialog.setPositiveButton(Lang.t("Close"), null);
+        else dialog.setNegativeButton(Lang.t("Cancel"), null)
+                .setPositiveButton(Lang.t("Sign in to Steam"), (d, w) -> changeSteamSession());
         showDialog(dialog);
     }
 
     private void steamCloud() {
         if (busy()) return;
         if (!canAccessGame()) {
-            report("Choose a verified game folder before using Steam Cloud.", true);
+            report(Lang.t("Choose a verified game folder before using Steam Cloud."), true);
             return;
         }
         String folder = gamePath;
-        showDialog(Ff6Menu.dialog(this).setTitle("Steam Cloud saves")
-                .setMessage("Choose which copy of the game's saves to keep. A different copy is backed up before replacement. "
-                        + "Launcher Save States stay on this device.")
-                .setNeutralButton("Cancel", null)
-                .setNegativeButton("Use Steam copy", (d, w) -> transferSteamSave(folder, false))
-                .setPositiveButton("Upload local copy", (d, w) -> transferSteamSave(folder, true)));
+        showDialog(Ff6Menu.dialog(this).setTitle(Lang.t("Steam Cloud saves"))
+                .setMessage(Lang.t("Choose which copy of the game's saves to keep. A different copy is backed up before replacement. "
+                        + "Launcher Save States stay on this device."))
+                .setNeutralButton(Lang.t("Cancel"), null)
+                .setNegativeButton(Lang.t("Use Steam copy"), (d, w) -> transferSteamSave(folder, false))
+                .setPositiveButton(Lang.t("Upload local copy"), (d, w) -> transferSteamSave(folder, true)));
     }
 
     private void transferSteamSave(String folder, boolean upload) {
-        steam.run("Steam Cloud saves", (session, progress) -> {
-            progress.step("Checking local and Steam Cloud saves…");
+        steam.run(Lang.t("Steam Cloud saves"), (session, progress) -> {
+            progress.step(Lang.t("Checking local and Steam Cloud saves…"));
             return SteamCloudSaves.transfer(this, session, folder, upload);
         }, (result, ok) -> {
             if (ok && !upload) {
@@ -1884,7 +1923,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     /** A copy of a log in Download/AtmaRecomp for a bug report, the app and device at its top. */
     private void downloadLog(String title, File file) {
         if (!file.isFile() || file.length() == 0) {
-            report("The " + title.toLowerCase(Locale.US) + " is empty: nothing to download yet.", false);
+            report(Lang.f("The %s is empty: nothing to download yet.", Lang.t(title.toLowerCase(Locale.US))), false);
             return;
         }
         background(io, () -> {
@@ -1895,10 +1934,15 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 failure = PlayJob.describe(error);
             }
             String name = saved, readFailure = failure;
-            runOnUiThread(() -> report(readFailure == null ? title + " saved to " + logFolder() + "/" + name + "."
-                    : "Could not save the " + title.toLowerCase(Locale.US) + ". " + readFailure, readFailure != null));
+            runOnUiThread(() -> report(readFailure == null ? Lang.f("%1$s saved to %2$s.", Lang.t(title), logFolder() + "/" + name)
+                    : Lang.f("Could not save the %s.", Lang.t(title.toLowerCase(Locale.US))) + " " + readFailure, readFailure != null));
         });
     }
+
+    /** The logs' names in a sentence ("The game log is empty"); their titles name the saved files,
+     *  so those stay English and are looked up where they show. */
+    private static final String[] LOG_WORDS = {Lang.mark("game log"), Lang.mark("build log"), Lang.mark("Game log"),
+            Lang.mark("Build log")};
 
     /** Download/AtmaRecomp: where logs are saved for a report. */
     private String logFolder() {
@@ -1919,10 +1963,10 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, logFolder());
             v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
             uri = cr.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-            if (uri == null) throw new IOException("Android did not create the file.");
+            if (uri == null) throw new IOException(Lang.t("Android did not create the file."));
             try (java.io.InputStream in = new java.io.FileInputStream(file);
                  java.io.OutputStream out = cr.openOutputStream(uri)) {
-                if (out == null) throw new IOException("Android did not open the file.");
+                if (out == null) throw new IOException(Lang.t("Android did not open the file."));
                 out.write(BugReport.header(this, title, file).getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 byte[] buf = new byte[1 << 16];
                 for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
@@ -1940,24 +1984,24 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     /** Report a problem: both logs saved to Download/AtmaRecomp (each with the device at its top),
      *  then GitHub's form with the device and version filled in, where the player attaches them. */
     private void reportProblem() {
-        report("Saving the logs for your report…", false);
+        report(Lang.t("Saving the logs for your report…"), false);
         String[] titles = {"Game log", "Build log"}, none = {"No game log", "Empty"};
         File[] files = {GameActivity.logFile(this), DeviceBuild.logFile(this)};
         background(io, () -> {
             List<String> lines = new ArrayList<>();
             boolean savedAny = false;
             for (int i = 0; i < files.length; i++) {
-                String kind = titles[i].toLowerCase(Locale.US);
+                String kind = Lang.t(titles[i].toLowerCase(Locale.US));
                 if (!files[i].isFile() || files[i].length() == 0) {
-                    lines.add("• No " + kind + " yet. Write \"" + none[i] + "\" in its box.");
+                    lines.add("• " + Lang.f("No %1$s yet. Write \"%2$s\" in its box.", kind, none[i]));
                     continue;
                 }
                 try {
                     String name = saveLog(titles[i], files[i]);
                     savedAny = true;
-                    lines.add("• " + name + (i == 0 ? "\n   from your last play, " + ago(files[i].lastModified()) : ""));
+                    lines.add("• " + name + (i == 0 ? "\n   " + Lang.f("from your last play, %s", ago(files[i].lastModified())) : ""));
                 } catch (IOException | RuntimeException error) {
-                    lines.add("• Could not save the " + kind + ". " + PlayJob.describe(error));
+                    lines.add("• " + Lang.f("Could not save the %s.", kind) + " " + PlayJob.describe(error));
                 }
             }
             Uri link = BugReport.formLink(this);
@@ -1973,31 +2017,31 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
      *  enough for the player to tell whether the log is from the play that went wrong. */
     private String ago(long time) {
         long minutes = (System.currentTimeMillis() - time) / 60_000;
-        if (minutes < 1) return "just now";
-        if (minutes < 60) return minutes == 1 ? "a minute ago" : minutes + " minutes ago";
-        String clock = DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date(time));
-        if (android.text.format.DateUtils.isToday(time)) return "today at " + clock;
-        if (android.text.format.DateUtils.isToday(time + 86_400_000L)) return "yesterday at " + clock;
-        return android.text.format.DateUtils.formatDateTime(this, time, android.text.format.DateUtils.FORMAT_SHOW_DATE
-                | android.text.format.DateUtils.FORMAT_ABBREV_MONTH) + " at " + clock;
+        if (minutes < 1) return Lang.t("just now");
+        if (minutes < 60) return minutes == 1 ? Lang.t("a minute ago") : Lang.f("%d minutes ago", minutes);
+        String clock = DateFormat.getTimeInstance(DateFormat.SHORT, Lang.locale()).format(new Date(time));
+        if (android.text.format.DateUtils.isToday(time)) return Lang.f("today at %s", clock);
+        if (android.text.format.DateUtils.isToday(time + 86_400_000L)) return Lang.f("yesterday at %s", clock);
+        return Lang.f("%1$s at %2$s", DateFormat.getDateInstance(DateFormat.MEDIUM, Lang.locale()).format(new Date(time)), clock);
     }
 
     private void showReportDialog(List<String> lines, boolean saved, Uri link) {
-        String message = (saved ? "Saved in " + logFolder() + ":\n" : "") + String.join("\n", lines)
-                + "\n\nGitHub opens next, with your device and version filled in. Say what happened"
-                + (saved ? ", then attach the saved files from " + logFolder() + "." : ".")
-                + " You need a free GitHub account.";
-        showDialog(Ff6Menu.dialog(this).setTitle("Report a problem")
+        String message = (saved ? Lang.f("Saved in %s:", logFolder()) + "\n" : "") + String.join("\n", lines)
+                + "\n\n" + (saved ? Lang.f("GitHub opens next, with your device and version filled in. Say what happened, "
+                + "then attach the saved files from %s.", logFolder())
+                : Lang.t("GitHub opens next, with your device and version filled in. Say what happened."))
+                + " " + Lang.t("You need a free GitHub account.");
+        showDialog(Ff6Menu.dialog(this).setTitle(Lang.t("Report a problem"))
                 .setMessage(message)
                 .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton("Open GitHub", (d, w) -> {
+                .setPositiveButton(Lang.t("Open GitHub"), (d, w) -> {
                     try {
                         startActivity(new Intent(Intent.ACTION_VIEW, link).addCategory(Intent.CATEGORY_BROWSABLE));
                     } catch (ActivityNotFoundException unavailable) {
                         getSystemService(ClipboardManager.class).setPrimaryClip(
-                                ClipData.newPlainText("Report a problem", link.toString()));
-                        showDialog(Ff6Menu.dialog(this).setTitle("No web browser")
-                                .setMessage("The form's link is copied. Open it in a browser:\n" + link)
+                                ClipData.newPlainText(Lang.t("Report a problem"), link.toString()));
+                        showDialog(Ff6Menu.dialog(this).setTitle(Lang.t("No web browser"))
+                                .setMessage(Lang.t("The form's link is copied. Open it in a browser:") + "\n" + link)
                                 .setPositiveButton(android.R.string.ok, null));
                     }
                 }));
@@ -2010,7 +2054,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             String header = text.isEmpty() ? "" : BugReport.header(this, title, file);
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
-                TextView t = Ff6Menu.text(this, text.isEmpty() ? "Nothing here yet." : text, 11, Ff6Menu.TEXT, false);
+                TextView t = Ff6Menu.text(this, text.isEmpty() ? Lang.t("Nothing here yet.") : text, 11, Ff6Menu.TEXT, false);
                 t.setTypeface(Typeface.MONOSPACE);
                 t.setShadowLayer(0, 0, 0, 0);
                 t.setTextIsSelectable(true);
@@ -2018,11 +2062,11 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 ScrollView sv = new ScrollView(this);
                 sv.addView(t);
                 sv.post(() -> sv.fullScroll(View.FOCUS_DOWN));
-                AlertDialog.Builder b = Ff6Menu.dialog(this).setTitle(title).setView(sv)
-                        .setPositiveButton("Close", null);
-                if (!text.isEmpty()) b.setNeutralButton("Copy", (d, w) -> {
+                AlertDialog.Builder b = Ff6Menu.dialog(this).setTitle(Lang.t(title)).setView(sv)
+                        .setPositiveButton(Lang.t("Close"), null);
+                if (!text.isEmpty()) b.setNeutralButton(Lang.t("Copy"), (d, w) -> {
                     getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText(title, header + text));
-                    report(title + " copied.", false);
+                    report(Lang.f("%s copied.", Lang.t(title)), false);
                 });
                 showDialog(b);
             });
@@ -2030,10 +2074,10 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     }
 
     private void confirmRepair() {
-        showDialog(Ff6Menu.dialog(this).setTitle("Repair game files?")
-                .setMessage("Every downloaded mod and its extracted files are deleted, and the game runs without mods "
-                        + "until you choose some again. Your saves are not touched.")
-                .setPositiveButton("Repair", (d, w) -> repair())
+        showDialog(Ff6Menu.dialog(this).setTitle(Lang.t("Repair game files?"))
+                .setMessage(Lang.t("Every downloaded mod and its extracted files are deleted, and the game runs without mods "
+                        + "until you choose some again. Your saves are not touched."))
+                .setPositiveButton(Lang.t("Repair"), (d, w) -> repair())
                 .setNegativeButton(android.R.string.cancel, null));
     }
 
@@ -2044,7 +2088,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         PlayJob.get().clear();
         repairing = true;
         updateState();
-        report("Repairing…", false);
+        report(Lang.t("Repairing…"), false);
         background(work, () -> {
             File root = ModsPrep.root(this);
             boolean removed = true;
@@ -2059,8 +2103,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 if (isDestroyed()) return;
                 repairing = false;
                 art = null;
-                report(ok ? "Mods removed. The original game is selected; your saves are kept."
-                        : "Repair could not remove all mod files or reset the selection. Try again.", !ok);
+                report(ok ? Lang.t("Mods removed. The original game is selected; your saves are kept.")
+                        : Lang.t("Repair could not remove all mod files or reset the selection. Try again."), !ok);
                 refreshGame(false);
                 if (page == PAGE_FILES) showPage(PAGE_FILES, false);
                 if (filesRow != null) filesRow.requestFocus();
@@ -2104,7 +2148,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
         LinearLayout steps = new LinearLayout(this);
         steps.setGravity(Gravity.CENTER_VERTICAL);
-        String[] names = {"Game folder", "Preset", "Play"};
+        String[] names = {Lang.t("Game folder"), Lang.t("Preset"), Lang.t("Play")};
         for (int i = 0; i < names.length; i++) {
             if (i > 0) {
                 View line = new View(this);
@@ -2118,7 +2162,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             steps.addView(t);
         }
         root.addView(steps);
-        String[] headings = {"Choose your game folder", "Choose a preset", "Ready to play"};
+        String[] headings = {Lang.t("Choose your game folder"), Lang.t("Choose a preset"), Lang.t("Ready to play")};
         TextView heading = Ff6Menu.title(this, headings[setupStep], 26);
         heading.setPadding(0, dp(6), 0, dp(4));
         root.addView(heading);
@@ -2142,13 +2186,13 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         footer.setGravity(Gravity.CENTER_VERTICAL);
         setupFooter = footer;
         if (setupStep > GAME) {
-            backButton = button("Back");
+            backButton = button(Lang.t("Back"));
             backButton.setOnClickListener(v -> {
                 if (!debounce()) goTo(setupStep - 1);
             });
             footer.addView(backButton);
         } else {
-            backButton = button("Cancel");
+            backButton = button(Lang.t("Cancel"));
             backButton.setOnClickListener(v -> {
                 if (!debounce()) goTo(HOME);
             });
@@ -2156,14 +2200,14 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         }
         footer.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
         if (setupStep < READY) {
-            nextButton = button("Next");
+            nextButton = button(Lang.t("Next"));
             Ff6Menu.accent(nextButton);
             nextButton.setOnClickListener(v -> {
                 if (!debounce()) nextStep();
             });
             footer.addView(nextButton, spaced());
         } else {
-            setupPlay = button("Play");
+            setupPlay = button(Lang.t("Play"));
             Ff6Menu.accent(setupPlay);
             setupPlay.setOnClickListener(v -> {
                 if (!debounce()) play(null);
@@ -2176,21 +2220,21 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
         switch (setupStep) {
             case GAME:
-                String[] how = {"On your PC, in Steam: right-click FINAL FANTASY VI › Manage › Browse local files.",
-                        "Copy that whole folder to this device's internal storage, for example into Games.",
-                        "Press Choose game folder, open the folder you copied, then Use this folder › Allow."};
+                String[] how = {Lang.t("On your PC, in Steam: right-click FINAL FANTASY VI › Manage › Browse local files."),
+                        Lang.t("Copy that whole folder to this device's internal storage, for example into Games."),
+                        Lang.t("Press Choose game folder, open the folder you copied, then Use this folder › Allow.")};
                 for (int i = 0; i < how.length; i++) checkItem(contents, String.valueOf(i + 1), Ff6Menu.GOLD, null, how[i]);
                 LinearLayout pick = new LinearLayout(this);
                 pick.setGravity(Gravity.CENTER_VERTICAL);
-                pickGame = button("Choose game folder");
+                pickGame = button(Lang.t("Choose game folder"));
                 pickGame.setOnClickListener(v -> {
                     if (!debounce()) pickGameFolder();
                 });
                 pick.addView(pickGame);
-                Button steamDownload = button("Download from Steam…");
+                Button steamDownload = button(Lang.t("Download from Steam…"));
                 steamDownload.setOnClickListener(v -> { if (!debounce()) fromSteam(false); });
                 pick.addView(steamDownload, spaced());
-                Button help = button("Help copying");
+                Button help = button(Lang.t("Help copying"));
                 help.setOnClickListener(v -> {
                     if (!debounce()) copyHelp();
                 });
@@ -2202,8 +2246,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 gameStatus.setPadding(0, dp(8), 0, 0);
                 contents.addView(gameStatus);
                 showGameStatus();
-                accessNote = text("One more thing: the game reads its files straight from that folder, so Android asks "
-                        + "you to allow \"All files access\" for AtmaRecomp. Press Allow access.", 15, Ff6Menu.GOLD);
+                accessNote = text(Lang.t("One more thing: the game reads its files straight from that folder, so Android asks "
+                        + "you to allow \"All files access\" for AtmaRecomp. Press Allow access."), 15, Ff6Menu.GOLD);
                 contents.addView(accessNote);
                 break;
             case PRESET:
@@ -2215,20 +2259,20 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 break;
             case READY:
                 // what Play does, in the stages its progress shows (Mods, Build, Start)
-                TextView press = text("Press Play to get started", 16, Ff6Menu.TEXT);
+                TextView press = text(Lang.t("Press Play to get started"), 16, Ff6Menu.TEXT);
                 contents.addView(press);
-                modsStatus = checkItem(contents, "1", Ff6Menu.GOLD, "Get your mods ready", "");
+                modsStatus = checkItem(contents, "1", Ff6Menu.GOLD, Lang.t("Get your mods ready"), "");
                 refreshMods();
                 boolean built = DeviceBuild.hasLibrary(this);
-                checkItem(contents, "2", Ff6Menu.GOLD, built ? "Check the game build" : "Build the game",
-                        built ? "Already built on this device: a few seconds."
-                        : "Build time depends on this device. Choose Fast or Screen off when it starts.");
-                checkItem(contents, "3", Ff6Menu.GOLD, "Start FINAL FANTASY VI", "Your saves stay in your game folder.");
+                checkItem(contents, "2", Ff6Menu.GOLD, built ? Lang.t("Check the game build") : Lang.t("Build the game"),
+                        built ? Lang.t("Already built on this device: a few seconds.")
+                        : Lang.t("Build time depends on this device. Choose Fast or Screen off when it starts."));
+                checkItem(contents, "3", Ff6Menu.GOLD, Lang.t("Start FINAL FANTASY VI"), Lang.t("Your saves stay in your game folder."));
                 long free = freeSpace();
                 if (!built && free < SETUP_BYTES) {
-                    checkItem(contents, "!", Ff6Menu.ERROR, "Low on space", "Only " + Formatter.formatShortFileSize(this, free)
-                            + " is free, and the first build needs about " + gigabytes(SETUP_BYTES)
-                            + ". Free up some space first.").setTextColor(Ff6Menu.ERROR);
+                    checkItem(contents, "!", Ff6Menu.ERROR, Lang.t("Low on space"), Lang.f("Only %1$s is free, and the first "
+                            + "build needs about %2$s. Free up some space first.", Formatter.formatShortFileSize(this, free),
+                            gigabytes(SETUP_BYTES))).setTextColor(Ff6Menu.ERROR);
                 }
                 break;
         }
@@ -2294,7 +2338,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         var values = AtmaPresets.get(this).presets.get(highlightedPreset);
         Set<String> selection = values == null ? Collections.emptySet() : AtmaOrder.get(this).preset(values);
         if (!selection.equals(ModsPrep.loadSelection(this)) && !ModsPrep.saveSelection(this, selection)) {
-            report("Could not save your mod choices. Check available storage.", true);
+            report(Lang.t("Could not save your mod choices. Check available storage."), true);
             return false;
         }
         return true;
@@ -2302,7 +2346,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     private void pickGameFolder() {
         if (busy() || afterGameCheck(this::pickGameFolder)) return;
-        open(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQ_GAME_TREE, "This device has no folder picker.");
+        open(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQ_GAME_TREE, Lang.t("This device has no folder picker."));
     }
 
     private void open(Intent intent, int request, String missing) {
@@ -2360,13 +2404,13 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     private void confirmStop() {
         if (!job.running() || job.canceling) return;
-        showDialog(Ff6Menu.dialog(this).setTitle("Stop preparing the game?")
+        showDialog(Ff6Menu.dialog(this).setTitle(Lang.t("Stop preparing the game?"))
                 .setMessage(job.stage == PlayJob.BUILD
-                        ? "The build stops now. Steps that already finished are kept, so the next Play does not "
-                        + "repeat them."
-                        : "Downloads and extraction stop now. Finished files are kept.")
-                .setPositiveButton("Stop", (d, w) -> PlayJob.get().cancel())
-                .setNegativeButton("Keep going", null));
+                        ? Lang.t("The build stops now. Steps that already finished are kept, so the next Play does not "
+                        + "repeat them.")
+                        : Lang.t("Downloads and extraction stop now. Finished files are kept."))
+                .setPositiveButton(Lang.t("Stop"), (d, w) -> PlayJob.get().cancel())
+                .setNegativeButton(Lang.t("Keep going"), null));
     }
 
     private final PlayProgressView.Actions actions = new PlayProgressView.Actions() {
@@ -2541,21 +2585,21 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         int check = ++gameChecks;
         checkingGame = true;
         updateState();
-        report("Checking the selected folder…", false);
+        report(Lang.t("Checking the selected folder…"), false);
         background(io, () -> {
             String path = null, summary = null;
             String failure = null;
             try {
                 path = treeToPath(uri.toString());
                 if (path == null) {
-                    failure = "Choose the game folder in internal storage.";
+                    failure = Lang.t("Choose the game folder in internal storage.");
                 } else {
                     GameFiles.Result result = GameFiles.checkTree(getContentResolver(), uri);
                     if (!result.ok()) failure = result.advice();
-                    else summary = "Game folder verified\n" + result.describe();
+                    else summary = Lang.t("Game folder verified") + "\n" + result.describe();
                 }
             } catch (RuntimeException error) {
-                failure = "Could not read that folder. Choose the 2015 Steam game folder.";
+                failure = Lang.t("Could not read that folder. Choose the 2015 Steam game folder.");
             }
             String rejected = failure, verifiedPath = path, verifiedSummary = summary;
             runOnUiThread(() -> {
@@ -2572,7 +2616,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 } catch (SecurityException error) {
                     afterCheck = null;
                     updateState();
-                    report("Could not keep access to that folder. Choose it again.", true);
+                    report(Lang.t("Could not keep access to that folder. Choose it again."), true);
                     return;
                 }
                 String old = prefs.getString("game_tree", null);
@@ -2646,15 +2690,15 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 || isFinishing() || isDestroyed() || !prefs.getBoolean(CHECK_FOR_UPDATES, true)) return;
         AppUpdate update = availableUpdate;
         availableUpdate = null;
-        showDialog(Ff6Menu.dialog(this).setTitle("Update available")
-                .setMessage("AtmaRecomp " + update.tag() + " is available on GitHub.\nInstalled version: "
-                        + BuildInfo.versionName(this))
-                .setNegativeButton("Later", null)
-                .setPositiveButton("View release", (d, w) -> {
+        showDialog(Ff6Menu.dialog(this).setTitle(Lang.t("Update available"))
+                .setMessage(Lang.f("AtmaRecomp %1$s is available on GitHub.\nInstalled version: %2$s", update.tag(),
+                        BuildInfo.versionName(this)))
+                .setNegativeButton(Lang.t("Later"), null)
+                .setPositiveButton(Lang.t("View release"), (d, w) -> {
                     try {
                         startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(update.releaseUrl())));
                     } catch (ActivityNotFoundException unavailable) {
-                        showDialog(Ff6Menu.dialog(this).setTitle("Open this release in a browser")
+                        showDialog(Ff6Menu.dialog(this).setTitle(Lang.t("Open this release in a browser"))
                                 .setMessage(update.releaseUrl()).setPositiveButton(android.R.string.ok, null));
                     }
                 }));
@@ -2670,7 +2714,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         refreshMods();
         // what the player changed in the game's own settings (GameMenu) is the launcher's now too
         if (GameSettings.takeFromGame(this, prefs)) refreshSettings();
-        if (notifyValue != null) notifyValue.setText(notificationsOn() ? "On" : "Off");
+        if (Lang.use(this, GameSettings.LANGUAGE.get(prefs))) languageChanged();
+        if (notifyValue != null) notifyValue.setText(notificationsOn() ? Lang.t("On") : Lang.t("Off"));
         refreshSteamAccount();
         boolean access = canAccessGame();
         if (access != hadAccess) {                  // read without access, the names and art were empty
@@ -2746,12 +2791,12 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             return;
         }
         if (job.compiling && fast == null && resumed && !isFinishing() && (buildDialog == null || !buildDialog.isShowing())) {
-            buildDialog = Ff6Menu.show(Ff6Menu.dialog(this).setTitle("How should the game build?")
-                    .setMessage("Fast adjusts the build to this device's CPU and memory and keeps the screen on."
+            buildDialog = Ff6Menu.show(Ff6Menu.dialog(this).setTitle(Lang.t("How should the game build?"))
+                    .setMessage(Lang.t("Fast adjusts the build to this device's CPU and memory and keeps the screen on."
                             + "\n\nScreen off limits the background workload and lets the display sleep. "
-                            + "Press Start when you return.")
-                    .setPositiveButton("Fast", (d, w) -> PlayJob.get().chooseBuild(this, true))
-                    .setNegativeButton("Screen off", (d, w) -> {
+                            + "Press Start when you return."))
+                    .setPositiveButton(Lang.t("Fast"), (d, w) -> PlayJob.get().chooseBuild(this, true))
+                    .setNegativeButton(Lang.t("Screen off"), (d, w) -> {
                         PlayJob.get().chooseBuild(this, false);
                         darkScreen();
                     })
@@ -2766,7 +2811,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         android.app.Dialog d = new android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
         View black = new View(this);
         black.setBackgroundColor(0xFF000000);
-        black.setContentDescription("Screen off while the game builds. Tap to see the progress.");
+        black.setContentDescription(Lang.t("Screen off while the game builds. Tap to see the progress."));
         black.setOnClickListener(v -> d.dismiss());
         d.setContentView(black);
         d.setOnDismissListener(x -> {
@@ -2809,7 +2854,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         }
         report("", false);
         if (!PlayJob.get().start(this, new PlayJob.Request(gamePath, selected, autoload, setupStep != HOME))) {
-            report("Could not start preparing the game. Try again with the launcher open.", true);
+            report(Lang.t("Could not start preparing the game. Try again with the launcher open."), true);
             return;
         }
         askNotifications();
@@ -2828,12 +2873,12 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         File achievements = steam.achievementFolder();
         if (achievements != null) game.putExtra(GameActivity.EXTRA_STEAM_ACHIEVEMENTS, achievements.getAbsolutePath());
         String profile = game.getStringExtra(GameActivity.EXTRA_MODS_PROFILE);
-        report(profile == null || profile.isEmpty() ? "Starting the original game…" : "Starting with your mods…", false);
+        report(profile == null || profile.isEmpty() ? Lang.t("Starting the original game…") : Lang.t("Starting with your mods…"), false);
         Runnable go = () -> {
             try {
                 startActivity(game);
             } catch (RuntimeException error) {
-                report("Could not start the game. " + PlayJob.describe(error), true);
+                report(Lang.t("Could not start the game.") + " " + PlayJob.describe(error), true);
             }
         };
         if (endStaleGame()) ui.postDelayed(go, 700);
@@ -2864,12 +2909,12 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     /** "All files access", explained first; what was asked carries on when the player comes back. */
     private void askAccess(String what, String autoload) {
-        showDialog(Ff6Menu.dialog(this).setTitle("Allow access to the game folder")
-                .setMessage("The game reads its files straight from " + gamePath + ". On the next screen, turn on "
-                        + "\"All files access\" for AtmaRecomp, then come back: "
-                        + ("play".equals(what) ? "Play carries on." : "setup".equals(what) ? "setup carries on."
-                        : "the save loads."))
-                .setPositiveButton("Open settings", (d, w) -> openAccessSettings(what, autoload))
+        showDialog(Ff6Menu.dialog(this).setTitle(Lang.t("Allow access to the game folder"))
+                .setMessage(Lang.f("The game reads its files straight from %s. On the next screen, turn on "
+                        + "\"All files access\" for AtmaRecomp, then come back.", gamePath) + " "
+                        + Lang.t("play".equals(what) ? Lang.t("Play carries on.") : "setup".equals(what) ? Lang.t("Setup carries on.")
+                        : Lang.t("The save loads.")))
+                .setPositiveButton(Lang.t("Open settings"), (d, w) -> openAccessSettings(what, autoload))
                 .setNegativeButton(android.R.string.cancel, null));
     }
 
@@ -2885,7 +2930,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
             } catch (ActivityNotFoundException none) {
                 pendingAccess = null;
-                report("This device has no \"All files access\" setting.", true);
+                report(Lang.t("This device has no \"All files access\" setting."), true);
             }
         }
     }
@@ -2896,8 +2941,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         String what = pendingAccess, autoload = pendingAutoload;
         pendingAccess = pendingAutoload = null;
         if (!canAccessGame()) {
-            report("AtmaRecomp still cannot read " + (gamePath == null ? "the game folder" : gamePath)
-                    + ". Allow \"All files access\" to play from there.", true);
+            report(Lang.f("AtmaRecomp still cannot read %s. Allow \"All files access\" to play from there.",
+                    gamePath == null ? Lang.t("the game folder") : gamePath), true);
             return;
         }
         if ("play".equals(what)) {
@@ -2926,7 +2971,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             SaveStates.Save save = found;
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
-                if (save == null || save.empty) report("That save is gone. Choose another in Save States.", true);
+                if (save == null || save.empty) report(Lang.t("That save is gone. Choose another in Save States."), true);
                 else loadAndPlay(save);
             });
         });
@@ -2947,7 +2992,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         checkingGame = true;
         if (!quiet) {
             gamePath = null;
-            gameMessage = "Checking the game folder…";
+            gameMessage = Lang.t("Checking the game folder…");
             invalidGame = false;
             showGameStatus();
             updateState();
@@ -2955,7 +3000,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         background(io, () -> {
             File dev = new File(getExternalFilesDir(null), "game");
             String tree = prefs.getString("game_tree", null);
-            String path = null, message = "No game folder selected.";
+            String path = null, message = Lang.t("No game folder selected.");
             boolean badFolder = false;
             try {
                 GameFiles.Result verified = null;
@@ -2971,15 +3016,15 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                         message = verified.advice();
                         path = null;
                     } else if (path == null) {
-                        message = "Choose the game folder in internal storage.";
+                        message = Lang.t("Choose the game folder in internal storage.");
                     } else {
-                        message = "Game folder verified\n" + verified.describe();
+                        message = Lang.t("Game folder verified") + "\n" + verified.describe();
                     }
                     badFolder = path == null;
                 }
             } catch (RuntimeException error) {
-                message = "Could not read that folder (it may have been moved, or access was removed). "
-                        + "Choose the Steam game folder again.";
+                message = Lang.t("Could not read that folder (it may have been moved, or access was removed). "
+                        + "Choose the Steam game folder again.");
                 path = null;
                 badFolder = true;
             }
@@ -3044,10 +3089,10 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         Set<String> selected = ModsPrep.loadSelection(this);
         if (!selected.isEmpty()) {
             int missing = missingMods(selected);
-            modsStatus.setText(selected.size() + (selected.size() == 1 ? " file" : " files") + " chosen  ·  "
-                    + (missing == 0 ? "all downloaded" : missing + " to download first"));
+            modsStatus.setText(Lang.f(selected.size() == 1 ? Lang.t("%d file chosen") : Lang.t("%d files chosen"), selected.size()) + "  ·  "
+                    + (missing == 0 ? Lang.t("all downloaded") : Lang.f("%d to download first", missing)));
         } else {
-            modsStatus.setText("None chosen: the original game, as it shipped.");
+            modsStatus.setText(Lang.t("None chosen: the original game, as it shipped."));
         }
     }
 

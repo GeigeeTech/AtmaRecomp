@@ -113,20 +113,20 @@ final class CompanionData {
     }
 
     String item(int id) {
-        return id < 0 || id == 255 ? "—" : id < 271 ? at(names, id, "Item " + id) : "Item " + id;
+        return id < 0 || id == 255 ? "—" : id < 271 ? at(names, id, Lang.f("Item %d", id)) : Lang.f("Item %d", id);
     }
 
     String esper(int id) {
         if (id == 255) return "—";
-        return id >= 0 && id <= 30 ? at(names, ESPER_TEXT_INDEX + id, "Esper " + id) : "Esper " + id;
+        return id >= 0 && id <= 30 ? at(names, ESPER_TEXT_INDEX + id, Lang.f("Esper %d", id)) : Lang.f("Esper %d", id);
     }
 
     String monster(int id) {
-        return at(monsters, id, "Monster " + id);
+        return at(monsters, id, Lang.f("Monster %d", id));
     }
 
     String command(int id) {
-        return at(commands, id, "Command " + id);
+        return at(commands, id, Lang.f("Command %d", id));
     }
 
     /** The game names the commands it shows; an unnamed one (0x1E) is hidden in its list too. */
@@ -135,13 +135,13 @@ final class CompanionData {
     }
 
     String keyItem(int index) {
-        return at(keyItems, index, "Key item " + (index + 1));
+        return at(keyItems, index, Lang.f("Key item %d", index + 1));
     }
 
     String place(int id) {
-        if (id == 0) return "World of Balance";
-        if (id == 1) return "World of Ruin";
-        return at(places, id, "Area " + id);
+        if (id == 0) return Lang.t("World of Balance");
+        if (id == 1) return Lang.t("World of Ruin");
+        return at(places, id, Lang.f("Area %d", id));
     }
 
 }

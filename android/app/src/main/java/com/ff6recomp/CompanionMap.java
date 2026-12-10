@@ -56,20 +56,22 @@ final class CompanionMap {
     private static final int GOLD = Ff6Menu.GOLD, TEXT = Ff6Menu.TEXT, LABEL = Ff6Menu.LABEL, DIM = 0xFFB1B9D5,
             INK = 0xE0101626, PILL = 0xC8101626, PRESSED = 0xE82C3C8C, ROUTE = 0xFFFFD54F, ROUTE_EDGE = 0xB0261800,
             GOLD_A = 0xFFEACB6E, GOLD_B = 0xFFB98E2E, GOLD_INK = 0xFF2B1D02, FIELD_BACK = 0xFF0B122B;
-    private static final String[] VEHICLES = {"On foot", "Chocobo", "Airship"};
+    private static final String[] VEHICLES = {Lang.mark("On foot"), Lang.mark("Chocobo"), Lang.mark("Airship")};
     private static final int[] VEHICLE_COLOR = {0xFF3D8BFF, 0xFFF2C230, 0xFFDCE6F5};
     private static final int[] PIN_COLOR = {0xFF3F7CE0, 0xFF8E5CD9, 0xFFD9604C, 0xFF2FA88C, 0xFFE3B341};
-    private static final String[] PIN_KIND = {"Town", "Castle", "Dungeon", "Landmark", "Chocobo stable"};
+    private static final String[] PIN_KIND = {Lang.mark("Town"), Lang.mark("Castle"), Lang.mark("Dungeon"),
+            Lang.mark("Landmark"), Lang.mark("Chocobo stable")};
     /** Pins named first, and from how close a zoom (design px per tile). */
     private static final int[] LABEL_ORDER = {MapData.Pin.TOWN, MapData.Pin.CASTLE, MapData.Pin.DUNGEON,
             MapData.Pin.PLACE, MapData.Pin.STABLE};
     private static final float[] LABEL_ZOOM = {3, 3, 6, 6, 14};
-    private static final String[] COMPASS = {"E", "SE", "S", "SW", "W", "NW", "N", "NE"};
+    private static final String[] COMPASS = {Lang.mark("E"), Lang.mark("SE"), Lang.mark("S"), Lang.mark("SW"),
+            Lang.mark("W"), Lang.mark("NW"), Lang.mark("N"), Lang.mark("NE")};
     private static final int PLAN_TILE = 12;                // floor plan px per tile
     private static final int ICON_LOCATE = 0, ICON_PLUS = 1, ICON_MINUS = 2, ICON_GUIDE = 3, ICON_HIDDEN = 4;
     private static final int SPOT_PIN = 0, SPOT_CHEST = 1, SPOT_EXIT = 2, SPOT_AIRSHIP = 3, SPOT_HIDDEN = 4, SPOT_GIFT = 5;
     private static final int URGENT = 0xFFE8743B, GIFT = 0xFF8E5CD9;
-    private static final String BALANCE_ONLY = "World of Balance only";
+    private static final String BALANCE_ONLY = Lang.mark("World of Balance only");
 
     /** Something on the map that a tap names. */
     private static final class Spot {
@@ -171,6 +173,7 @@ final class CompanionMap {
     private List<StoryGuide.Goal> goals;
     private List<MapData.Pin> pins;
     private Object pinsKey;
+    private int goalsLanguage = -1;
     private volatile Bitmap plan;
     private volatile int planMap = -1;
 
@@ -314,13 +317,16 @@ final class CompanionMap {
     }
 
     private List<StoryGuide.Goal> goals() {
-        if (goals == null) goals = StoryGuide.goals(switches, party);
+        if (goals == null || goalsLanguage != Lang.language()) {          // the guide's words: the language now
+            goals = StoryGuide.goals(switches, party);
+            goalsLanguage = Lang.language();
+        }
         return goals;
     }
 
     private Target target(MapData data) {
         if (session.custom != null) {
-            return new Target(session.customName, "Your destination", true, (int) session.custom[0], -1,
+            return new Target(session.customName, Lang.t("Your destination"), true, (int) session.custom[0], -1,
                     session.custom[1], session.custom[2]);
         }
         if (!guideOn()) return null;
@@ -361,7 +367,7 @@ final class CompanionMap {
         int shown = inspected >= 0 ? inspected : current();
         showingWorld = shown == 0 || shown == 1;
         if (shown < 0) {
-            centered(c, r, "Your map appears as you explore", u);
+            centered(c, r, Lang.t("Your map appears as you explore"), u);
             c.restore();
             return;
         }
@@ -458,7 +464,7 @@ final class CompanionMap {
             float ax = near(airX + 0.5f, cx), ay = near(airY + 0.5f, cy);
             float sx = ox + ax * s, sy = oy + ay * s;
             airship(c, sx, sy, u);
-            spots.add(new Spot(airX + 0.5f, airY + 0.5f, "Airship", "Parked here", SPOT_AIRSHIP, sx, sy));
+            spots.add(new Spot(airX + 0.5f, airY + 0.5f, Lang.t("Airship"), Lang.t("Parked here"), SPOT_AIRSHIP, sx, sy));
         }
         boolean placed = t != null && t.world == w && t.x >= 0;
         if (placed && live) {
@@ -469,18 +475,18 @@ final class CompanionMap {
                 line.lineTo(ox + gx * s, oy + gy * s);
                 strokeRoute(c, line, u);
                 far = Math.round(Math.hypot(gx - px, gy - py)) + "";
-                farNote = "tiles · " + compass(gx - px, gy - py);
+                farNote = Lang.f("tiles · %s", compass(gx - px, gy - py));
             } else {
                 MapData.Route way = worldRoute(data, w, t);
                 if (way != null) {
                     drawRoute(c, way, ox, oy, s, px, py, u);
                     far = way.steps + "";
-                    farNote = "steps · " + compass(gx - px, gy - py);
+                    farNote = Lang.f("steps · %s", compass(gx - px, gy - py));
                 } else {
                     far = Math.round(Math.hypot(gx - px, gy - py)) + "";
-                    farNote = "tiles · " + compass(gx - px, gy - py);
+                    farNote = Lang.f("tiles · %s", compass(gx - px, gy - py));
                     if (data != null && routeDistKey.equals(lastDistKey) && route == null) {
-                        farNote += vehicle == MapData.CHOCOBO ? " · no path by chocobo" : " · no path on foot";
+                        farNote += " · " + Lang.t(vehicle == MapData.CHOCOBO ? "no path by chocobo" : "no path on foot");
                     }
                 }
             }
@@ -488,7 +494,8 @@ final class CompanionMap {
         if (placed) {
             float gx = near(t.x, cx), gy = near(t.y, cy);
             goalPin(c, ox + gx * s, oy + gy * s, u);
-            spots.add(new Spot(t.x, t.y, t.title, t.custom ? "Your destination" : "Next goal", SPOT_PIN, ox + gx * s, oy + gy * s));
+            spots.add(new Spot(t.x, t.y, t.title, Lang.t(t.custom ? "Your destination" : "Next goal"), SPOT_PIN,
+                    ox + gx * s, oy + gy * s));
             focusX = gx;
             focusY = gy;
             offscreen(c, r, u, ox + gx * s, oy + gy * s, t);
@@ -548,14 +555,14 @@ final class CompanionMap {
     /** "2 chests, 1 hidden left", "all treasure found", or null where there's none. */
     private static String left(int[] n) {
         if (n[1] + n[3] == 0) return null;
-        if (n[0] + n[2] == 0) return "all treasure found";
-        String chests = n[0] == 0 ? "" : n[0] + (n[0] == 1 ? " chest" : " chests");
-        String hidden = n[2] == 0 ? "" : n[2] + " hidden";
-        return chests + (chests.isEmpty() || hidden.isEmpty() ? "" : ", ") + hidden + " left";
+        if (n[0] + n[2] == 0) return Lang.t("all treasure found");
+        if (n[2] == 0) return Lang.f(n[0] == 1 ? "1 chest left" : "%d chests left", n[0]);
+        if (n[0] == 0) return Lang.f("%d hidden left", n[2]);
+        return Lang.f(n[0] == 1 ? "1 chest, %2$d hidden left" : "%1$d chests, %2$d hidden left", n[0], n[2]);
     }
 
     private void drawPins(Canvas c, RectF r, float u, float s, float ox, float oy, MapData data, int w) {
-        Object key = Arrays.asList(data, session.data, w, switches, hiddenMode());
+        Object key = Arrays.asList(data, session.data, w, switches, hiddenMode(), Lang.language());
         if (pins == null || !key.equals(pinsKey)) {
             pins = new ArrayList<>();
             if (data != null) pins.addAll(data.pins(w, session.data::place));
@@ -574,10 +581,10 @@ final class CompanionMap {
             int[] n = data == null ? null : pinCounts.computeIfAbsent(p.map, m -> count(data, data.area(m)));
             int left = n == null ? 0 : n[0] + n[2];
             boolean urgent = left > 0 && n[4] > 0 && beforeFall();
-            String detail = PIN_KIND[p.kind];
+            String detail = Lang.t(PIN_KIND[p.kind]);
             if (left > 0) {
-                detail += "  ·  " + left + (left == 1 ? " treasure left" : " treasures left");
-                if (urgent) detail += " (" + (n[4] == left ? "" : n[4] + " ") + BALANCE_ONLY + ")";
+                detail += "  ·  " + Lang.f(left == 1 ? "1 treasure left" : "%d treasures left", left);
+                if (urgent) detail += " (" + (n[4] == left ? "" : n[4] + " ") + Lang.t(BALANCE_ONLY) + ")";
             }
             Spot spot = new Spot(p.x, p.y, p.name, detail, SPOT_PIN, x, y);
             if (spot.same(selected)) ring(c, x, y, rad + 7 * u, u);
@@ -627,8 +634,8 @@ final class CompanionMap {
         MapData.Exit toward = null;
         if (t != null && live && data != null && (t.map >= 0 || t.x >= 0)) {
             if (t.map == map) {
-                far = "Here";
-                farNote = "You've arrived";
+                far = Lang.t("Here");
+                farNote = Lang.t("You've arrived");
             } else {
                 if (t.map >= 0) toward = data.exitToward(map, t.map, t.world);
                 if (toward == null) toward = data.exitToward(map, MapData.WORLD, t.world);
@@ -639,7 +646,7 @@ final class CompanionMap {
                 if (e.dest == map) continue;
                 RectF box = new RectF(ox + e.x * s + 2 * u, oy + e.y * s + 2 * u, ox + (e.x + e.w) * s - 2 * u, oy + (e.y + e.h) * s - 2 * u);
                 boolean lit = e == toward;
-                String to = e.toWorld() ? "World map" : session.data.place(e.dest);
+                String to = e.toWorld() ? Lang.t("World map") : session.data.place(e.dest);
                 paint.setShader(null);
                 paint.setStyle(Paint.Style.FILL);
                 paint.setColor(lit ? 0xD0FFD54F : e.toWorld() ? 0xB04CD08A : 0x9070A8FF);
@@ -653,8 +660,8 @@ final class CompanionMap {
                     paint.setStyle(Paint.Style.FILL);
                 }
                 float sx = box.centerX(), sy = box.centerY();
-                Spot spot = new Spot(e.cx(), e.cy(), "To " + to, lit ? "The way to your goal"
-                        : e.toWorld() ? "Out to the world map" : "A way into " + to, SPOT_EXIT, sx, sy);
+                Spot spot = new Spot(e.cx(), e.cy(), Lang.f("To %s", to), lit ? Lang.t("The way to your goal")
+                        : e.toWorld() ? Lang.t("Out to the world map") : Lang.f("A way into %s", to), SPOT_EXIT, sx, sy);
                 if (spot.same(selected)) ring(c, sx, sy, Math.max(box.width(), box.height()) / 2 + 6 * u, u);
                 spots.add(spot);
                 if (lit || e.toWorld() || !to.equals(here)) {
@@ -670,13 +677,13 @@ final class CompanionMap {
                 float sx = ox + (ch.x + 0.5f) * s, sy = oy + (ch.y + 0.5f) * s;
                 String title, detail;
                 if (ch.hidden) {
-                    title = mode == 1 ? "Hidden treasure" : contents(ch);
-                    detail = opened ? "Found" : mode == 1 ? "Something is hidden around here" : "Hidden here: search the spot";
+                    title = mode == 1 ? Lang.t("Hidden treasure") : contents(ch);
+                    detail = Lang.t(opened ? "Found" : mode == 1 ? "Something is hidden around here" : "Hidden here: search the spot");
                 } else {
-                    title = opened ? "Opened chest" : "Treasure chest";
-                    detail = contents(ch) + (opened ? " · taken" : "");
+                    title = Lang.t(opened ? "Opened chest" : "Treasure chest");
+                    detail = contents(ch) + (opened ? " · " + Lang.t("taken") : "");
                 }
-                if (fallen && !opened) detail += " · " + BALANCE_ONLY;
+                if (fallen && !opened) detail += " · " + Lang.t(BALANCE_ONLY);
                 Spot spot = new Spot(ch.x + 0.5f, ch.y + 0.5f, title, detail, ch.hidden ? SPOT_HIDDEN : SPOT_CHEST, sx, sy);
                 if (spot.same(selected)) ring(c, sx, sy, size * 0.8f + 4 * u, u);
                 if (ch.hidden) sparkle(c, sx, sy, size, opened, u);
@@ -704,10 +711,10 @@ final class CompanionMap {
             if (way != null) {
                 drawRoute(c, way, ox, oy, s, fx + 0.5f, fy + 0.5f, u);
                 far = way.steps + "";
-                farNote = "steps to the exit · " + dir;
+                farNote = Lang.f("steps to the exit · %s", dir);
             } else {
-                far = "Exit";
-                farNote = "toward " + dir;
+                far = Lang.t("Exit");
+                farNote = Lang.f("toward %s", dir);
             }
         }
         if (live) player(c, ox + (fx + 0.5f) * s, oy + (fy + 0.5f) * s, fdir, VEHICLE_COLOR[0], u);
@@ -723,19 +730,19 @@ final class CompanionMap {
             String name = extraName(e), title, detail = e.detail(switches);
             int kind;
             if (e.kind == MapExtras.BURIED) {
-                title = mode == 1 ? "Hidden treasure" : name;
-                detail = done ? "Found" : mode == 1 ? "Something is buried around here" : detail;
+                title = mode == 1 ? Lang.t("Hidden treasure") : name;
+                detail = done ? Lang.t("Found") : mode == 1 ? Lang.t("Something is buried around here") : detail;
                 kind = SPOT_HIDDEN;
             } else if (e.kind == MapExtras.CHEST) {
-                title = done ? "Opened chest" : "Treasure chest";
-                detail = name + (done ? " · taken" : " · " + detail);
+                title = Lang.t(done ? "Opened chest" : "Treasure chest");
+                detail = name + " · " + (done ? Lang.t("taken") : detail);
                 kind = SPOT_CHEST;
             } else {
                 title = name;
-                if (e.prizes != null) detail = "Still to win: " + prizesLeft(e);
+                if (e.prizes != null) detail = Lang.f("Still to win: %s", prizesLeft(e));
                 kind = SPOT_GIFT;
             }
-            if (fallen && !done) detail += " · " + BALANCE_ONLY;
+            if (fallen && !done) detail += " · " + Lang.t(BALANCE_ONLY);
             Spot spot = new Spot(e.x + 0.5f, e.y + 0.5f, title, detail, kind, sx, sy);
             if (spot.same(selected)) ring(c, sx, sy, size * 0.8f + 4 * u, u);
             if (kind == SPOT_HIDDEN) sparkle(c, sx, sy, size, done, u);
@@ -746,11 +753,11 @@ final class CompanionMap {
     }
 
     private String extraName(MapExtras.Extra e) {
-        if (e.title != null) return e.title;
+        if (e.title != null) return Lang.t(e.title);
         if (e.item >= 0) return session.data.item(e.item);
-        if (e.esper >= 0) return session.data.esper(e.esper) + " magicite";
-        if (e.gp >= 0) return String.format(Locale.US, "%,d GP", e.gp);
-        return "Treasure";
+        if (e.esper >= 0) return Lang.f("%s magicite", session.data.esper(e.esper));
+        if (e.gp >= 0) return Lang.f("%,d GP", e.gp);
+        return Lang.t("Treasure");
     }
 
     private String prizesLeft(MapExtras.Extra e) {
@@ -758,17 +765,17 @@ final class CompanionMap {
         for (int[] p : e.prizes) {
             if (switches.map(p[0])) continue;
             if (b.length() > 0) b.append(", ");
-            b.append(p[1] == 1 ? session.data.esper(p[2]) + " magicite" : session.data.item(p[2]));
+            b.append(p[1] == 1 ? Lang.f("%s magicite", session.data.esper(p[2])) : session.data.item(p[2]));
         }
         return b.toString();
     }
 
     private String contents(MapData.Chest ch) {
         switch (ch.type) {
-            case MapData.Chest.GIL: return String.format(Locale.US, "%,d GP", ch.content * 100);
+            case MapData.Chest.GIL: return Lang.f("%,d GP", ch.content * 100);
             case MapData.Chest.ITEM: return session.data.item(ch.content);
-            case MapData.Chest.MONSTER: return "A monster lurks inside";
-            default: return "Empty";
+            case MapData.Chest.MONSTER: return Lang.t("A monster lurks inside");
+            default: return Lang.t("Empty");
         }
     }
 
@@ -951,9 +958,10 @@ final class CompanionMap {
         boolean live = inspected < 0;
         String name = session.data.place(shown), sub;
         if (shown <= 1) {
-            sub = live && inWorld ? VEHICLES[vehicle] + "  ·  " + (int) Math.floor(tx) + ", " + (int) Math.floor(ty) : "Where you were last";
+            sub = live && inWorld ? Lang.t(VEHICLES[vehicle]) + "  ·  " + (int) Math.floor(tx) + ", " + (int) Math.floor(ty)
+                    : Lang.t("Where you were last");
         } else {
-            sub = live ? "Tile " + fx + ", " + fy : "Where you were last";
+            sub = live ? Lang.f("Tile %1$d, %2$d", fx, fy) : Lang.t("Where you were last");
             String left = data == null ? null : left(count(data, new int[] {shown}));
             if (left != null) sub += "  ·  " + left;
         }
@@ -982,15 +990,15 @@ final class CompanionMap {
     private void toggleHidden() {
         int mode = (hiddenMode() + 2) % 3;                  // shown, then the spots only, then off
         prefs.edit().putInt("map_hidden", mode).apply();
-        host.note(mode == 2 ? "Hidden treasure: shown, with what it holds"
-                : mode == 1 ? "Hidden treasure: the spots only, no spoilers" : "Hidden treasure: off");
+        host.note(Lang.t(mode == 2 ? "Hidden treasure: shown, with what it holds"
+                : mode == 1 ? "Hidden treasure: the spots only, no spoilers" : "Hidden treasure: off"));
         host.redraw();
     }
 
     private void toggleGuide() {
         boolean on = !guideOn();
         prefs.edit().putBoolean("map_guide", on).apply();
-        host.note(on ? "Guide on: your next goal and the way there" : "Guide off: no story hints");
+        host.note(Lang.t(on ? "Guide on: your next goal and the way there" : "Guide off: no story hints"));
         host.redraw();
     }
 
@@ -1007,7 +1015,7 @@ final class CompanionMap {
         if (t.custom) pinGlyph(c, bx, by, 15 * u, GOLD_INK);
         else flagGlyph(c, bx, by, 15 * u, GOLD_INK, u);
         List<StoryGuide.Goal> list = t.custom ? null : goals();
-        String chip = t.custom ? "Clear" : list != null && list.size() > 1
+        String chip = t.custom ? Lang.t("Clear route") : list != null && list.size() > 1
                 ? (Math.floorMod(session.goalIndex, list.size()) + 1) + " / " + list.size() + "  ›" : null;
         float right = card.right - 18 * u, chipW = 0;
         if (chip != null) {
@@ -1028,7 +1036,7 @@ final class CompanionMap {
         }
         float left = card.left + 98 * u, width = right - left - Math.max(distW, chipW) - 12 * u;
         label(c, ellipsize(t.title, width, 27 * u, bold), left, card.top + 42 * u, 27 * u, TEXT, Paint.Align.LEFT, bold);
-        String hint = t.x < 0 && showingWorld && !t.custom ? t.hint + " (no fixed spot on the map)" : t.hint;
+        String hint = t.x < 0 && showingWorld && !t.custom ? t.hint + " " + Lang.t("(no fixed spot on the map)") : t.hint;
         List<String> lines = wrap(hint, width, 20 * u, regular, 2);
         for (int i = 0; i < lines.size(); i++) {
             label(c, lines.get(i), left, card.top + 70 * u + i * 24 * u, 20 * u, DIM, Paint.Align.LEFT, regular);
@@ -1039,7 +1047,7 @@ final class CompanionMap {
         Spot sp = selected;
         boolean mine = session.custom != null && session.custom[1] == sp.x && session.custom[2] == sp.y;
         boolean route = sp.kind == SPOT_PIN && showingWorld && inspected < 0;
-        String what = mine ? "Clear route" : "Route here";
+        String what = Lang.t(mine ? "Clear route" : "Route here");
         float bh = 56 * u, bw = measure(what, 23 * u, bold) + 40 * u;
         float cardLeft = r.left + 12 * u, cardRight = r.right - 12 * u;
         float left = cardLeft + 22 * u, right = cardRight - 14 * u - bh - 10 * u - (route ? bw + 10 * u : 0);
@@ -1047,7 +1055,7 @@ final class CompanionMap {
         String detail = sp.detail;
         if (showingWorld && inspected < 0 && inWorld && sp.kind != SPOT_AIRSHIP) {
             float dx = near(sp.x, px) - px, dy = near(sp.y, py) - py;
-            detail += "  ·  " + Math.round(Math.hypot(dx, dy)) + " tiles " + compass(dx, dy);
+            detail += "  ·  " + Lang.f("%1$d tiles %2$s", Math.round(Math.hypot(dx, dy)), compass(dx, dy));
         }
         List<String> lines = wrap(detail, width, 21 * u, regular, 2);
         float h = lines.size() > 1 ? 130 * u : 104 * u;
@@ -1076,14 +1084,14 @@ final class CompanionMap {
         session.custom = new float[] {world, sp.x, sp.y};
         session.customName = sp.title;
         selected = null;
-        host.note("Route to " + sp.title);
+        host.note(Lang.f("Route to %s", sp.title));
         host.redraw();
     }
 
     private void clearCustom() {
         session.custom = null;
         selected = null;
-        host.note(guideOn() ? "Back to the guide's goal" : "Route cleared");
+        host.note(Lang.t(guideOn() ? "Back to the guide's goal" : "Route cleared"));
         host.redraw();
     }
 
@@ -1610,9 +1618,9 @@ final class CompanionMap {
     }
 
     private static String compass(float dx, float dy) {
-        if (Math.abs(dx) + Math.abs(dy) < 0.5f) return "here";
+        if (Math.abs(dx) + Math.abs(dy) < 0.5f) return Lang.t("here");
         double a = Math.toDegrees(Math.atan2(dy, dx));
-        return COMPASS[(int) Math.floorMod(Math.round(a / 45), 8L)];
+        return Lang.t(COMPASS[(int) Math.floorMod(Math.round(a / 45), 8L)]);
     }
 
     private void label(Canvas c, String s, float x, float y, float size, int color, Paint.Align align, Typeface face) {
