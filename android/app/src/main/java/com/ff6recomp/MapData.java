@@ -41,6 +41,7 @@ final class MapData {
     private static final int[] PLAN_SIZES = {16, 32, 64, 128};
     private static final int CHEST_TILE = 0x13, OPEN_CHEST_TILE = 0x12;
     private static final int BLOCKED = 0xFFF7;                      // a field tile nothing walks on
+    private static final int PROP_STAIRS_UP_RIGHT = 0x40, PROP_STAIRS_UP_LEFT = 0x80;   // field tile properties
 
     /** A trigger that changes maps: tiles x..x+w-1, y..y+h-1, to `dest` at destX, destY. */
     static final class Exit {
@@ -106,16 +107,23 @@ final class MapData {
 
     /** Where a field map can be walked: its BG1 layout through its tile properties. */
     static final class Plan {
+        static final int STAIRS_UP_RIGHT = 1, STAIRS_UP_LEFT = 2;
+        private static final int[] NEAR_X = {0, 0, 0, 1, -1, 1, -1, 1, -1}, NEAR_Y = {0, 1, -1, 0, 0, 1, 1, -1, -1};
         final int map, width, height;
         final boolean[] walk;
+        /** Per tile: STAIRS_UP_RIGHT or STAIRS_UP_LEFT where the game walks diagonally (Zozo's
+         *  stairways, for one), else 0. */
+        final byte[] stairs;
         /** The walkable part, in tiles: left, top, right, bottom (exclusive). */
         final int left, top, right, bottom;
+        private short[] areas;
 
-        Plan(int map, int width, int height, boolean[] walk) {
+        Plan(int map, int width, int height, boolean[] walk, byte[] stairs) {
             this.map = map;
             this.width = width;
             this.height = height;
             this.walk = walk;
+            this.stairs = stairs;
             int l = width, t = height, r = 0, b = 0;
             for (int y = 0; y < height; y++) {
                 for (int x = 0; x < width; x++) {
@@ -139,6 +147,65 @@ final class MapData {
 
         boolean walkable(int x, int y) {
             return x >= 0 && y >= 0 && x < width && y < height && walk[y * width + x];
+        }
+
+        /** The tiles one step from `t` into `out` (room for 8): the four around it, and the
+         *  diagonal ones where either tile is a stair going that way. How many there are. */
+        int around(int t, int[] out) {
+            int x = t % width, y = t / width, n = 0;
+            if (x + 1 < width) out[n++] = t + 1;
+            if (x > 0) out[n++] = t - 1;
+            if (y + 1 < height) out[n++] = t + width;
+            if (y > 0) out[n++] = t - width;
+            for (int dy = -1; dy <= 1; dy += 2) {
+                for (int dx = -1; dx <= 1; dx += 2) {
+                    int nx = x + dx, ny = y + dy;
+                    if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+                    int b = ny * width + nx, kind = dx == dy ? STAIRS_UP_LEFT : STAIRS_UP_RIGHT;
+                    if (((stairs[t] | stairs[b]) & kind) != 0) out[n++] = b;
+                }
+            }
+            return n;
+        }
+
+        /** Rooms: the walkable tiles numbered by the area that steps join them into; -1 off the
+         *  floor. One field map often holds several rooms (a town's houses, a cave's levels). */
+        synchronized short[] areas() {
+            if (areas != null) return areas;
+            short[] a = new short[walk.length];
+            Arrays.fill(a, (short) -1);
+            int[] next = new int[8], stack = new int[walk.length];
+            short n = 0;
+            for (int s = 0; s < walk.length; s++) {
+                if (!walk[s] || a[s] >= 0) continue;
+                int top = 0;
+                stack[top++] = s;
+                a[s] = n;
+                while (top > 0) {
+                    int t = stack[--top], count = around(t, next);
+                    for (int i = 0; i < count; i++) {
+                        int b = next[i];
+                        if (walk[b] && a[b] < 0) {
+                            a[b] = n;
+                            stack[top++] = b;
+                        }
+                    }
+                }
+                if (n < Short.MAX_VALUE) n++;
+            }
+            areas = a;
+            return a;
+        }
+
+        /** The room at tile x, y, or right beside it (doors, NPCs and triggers often stand on a
+         *  tile nothing walks on); -1 if there is none. */
+        int areaAt(int x, int y) {
+            short[] a = areas();
+            for (int i = 0; i < NEAR_X.length; i++) {
+                int nx = x + NEAR_X[i], ny = y + NEAR_Y[i];
+                if (nx >= 0 && ny >= 0 && nx < width && ny < height && a[ny * width + nx] >= 0) return a[ny * width + nx];
+            }
+            return -1;
         }
     }
 
@@ -448,11 +515,16 @@ final class MapData {
             byte[] props = lzss(TILE_PROPS + u16(TILE_PROP_POINTERS - GBA + 2 * b(r + 4)));
             if (tiles.length >= width * height && props.length >= 512) {
                 boolean[] walk = new boolean[width * height];
+                byte[] stairs = new byte[width * height];
                 for (int i = 0; i < walk.length; i++) {
                     int t = tiles[i] & 0xFF, p = (props[t] & 0xFF) | (props[256 + t] & 0xFF) << 8;
                     walk[i] = p != BLOCKED;
+                    if (walk[i]) {
+                        stairs[i] = (byte) (((p & PROP_STAIRS_UP_RIGHT) != 0 ? Plan.STAIRS_UP_RIGHT : 0)
+                                | ((p & PROP_STAIRS_UP_LEFT) != 0 ? Plan.STAIRS_UP_LEFT : 0));
+                    }
                 }
-                plan = new Plan(map, width, height, walk);
+                plan = new Plan(map, width, height, walk, stairs);
             }
         } catch (IndexOutOfBoundsException ignored) {
             // no plan for this one
@@ -522,26 +594,64 @@ final class MapData {
         return null;
     }
 
-    /** The first exit out of field map `from` on the way with the fewest map changes to `target`
-     *  (WORLD: the world map w), or null when `from` is the target or no exits lead there. */
-    Exit exitToward(int from, int target, int w) {
-        if (from < 2 || from >= MAPS || from == target) return null;
-        int worldNode = MAPS;
-        int goal = target == WORLD || target <= 1 ? worldNode : target;
-        if (goal != worldNode && goal >= MAPS) return null;
-        Exit[] first = new Exit[MAPS + 1];
-        boolean[] seen = new boolean[MAPS + 1];
-        ArrayDeque<Integer> queue = new ArrayDeque<>();
-        seen[from] = true;
-        queue.add(from);
-        while (!queue.isEmpty()) {
-            int m = queue.poll();
-            for (Exit e : exits.get(m == worldNode ? w : m)) {
-                int next = e.toWorld() ? worldNode : e.dest;
-                if (next > worldNode || seen[next]) continue;
-                seen[next] = true;
-                first[next] = m == from ? e : first[m];
-                if (next == goal) return first[next];
+    /** The room of field map `map` at tile x, y (Plan.areaAt): 0 where the map has no plan, -1 off
+     *  the floor. */
+    int areaAt(int map, int x, int y) {
+        Plan p = plan(map);
+        return p == null ? 0 : p.areaAt(x, y);
+    }
+
+    /** The room an exit is walked into from; -1 when no floor touches it. */
+    private int exitArea(int map, Exit e) {
+        Plan p = plan(map);
+        if (p == null) return 0;
+        for (int y = e.y; y < e.y + e.h; y++) {
+            for (int x = e.x; x < e.x + e.w; x++) {
+                int a = p.areaAt(x, y);
+                if (a >= 0) return a;
+            }
+        }
+        return -1;
+    }
+
+    private static long room(int map, int area) {
+        return (long) map << 16 | (area & 0xFFFF);
+    }
+
+    /** The first exit out of the room the player stands in (field map `from`, tile x, y) on the way
+     *  through the fewest rooms to field map `target`, to its room holding tile tx, ty when tx >= 0;
+     *  or out to the world map when `target` is WORLD. A room is a walkable area of a map: one map
+     *  often holds several (Narshe keeps all its houses in one), so its doors lead different ways.
+     *  The search stays inside the place: going out to the world ends a way. Null when no exit
+     *  leads there (only a scene does, or the player is there already). */
+    Exit exitToward(int from, int x, int y, int target, int tx, int ty) {
+        if (from < 2 || from >= MAPS) return null;
+        boolean out = target == WORLD || target <= 1;
+        if (!out && target >= MAPS) return null;
+        int goalArea = out || tx < 0 ? -2 : areaAt(target, tx, ty);
+        if (goalArea == -1) goalArea = -2;                  // the spot is off the floor: any room of the map
+        long start = room(from, areaAt(from, x, y));
+        Map<Long, Exit> first = new HashMap<>();
+        java.util.Set<Long> seen = new java.util.HashSet<>();
+        seen.add(start);
+        ArrayDeque<Long> queue = new ArrayDeque<>();
+        queue.add(start);
+        while (!queue.isEmpty() && seen.size() < 600) {
+            long node = queue.poll();
+            int m = (int) (node >>> 16), a = (short) node;
+            for (Exit e : exits.get(m)) {
+                if (a >= 0 && exitArea(m, e) != a) continue;   // a < 0: standing somewhere odd, any door
+                Exit via = node == start ? e : first.get(node);
+                if (e.toWorld()) {
+                    if (out) return via;
+                    continue;
+                }
+                if (e.dest >= MAPS) continue;
+                int arrive = areaAt(e.dest, e.destX, e.destY);
+                long next = room(e.dest, arrive);
+                if (!seen.add(next)) continue;
+                first.put(next, via);
+                if (!out && e.dest == target && (goalArea == -2 || arrive == goalArea || arrive < 0)) return via;
                 queue.add(next);
             }
         }
@@ -567,6 +677,11 @@ final class MapData {
         int[] portals() {
             return new int[0];
         }
+
+        /** The tiles one step from `t` into `out` (room for 8); how many. */
+        int around(int t, int[] out) {
+            return neighbors(this, t, out);
+        }
     }
 
     Grid worldGrid(int w, int vehicle) {
@@ -587,6 +702,10 @@ final class MapData {
         return new Grid(plan.width, plan.height, false) {
             @Override boolean open(int tile) {
                 return plan.walk[tile];
+            }
+
+            @Override int around(int t, int[] out) {
+                return plan.around(t, out);              // stairs go diagonally
             }
         };
     }
@@ -609,12 +728,12 @@ final class MapData {
             dist[t] = 0;
             heap.push(0, t);
         }
-        int[] around = new int[4];
+        int[] around = new int[8];
         while (!heap.isEmpty()) {
             long top = heap.pop();
             int d = (int) (top >>> 24), t = (int) (top & 0xFFFFFF);
             if (d > dist[t]) continue;
-            int count = neighbors(g, t, around);
+            int count = g.around(t, around);
             for (int i = 0; i < count; i++) {
                 int next = around[i];
                 if (dist[next] > d + 1 && g.open(next)) {
@@ -634,7 +753,8 @@ final class MapData {
         return dist;
     }
 
-    /** The 4 tiles around `t` (wrapping on the world), into `out`; how many there are. */
+    /** The 4 tiles around `t` (wrapping on the world), into `out`; how many there are. The route
+     *  code only steps through Grid.around, which a field map's grid widens with its stairs. */
     private static int neighbors(Grid g, int t, int[] out) {
         int x = t % g.width, y = t / g.width, n = 0;
         if (g.wrap) {
@@ -657,8 +777,8 @@ final class MapData {
         if (start < 0 || start >= n) return null;
         int cur = start;
         if (dist[cur] == Integer.MAX_VALUE) {               // standing on something odd: start beside it
-            int[] around = new int[4];
-            int count = neighbors(g, cur, around), best = -1;
+            int[] around = new int[8];
+            int count = g.around(cur, around), best = -1;
             for (int i = 0; i < count; i++) if (dist[around[i]] != Integer.MAX_VALUE && (best < 0 || dist[around[i]] < dist[best])) best = around[i];
             if (best < 0) return null;
             cur = best;
@@ -674,10 +794,10 @@ final class MapData {
         List<Integer> run = new ArrayList<>();
         run.add(start);
         if (cur != start) run.add(cur);
-        int[] around = new int[4];
+        int[] around = new int[8];
         int lastDir = -1;
         for (int guard = 0; dist[cur] > 0 && guard < 4096; guard++) {
-            int count = neighbors(g, cur, around), next = -1;
+            int count = g.around(cur, around), next = -1;
             for (int i = 0; i < count; i++) {
                 if (dist[around[i]] != dist[cur] - 1) continue;
                 if (next < 0 || i == lastDir) {

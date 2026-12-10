@@ -923,3 +923,16 @@ ko 경로를 지웠습니다
 th ล้างเส้นทางแล้ว
 ru Маршрут сброшен
 pt-BR Rota limpa
+
+= Keep exploring
+ja 探索を続けよう
+de Erkunde weiter
+fr Continuez d'explorer
+it Continua a esplorare
+es Sigue explorando
+zh-CN 继续探索
+zh-TW 繼續探索
+ko 계속 탐색하자
+th สำรวจต่อไป
+ru Исследуйте дальше
+pt-BR Continue explorando

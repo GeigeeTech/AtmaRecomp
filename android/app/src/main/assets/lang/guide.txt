@@ -185,32 +185,6 @@ th ยึดหน้าผาเหนือนาเช่ไว้ต้า�
 ru Удержите скалы над Нарше от войск Кефки.
 pt-BR Defenda os penhascos acima de Narshe contra as tropas de Kefka.
 
-= Follow Terra to Kohlingen
-ja ティナを追ってコーリンゲンへ
-de Folge Terra nach Kohlingen
-fr Suivez Terra jusqu'à Kolinghen
-it Segui Terra fino a Kohlingen
-es Sigue a Terra hasta Kohlingen
-zh-CN 追随蒂娜前往科林根村
-zh-TW 追隨蒂娜前往科林根村
-ko 티나를 쫓아 코링겐으로
-th ตาม Terra ไปโคลิงเกน
-ru Следуйте за Террой в Кёлинген
-pt-BR Siga Terra até Kohlingen
-
-= Terra flew west. Take Figaro Castle under the sand, then go north to Kohlingen.
-ja ティナは西へ飛び去った。フィガロ城で砂の下を進み、北のコーリンゲンへ向かおう。
-de Terra flog nach Westen. Reise mit Burg Figaro unter dem Sand und geh dann nach Norden nach Kohlingen.
-fr Terra s'est envolée vers l'ouest. Passez sous le sable avec le Château de Figaro, puis allez au nord jusqu'à Kolinghen.
-it Terra è volata a ovest. Viaggia sotto la sabbia con il Castello di Figaro, poi vai a nord fino a Kohlingen.
-es Terra voló hacia el oeste. Viaja bajo la arena con el Castillo de Fígaro y luego ve al norte, a Kohlingen.
-zh-CN 蒂娜向西飞走了。搭乘费加罗城穿过沙地下方，再往北去科林根村。
-zh-TW 蒂娜向西飛走了。搭乘費加羅城穿過沙地下方，再往北去科林根村。
-ko 티나는 서쪽으로 날아갔다. 피가로성으로 모래 밑을 지나 북쪽의 코링겐으로 가자.
-th Terra บินไปทางตะวันตก ใช้ปราสาทฟิกาโรเดินทางใต้ผืนทราย แล้วขึ้นเหนือไปโคลิงเกน
-ru Терра улетела на запад. Проплывите под песками в Замке Фигаро, затем идите на север в Кёлинген.
-pt-BR Terra voou para o oeste. Viaje sob a areia com o Castelo de Figaro e depois vá ao norte até Kohlingen.
-
 = Search Zozo
 ja ゾゾを探す
 de Durchsuche Zozo
@@ -223,19 +197,6 @@ ko 조조 수색
 th ค้นหาในโซโซ่
 ru Обыщите Зозо
 pt-BR Vasculhe Zozo
-
-= Terra was seen in Zozo, the rainy town of thieves south of Jidoor.
-ja ティナはジドールの南、雨の降る盗賊の町ゾゾで目撃された。
-de Terra wurde in Zozo gesehen, der verregneten Diebesstadt südlich von Jidoor.
-fr Terra a été vue à Zozo, la ville pluvieuse des voleurs au sud de Jidor.
-it Terra è stata vista a Zozo, la piovosa città dei ladri a sud di Jidoor.
-es Vieron a Terra en Zozo, la lluviosa ciudad de ladrones al sur de Jidoor.
-zh-CN 有人在吉多尔镇南边阴雨绵绵的盗贼之城佐佐镇见到了蒂娜。
-zh-TW 有人在吉多爾鎮南邊陰雨綿綿的盜賊之城佐佐鎮見到了蒂娜。
-ko 티나는 지돌 남쪽, 비 내리는 도둑의 마을 조조에서 목격되었다.
-th มีคนเห็น Terra ที่โซโซ่ เมืองแห่งโจรที่ฝนตกตลอด ทางใต้ของจิดอร์
-ru Терру видели в Зозо — дождливом городе воров к югу от Дзидора.
-pt-BR Terra foi vista em Zozo, a cidade chuvosa dos ladrões ao sul de Jidoor.
 
 = Find Setzer at the Opera House
 ja オペラ劇場でセッツァーを見つける
@@ -250,19 +211,6 @@ th ตามหา Setzer ที่โรงละครโอเปร่า
 ru Найдите Сетцера в Оперном театре
 pt-BR Encontre Setzer na Casa de Ópera
 
-= The gambler Setzer plans to steal the opera's star. Go to Jidoor's opera house.
-ja ギャンブラーのセッツァーがオペラの歌姫をさらおうとしている。ジドールのオペラ劇場へ行こう。
-de Der Spieler Setzer will den Star der Oper entführen. Geh zum Opernhaus bei Jidoor.
-fr Le joueur Setzer compte enlever la star de l'opéra. Rendez-vous à l'Opéra de Jidor.
-it Il giocatore d'azzardo Setzer vuole rapire la star dell'opera. Vai al teatro dell'opera di Jidoor.
-es El jugador Setzer planea raptar a la estrella de la ópera. Ve a la Ópera de Jidoor.
-zh-CN 赌徒塞策打算劫走歌剧的女主角。前往吉多尔镇的歌剧院。
-zh-TW 賭徒塞策打算劫走歌劇的女主角。前往吉多爾鎮的歌劇院。
-ko 도박꾼 세처가 오페라의 주연 배우를 노리고 있다. 지돌의 오페라 극장으로 가자.
-th นักพนัน Setzer วางแผนลักพาตัวนักร้องดาวเด่นของโอเปร่า ไปโรงละครโอเปร่าของจิดอร์
-ru Игрок Сетцер задумал похитить звезду оперы. Идите в Оперный театр Дзидора.
-pt-BR O apostador Setzer planeja sequestrar a estrela da ópera. Vá à Casa de Ópera de Jidoor.
-
 = Fly to the Southern Continent
 ja 南の大陸へ飛ぶ
 de Flieg zum Südkontinent
@@ -275,19 +223,6 @@ ko 남쪽 대륙으로 날아가기
 th บินไปทวีปทางใต้
 ru Летите на Южный континент
 pt-BR Voe ao continente sul
-
-= Setzer's airship can reach the Empire's continent.
-ja セッツァーの飛空艇なら帝国の大陸まで行ける。
-de Setzers Luftschiff kann den Kontinent des Imperiums erreichen.
-fr L'aéronef de Setzer peut rejoindre le continent de l'Empire.
-it L'aeronave di Setzer può raggiungere il continente dell'Impero.
-es La aeronave de Setzer puede llegar al continente del Imperio.
-zh-CN 塞策的飞空艇可以飞到帝国所在的大陆。
-zh-TW 塞策的飛空艇可以飛到帝國所在的大陸。
-ko 세처의 비공정이라면 제국의 대륙까지 갈 수 있다.
-th เรือเหาะของ Setzer ไปถึงทวีปของจักรวรรดิได้
-ru Дирижабль Сетцера долетит до континента Империи.
-pt-BR A aeronave de Setzer chega ao continente do Império.
 
 = Infiltrate Vector
 ja ベクタに潜入する
@@ -562,19 +497,6 @@ th พา Banon ไปนาเช่
 ru Доставьте Банона в Нарше
 pt-BR Leve Banon a Narshe
 
-= Terra, Edgar and Banon go north to meet Narshe's elder.
-ja ティナ、エドガー、バナンは北へ向かい、ナルシェの長老に会う。
-de Terra, Edgar und Banon ziehen nach Norden, um den Ältesten von Narshe zu treffen.
-fr Terra, Edgar et Banon partent au nord voir le maire de Narshe.
-it Terra, Edgar e Banon vanno a nord per incontrare l'anziano di Narshe.
-es Terra, Edgar y Banon van al norte a ver al patriarca de Narshe.
-zh-CN 蒂娜、埃德加和巴南向北前去会见纳尔谢的长老。
-zh-TW 蒂娜、埃德加和巴南向北前去會見納爾謝的長老。
-ko 티나, 에드가, 바난은 북쪽으로 가서 나르셰의 장로를 만난다.
-th Terra, Edgar และ Banon มุ่งขึ้นเหนือไปพบผู้เฒ่าแห่งนาเช่
-ru Терра, Эдгар и Банон идут на север к старейшине Нарше.
-pt-BR Terra, Edgar e Banon vão ao norte encontrar o ancião de Narshe.
-
 = Rescue Celes
 ja セリスを救出する
 de Rette Celes
@@ -626,32 +548,6 @@ ko 북쪽 동굴을 지나 사우스피가로를 떠나자.
 th ออกจากเซาท์ฟิกาโรผ่านถ้ำทางเหนือ
 ru Покиньте Южный Фигаро через пещеру на севере.
 pt-BR Saia de Figaro do Sul pela caverna ao norte.
-
-= Return to Narshe
-ja ナルシェへ戻る
-de Kehr nach Narshe zurück
-fr Retournez à Narshe
-it Torna a Narshe
-es Vuelve a Narshe
-zh-CN 返回纳尔谢
-zh-TW 返回納爾謝
-ko 나르셰로 돌아가기
-th กลับไปนาเช่
-ru Вернитесь в Нарше
-pt-BR Volte a Narshe
-
-= Locke and Celes head north to Narshe.
-ja ロックとセリスは北のナルシェへ向かう。
-de Lock und Celes ziehen nach Norden nach Narshe.
-fr Locke et Celes partent au nord vers Narshe.
-it Locke e Celes vanno a nord verso Narshe.
-es Locke y Celes van al norte, a Narshe.
-zh-CN 洛克和塞丽丝向北前往纳尔谢。
-zh-TW 洛克和塞麗絲向北前往納爾謝。
-ko 록과 셀리스는 북쪽의 나르셰로 향한다.
-th Locke และ Celes มุ่งขึ้นเหนือไปนาเช่
-ru Локк и Селес идут на север в Нарше.
-pt-BR Locke e Celes seguem para o norte, rumo a Narshe.
 
 = Escape the Imperial Camp
 ja 帝国軍陣地から脱出する
@@ -770,19 +666,6 @@ th หาหมวกดำน้ำ
 ru Найдите водолазный шлем
 pt-BR Encontre um capacete de mergulho
 
-= The Crescent Mountain cave across the Veldt holds a treasure.
-ja 獣ケ原の向こう、三日月山の洞窟に宝がある。
-de Die Höhle im Mondsichelberg jenseits des Bestienfelds birgt einen Schatz.
-fr La grotte du Mont du croissant, de l'autre côté du Veldt, renferme un trésor.
-it La grotta del Monte Crescente, oltre il Veldt, custodisce un tesoro.
-es La cueva del M. Medialuna, al otro lado del Pastizal, guarda un tesoro.
-zh-CN 兽原对面的新月山洞窟里藏着宝物。
-zh-TW 獸原對面的新月山洞窟裡藏著寶物。
-ko 야수의 평원 건너편 초승달산 동굴에 보물이 있다.
-th ถ้ำภูเขาเสี้ยวจันทร์อีกฟากของเวลท์มีสมบัติอยู่
-ru В пещере Горы Полумесяца за Вельдом спрятано сокровище.
-pt-BR A caverna da Montanha Crescente, do outro lado da Veldt, guarda um tesouro.
-
 = Reach Nikeah
 ja ニケアへ向かう
 de Erreiche Nikeah
@@ -821,19 +704,6 @@ ko 나르셰를 향해 출항
 th ล่องเรือไปทางนาเช่
 ru Плывите к Нарше
 pt-BR Navegue rumo a Narshe
-
-= Take the ferry from Nikeah and go on to Narshe.
-ja ニケアから連絡船に乗り、ナルシェへ向かおう。
-de Nimm die Fähre ab Nikeah und reise weiter nach Narshe.
-fr Prenez le ferry à Nikéa et continuez jusqu'à Narshe.
-it Prendi il traghetto da Nikeah e prosegui fino a Narshe.
-es Toma el ferri en Nikea y sigue hasta Narshe.
-zh-CN 在尼凯亚搭渡船，然后继续前往纳尔谢。
-zh-TW 在尼凱亞搭渡船，然後繼續前往納爾謝。
-ko 니케아에서 연락선을 타고 나르셰로 가자.
-th ขึ้นเรือข้ามฟากจากนิเกอาแล้วไปต่อที่นาเช่
-ru Сядьте на паром в Никее и отправляйтесь в Нарше.
-pt-BR Pegue a balsa em Nikeah e siga até Narshe.
 
 = Terra's scenario
 ja ティナのシナリオ
@@ -1601,3 +1471,172 @@ ko 경매장
 th ลานประมูลสินค้า
 ru Аукционный зал
 pt-BR Casa de Leilões
+
+= Follow Terra west
+ja 西へ向かったティナを追う
+de Folge Terra nach Westen
+fr Suivez Terra vers l'ouest
+it Segui Terra a ovest
+es Sigue a Terra hacia el oeste
+zh-CN 向西追寻蒂娜
+zh-TW 向西追尋蒂娜
+ko 서쪽으로 간 티나를 쫓기
+th ตาม Terra ไปทางตะวันตก
+ru Следуйте за Террой на запад
+pt-BR Siga Terra para o oeste
+
+= Terra flew west. Figaro Castle can travel under the sand: inside, ask to move the castle.
+ja ティナは西へ飛び去った。フィガロ城は砂の下を移動できる。城の中で、城を動かすよう頼もう。
+de Terra flog nach Westen. Burg Figaro kann unter dem Sand reisen: Bitte drinnen darum, die Burg zu bewegen.
+fr Terra s'est envolée vers l'ouest. Le Château de Figaro peut voyager sous le sable : à l'intérieur, demandez à déplacer le château.
+it Terra è volata a ovest. Il Castello di Figaro può viaggiare sotto la sabbia: all'interno, chiedi di spostare il castello.
+es Terra voló hacia el oeste. El Castillo de Fígaro puede viajar bajo la arena: dentro, pide que muevan el castillo.
+zh-CN 蒂娜向西飞走了。费加罗城可以在沙地下方移动：在城内请人移动城堡。
+zh-TW 蒂娜向西飛走了。費加羅城可以在沙地下方移動：在城內請人移動城堡。
+ko 티나는 서쪽으로 날아갔다. 피가로성은 모래 밑으로 이동할 수 있다. 성 안에서 성을 움직여 달라고 부탁하자.
+th Terra บินไปทางตะวันตก ปราสาทฟิกาโรเดินทางใต้ผืนทรายได้ เข้าไปข้างในแล้วขอให้เคลื่อนปราสาท
+ru Терра улетела на запад. Замок Фигаро может перемещаться под песками: внутри попросите сдвинуть замок.
+pt-BR Terra voou para o oeste. O Castelo de Figaro pode viajar sob a areia: lá dentro, peça para mover o castelo.
+
+= Terra was seen in Zozo, the rainy town of thieves south of Jidoor. Climb to the top of the town.
+ja ティナはジドールの南、雨の降る盗賊の町ゾゾで目撃された。町のいちばん上まで登ろう。
+de Terra wurde in Zozo gesehen, der verregneten Diebesstadt südlich von Jidoor. Klettere bis zum höchsten Punkt der Stadt.
+fr Terra a été vue à Zozo, la ville pluvieuse des voleurs au sud de Jidor. Grimpez jusqu'en haut de la ville.
+it Terra è stata vista a Zozo, la piovosa città dei ladri a sud di Jidoor. Sali fino in cima alla città.
+es Vieron a Terra en Zozo, la lluviosa ciudad de ladrones al sur de Jidoor. Sube hasta lo más alto de la ciudad.
+zh-CN 有人在吉多尔镇南边阴雨绵绵的盗贼之城佐佐镇见到了蒂娜。爬到镇子的最高处。
+zh-TW 有人在吉多爾鎮南邊陰雨綿綿的盜賊之城佐佐鎮見到了蒂娜。爬到鎮上的最高處。
+ko 티나는 지돌 남쪽, 비 내리는 도둑의 마을 조조에서 목격되었다. 마을 꼭대기까지 올라가자.
+th มีคนเห็น Terra ที่โซโซ่ เมืองแห่งโจรที่ฝนตกตลอด ทางใต้ของจิดอร์ ปีนขึ้นไปจนถึงจุดสูงสุดของเมือง
+ru Терру видели в Зозо — дождливом городе воров к югу от Дзидора. Поднимитесь на самый верх города.
+pt-BR Terra foi vista em Zozo, a cidade chuvosa dos ladrões ao sul de Jidoor. Suba até o alto da cidade.
+
+= The gambler Setzer plans to steal the opera's star. Talk to the impresario at the opera house.
+ja ギャンブラーのセッツァーがオペラの歌姫をさらおうとしている。オペラ劇場のダンチョーに話しかけよう。
+de Der Spieler Setzer will den Star der Oper entführen. Sprich im Opernhaus mit dem Impresario.
+fr Le joueur Setzer compte enlever la star de l'opéra. Parlez à l'imprésario de l'Opéra.
+it Il giocatore d'azzardo Setzer vuole rapire la star dell'opera. Parla con l'impresario al teatro dell'opera.
+es El jugador Setzer planea raptar a la estrella de la ópera. Habla con el empresario en la Ópera.
+zh-CN 赌徒塞策打算劫走歌剧的女主角。在歌剧院和团长谈谈。
+zh-TW 賭徒塞策打算劫走歌劇的女主角。在歌劇院和團長談談。
+ko 도박꾼 세처가 오페라의 주연 배우를 노리고 있다. 오페라 극장의 단장에게 말을 걸자.
+th นักพนัน Setzer วางแผนลักพาตัวนักร้องดาวเด่นของโอเปร่า คุยกับผู้จัดการโรงละครที่โรงละครโอเปร่า
+ru Игрок Сетцер задумал похитить звезду оперы. Поговорите с импресарио в Оперном театре.
+pt-BR O apostador Setzer planeja sequestrar a estrela da ópera. Fale com o empresário na Casa de Ópera.
+
+= Go below deck on the Blackjack and ask to fly to the Empire's continent.
+ja ブラックジャック号の船内に下り、帝国の大陸へ飛ぶよう頼もう。
+de Geh auf der Blackjack unter Deck und bitte darum, zum Kontinent des Imperiums zu fliegen.
+fr Descendez sous le pont du Blackjack et demandez à voler vers le continent de l'Empire.
+it Scendi sottocoperta sulla Blackjack e chiedi di volare al continente dell'Impero.
+es Baja a la bodega del Blackjack y pide volar al continente del Imperio.
+zh-CN 走进黑杰克号的船舱，请求飞往帝国所在的大陆。
+zh-TW 走進黑傑克號的船艙，請求飛往帝國所在的大陸。
+ko 블랙잭호의 선실로 내려가 제국의 대륙으로 날아가 달라고 부탁하자.
+th ลงไปใต้ดาดฟ้าเรือเหาะแบล็คแจ็ค แล้วขอให้บินไปทวีปของจักรวรรดิ
+ru Спуститесь в трюм «Блэк-джека» и попросите лететь на континент Империи.
+pt-BR Desça ao porão do Blackjack e peça para voar ao continente do Império.
+
+= Rest in Thamasa
+ja サマサで休む
+de Raste in Thamasa
+fr Reposez-vous à Thamasa
+it Riposa a Thamasa
+es Descansa en Thamasa
+zh-CN 在萨玛莎村休息
+zh-TW 在薩瑪莎村休息
+ko 사마사에서 쉬기
+th พักที่ทาร์มาซ่า
+ru Отдохните в Тамасе
+pt-BR Descanse em Thamasa
+
+= Meet Strago and Relm, then stay the night at Thamasa's inn.
+ja ストラゴスとリルムに会い、サマサの宿屋に泊まろう。
+de Triff Strago und Relm und übernachte dann im Gasthaus von Thamasa.
+fr Rencontrez Strago et Relm, puis passez la nuit à l'auberge de Thamasa.
+it Incontra Strago e Relm, poi passa la notte alla locanda di Thamasa.
+es Conoce a Strago y Relm, y luego pasa la noche en la posada de Thamasa.
+zh-CN 见过斯特拉格斯和瑞姆后，在萨玛莎村的旅店过夜。
+zh-TW 見過斯特拉格斯和瑞姆後，在薩瑪莎村的旅店過夜。
+ko 스트라고스와 릴름을 만난 뒤 사마사의 여관에서 하룻밤 묵자.
+th พบ Strago และ Relm แล้วค้างคืนที่โรงเตี๊ยมของทาร์มาซ่า
+ru Познакомьтесь со Страго и Релм, затем переночуйте в гостинице Тамасы.
+pt-BR Conheça Strago e Relm e depois passe a noite na estalagem de Thamasa.
+
+= Terra, Edgar and Banon go north to Narshe. The guards won't let Banon in, so find another way into town.
+ja ティナ、エドガー、バナンは北のナルシェへ向かう。番兵はバナンを通さないので、町への別の入り口を探そう。
+de Terra, Edgar und Banon ziehen nach Norden nach Narshe. Die Wachen lassen Banon nicht hinein, also such einen anderen Weg in die Stadt.
+fr Terra, Edgar et Banon partent au nord vers Narshe. Les gardes refusent de laisser entrer Banon : trouvez un autre accès à la ville.
+it Terra, Edgar e Banon vanno a nord verso Narshe. Le guardie non fanno entrare Banon: trova un'altra via per entrare in città.
+es Terra, Edgar y Banon van al norte, a Narshe. Los guardias no dejan entrar a Banon, así que busca otra entrada a la ciudad.
+zh-CN 蒂娜、埃德加和巴南向北前往纳尔谢。守卫不让巴南进去，找找进城的其他路。
+zh-TW 蒂娜、埃德加和巴南向北前往納爾謝。守衛不讓巴南進去，找找進城的其他路。
+ko 티나, 에드가, 바난은 북쪽의 나르셰로 향한다. 경비병이 바난을 들여보내지 않으니 마을로 들어갈 다른 길을 찾자.
+th Terra, Edgar และ Banon มุ่งขึ้นเหนือไปนาเช่ ทหารยามไม่ยอมให้ Banon เข้าไป จึงต้องหาทางอื่นเข้าเมือง
+ru Терра, Эдгар и Банон идут на север в Нарше. Стража не пускает Банона, так что найдите другой путь в город.
+pt-BR Terra, Edgar e Banon vão ao norte, para Narshe. Os guardas não deixam Banon entrar, então encontre outro caminho para a cidade.
+
+= Meet Narshe's elder
+ja ナルシェの長老に会う
+de Triff den Ältesten von Narshe
+fr Rencontrez le maire de Narshe
+it Incontra l'anziano di Narshe
+es Reúnete con el patriarca de Narshe
+zh-CN 会见纳尔谢的长老
+zh-TW 會見納爾謝的長老
+ko 나르셰의 장로 만나기
+th พบผู้เฒ่าแห่งนาเช่
+ru Встретьтесь со старейшиной Нарше
+pt-BR Encontre o ancião de Narshe
+
+= Banon wants to talk with the elder at his house.
+ja バナンは長老の家で長老と話したがっている。
+de Banon will mit dem Ältesten in dessen Haus sprechen.
+fr Banon veut parler au maire chez lui.
+it Banon vuole parlare con l'anziano a casa sua.
+es Banon quiere hablar con el patriarca en su casa.
+zh-CN 巴南想在长老家里和长老谈谈。
+zh-TW 巴南想在長老家裡和長老談談。
+ko 바난은 장로의 집에서 장로와 이야기하고 싶어 한다.
+th Banon อยากคุยกับผู้เฒ่าที่บ้านของเขา
+ru Банон хочет поговорить со старейшиной у него дома.
+pt-BR Banon quer falar com o ancião na casa dele.
+
+= Search the Crescent Mountain cave across the Veldt for a diving helmet.
+ja 獣ケ原の向こう、三日月山の洞窟で潜水ヘルメットを探そう。
+de Such in der Höhle im Mondsichelberg jenseits des Bestienfelds nach einem Taucherhelm.
+fr Cherchez un scaphandre dans la grotte du Mont du croissant, de l'autre côté du Veldt.
+it Cerca un elmo da immersione nella grotta del Monte Crescente, oltre il Veldt.
+es Busca una escafandra en la cueva del M. Medialuna, al otro lado del Pastizal.
+zh-CN 在兽原对面的新月山洞窟里寻找潜水头盔。
+zh-TW 在獸原對面的新月山洞窟裡尋找潛水頭盔。
+ko 야수의 평원 건너편 초승달산 동굴에서 잠수 헬멧을 찾자.
+th ค้นหาหมวกดำน้ำในถ้ำภูเขาเสี้ยวจันทร์อีกฟากของเวลท์
+ru Найдите водолазный шлем в пещере Горы Полумесяца за Вельдом.
+pt-BR Procure um capacete de mergulho na caverna da Montanha Crescente, do outro lado da Veldt.
+
+= Take the ferry from Nikeah's docks to go on to Narshe.
+ja ニケアの港から連絡船に乗り、ナルシェへ向かおう。
+de Nimm die Fähre an Nikeahs Hafen und reise weiter nach Narshe.
+fr Prenez le ferry sur les quais de Nikéa pour continuer jusqu'à Narshe.
+it Prendi il traghetto al porto di Nikeah per proseguire fino a Narshe.
+es Toma el ferri en el muelle de Nikea para seguir hasta Narshe.
+zh-CN 在尼凯亚的码头搭渡船，继续前往纳尔谢。
+zh-TW 在尼凱亞的碼頭搭渡船，繼續前往納爾謝。
+ko 니케아의 항구에서 연락선을 타고 나르셰로 가자.
+th ขึ้นเรือข้ามฟากที่ท่าเรือนิเกอาเพื่อไปต่อที่นาเช่
+ru Сядьте на паром в порту Никеи и отправляйтесь в Нарше.
+pt-BR Pegue a balsa no cais de Nikeah para seguir até Narshe.
+
+= Board the thieves' ship at Nikeah's docks.
+ja ニケアの港で盗賊団の船に乗り込もう。
+de Geh an Nikeahs Hafen an Bord des Diebesschiffs.
+fr Montez à bord du navire des voleurs sur les quais de Nikéa.
+it Sali sulla nave dei ladri al porto di Nikeah.
+es Sube al barco de los ladrones en el muelle de Nikea.
+zh-CN 在尼凯亚的码头登上盗贼的船。
+zh-TW 在尼凱亞的碼頭登上盜賊的船。
+ko 니케아의 항구에서 도적단의 배에 오르자.
+th ขึ้นเรือของพวกโจรที่ท่าเรือนิเกอา
+ru Поднимитесь на корабль воров в порту Никеи.
+pt-BR Embarque no navio dos ladrões no cais de Nikeah.

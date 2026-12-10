@@ -1899,3 +1899,47 @@ in logcat. The player's saves and settings were restored afterwards.
   Interceptor, Japanese 三闘神 for the Warring Triad...).
 - Tested on the Thor in Japanese: section tabs, presets (リマスター, クラシック（SNES）) and Party
   sprites (ティナ, ロック... over the mod names as written).
+
+## 2026-12-10 The map leads where the story goes on (0.2.1)
+
+The companion map's suggested path used to lead to a place's world-map entrance, then (inside)
+to whichever exit got to that place's entrance map, so it ran to doors, not to the story. Two of
+its "done" checks were also wrong: the Kohlingen step waited for a switch set only by an optional
+scene, so the guide stayed on Kohlingen through Zozo, and the Opera step used switch 270 ("Named
+Setzer"), which is set in Owzer's house *before* the opera, so the guide jumped to "Fly to
+Vector". Treasure was never a route target and still isn't (chests and hidden items are markers
+only).
+
+**Where each step's story goes on.** `StoryGuide.Step.in(room, x, y)`: the field map and the
+trigger or NPC that sets the step's done switch, found by walking the ROM's event scripts
+(ff6tools `ff6j-steam.json`: event triggers at 0x085F5EF0, NPCs at 0x0871D34C, startup events at
+0x08710B90, scripts in 0x087A0000..0x087E8B95; opcodes D0..DD set/clear switch
+`(op-0xD0)/2*256 + arg`, even = on; C0..CF, B2/B3, B6, BE, BD, B7 followed). `Goal` carries
+`story, sx, sy` and `aboard` (the step is done on the airship: the world map leads to where it's
+parked). Fixed done switches: "Follow Terra west" = 268 (Figaro Castle moved west, set by the NPC
+at map 61 6,33), then "Search Zozo" (84, room 226); Opera = 367 "Learned Airship Controls" (set on
+the Blackjack's deck, map 6), led to the impresario at 237 (60,48); "Fly to the Southern
+Continent" = 94 below deck (map 7, 12,8). The parked airship shows only once 367 is set. Terra's
+scenario is 32 (the way into Narshe at map 20 15,57) then 33 (the elder, map 30 66,35); Locke's
+ends at 30 (its old step on 32 was Terra's). New "Rest in Thamasa" (142, the inn); the World of
+Ruin's thieves are 171 (café) then 172 (their ship).
+
+**Rooms, not maps.** `MapData.Plan.areas()` numbers the walkable areas of a field map (a town map
+holds its houses as separate areas); diagonal stairs join tiles (tile property 0x40 up-right,
+0x80 up-left), or Zozo falls apart into islands. `exitToward(from, x, y, target, tx, ty)` searches
+rooms (map, area) breadth-first from the player's room, arriving in the area at each exit's
+destination tile, until it reaches the goal room (the area holding tx, ty), stopping at world
+exits. `CompanionMap.way()` runs it on the router thread (it decompresses each map's layout once)
+and falls back to: in the goal's place already but no exit leads on (only a scene does: the
+Sealed Gate's cave, the burning house, the Phantom Train) → "Here · Keep exploring" with no exit
+lit; else the place's entrance map; else out to the world map. In the goal room, the route walks
+to the spot (or a tile beside it, as an NPC stands on it) with a goal pin; within a tile it says
+"Here · You've arrived".
+
+**Checked:** the Java search against the Python model for 30 story steps (all reachable rooms
+routed, the scene-only ones "keep exploring"); the new step order against the player's own saves
+(castle trip at 6:19 → Zozo, Zozo done at 7:20 → Opera, Setzer named at 7:28 → still Opera); and
+on the Thor in the player's autosave (Owzer's Mansion, 7:31): "Find Setzer at the Opera House",
+"★ Jidoor" exit lit, 5 steps south. Saves and prefs restored by checksum afterwards. 14 new
+strings in 11 languages (`lang_check`: 1,058 keys, 0 problems). Version 0.2.1 (versionCode 11),
+a patch: it fixes the guide. Released as `build/release/0.2.1/AtmaRecomp-0.2.1.apk`.
