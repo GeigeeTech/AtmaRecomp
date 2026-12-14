@@ -430,6 +430,71 @@ th การแสดงผล
 ru Экран
 pt-BR Tela
 
+= Game orientation
+ja ゲーム画面の向き
+de Bildschirmausrichtung im Spiel
+fr Orientation du jeu
+it Orientamento del gioco
+es Orientación del juego
+zh-CN 游戏屏幕方向
+zh-TW 遊戲螢幕方向
+ko 게임 화면 방향
+th แนวหน้าจอเกม
+ru Ориентация экрана в игре
+pt-BR Orientação do jogo
+
+= The direction you hold the screen while playing
+ja プレイ中の画面の向き
+de Ausrichtung des Geräts beim Spielen
+fr La façon de tenir l’écran pendant le jeu
+it Come tenere lo schermo mentre giochi
+es La posición de la pantalla al jugar
+zh-CN 游玩时握持屏幕的方向
+zh-TW 遊玩時握持螢幕的方向
+ko 플레이 중 화면을 들고 있는 방향
+th ทิศทางการถือหน้าจอขณะเล่น
+ru Как держать устройство во время игры
+pt-BR Como segurar a tela enquanto joga
+
+= Landscape
+ja 横向き
+de Querformat
+fr Paysage
+it Orizzontale
+es Horizontal
+zh-CN 横屏
+zh-TW 橫向
+ko 가로
+th แนวนอน
+ru Альбомная
+pt-BR Paisagem
+
+= Portrait
+ja 縦向き
+de Hochformat
+fr Portrait
+it Verticale
+es Vertical
+zh-CN 竖屏
+zh-TW 直向
+ko 세로
+th แนวตั้ง
+ru Книжная
+pt-BR Retrato
+
+= Companion and controls below the game on tall screens
+ja 縦長の画面ではゲームの下にコンパニオンと操作ボタンを表示
+de Auf hohen Bildschirmen stehen Begleiter und Steuerung unter dem Spiel
+fr Sur écran vertical, le compagnon et les commandes sont sous le jeu
+it Sugli schermi verticali, assistente e comandi sotto il gioco
+es En pantallas verticales, el asistente y los controles van debajo del juego
+zh-CN 竖屏时在游戏下方显示助手和操作按键
+zh-TW 直向時在遊戲下方顯示助手和操作按鈕
+ko 세로로 긴 화면에서 게임 아래에 도우미와 조작 버튼 표시
+th แสดงหน้าจอคู่หูและปุ่มควบคุมใต้เกมบนหน้าจอแนวตั้ง
+ru На вертикальном экране помощник и кнопки расположены под игрой
+pt-BR Em telas verticais, o assistente e os controles ficam abaixo do jogo
+
 = Aspect ratio
 ja アスペクト比
 de Seitenverhältnis
@@ -859,18 +924,18 @@ th คอมพาเนียน
 ru Компаньон
 pt-BR Companheiro
 
-= Party status and quick commands on the second screen
-ja セカンドスクリーンにパーティーの状態とクイックコマンドを表示
-de Gruppenstatus und Schnellbefehle auf dem zweiten Bildschirm
-fr État du groupe et commandes rapides sur le second écran
-it Stato del gruppo e comandi rapidi sul secondo schermo
-es Estado del grupo y comandos rápidos en la segunda pantalla
-zh-CN 在第二屏幕上显示队伍状态和快捷指令
-zh-TW 在第二螢幕上顯示隊伍狀態和快捷指令
-ko 보조 화면에 파티 상태와 빠른 명령을 표시합니다
-th สถานะปาร์ตี้และคำสั่งด่วนบนหน้าจอที่สอง
-ru Состояние отряда и быстрые команды на втором экране
-pt-BR Estado do grupo e comandos rápidos na segunda tela
+= Below the game in portrait or on a second screen
+ja 縦向きではゲームの下に、それ以外ではセカンドスクリーンに表示
+de Im Hochformat unter dem Spiel oder auf einem zweiten Bildschirm
+fr Sous le jeu en mode portrait ou sur un second écran
+it Sotto il gioco in verticale o su un secondo schermo
+es Debajo del juego en vertical o en una segunda pantalla
+zh-CN 竖屏时显示在游戏下方，或显示在第二屏幕上
+zh-TW 直向時顯示於遊戲下方，或顯示於第二螢幕上
+ko 세로 모드에서 게임 아래에 표시하거나 보조 화면에 표시
+th แสดงใต้เกมในแนวตั้งหรือบนหน้าจอที่สอง
+ru Под игрой в книжной ориентации или на втором экране
+pt-BR Abaixo do jogo no modo retrato ou em uma segunda tela
 
 = Launcher
 ja ランチャー

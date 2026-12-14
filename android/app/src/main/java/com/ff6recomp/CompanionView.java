@@ -112,6 +112,7 @@ final class CompanionView extends View {
     private final SnapshotSource snapshots;
     private final Session session;
     private final Commands commands;
+    private final boolean embedded;
     private final SharedPreferences prefs;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -222,11 +223,12 @@ final class CompanionView extends View {
         }
     };
 
-    CompanionView(Context c, SnapshotSource snapshots, Session session, Commands commands) {
+    CompanionView(Context c, SnapshotSource snapshots, Session session, Commands commands, boolean embedded) {
         super(c);
         this.snapshots = snapshots;
         this.session = session;
         this.commands = commands;
+        this.embedded = embedded;
         prefs = c.getSharedPreferences("ff6companion", Context.MODE_PRIVATE);
         partyHidden = prefs.getBoolean("party_hidden", false);
         touchSlop = ViewConfiguration.get(c).getScaledTouchSlop();
@@ -387,7 +389,11 @@ final class CompanionView extends View {
 
     @Override
     protected void onDraw(Canvas c) {
-        float w = getWidth(), h = getHeight(), u = Math.min(w, h) / 1080f, pad = 14 * u, gap = 12 * u;
+        float w = getWidth(), h = getHeight();
+        // The shorter phone panel needs larger text and tap targets. Keep enough vertical
+        // room for four party cards, equipment rows and the battle target list.
+        boolean compact = embedded && h < w;
+        float u = Math.min(w / 1080f, h / (compact ? 900f : 1080f)), pad = 14 * u, gap = 12 * u;
         hits.clear();
         mapRect.setEmpty();
         listRect.setEmpty();
@@ -439,7 +445,7 @@ final class CompanionView extends View {
                 38 * u, GOLD, Paint.Align.LEFT, title);
 
         // tabs and the party's «
-        float tabTop = head.bottom + gap, tabH = 64 * u, hideW = 70 * u;
+        float tabTop = head.bottom + gap, tabH = (compact ? 84 : 64) * u, hideW = (compact ? 84 : 70) * u;
         float tw = (w - 2 * pad - hideW - TABS.length * 8 * u) / TABS.length;
         for (int i = 0; i < TABS.length; i++) {
             int tab = i;
@@ -447,7 +453,7 @@ final class CompanionView extends View {
             boolean sel = session.tab == i;
             tabShape(c, r, sel, pressedOn(r), u);
             String name = Lang.t(i == TAB_AUTO && battle ? "Battle" : TABS[i]);
-            label(c, name, r.centerX(), r.centerY() + 10 * u, fit(name, r.width() - 14 * u, 27 * u, sel ? bold : regular),
+            label(c, name, r.centerX(), r.centerY() + 10 * u, fit(name, r.width() - 14 * u, (compact ? 32 : 27) * u, sel ? bold : regular),
                     sel ? GOLD_INK : TEXT, Paint.Align.CENTER, sel ? bold : regular);
             hits.add(new Hit(r, () -> show(tab), true));
         }
@@ -475,7 +481,7 @@ final class CompanionView extends View {
                 l = Lang.t(encounters() == 0 ? "No battles" : encounters() == 50 ? "Battles ½" : "Battles 2×");
             else if (cmd == CMD_AUTO) l = Lang.t(on ? "Auto: On" : "Auto: Off");
             deckIcon(c, cmd, r.centerX(), r.top + 38 * u, on ? GOLD : TEXT, u);
-            label(c, l, r.centerX(), r.bottom - 20 * u, fit(l, r.width() - 16 * u, 26 * u, bold), on ? GOLD : TEXT,
+            label(c, l, r.centerX(), r.bottom - 20 * u, fit(l, r.width() - 16 * u, (compact ? 31 : 26) * u, bold), on ? GOLD : TEXT,
                     Paint.Align.CENTER, bold);
             hits.add(new Hit(r, () -> command(cmd), true));
         }
@@ -764,7 +770,7 @@ final class CompanionView extends View {
             detail(c, Lang.t(SLOTS[i]), session.data.item(gear.optInt(i, -1)), mid + 24 * u, in.right, y + i * row, u);
         }
         detail(c, Lang.t("Esper"), session.data.esper(o.optInt("esper", 255)), mid + 24 * u, in.right, y + 6 * row, u);
-        if (list.size() > 1) {
+        if (list.size() > 1 && !partyHidden) {
             label(c, Lang.t("Tap a party member on the left to see them here"), in.centerX(), in.bottom - 6 * u, 22 * u, DIM, Paint.Align.CENTER, regular);
         }
     }
@@ -1075,18 +1081,19 @@ final class CompanionView extends View {
         }
         listRect.set(in);
         int cols = 2;
-        float colGap = 28 * u, cw = (in.width() - colGap) / cols, rh = 52 * u, start = in.top - scroll;
+        float font = (embedded ? 32 : 26) * u;
+        float colGap = 28 * u, cw = (in.width() - colGap) / cols, rh = 2 * font, start = in.top - scroll;
         for (int i = 0; i < items.length(); i++) {
             JSONArray it = items.optJSONArray(i);
             if (it == null) continue;
             float x = in.left + (i % cols) * (cw + colGap), y = start + (i / cols) * rh;
             if (y + rh < in.top - 4 * u || y > in.bottom + 4 * u) continue;
             String count = String.valueOf(it.optInt(1));
-            text.setTextSize(26 * u);
+            text.setTextSize(font);
             float nw = text.measureText(count) + 16 * u;
-            label(c, ellipsize(session.data.item(it.optInt(0)), cw - nw, 26 * u, regular), x, y + rh / 2 + 9 * u,
-                    26 * u, TEXT, Paint.Align.LEFT, regular);
-            label(c, count, x + cw, y + rh / 2 + 9 * u, 26 * u, LABEL, Paint.Align.RIGHT, regular);
+            label(c, ellipsize(session.data.item(it.optInt(0)), cw - nw, font, regular), x, y + rh / 2 + 9 * u,
+                    font, TEXT, Paint.Align.LEFT, regular);
+            label(c, count, x + cw, y + rh / 2 + 9 * u, font, LABEL, Paint.Align.RIGHT, regular);
             if (i % cols == cols - 1 || i == items.length() - 1) rowLine(c, in.left, in.right, y + rh, u);
             int id = it.optInt(0);
             RectF hit = new RectF(x, y, x + cw, y + rh);

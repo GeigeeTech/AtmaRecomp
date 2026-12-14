@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.ActivityInfo;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
@@ -115,7 +116,7 @@ public final class GameActivity extends SDLActivity {
     enum AspectRatio {
         ORIGINAL(Lang.mark("Original (3:2)"), 3, 2),
         WIDESCREEN(Lang.mark("Widescreen (16:9)"), 16, 9),
-        FILL(Lang.mark("Fill screen (stretch)"), 0, 0);
+        FILL(Lang.mark("Fill screen (stretch)"), 3, 2); // 3:2 buffer, full-size display surface
 
         final String label;
         final int width, height;
@@ -132,8 +133,20 @@ public final class GameActivity extends SDLActivity {
             }
             return ORIGINAL;
         }
+
+        int gameAreaHeight(int height, boolean stacked) {
+            if (!stacked) return height;
+            // Leave the lower half for the companion and controls when stretching.
+            return this == FILL ? height / 2 : height * 55 / 100;
+        }
+
+        int pictureScale(int width, int height) {
+            return Math.min(width / this.width, height / this.height);
+        }
     }
 
+    private AspectRatio aspect;
+    private boolean portraitRequested;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private View cover;
     private TextView notice, fps;
@@ -405,8 +418,13 @@ public final class GameActivity extends SDLActivity {
 
     @Override
     protected SDLSurface createSDLSurface(Context context) {
-        return new GameSurface(context, AspectRatio.read(getIntent().getStringExtra(ASPECT_RATIO)),
-                getIntent().getIntExtra(GameSettings.RESOLUTION.key, 100) / 100f);
+        return new GameSurface(context, aspect, getIntent().getIntExtra(GameSettings.RESOLUTION.key, 100) / 100f);
+    }
+
+    @Override
+    public void setOrientationBis(int width, int height, boolean resizable, String hint) {
+        // SDL infers orientation from the wide game buffer, which sits inside a portrait window.
+        if (!portraitRequested) super.setOrientationBis(width, height, resizable, hint);
     }
 
     @Override
@@ -476,10 +494,14 @@ public final class GameActivity extends SDLActivity {
 
     @Override
     protected void onCreate(Bundle state) {
+        // USER_PORTRAIT lets SDL accept a landscape-shaped SurfaceView in the portrait window.
+        portraitRequested = getIntent().getIntExtra(GameSettings.ORIENTATION.key, GameSettings.ORIENTATION.fallback)
+                == ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT;
+        setRequestedOrientation(GameSettings.orientation(this, getIntent()));
+        aspect = AspectRatio.read(getIntent().getStringExtra(ASPECT_RATIO));
         loadDevEnv();
         Lang.use(this, getIntent().getIntExtra(GameSettings.LANGUAGE.key, GameSettings.LANGUAGE.fallback));
         padMap = PadMap.parse(getIntent().getStringExtra(PadMap.EXTRA));
-        AspectRatio aspect = AspectRatio.read(getIntent().getStringExtra(ASPECT_RATIO));
         try {
             android.system.Os.setenv("FF6_WIDESCREEN", aspect == AspectRatio.WIDESCREEN ? "1" : "0", true);
         } catch (android.system.ErrnoException ignored) {
@@ -526,9 +548,6 @@ public final class GameActivity extends SDLActivity {
         super.onCreate(state);
         if (mBrokenLibraries || mLayout == null) return;
         mLayout.setBackgroundColor(Color.BLACK);
-        RelativeLayout.LayoutParams surfacePosition = new RelativeLayout.LayoutParams(-1, -1);
-        surfacePosition.addRule(RelativeLayout.CENTER_IN_PARENT);
-        mSurface.setLayoutParams(surfacePosition);
         setWindowStyle(true);
         // a game: the screen stays on while someone plays (holdScreen), until the launcher's
         // Screens turn off setting (never: a year)
@@ -548,16 +567,19 @@ public final class GameActivity extends SDLActivity {
         if (touch != null) settings.put(TOUCH_KEY, touchMode(touch));
         controls = new TouchControls(this, GameActivity::nativeTouchButtons,
                 touch != null ? touch : getIntent().getStringExtra(EXTRA_TOUCH_CONTROLS),
-                aspect == AspectRatio.FILL ? 0 : aspect.width / (float) aspect.height,
+                aspect,
                 getIntent().getIntExtra(GameSettings.TOUCH_SIZE.key, 100) / 100f,
                 getIntent().getIntExtra(GameSettings.TOUCH_OPACITY.key, 100) / 100f,
                 getIntent().getBooleanExtra(GameSettings.TOUCH_HAPTICS, true));
-        mLayout.addView(controls, new ViewGroup.LayoutParams(-1, -1));
 
         // FF6_COMPANION can override which state the second screen starts in.
         String c = android.system.Os.getenv("FF6_COMPANION");
         if (c != null) settings.put(EXTRA_COMPANION, "0".equals(c) ? 0 : 1);
         companion = new Companion(this, GameActivity::nativeCompanionState, new PanelCommands());
+        // Group the three views before SDL's first frame. Resizes keep the same live surface.
+        mLayout.removeView(mSurface);
+        mLayout.addView(new PlayArea(), new RelativeLayout.LayoutParams(-1, -1));
+        mSurface.requestFocus();
 
         coverUntilLoaded = holdPad = autoload != null && !autoload.isEmpty();
         cover = coverView(this, coverUntilLoaded ? Lang.t("Loading your save…") : Lang.t("Starting…"),
@@ -1393,10 +1415,54 @@ public final class GameActivity extends SDLActivity {
         super.onDestroy();
     }
 
+    /** Android can keep a handheld in landscape even when portrait was requested. Lay out the
+     *  window we actually got, including when Android resizes it during play. */
+    private final class PlayArea extends ViewGroup {
+        private boolean stacked;
+
+        PlayArea() {
+            super(GameActivity.this);
+            addView(mSurface);
+            addView(companion.slot);
+            addView(controls);
+        }
+
+        private int exact(int pixels) {
+            return MeasureSpec.makeMeasureSpec(pixels, MeasureSpec.EXACTLY);
+        }
+
+        @Override protected void onMeasure(int widthSpec, int heightSpec) {
+            int width = MeasureSpec.getSize(widthSpec), height = MeasureSpec.getSize(heightSpec);
+            setMeasuredDimension(width, height);
+            boolean panel = companion.slot.getVisibility() == VISIBLE;
+            stacked = portraitRequested && height > width && (panel || controls.getVisibility() == VISIBLE);
+            int areaH = aspect.gameAreaHeight(height, stacked);
+            int scale = aspect.pictureScale(width, areaH);
+            int gameW = aspect == AspectRatio.FILL ? width : scale * aspect.width;
+            int gameH = aspect == AspectRatio.FILL ? areaH : scale * aspect.height;
+            mSurface.measure(exact(gameW), exact(gameH));
+
+            controls.setPortrait(stacked);
+            int remaining = height - gameH;
+            int panelH = stacked && panel ? remaining - controls.portraitHeight(remaining) : 0;
+            companion.slot.measure(exact(panel ? width : 0), exact(panelH));
+            controls.measure(exact(width), exact(stacked ? remaining - panelH : height));
+        }
+
+        @Override protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+            int width = right - left, height = bottom - top;
+            int gameW = mSurface.getMeasuredWidth(), gameH = mSurface.getMeasuredHeight();
+            int x = (width - gameW) / 2, y = stacked ? 0 : (height - gameH) / 2;
+            mSurface.layout(x, y, x + gameW, y + gameH);
+            int panelTop = stacked ? gameH : 0;
+            int panelBottom = panelTop + companion.slot.getMeasuredHeight();
+            companion.slot.layout(0, panelTop, companion.slot.getMeasuredWidth(), panelBottom);
+            controls.layout(0, panelBottom, width, height);
+        }
+    }
+
     private static final class GameSurface extends SDLSurface {
         private final AspectRatio aspect;
-        /** Settings' Resolution: the game draws at this share of the view's size, and the display
-         *  scales the picture up (SurfaceHolder.setFixedSize). 1: the view's own size. */
         private final float render;
 
         GameSurface(Context context, AspectRatio aspect, float render) {
@@ -1405,16 +1471,24 @@ public final class GameActivity extends SDLActivity {
             this.render = render > 0.2f && render < 1f ? render : 1f;
         }
 
-        /** The buffer the game draws in, for a view this size. */
-        private void drawAt(int width, int height) {
-            if (render < 1f) getHolder().setFixedSize(Math.max(2, Math.round(width * render)), Math.max(2, Math.round(height * render)));
+        /** Keep SDL's picture shape independent of the view bounds. Android scales the buffer
+         *  to the entire surface, including at full resolution in Fill mode. */
+        @Override protected void onMeasure(int widthSpec, int heightSpec) {
+            int width = MeasureSpec.getSize(widthSpec), height = MeasureSpec.getSize(heightSpec);
+            setMeasuredDimension(width, height);
+            if (aspect == AspectRatio.FILL || render < 1f) {
+                int scale = aspect.pictureScale(width, height);
+                if (scale > 0) getHolder().setFixedSize(Math.max(2, Math.round(scale * aspect.width * render)),
+                        Math.max(2, Math.round(scale * aspect.height * render)));
+            }
         }
 
         /** SDL turns a touch into the game's coordinates with the buffer's size (mWidth), so a
          *  smaller buffer needs the touch in its pixels too. */
         @Override
         public boolean onTouch(View v, android.view.MotionEvent event) {
-            if (render >= 1f || getWidth() == 0 || getHeight() == 0) return super.onTouch(v, event);
+            if (getWidth() == 0 || getHeight() == 0 || (mWidth == getWidth() && mHeight == getHeight()))
+                return super.onTouch(v, event);
             android.view.MotionEvent scaled = android.view.MotionEvent.obtain(event);
             android.graphics.Matrix m = new android.graphics.Matrix();
             m.setScale(mWidth / getWidth(), mHeight / getHeight());
@@ -1424,36 +1498,6 @@ public final class GameActivity extends SDLActivity {
             } finally {
                 scaled.recycle();
             }
-        }
-
-        @Override
-        protected void onMeasure(int widthSpec, int heightSpec) {
-            int width = MeasureSpec.getSize(widthSpec);
-            int height = MeasureSpec.getSize(heightSpec);
-            if (aspect != AspectRatio.FILL) {
-                int scale = Math.min(width / aspect.width, height / aspect.height);
-                width = scale * aspect.width;
-                height = scale * aspect.height;
-            }
-            if (width == 0 || height == 0) {
-                super.onMeasure(widthSpec, heightSpec);
-                return;
-            }
-            if (aspect != AspectRatio.FILL) {
-                setMeasuredDimension(width, height);
-                drawAt(width, height);
-                return;
-            }
-            // The explicit stretch setting keeps the original surface and scales it as a View.
-            int scale = Math.min(width / 3, height / 2);
-            if (scale == 0) {
-                super.onMeasure(widthSpec, heightSpec);
-                return;
-            }
-            setMeasuredDimension(3 * scale, 2 * scale);
-            drawAt(3 * scale, 2 * scale);
-            setScaleX(width / (3f * scale));
-            setScaleY(height / (2f * scale));
         }
 
         @Override

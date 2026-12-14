@@ -32,9 +32,10 @@ import java.util.function.IntConsumer;
  *   from one to the next;
  * - touch targets larger than the drawings, L and R above the clusters, Select and Start smaller;
  * - in the black bars beside a 3:2 or 16:9 picture when they are wide enough, so nothing covers
- *   the game; over its bottom corners, translucent, when they are not;
+ *   the game; over its bottom corners, translucent, when they are not; below the picture in
+ *   portrait mode;
  * - a short tick on each press, and a press always lasts long enough for the game to see it.
- * The round button in the top left corner hides and shows the rest.
+ * The round button hides and shows the rest.
  */
 final class TouchControls extends View implements InputManager.InputDeviceListener {
     private static final int MIN_PRESS_MS = 70;
@@ -48,12 +49,14 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
 
     private final IntConsumer publish;
     private final InputManager input;
-    private final float density, gameAspect;
+    private final float density;
+    private final GameActivity.AspectRatio aspect;
+    private boolean portrait;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final Runnable republish = this::publishState;
 
-    // layout (pixels), from onSizeChanged
+    // layout (pixels), within the control area
     private float padX, padY, padArm, faceX, faceY, faceR, faceSpread, k = 1;
     private final RectF[] pills = new RectF[BUTTONS];
     private final RectF toggle = new RectF();
@@ -70,12 +73,11 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
     private float size, opacity;
     private boolean haptics;
 
-    /** gameAspect: the picture's width over height, 0 when it fills the screen. */
-    TouchControls(Context context, IntConsumer publish, String setting, float gameAspect, float size, float opacity,
-                  boolean haptics) {
+    TouchControls(Context context, IntConsumer publish, String setting, GameActivity.AspectRatio aspect,
+                  float size, float opacity, boolean haptics) {
         super(context);
         this.publish = publish;
-        this.gameAspect = gameAspect;
+        this.aspect = aspect;
         style(setting, size, opacity, haptics);
         input = context.getSystemService(InputManager.class);
         density = context.getResources().getDisplayMetrics().density;
@@ -99,7 +101,7 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
         boolean shown = java.util.Objects.equals(mode, setting) ? deckRequested : !"0".equals(setting);
         style(setting, size, opacity, haptics);
         deckRequested = shown;
-        if (getWidth() > 0 && getHeight() > 0) onSizeChanged(getWidth(), getHeight(), getWidth(), getHeight());
+        requestLayout();
         updateControllerState();
         releaseAll();
     }
@@ -128,6 +130,7 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
         boolean visible = !gamepad && deckRequested;
         if (visible != enabled) {
             enabled = visible;
+            requestLayout();
             releaseAll();
         }
         invalidate();
@@ -149,8 +152,28 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
         return v * density;
     }
 
+    /** Leave the companion the rest of the space, including any the pad cannot use. */
+    int portraitHeight(int available) {
+        if (getVisibility() == GONE) return 0;
+        if (!enabled) return Math.min(available, Math.round(dp(56)));
+        return Math.min(available * 3 / 5, Math.round(dp(24 + 306 * size)));
+    }
+
+    void setPortrait(boolean portrait) {
+        if (this.portrait == portrait) return;
+        this.portrait = portrait;
+        requestLayout();
+        releaseAll();
+    }
+
     @Override
-    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        int w = right - left, h = bottom - top;
+        if (portrait) {
+            layoutPortrait(w, h);
+            return;
+        }
+        float gameAspect = aspect == GameActivity.AspectRatio.FILL ? 0 : aspect.width / (float) aspect.height;
         float gameW = gameAspect > 0 ? Math.min(w, h * gameAspect) : w, bar = (w - gameW) / 2;
         // in the bars at up to a quarter smaller (a face button still 47 dp across), else full size
         float full = 2 * dp(54 + 31);                           // the face buttons, the wider cluster
@@ -168,9 +191,9 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
             padX = bar / 2;
             faceX = w - bar / 2;
             padY = faceY = h * 0.6f;
-            float top = Math.min(padY - padArm, faceY - cluster / 2) - dp(22) - pillH;
-            place(L, padX - pillW / 2, top, pillW, pillH);
-            place(R, faceX - pillW / 2, top, pillW, pillH);
+            float shoulderY = Math.min(padY - padArm, faceY - cluster / 2) - dp(22) - pillH;
+            place(L, padX - pillW / 2, shoulderY, pillW, pillH);
+            place(R, faceX - pillW / 2, shoulderY, pillW, pillH);
             float below = Math.max(padY + padArm, faceY + cluster / 2) + dp(22);
             place(SELECT, padX - small / 2, below, small, dp(28));
             place(START, faceX - small / 2, below, small, dp(28));
@@ -195,6 +218,36 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
             place(SELECT, w / 2 - dp(6) - small, h - edge - dp(28), small, dp(28));
             place(START, w / 2 + dp(6), h - edge - dp(28), small, dp(28));
         }
+    }
+
+    private void layoutPortrait(int width, int height) {
+        inBars = pillsInBars = true;
+        float middle = width / 2f;
+        if (!enabled) {
+            float radius = Math.min(dp(20), height / 2f);
+            toggle.set(middle - radius, height / 2f - radius, middle + radius, height / 2f + radius);
+            return;
+        }
+        float edge = dp(12);
+        float deckHeight = height - 2 * edge;
+        // Leave space for both thumb clusters and their expanded touch targets.
+        k = Math.max(0, Math.min(size, Math.min((width - 2 * edge) / dp(350), deckHeight / dp(306))));
+        padArm = dp(66) * k;
+        faceR = dp(31) * k;
+        faceSpread = dp(54) * k;
+        padX = edge + padArm;
+        faceX = width - edge - faceSpread - faceR;
+        padY = faceY = height - edge - dp(100) * k;
+
+        float top = edge, toggleSize = dp(40) * k;
+        toggle.set(middle - toggleSize / 2, top, middle + toggleSize / 2, top + toggleSize);
+        float shoulderW = dp(70) * k, shoulderH = dp(32) * k;
+        float shoulderY = top + (toggleSize - shoulderH) / 2;
+        place(L, padX - shoulderW / 2, shoulderY, shoulderW, shoulderH);
+        place(R, faceX - shoulderW / 2, shoulderY, shoulderW, shoulderH);
+        float systemY = top + dp(56) * k, systemW = dp(68) * k, systemH = dp(32) * k;
+        place(SELECT, padX - systemW / 2, systemY, systemW, systemH);
+        place(START, faceX - systemW / 2, systemY, systemW, systemH);
     }
 
     private void place(int bit, float x, float y, float w, float h) {
@@ -506,7 +559,7 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
         c.drawText(s, x, y, text);
     }
 
-    private static boolean hasGamepad() {
+    static boolean hasGamepad() {
         for (int id : InputDevice.getDeviceIds()) {
             InputDevice device = InputDevice.getDevice(id);
             if (device != null && !device.isVirtual()

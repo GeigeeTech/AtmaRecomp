@@ -40,9 +40,10 @@ See the [engineering log](docs/NOTES.md) for development and device testing note
   map and scenes run faster, while menus stay at 1×. The music keeps its normal tempo and the play
   clock keeps real time at any speed. A notice in the corner shows the new speed.
 - On-screen touch controls in the game's window style for devices without a controller.
+- Portrait play with the game at the top, the live companion in the middle, and touch controls below.
 - Saves: the five numbered files, Quicksave and Continue, kept in `userdata/` next to your game
   files.
-- Save states from the second screen.
+- Save states from the companion.
 - Steam downloads and file repair, automatic achievement sync with a bottom-right unlock popup,
   and Steam Cloud save transfers. See [Steam features](#steam-features).
 - An autosave every minute of play, only where the game would let you open its menu. It goes
@@ -139,8 +140,9 @@ the game pauses under a settings panel:
 - **Leave game** autosaves first where saving is available. If the save fails or takes too long,
   choose **Stay** or **Leave anyway**.
 
-A tab at the right edge shows the swipe until you have opened the panel once. Resolution, aspect
-ratio stay in the launcher's Settings because they need a restart. Device sleep pauses game audio.
+A tab at the right edge shows the swipe until you have opened the panel once. Change orientation,
+resolution, and aspect ratio in the launcher's Settings before starting the game. Device sleep
+pauses game audio.
 
 ## Launcher
 
@@ -152,9 +154,14 @@ ratio stay in the launcher's Settings because they need a restart. Device sleep 
   Changes apply the next time the game starts.
   - **Language:** Game language, one of the 12 the game has. Menus, dialogue and names use it, and
     so does the app's own text (launcher, in-game settings, second screen).
-  - **Display:** Aspect ratio (Original 3:2, Widescreen 16:9 or Fill screen), Resolution (Lowest
+  - **Display:** Game orientation (Landscape or Portrait), Aspect ratio (Original 3:2,
+    Widescreen 16:9 or Fill screen), Resolution (Lowest
     to Full; lower is cooler and easier on the battery), Frame rate counter, Screens turn off
-    (after 3, 10 or 30 minutes without input, or Never).
+    (after 3, 10 or 30 minutes without input, or Never). **Fill screen (stretch)** stretches the
+    original picture, including menus and battles, to the edges of the game area. In portrait
+    the game takes the top half when the companion or touch controls need space below.
+    On a dual-screen handheld with a controller and an active second display, Portrait keeps
+    the game horizontal on the upper display when the companion is enabled.
   - **Controls:**
     - **Controller buttons** opens its own page. Pick a game function (Confirm, Cancel,
       Hint/Auto battle, Menu, L, R, Start, Select, Speed), then press the button you want
@@ -164,7 +171,7 @@ ratio stay in the launcher's Settings because they need a restart. Device sleep 
   - **Gameplay:** Game speed and Battle speed to start with (1× to 4× each), Random battles (None, Half, Normal or
     Double), Autosave (every minute, 5 or 10 minutes, or Off).
   - **Sound:** Game volume, under the system volume.
-  - **Second screen:** Companion on or off.
+  - **Second screen:** Turn the companion on or off for both portrait play and dual-screen devices.
   - **Launcher:** Menu wallpaper, **Check for updates**, Notifications, and Restore default
     settings (mods and saves stay). Update checks are on by default. When a newer stable release
     is available, the launcher shows **Update available** at startup. **View release** opens its
@@ -238,8 +245,12 @@ utilities, launcher tweaks, and ReShade require the PC installer.
 
 ## Second screen
 
-While the game runs, a secondary display can show the companion. The controller stays with the
-game while you touch the companion. Turn it off with **Settings → Second screen → Companion**.
+On a phone, choose **Settings → Display → Game orientation → Portrait**. The companion sits
+between the game and the touch controls. Hide the controls with the gamepad button to enlarge
+the companion. Tap the button again to bring them back.
+
+In landscape, a secondary display can show the companion. The controller stays with the game
+while you touch the companion. Turn it off with **Settings → Second screen → Companion**.
 
 The companion has four parts:
 - **Header:** where you are, play time, gil, and the journal book.

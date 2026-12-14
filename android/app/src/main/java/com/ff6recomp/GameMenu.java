@@ -140,6 +140,7 @@ final class GameMenu extends FrameLayout {
     private TextView keys;                          /* the controller's keys, with a controller */
     private final Button resume, leave, stay, confirmLeave;
     private boolean open, leaveWithoutSaving;
+    private boolean compact;
 
     GameMenu(Context context, Host host, List<Item> items, boolean gamepad) {
         super(context);
@@ -158,8 +159,7 @@ final class GameMenu extends FrameLayout {
         sheet.setBackground(Ff6Menu.window(context, false, true));
         sheet.setPadding(dp(18), dp(14), dp(18), dp(14));
         sheet.setClickable(true);
-        int width = Math.min(dp(540), Math.round(context.getResources().getDisplayMetrics().widthPixels * 0.62f));
-        LayoutParams sp = new LayoutParams(width, -1, Gravity.END);
+        LayoutParams sp = new LayoutParams(-1, -1, Gravity.END);
         sp.setMargins(dp(12), dp(12), dp(12), dp(12));
         addView(sheet, sp);
 
@@ -280,6 +280,28 @@ final class GameMenu extends FrameLayout {
 
     private int dp(float v) {
         return Math.round(v * density);
+    }
+
+    @Override
+    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        int width = MeasureSpec.getSize(widthMeasureSpec);
+        LayoutParams params = (LayoutParams) sheet.getLayoutParams();
+        int available = Math.max(0, width - params.leftMargin - params.rightMargin);
+        boolean narrow = width <= MeasureSpec.getSize(heightMeasureSpec);
+        int target = narrow ? available : Math.round(width * 0.62f);
+        params.width = Math.min(dp(540), Math.min(available, target));
+        int valueWidth = narrow ? Math.min(dp(150), Math.round(params.width * 0.25f)) : dp(150);
+        for (Line line : lines) {
+            line.value.getLayoutParams().width = valueWidth;
+            if (compact != narrow) {
+                line.row.label.setSingleLine(!narrow);
+                line.row.label.setMaxLines(narrow ? 2 : 1);
+                line.value.setSingleLine(!narrow);
+                line.value.setMaxLines(narrow ? 2 : 1);
+            }
+        }
+        compact = narrow;
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
     }
 
     boolean isOpen() {

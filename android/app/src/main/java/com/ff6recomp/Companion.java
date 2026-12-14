@@ -16,9 +16,10 @@ import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.widget.FrameLayout;
 
 /**
- * A {@link Presentation} showing a {@link CompanionView} on a secondary display.
+ * Hosts one live companion, below the game in a tall window or on a secondary display.
  *
  * The presentation uses a non-focusable window, which keeps audio routing and controller focus
  * with the game activity;
@@ -32,6 +33,8 @@ final class Companion implements DisplayManager.DisplayListener {
     private final DisplayManager displays;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final CompanionView.Session session = new CompanionView.Session();
+    final FrameLayout slot;
+    private CompanionView embedded;
     private Panel panel;
     private boolean started;
     private boolean keepOn = true;
@@ -41,11 +44,18 @@ final class Companion implements DisplayManager.DisplayListener {
         this.snapshots = snapshots;
         this.commands = commands;
         this.displays = (DisplayManager) activity.getSystemService(Context.DISPLAY_SERVICE);
+        slot = new FrameLayout(activity);
+        slot.setVisibility(View.GONE);
+        // Wait until layout has finished before attaching a view or opening a presentation.
+        slot.addOnLayoutChangeListener((v, l, t, r, b, oldL, oldT, oldR, oldB) -> {
+            if (oldR == oldL || (b == t) != (oldB == oldT)) ui.post(this::update);
+        });
     }
 
     void start() {
         if (started) return;
         started = true;
+        slot.setVisibility(View.VISIBLE);
         displays.registerDisplayListener(this, ui);
         update();
     }
@@ -53,18 +63,18 @@ final class Companion implements DisplayManager.DisplayListener {
     void stop() {
         if (!started) return;
         started = false;
+        slot.setVisibility(View.GONE);
         displays.unregisterDisplayListener(this);
+        removeEmbedded();
         dismiss();
     }
 
-    private Display gameDisplay() {
-        if (Build.VERSION.SDK_INT >= 30) return activity.getDisplay();
-        return activity.getWindowManager().getDefaultDisplay();
-    }
-
     /** The first presentation display that is on and is not the game's own. */
-    private Display pick() {
-        Display game = gameDisplay();
+    @SuppressWarnings("deprecation")
+    static Display pick(Activity activity) {
+        Display game = Build.VERSION.SDK_INT >= 30 ? activity.getDisplay()
+                : activity.getWindowManager().getDefaultDisplay();
+        DisplayManager displays = activity.getSystemService(DisplayManager.class);
         for (Display d : displays.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)) {
             if (game != null && d.getDisplayId() == game.getDisplayId()) continue;
             if (d.getState() == Display.STATE_OFF) continue;
@@ -73,15 +83,37 @@ final class Companion implements DisplayManager.DisplayListener {
         return null;
     }
 
+    private void loadSession() {
+        session.load(activity.getIntent().getStringExtra(GameActivity.EXTRA_GAME_DIR),
+                activity.getIntent().getStringExtra(GameActivity.EXTRA_MODS_PROFILE), activity.getCacheDir(),
+                activity.getIntent().getIntExtra(GameSettings.LANGUAGE.key, GameSettings.LANGUAGE.fallback));
+    }
+
+    private void removeEmbedded() {
+        if (embedded == null) return;
+        embedded.stop();
+        slot.removeView(embedded);
+        embedded = null;
+    }
+
     private void update() {
-        if (!started || activity.isFinishing()) return;
-        Display d = pick();
+        if (!started || activity.isFinishing() || slot.getWidth() == 0) return;
+        if (slot.getHeight() > 0) {
+            dismiss();
+            if (embedded == null) {
+                loadSession();
+                embedded = new CompanionView(activity, snapshots, session, commands, true);
+                slot.addView(embedded, new FrameLayout.LayoutParams(-1, -1));
+                embedded.start();
+            }
+            return;
+        }
+        removeEmbedded();
+        Display d = pick(activity);
         if (panel != null && (d == null || panel.getDisplay().getDisplayId() != d.getDisplayId())) dismiss();
         if (d != null && panel == null) {
             try {
-                session.load(activity.getIntent().getStringExtra(GameActivity.EXTRA_GAME_DIR),
-                        activity.getIntent().getStringExtra(GameActivity.EXTRA_MODS_PROFILE), activity.getCacheDir(),
-                        activity.getIntent().getIntExtra(GameSettings.LANGUAGE.key, GameSettings.LANGUAGE.fallback));
+                loadSession();
                 Panel p = new Panel(activity, d);
                 p.show();
                 panel = p;
@@ -116,7 +148,7 @@ final class Companion implements DisplayManager.DisplayListener {
 
         Panel(Context outer, Display display) {
             super(outer, display);
-            view = new CompanionView(getContext(), snapshots, session, commands);
+            view = new CompanionView(getContext(), snapshots, session, commands, false);
         }
 
         @Override

@@ -37,6 +37,7 @@ public final class GameReload extends Activity {
         super.onCreate(state);
         game = Build.VERSION.SDK_INT >= 33 ? getIntent().getParcelableExtra(EXTRA_GAME, Intent.class)
                 : getIntent().getParcelableExtra(EXTRA_GAME);
+        setRequestedOrientation(GameSettings.orientation(this, game));
         // the game's language, which the in-game settings may have changed since the launcher's
         if (game != null) Lang.use(this, game.getIntExtra(GameSettings.LANGUAGE.key, GameSettings.LANGUAGE.fallback));
         save = getIntent().getStringExtra(EXTRA_SAVE);

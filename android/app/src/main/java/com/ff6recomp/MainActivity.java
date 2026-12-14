@@ -1276,6 +1276,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 choice(GameSettings.LANGUAGE));
 
         section(list, Lang.t("Display"));
+        option(list, Lang.t("Game orientation"), Lang.t("The direction you hold the screen while playing"),
+                choice(GameSettings.ORIENTATION));
         option(list, Lang.t("Aspect ratio"), Lang.t("The picture's shape on the screen"), aspectOptions());
         option(list, Lang.t("Resolution"), Lang.t("Lower is softer, but cooler and easier on the battery"), resolutionOptions());
         toggle(list, Lang.t("Frame rate counter"), Lang.t("Frames per second in the top corner while you play"), GameSettings.SHOW_FPS, false);
@@ -1305,7 +1307,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         option(list, Lang.t("Game volume"), Lang.t("Music and sound effects, under the system volume"), choice(GameSettings.VOLUME));
 
         section(list, Lang.t("Second screen"));
-        toggle(list, Lang.t("Companion"), Lang.t("Party status and quick commands on the second screen"), "companion", true);
+        toggle(list, Lang.t("Companion"), Lang.t("Below the game in portrait or on a second screen"), "companion", true);
 
         section(list, Lang.t("Launcher"));
         option(list, Lang.t("Menu wallpaper"), Lang.t("The game's menu art behind this launcher"), wallpaperOptions());
@@ -1452,10 +1454,11 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         android.util.DisplayMetrics m = new android.util.DisplayMetrics();
         getWindowManager().getDefaultDisplay().getRealMetrics(m);
         int w = Math.max(m.widthPixels, m.heightPixels), h = Math.min(m.widthPixels, m.heightPixels);
+        boolean portrait = GameSettings.orientation(this, GameSettings.ORIENTATION.get(prefs),
+                prefs.getBoolean(GameActivity.EXTRA_COMPANION, true)) == ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT;
         GameActivity.AspectRatio a = aspectRatio();
-        int aw = a == GameActivity.AspectRatio.FILL ? 3 : a.width, ah = a == GameActivity.AspectRatio.FILL ? 2 : a.height;
-        int scale = Math.max(1, Math.min(w / aw, h / ah));
-        return new int[] {scale * aw, scale * ah};
+        int scale = Math.max(1, a.pictureScale(portrait ? h : w, a.gameAreaHeight(portrait ? w : h, portrait)));
+        return new int[] {scale * a.width, scale * a.height};
     }
 
     private Options touchOptions() {

@@ -1,8 +1,10 @@
 package com.ff6recomp;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -64,6 +66,26 @@ final class GameSettings {
     }
 
     // ---- display ----------------------------------------------------------------------------------
+
+    static final Choice ORIENTATION = new Choice("game_orientation", ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,
+            new int[] {ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE, ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT},
+            new String[] {Lang.mark("Landscape"), Lang.mark("Portrait")},
+            new String[] {"", Lang.mark("Companion and controls below the game on tall screens")});
+
+    /** On dual-screen handhelds Android may rotate just the top screen or letterbox the
+     *  activity. Keep the two screens aligned when there's a display for the companion. */
+    static int orientation(Activity activity, int requested, boolean companion) {
+        if (requested != ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT) return ORIENTATION.fallback;
+        if (companion && !activity.isInMultiWindowMode() && TouchControls.hasGamepad()
+                && Companion.pick(activity) != null) return ORIENTATION.fallback;
+        return requested;
+    }
+
+    static int orientation(Activity activity, Intent game) {
+        if (game == null) return ORIENTATION.fallback;
+        return orientation(activity, game.getIntExtra(ORIENTATION.key, ORIENTATION.fallback),
+                game.getBooleanExtra(GameActivity.EXTRA_COMPANION, true));
+    }
 
     /** Percent of the picture's size on screen the game draws at; the display scales it up. */
     static final Choice RESOLUTION = new Choice("render_scale", 100, new int[] {50, 67, 75, 85, 100},
@@ -135,7 +157,8 @@ final class GameSettings {
     // ---- to the game ------------------------------------------------------------------------------
 
     static Intent putExtras(Intent game, SharedPreferences p) {
-        return game.putExtra(RESOLUTION.key, RESOLUTION.get(p))
+        return game.putExtra(ORIENTATION.key, ORIENTATION.get(p))
+                .putExtra(RESOLUTION.key, RESOLUTION.get(p))
                 .putExtra(SHOW_FPS, p.getBoolean(SHOW_FPS, false))
                 .putExtra(SCREEN_OFF.key, SCREEN_OFF.get(p))
                 .putExtra(TOUCH_SIZE.key, TOUCH_SIZE.get(p))
@@ -218,7 +241,7 @@ final class GameSettings {
 
     /** Everything above back to its default (Settings' Restore default settings). */
     static void clear(SharedPreferences.Editor e) {
-        for (Choice c : new Choice[] {RESOLUTION, SCREEN_OFF, TOUCH_SIZE, TOUCH_OPACITY, BATTLE_SPEED, GAME_SPEED, AUTOSAVE,
+        for (Choice c : new Choice[] {ORIENTATION, RESOLUTION, SCREEN_OFF, TOUCH_SIZE, TOUCH_OPACITY, BATTLE_SPEED, GAME_SPEED, AUTOSAVE,
                 LANGUAGE, VOLUME})
             e.remove(c.key);
         e.remove(SHOW_FPS).remove(TOUCH_HAPTICS).remove(GameActivity.EXTRA_AUTOSAVE);
