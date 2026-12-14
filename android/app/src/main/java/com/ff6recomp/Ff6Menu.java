@@ -192,7 +192,18 @@ final class Ff6Menu {
     }
 
     private static AlertDialog show(AlertDialog.Builder b, boolean delete) {
+        return show(b, delete, null);
+    }
+
+    /** A Presentation has its own display and window token, separate from the activity. */
+    static AlertDialog show(AlertDialog.Builder b, boolean delete, View anchor) {
         AlertDialog d = b.create();
+        if (anchor != null) {
+            android.view.WindowManager.LayoutParams params = d.getWindow().getAttributes();
+            params.type = android.view.WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG;
+            params.token = anchor.getWindowToken();
+            d.getWindow().setAttributes(params);
+        }
         d.setOnShowListener(x -> {
             if (d.getWindow() != null) d.getWindow().setBackgroundDrawable(window(d.getContext(), false, true));
             goldTitle(d);

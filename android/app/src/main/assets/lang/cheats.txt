@@ -1,0 +1,181 @@
+= Player info
+ja プレイヤー情報
+de Spielerinfo
+fr Infos du joueur
+it Info giocatore
+es Datos del jugador
+zh-CN 玩家信息
+zh-TW 玩家資訊
+ko 플레이어 정보
+th ข้อมูลผู้เล่น
+ru Данные игрока
+pt-BR Dados do jogador
+
+= Max HP
+ja 最大HP
+de Max. LP
+fr PV max.
+it PV max
+es VIT máx.
+zh-CN 最大HP
+zh-TW 最大HP
+ko 최대 HP
+th HP สูงสุด
+ru Макс. ОЗ
+pt-BR HP máx.
+
+= Max MP
+ja 最大MP
+de Max. MP
+fr PM max.
+it PM max
+es PM máx.
+zh-CN 最大MP
+zh-TW 最大MP
+ko 최대 MP
+th MP สูงสุด
+ru Макс. ОМ
+pt-BR MP máx.
+
+= Could not save cheats.
+ja チート設定を保存できませんでした。
+de Cheats konnten nicht gespeichert werden.
+fr Impossible d’enregistrer les codes de triche.
+it Impossibile salvare i trucchi.
+es No se pudieron guardar los trucos.
+zh-CN 无法保存作弊设置。
+zh-TW 無法儲存作弊設定。
+ko 치트 설정을 저장하지 못했습니다.
+th บันทึกสูตรโกงไม่ได้
+ru Не удалось сохранить читы.
+pt-BR Não foi possível salvar as trapaças.
+
+= Cheats
+ja チート
+de Cheats
+fr Triche
+it Trucchi
+es Trucos
+zh-CN 作弊
+zh-TW 作弊
+ko 치트
+th สูตรโกง
+ru Читы
+pt-BR Trapaças
+
+= Character editor
+ja キャラクター編集
+de Figuren bearbeiten
+fr Modifier un personnage
+it Modifica personaggio
+es Editar personaje
+zh-CN 角色编辑
+zh-TW 角色編輯
+ko 캐릭터 편집
+th แก้ไขตัวละคร
+ru Редактор персонажей
+pt-BR Editar personagem
+
+= Gil multiplier
+ja ギル倍率
+de Gil-Multiplikator
+fr Multiplicateur de gils
+it Moltiplicatore guil
+es Multiplicador de guiles
+zh-CN 金币倍率
+zh-TW 金幣倍率
+ko 길 배율
+th ตัวคูณกิล
+ru Множитель гилов
+pt-BR Multiplicador de gil
+
+= EXP multiplier
+ja 経験値倍率
+de EP-Multiplikator
+fr Multiplicateur d’EXP
+it Moltiplicatore ESP
+es Multiplicador de EXP
+zh-CN 经验倍率
+zh-TW 經驗倍率
+ko 경험치 배율
+th ตัวคูณ EXP
+ru Множитель опыта
+pt-BR Multiplicador de EXP
+
+= Drop rate 100%
+ja ドロップ率100%
+de Beute zu 100 %
+fr Butin garanti
+it Bottino garantito
+es Botín garantizado
+zh-CN 100%掉落
+zh-TW 100%掉落
+ko 드롭률 100%
+th ดรอป 100%
+ru Шанс добычи 100%
+pt-BR Saque garantido
+
+= Drop item
+ja ドロップアイテム
+de Beutegegenstand
+fr Objet obtenu
+it Oggetto ottenuto
+es Objeto de botín
+zh-CN 掉落物品
+zh-TW 掉落物品
+ko 드롭 아이템
+th ไอเทมที่ดรอป
+ru Предмет добычи
+pt-BR Item de saque
+
+= Count per enemy
+ja 敵1体あたりの個数
+de Anzahl pro Gegner
+fr Quantité par ennemi
+it Quantità per nemico
+es Cantidad por enemigo
+zh-CN 每个敌人的数量
+zh-TW 每個敵人的數量
+ko 적당 수량
+th จำนวนต่อศัตรู
+ru Количество за врага
+pt-BR Quantidade por inimigo
+
+= A custom item replaces normal drops, even for enemies with no item.
+ja 指定したアイテムは通常のドロップに代わり、何も持っていない敵からも入手できます。
+de Der gewählte Gegenstand ersetzt die normale Beute, auch bei Gegnern ohne Beute.
+fr L’objet choisi remplace le butin habituel, même pour les ennemis sans objet.
+it L’oggetto scelto sostituisce il bottino normale anche per i nemici senza oggetti.
+es El objeto elegido reemplaza el botín normal incluso si el enemigo no lleva nada.
+zh-CN 指定物品将替代正常掉落，即使敌人没有携带物品也会掉落。
+zh-TW 指定物品將取代正常掉落，即使敵人沒有攜帶物品也會掉落。
+ko 지정한 아이템이 기본 드롭을 대체하며 아이템이 없는 적도 떨어뜨립니다.
+th ไอเทมที่เลือกจะแทนของที่ดรอปตามปกติ แม้ศัตรูไม่มีไอเทม
+ru Выбранный предмет заменяет обычную добычу даже у врагов без предметов.
+pt-BR O item escolhido substitui o saque normal, mesmo para inimigos sem itens.
+
+= Applies to this party member in all saves outside battle. Blank fields stay unchanged. Turning cheats off will not undo saved edits.
+ja 全セーブで戦闘外の仲間に適用されます。空欄は変更しません。チートをオフにしても保存済みの変更は戻りません。
+de Gilt außerhalb von Kämpfen für dieses Gruppenmitglied in allen Spielständen. Leere Felder bleiben unverändert. Gespeicherte Änderungen bleiben nach dem Ausschalten erhalten.
+fr S’applique à ce membre hors combat dans toutes les sauvegardes. Les champs vides restent inchangés. Désactiver la triche n’annule pas les modifications enregistrées.
+it Si applica a questo membro fuori dalla battaglia in tutti i salvataggi. I campi vuoti restano invariati. Disattivare i trucchi non annulla le modifiche salvate.
+es Se aplica a este miembro fuera de combate en todas las partidas. Los campos vacíos no cambian. Desactivar los trucos no deshace los cambios guardados.
+zh-CN 在所有存档中，战斗外对该队员生效。留空则不更改。关闭作弊不会撤销已保存的更改。
+zh-TW 在所有存檔中，戰鬥外對該隊員生效。留空則不變更。關閉作弊不會復原已儲存的變更。
+ko 모든 저장 파일에서 전투 밖의 해당 파티원에게 적용됩니다. 빈칸은 변경하지 않습니다. 치트를 꺼도 저장된 변경 사항은 유지됩니다.
+th ใช้กับสมาชิกคนนี้นอกการต่อสู้ในทุกเซฟ เว้นว่างเพื่อคงค่าเดิม การปิดสูตรโกงจะไม่ย้อนการแก้ไขที่บันทึกไว้
+ru Действует на этого участника вне боя во всех сохранениях. Пустые поля не меняются. Отключение читов не отменяет сохранённые изменения.
+pt-BR Vale para este integrante fora de combate em todos os jogos salvos. Campos vazios não mudam. Desativar as trapaças não desfaz alterações salvas.
+
+= Character stats, battle rewards and drops
+ja 能力値、戦闘報酬、ドロップ
+de Charakterwerte, Kampfbelohnungen und Beute
+fr Caractéristiques, récompenses et butin
+it Statistiche, ricompense e bottino
+es Atributos, recompensas y botín
+zh-CN 角色属性、战斗奖励和掉落
+zh-TW 角色屬性、戰鬥獎勵和掉落
+ko 캐릭터 능력치, 전투 보상 및 드롭
+th ค่าสถานะ รางวัลต่อสู้ และของดรอป
+ru Характеристики, награды и добыча
+pt-BR Atributos, recompensas e saque

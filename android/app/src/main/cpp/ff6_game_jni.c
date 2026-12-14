@@ -21,8 +21,18 @@
 #include <android/log.h>
 #include "recomp_types.h"
 #include "ff6_boot.h"
+#include "ff6_cheats.h"
 #include "ff6_hle.h"
 #include <jni.h>
+
+JNIEXPORT void JNICALL Java_com_ff6recomp_GameActivity_nativeCheats(
+        JNIEnv *env, jclass clazz, jintArray values) {
+    (void)clazz;
+    if (!values || (*env)->GetArrayLength(env, values) != CHEAT_WORDS) return;
+    jint config[CHEAT_WORDS];
+    (*env)->GetIntArrayRegion(env, values, 0, CHEAT_WORDS, config);
+    if (!(*env)->ExceptionCheck(env)) ff6_cheats_set(config);
+}
 
 JNIEXPORT void JNICALL Java_com_ff6recomp_GameActivity_nativeTouchButtons(
         JNIEnv *env, jclass clazz, jint buttons) {

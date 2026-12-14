@@ -61,6 +61,7 @@ add_library(ff6engine STATIC
     "${HOST}/ff6_mods.c"
     "${HOST}/ff6_debug.c"
     "${HOST}/ff6_companion.c"
+    "${HOST}/ff6_cheats.c"
     "${HOST}/ff6_battle_menu.c"
     "${HOST}/ff6_language.c"
     "${FF6_ROOT}/src/hle/ff6_hle.c"

@@ -165,8 +165,11 @@ public final class GameActivity extends SDLActivity {
     private PadMap padMap = new PadMap();
     private final SparseArray<KeyEvent> heldGameButtons = new SparseArray<>();
     private AlertDialog controllerDialog;
+    private AlertDialog companionDialog;
+    private boolean cheatsEnabled;
     private static native void nativeTouchButtons(int buttons);
     private static native byte[] nativeCompanionState();
+    private static native void nativeCheats(int[] values);
     private static native int nativeCompanionSet(int what, int value);
     private static native int nativeCompanionLoad(byte[] slot);
     private static native boolean nativeCompanionCancelLoad(int request);
@@ -195,6 +198,28 @@ public final class GameActivity extends SDLActivity {
 
     /** What the companion's buttons do. */
     private final class PanelCommands implements CompanionView.Commands {
+        @Override public boolean cheatsEnabled() {
+            return cheatsEnabled;
+        }
+
+        @Override public AlertDialog cheats(CompanionView source, CompanionData names) {
+            if (companionDialog != null) return companionDialog;
+            if (!started || !resumed || leaving || loading || saving || menuOpen() || isFinishing()
+                    || !source.isAttachedToWindow()) return null;
+            pauseForSettings();
+            try {
+                companionDialog = cheatEditor(source.getContext()).showOnCompanion(source, names, () -> {
+                    companionDialog = null;
+                    source.editorClosed();
+                    if (!menuOpen()) nativePause(false);
+                });
+            } catch (android.view.WindowManager.InvalidDisplayException | android.view.WindowManager.BadTokenException e) {
+                // The display may have disconnected while the presentation was still attached.
+                nativePause(false);
+            }
+            return companionDialog;
+        }
+
         /** FF6 opens its menu with Y: pressed as the player's own controller when there is one,
          *  otherwise through the touch controller. */
         @Override public void menu() {
@@ -547,6 +572,7 @@ public final class GameActivity extends SDLActivity {
         logFile.delete();                               // the poll must not show the last run's log
         super.onCreate(state);
         if (mBrokenLibraries || mLayout == null) return;
+        applyCheats(Cheats.load(this));
         mLayout.setBackgroundColor(Color.BLACK);
         setWindowStyle(true);
         // a game: the screen stays on while someone plays (holdScreen), until the launcher's
@@ -896,6 +922,17 @@ public final class GameActivity extends SDLActivity {
         notice.setLayoutParams(np);
     }
 
+    private void applyCheats(int[] config) {
+        cheatsEnabled = Cheats.enabled(config);
+        nativeCheats(config);
+        if (menu != null) menu.refreshCheats();
+    }
+
+    private Cheats cheatEditor(Context context) {
+        return new Cheats(context, getIntent().getStringExtra(EXTRA_GAME_DIR),
+                setting(GameSettings.LANGUAGE.key), companionStatus().optJSONArray("chars"), this::applyCheats);
+    }
+
     private GameMenu menu() {
         if (menu != null) return menu;
         List<GameMenu.Item> items = new ArrayList<>();
@@ -931,6 +968,10 @@ public final class GameActivity extends SDLActivity {
                 openControllerButtons();
             }
 
+            @Override public void cheats() {
+                cheatEditor(GameActivity.this).show(GameActivity.this::showControllerDialog);
+            }
+
             @Override public String controllerLayout() {
                 return padMap.label();
             }
@@ -959,18 +1000,26 @@ public final class GameActivity extends SDLActivity {
         return menu != null && menu.isOpen();
     }
 
-    /** Over the game, which waits: not before it shows (the cover) or while it is leaving. */
-    private void openMenu(boolean controller) {
-        if (!started || leaving || menuOpen() || isFinishing() || mLayout == null) return;
+    private void pauseForSettings() {
         releaseGameButtons();
         if (controls != null) controls.releaseAll();
         dropMenuTab();
         nativePause(true);
+    }
+
+    /** Over the game, which waits: not before it shows (the cover) or while it is leaving. */
+    private void openMenu(boolean controller) {
+        if (!started || leaving || menuOpen() || companionDialog != null || isFinishing() || mLayout == null) return;
+        pauseForSettings();
         menu().show(controller);
         getSharedPreferences("ff6game", MODE_PRIVATE).edit().putBoolean("menu_used", true).apply();
     }
 
     private void closeMenu(boolean animate) {
+        if (companionDialog != null) {
+            companionDialog.dismiss();
+            nativePause(false);
+        }
         if (!menuOpen()) return;
         if (controllerDialog != null) {
             controllerDialog.dismiss();
@@ -984,6 +1033,10 @@ public final class GameActivity extends SDLActivity {
     }
 
     private void toggleMenu(boolean controller) {
+        if (companionDialog != null) {
+            companionDialog.dismiss();
+            return;
+        }
         if (playArea != null && playArea.dismissOverlay()) return;
         if (menuOpen()) {
             if (!menu.back()) closeMenu(true);
@@ -1067,6 +1120,7 @@ public final class GameActivity extends SDLActivity {
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent e) {
+        if (companionDialog != null) return true;
         lastInputKind = "touch";
         int action = e.getActionMasked();
         if (edgeSwallow) {
@@ -1337,6 +1391,11 @@ public final class GameActivity extends SDLActivity {
     public boolean dispatchKeyEvent(android.view.KeyEvent e) {
         lastInputKind = "key " + e.getKeyCode() + " from " + e.getDeviceId();
         int key = e.getKeyCode();
+        if (companionDialog != null && key != KeyEvent.KEYCODE_VOLUME_UP && key != KeyEvent.KEYCODE_VOLUME_DOWN) {
+            if ((key == KeyEvent.KEYCODE_BUTTON_B || key == KeyEvent.KEYCODE_BACK)
+                    && e.getAction() == KeyEvent.ACTION_UP) companionDialog.dismiss();
+            return true;
+        }
         if (leaving) return key != android.view.KeyEvent.KEYCODE_VOLUME_UP && key != android.view.KeyEvent.KEYCODE_VOLUME_DOWN
                 || super.dispatchKeyEvent(e);
         if (menuOpen()) return menuKey(e) || super.dispatchKeyEvent(e);
@@ -1373,6 +1432,7 @@ public final class GameActivity extends SDLActivity {
         lastInputKind = "motion " + Integer.toHexString(e.getSource()) + " from " + e.getDeviceId();
         boolean pad = e.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK)
                 || e.isFromSource(android.view.InputDevice.SOURCE_GAMEPAD);
+        if (pad && companionDialog != null) return true;
         if (pad && menuOpen()) return menuMotion(e);
         if (pad && (holdPad || leaving)) return true;   // sticks, D-pad hat
         return super.dispatchGenericMotionEvent(e);

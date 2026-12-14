@@ -38,7 +38,7 @@ import java.util.Map;
  * world map; items in fields: tap one, then who gets it, and the game uses it), Party (a member's
  * stats, gear and esper), Map (CompanionMap: the world in the game's art with the story's next
  * goal and the way there; floor plans with exits and chests in towns and dungeons), Items, Key
- * items and Extras (the boosters and the collections the game keeps: espers, Bushido, Blitzes,
+ * items and Extras (speed, encounters, cheats and Player info: steps, espers, Bushido, Blitzes,
  * Lores, Rages, Dances).
  *
  * The game thread writes a JSON snapshot ten times a second (src/host/ff6_companion.c); this view
@@ -55,6 +55,8 @@ final class CompanionView extends View {
     /** What the panel's buttons do in the game (GameActivity). */
     interface Commands {
         void menu();
+        boolean cheatsEnabled();
+        android.app.AlertDialog cheats(CompanionView source, CompanionData names);
         void save(java.util.function.Consumer<String> note);
         void load(java.util.function.Consumer<String> note);
         /** FF6_PANEL_* setting or toggle (src/hle/ff6_hle.h). */
@@ -76,7 +78,7 @@ final class CompanionView extends View {
     private static final String[] STATS = {Lang.mark("Vigor"), Lang.mark("Speed"), Lang.mark("Stamina"), Lang.mark("Magic")};
 
     static final int TAB_AUTO = 0, TAB_PARTY = 1, TAB_MAP = 2, TAB_ITEMS = 3, TAB_KEYS = 4, TAB_EXTRAS = 5,
-            SHOW_JOURNAL = 6, SHOW_FOES = 7, SHOW_BATTLE = 8;
+            SHOW_JOURNAL = 6, SHOW_FOES = 7, SHOW_BATTLE = 8, SHOW_INFO = 9;
     private static final String[] TABS = {Lang.mark("Overview"), Lang.mark("Party"), Lang.mark("Map"), Lang.mark("Items"),
             Lang.mark("Key items"), Lang.mark("Extras")};
     private static final int CMD_MENU = 0, CMD_SAVE = 1, CMD_LOAD = 2, CMD_SPEED = 3, CMD_BATTLES = 4,
@@ -129,6 +131,7 @@ final class CompanionView extends View {
     private float downX, downY, lastX, lastY;
     private boolean mapGesture, listGesture, dragged, partyHidden;
     private Hit pressed;
+    private android.app.AlertDialog editor;
     private String note;
     private long noteUntil;
     private int scrolledView = -1;
@@ -265,7 +268,14 @@ final class CompanionView extends View {
     }
 
     void stop() {
+        if (editor != null) editor.dismiss();
+        editor = null;
         removeCallbacks(poll);
+    }
+
+    void editorClosed() {
+        editor = null;
+        invalidate();
     }
 
     /** Developer aid, in debuggable builds only: files/companion.tap ("x y") taps the panel there,
@@ -454,7 +464,7 @@ final class CompanionView extends View {
             int tab = i;
             float x = pad + i % tabCols * (tw + 8 * u), y = tabTop + i / tabCols * (tabH + 8 * u);
             RectF r = new RectF(x, y, x + tw, y + tabH);
-            boolean sel = session.tab == i;
+            boolean sel = session.tab == i || (i == TAB_EXTRAS && session.tab == SHOW_INFO);
             tabShape(c, r, sel, pressedOn(r), u);
             String name = Lang.t(i == TAB_AUTO && battle ? "Battle" : TABS[i]);
             label(c, name, r.centerX(), r.centerY() + 10 * u, fit(name, r.width() - 14 * u, (compact ? 32 : 27) * u, sel ? bold : regular),
@@ -524,6 +534,7 @@ final class CompanionView extends View {
             case TAB_ITEMS: drawItems(c, in, u); break;
             case TAB_KEYS: drawKeys(c, in, u); break;
             case TAB_EXTRAS: drawExtras(c, in, u); break;
+            case SHOW_INFO: drawPlayerInfo(c, in, u); break;
             case SHOW_JOURNAL: drawJournal(c, in, u); break;
         }
         c.restore();
@@ -1162,7 +1173,8 @@ final class CompanionView extends View {
 
     private void drawExtras(Canvas c, RectF in, float u) {
         // the deck's boosters, every choice in view
-        float bh = 72 * u, step = bh + 14 * u;
+        float gap = 16 * u;
+        float bh = Math.min(112 * u, (in.height() - 6 * gap) / 5.4f), step = bh + gap;
         String[] speeds = {"1×", "2×", "3×", "4×"};
         optionRow(c, in, in.top, bh, Lang.t("Game speed"), speeds, gameSpeed() - 1, i -> {
             commands.set(SET_GAME_SPEED, i + 1);
@@ -1177,7 +1189,57 @@ final class CompanionView extends View {
         float second = in.top + 2 * step;
         optionRow(c, in, second, bh, Lang.t("Random battles"), shown(RATE_NAMES), rate, i -> setEncounters(RATES[i]), u);
 
-        // what the game keeps track of
+        float top = second + bh + 2 * gap;
+        rowLine(c, in.left, in.right, top, u);
+        top += 2 * gap;
+        float height = Math.min(146 * u, (in.bottom - top - gap) / 2);
+        extrasLink(c, new RectF(in.left, top, in.right, top + height), true, u);
+        top += height + gap;
+        extrasLink(c, new RectF(in.left, top, in.right, top + height), false, u);
+    }
+
+    /** The entire row opens the editor. Switching cheats on always takes a separate tap. */
+    private void extrasLink(Canvas c, RectF r, boolean cheats, float u) {
+        boolean on = cheats && commands.cheatsEnabled();
+        deckButton(c, r, on, pressedOn(r), u);
+        float x = r.left + 54 * u, y = r.centerY();
+        paint.setColor(GOLD);
+        paint.setStrokeWidth(4 * u);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        if (cheats) {
+            for (int i = -1; i <= 1; i++) {
+                float cy = y + i * 16 * u;
+                c.drawLine(x - 21 * u, cy, x + 21 * u, cy, paint);
+                c.drawCircle(x + (i == 0 ? 10 : -10) * u, cy, 6 * u, paint);
+            }
+        } else {
+            for (int i = -1; i <= 1; i++) {
+                float left = x + (i * 16 - 5) * u;
+                c.drawRoundRect(left, y - (7 + i * 12) * u, left + 10 * u, y + 19 * u, 3 * u, 3 * u, paint);
+            }
+        }
+        float end = r.right - 62 * u;
+        if (cheats) {
+            String status = Lang.t(on ? "On" : "Off");
+            float width = Math.min(210 * u, r.width() * 0.3f);
+            label(c, status, end, y + 10 * u, fit(status, width, 30 * u, bold),
+                    on ? GOLD : DIM, Paint.Align.RIGHT, bold);
+            end -= width;
+        }
+        String name = Lang.t(cheats ? "Cheats" : "Player info");
+        float fs = fit(name, end - x - 52 * u, 34 * u, bold);
+        label(c, name, x + 48 * u, y + fs * 0.35f, fs, TEXT, Paint.Align.LEFT, bold);
+        label(c, "›", r.right - 30 * u, y + 13 * u, 42 * u, GOLD, Paint.Align.CENTER, bold);
+        hits.add(new Hit(r, cheats ? () -> editor = commands.cheats(this, session.data) : () -> show(SHOW_INFO), true));
+    }
+
+    private void drawPlayerInfo(Canvas c, RectF in, float u) {
+        float backW = Math.min(in.width() * 0.35f, 220 * u);
+        RectF back = new RectF(in.left, in.top, in.left + backW, in.top + 82 * u);
+        bigButton(c, back, "‹ " + Lang.t("Back"), false, u, () -> show(TAB_EXTRAS));
+        String heading = Lang.t("Player info");
+        label(c, heading, in.right, back.centerY() + 12 * u,
+                fit(heading, in.width() - backW - 24 * u, 36 * u, title), GOLD, Paint.Align.RIGHT, title);
         JSONObject k = state.optJSONObject("counters");
         String[][] rows = {
                 {Lang.t("Steps"), String.format(Locale.US, "%,d", state.optLong("steps"))},
@@ -1188,11 +1250,14 @@ final class CompanionView extends View {
                 {Lang.t("Rages (Gau)"), k == null ? "-" : String.valueOf(k.optInt("rages"))},
                 {Lang.t("Dances (Mog)"), k == null ? "-" : k.optInt("dances") + " / 8"},
         };
-        float y = second + bh + 24 * u, rh = Math.min(54 * u, (in.bottom - y) / rows.length);
+        float y = back.bottom + 16 * u, rh = Math.min(100 * u, (in.bottom - y) / rows.length);
         for (int i = 0; i < rows.length; i++) {
-            float ry = y + i * rh, fs = Math.min(28 * u, rh * 0.55f);
-            label(c, rows[i][0], in.left, ry + rh / 2 + fs * 0.36f, fs, LABEL, Paint.Align.LEFT, regular);
-            label(c, rows[i][1], in.right, ry + rh / 2 + fs * 0.36f, fs, TEXT, Paint.Align.RIGHT, regular);
+            float ry = y + i * rh, fs = Math.min(32 * u, rh * 0.53f);
+            float baseline = ry + rh / 2 + fs * 0.36f;
+            label(c, rows[i][0], in.left, baseline, fit(rows[i][0], in.width() * 0.65f, fs, regular),
+                    LABEL, Paint.Align.LEFT, regular);
+            label(c, rows[i][1], in.right, baseline, fit(rows[i][1], in.width() * 0.32f, fs, bold),
+                    TEXT, Paint.Align.RIGHT, bold);
             if (i < rows.length - 1) rowLine(c, in.left, in.right, ry + rh, u);
         }
     }
