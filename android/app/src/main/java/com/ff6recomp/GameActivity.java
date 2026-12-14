@@ -575,7 +575,7 @@ public final class GameActivity extends SDLActivity {
         companion = new Companion(this, GameActivity::nativeCompanionState, new PanelCommands());
         // Group the three views before SDL's first frame. Resizes keep the same live surface.
         mLayout.removeView(mSurface);
-        playArea = new PlayArea(this, mSurface, companion.slot, controls, aspect, layout);
+        playArea = new PlayArea(this, mSurface, companion, controls, aspect, layout);
         mLayout.addView(playArea, new RelativeLayout.LayoutParams(-1, -1));
         mSurface.requestFocus();
 

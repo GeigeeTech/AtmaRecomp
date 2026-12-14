@@ -36,6 +36,7 @@ final class Companion implements DisplayManager.DisplayListener {
     final FrameLayout slot;
     private CompanionView embedded;
     private Panel panel;
+    private Display secondary;
     private boolean started;
     private boolean keepOn = true;
 
@@ -57,7 +58,7 @@ final class Companion implements DisplayManager.DisplayListener {
         started = true;
         slot.setVisibility(View.VISIBLE);
         displays.registerDisplayListener(this, ui);
-        update();
+        refreshDisplay();
     }
 
     void stop() {
@@ -65,6 +66,7 @@ final class Companion implements DisplayManager.DisplayListener {
         started = false;
         slot.setVisibility(View.GONE);
         displays.unregisterDisplayListener(this);
+        secondary = null;
         removeEmbedded();
         dismiss();
     }
@@ -96,6 +98,19 @@ final class Companion implements DisplayManager.DisplayListener {
         embedded = null;
     }
 
+    boolean hasSecondary() {
+        return secondary != null;
+    }
+
+    private void refreshDisplay() {
+        if (!started) return;
+        boolean hadDisplay = hasSecondary();
+        secondary = pick(activity);
+        // Even a closed, zero-width floating panel needs a new layout on hotplug.
+        if (hadDisplay != hasSecondary()) slot.requestLayout();
+        update();
+    }
+
     private void update() {
         if (!started || activity.isFinishing()) return;
         if (slot.getWidth() == 0) {
@@ -114,7 +129,7 @@ final class Companion implements DisplayManager.DisplayListener {
             return;
         }
         removeEmbedded();
-        Display d = pick(activity);
+        Display d = secondary;
         if (panel != null && (d == null || panel.getDisplay().getDisplayId() != d.getDisplayId())) dismiss();
         if (d != null && panel == null) {
             try {
@@ -123,7 +138,8 @@ final class Companion implements DisplayManager.DisplayListener {
                 p.show();
                 panel = p;
             } catch (WindowManager.InvalidDisplayException e) {
-                panel = null;                       // the display went away meanwhile
+                secondary = null;                   // the display went away meanwhile
+                slot.requestLayout();
             }
         }
     }
@@ -144,9 +160,9 @@ final class Companion implements DisplayManager.DisplayListener {
         panel = null;
     }
 
-    @Override public void onDisplayAdded(int id) { update(); }
-    @Override public void onDisplayRemoved(int id) { update(); }
-    @Override public void onDisplayChanged(int id) { update(); }
+    @Override public void onDisplayAdded(int id) { refreshDisplay(); }
+    @Override public void onDisplayRemoved(int id) { refreshDisplay(); }
+    @Override public void onDisplayChanged(int id) { refreshDisplay(); }
 
     private final class Panel extends Presentation {
         final CompanionView view;
