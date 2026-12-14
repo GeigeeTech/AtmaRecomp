@@ -72,10 +72,6 @@ final class Cheats {
         return Lang.t(n == 1 ? "On" : "Off");
     }
 
-    static String status(Context context) {
-        return toggle(load(context)[ON]);
-    }
-
     static boolean enabled(int[] config) {
         return config[ON] == 1;
     }
@@ -89,7 +85,7 @@ final class Cheats {
     private final TextView[] values = new TextView[BASE];
     private final LinearLayout list;
     private CompanionData data;
-    private AlertDialog child;
+    private AlertDialog parent, child;
     private View anchor;
 
     Cheats(Context context, String game, int language, JSONArray party, Consumer<int[]> apply) {
@@ -150,18 +146,28 @@ final class Cheats {
         show(open, null);
     }
 
-    AlertDialog showOnCompanion(View source, CompanionData names, Runnable closed) {
+    void showOnCompanion(View source, CompanionData names, Runnable closed) {
         anchor = source;
         if (names.language == language) data = names;
         list.setPadding(list.getPaddingLeft(), 0, list.getPaddingRight(), 0);
-        return show(this::dialog, closed);
+        show(this::dialog, closed);
+    }
+
+    /** A controller can deliver Back to the game even with a picker on the other display. */
+    void back() {
+        if (child != null && child.isShowing()) child.cancel();
+        else dismiss();
+    }
+
+    void dismiss() {
+        if (parent != null) parent.dismiss();
     }
 
     private AlertDialog dialog(AlertDialog.Builder builder) {
         return Ff6Menu.show(builder, false, anchor);
     }
 
-    private AlertDialog show(Function<AlertDialog.Builder, AlertDialog> open, Runnable closed) {
+    private void show(Function<AlertDialog.Builder, AlertDialog> open, Runnable closed) {
         row(ON, Lang.t("Cheats"), () -> change(ON, v[ON] == 1 ? 0 : 1));
         row(-1, Lang.t("Character editor"), this::characters);
         String money = Lang.t("Gil multiplier"), xp = Lang.t("EXP multiplier");
@@ -173,13 +179,12 @@ final class Cheats {
         list.addView(Ff6Menu.text(context, Lang.t("A custom item replaces normal drops, even for enemies with no item."), 13,
                 Ff6Menu.LABEL, false));
         refresh();
-        AlertDialog parent = open.apply(Ff6Menu.dialog(context).setTitle(Lang.t("Cheats")).setView(scroll(list))
+        parent = open.apply(Ff6Menu.dialog(context).setTitle(Lang.t("Cheats")).setView(scroll(list))
                 .setNegativeButton(Lang.t("Done"), null));
         if (parent != null) parent.setOnDismissListener(dialog -> {
             if (child != null) child.dismiss();
             if (closed != null) closed.run();
         });
-        return parent;
     }
 
     private void change(int key, int value) {
@@ -230,7 +235,7 @@ final class Cheats {
 
     private String item(int id) {
         if (id < 0) return Lang.t("Default");
-        if (data == null) data = CompanionData.load(game, language);
+        if (data == null) data = CompanionData.loadItems(game, language);
         return "#" + id + "  " + data.item(id);
     }
 

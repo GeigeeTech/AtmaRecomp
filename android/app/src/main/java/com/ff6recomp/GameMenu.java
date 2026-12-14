@@ -35,6 +35,7 @@ final class GameMenu extends FrameLayout {
 
         void controllerButtons();
         void cheats();
+        boolean cheatsEnabled();
 
         String controllerLayout();
 
@@ -303,6 +304,7 @@ final class GameMenu extends FrameLayout {
         help.setText(Lang.t("Changes apply now, and next time you play."));
         controller.label.setText(Lang.t("Controller buttons"));
         cheats.label.setText(Lang.t("Cheats"));
+        refreshCheats();
         more.setText(Lang.t("Resolution and aspect ratio are in the launcher's Settings."));
         if (keys != null) keys.setText(Lang.t("◀ ▶  change      A  next      B  resume"));
         resume.setText(Lang.t("Resume"));
@@ -404,7 +406,7 @@ final class GameMenu extends FrameLayout {
     }
 
     void refreshCheats() {
-        cheatsValue.setText(Cheats.status(getContext()) + "   ›");
+        cheatsValue.setText(Lang.t(host.cheatsEnabled() ? "On" : "Off") + "   ›");
     }
 
     void refreshControllerLayout() {
