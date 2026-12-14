@@ -393,7 +393,9 @@ final class CompanionView extends View {
         // The shorter phone panel needs larger text and tap targets. Keep enough vertical
         // room for four party cards, equipment rows and the battle target list.
         boolean compact = embedded && h < w;
-        float u = Math.min(w / 1080f, h / (compact ? 900f : 1080f)), pad = 14 * u, gap = 12 * u;
+        boolean narrow = embedded && h > w * 1.32f;
+        float u = narrow ? Math.min(w / 850f, h / 1500f) : Math.min(w / 1080f, h / (compact ? 900f : 1080f));
+        float pad = 14 * u, gap = 12 * u;
         hits.clear();
         mapRect.setEmpty();
         listRect.setEmpty();
@@ -445,11 +447,14 @@ final class CompanionView extends View {
                 38 * u, GOLD, Paint.Align.LEFT, title);
 
         // tabs and the party's «
-        float tabTop = head.bottom + gap, tabH = (compact ? 84 : 64) * u, hideW = (compact ? 84 : 70) * u;
-        float tw = (w - 2 * pad - hideW - TABS.length * 8 * u) / TABS.length;
+        float tabTop = head.bottom + gap, tabH = (compact || narrow ? 84 : 64) * u, hideW = (compact ? 84 : 70) * u;
+        int tabCols = narrow ? 3 : TABS.length;
+        float tw = (w - 2 * pad - hideW - tabCols * 8 * u) / tabCols;
+        float tabBottom = tabTop + tabH + (TABS.length - 1) / tabCols * (tabH + 8 * u);
         for (int i = 0; i < TABS.length; i++) {
             int tab = i;
-            RectF r = new RectF(pad + i * (tw + 8 * u), tabTop, pad + i * (tw + 8 * u) + tw, tabTop + tabH);
+            float x = pad + i % tabCols * (tw + 8 * u), y = tabTop + i / tabCols * (tabH + 8 * u);
+            RectF r = new RectF(x, y, x + tw, y + tabH);
             boolean sel = session.tab == i;
             tabShape(c, r, sel, pressedOn(r), u);
             String name = Lang.t(i == TAB_AUTO && battle ? "Battle" : TABS[i]);
@@ -457,9 +462,10 @@ final class CompanionView extends View {
                     sel ? GOLD_INK : TEXT, Paint.Align.CENTER, sel ? bold : regular);
             hits.add(new Hit(r, () -> show(tab), true));
         }
-        RectF hide = new RectF(w - pad - hideW, tabTop, w - pad, tabTop + tabH);
+        RectF hide = new RectF(w - pad - hideW, tabTop, w - pad, tabBottom);
         tabShape(c, hide, false, pressedOn(hide), u);
-        label(c, partyHidden ? "»" : "«", hide.centerX(), hide.centerY() + 12 * u, 36 * u, TEXT, Paint.Align.CENTER, bold);
+        String arrow = narrow ? (partyHidden ? "⌄" : "⌃") : (partyHidden ? "»" : "«");
+        label(c, arrow, hide.centerX(), hide.centerY() + 12 * u, 36 * u, TEXT, Paint.Align.CENTER, bold);
         hits.add(new Hit(hide, () -> {
             partyHidden = !partyHidden;
             prefs.edit().putBoolean("party_hidden", partyHidden).apply();
@@ -467,11 +473,13 @@ final class CompanionView extends View {
         }, true));
 
         // the deck
-        float deckH = 104 * u, deckTop = h - pad - deckH;
-        float bw = (w - 2 * pad - (DECK.length - 1) * 10 * u) / DECK.length;
+        int deckCols = narrow ? 3 : DECK.length;
+        float deckH = 104 * u, deckTop = h - pad - deckH - (DECK.length - 1) / deckCols * (deckH + 10 * u);
+        float bw = (w - 2 * pad - (deckCols - 1) * 10 * u) / deckCols;
         for (int i = 0; i < DECK.length; i++) {
             int cmd = i;
-            RectF r = new RectF(pad + i * (bw + 10 * u), deckTop, pad + i * (bw + 10 * u) + bw, deckTop + deckH);
+            float x = pad + i % deckCols * (bw + 10 * u), y = deckTop + i / deckCols * (deckH + 10 * u);
+            RectF r = new RectF(x, y, x + bw, y + deckH);
             boolean on = isOn(cmd);
             deckButton(c, r, on, pressedOn(r), u);
             String l = Lang.t(DECK[i]);
@@ -487,10 +495,17 @@ final class CompanionView extends View {
         }
 
         // body: the party column and the panel
-        float top = tabTop + tabH + gap, bottom = deckTop - gap;
-        float colW = partyHidden ? 0 : Math.min(410 * u, (w - 2 * pad - gap) * 0.36f);
-        if (!partyHidden) drawPartyColumn(c, new RectF(pad, top, pad + colW, bottom), u);
-        RectF panel = new RectF(pad + (partyHidden ? 0 : colW + gap), top, w - pad, bottom);
+        float top = tabBottom + gap, bottom = deckTop - gap, start = pad;
+        if (!partyHidden && narrow) {
+            float gridBottom = top + 310 * u;
+            drawPartyCards(c, new RectF(pad, top, w - pad, gridBottom), u, 2);
+            top = gridBottom + gap;
+        } else if (!partyHidden) {
+            float colW = Math.min(410 * u, (w - 2 * pad - gap) * 0.36f);
+            drawPartyCards(c, new RectF(pad, top, pad + colW, bottom), u, 1);
+            start += colW + gap;
+        }
+        RectF panel = new RectF(start, top, w - pad, bottom);
         window(c, panel, u, false);
         int view = session.tab;
         if (view == TAB_AUTO) view = battle ? SHOW_BATTLE : "world".equals(state.optString("mode")) ? TAB_MAP : TAB_ITEMS;
@@ -505,7 +520,7 @@ final class CompanionView extends View {
         switch (view) {
             case SHOW_FOES: drawFoes(c, in, u); break;
             case SHOW_BATTLE: drawBattle(c, in, u); break;
-            case TAB_PARTY: drawParty(c, in, u); break;
+            case TAB_PARTY: drawParty(c, in, u, narrow); break;
             case TAB_MAP: drawMap(c, in, u); break;
             case TAB_ITEMS: drawItems(c, in, u); break;
             case TAB_KEYS: drawKeys(c, in, u); break;
@@ -665,11 +680,14 @@ final class CompanionView extends View {
         return currentParty();
     }
 
-    private void drawPartyColumn(Canvas c, RectF col, float u) {
+    private void drawPartyCards(Canvas c, RectF col, float u, int columns) {
         List<JSONObject> list = activeParty();
-        float gap = 10 * u, cardH = (col.height() - 3 * gap) / 4;
+        int rows = 4 / columns;
+        float gap = 10 * u, cardH = (col.height() - (rows - 1) * gap) / rows;
+        float cardW = (col.width() - (columns - 1) * gap) / columns;
         for (int i = 0; i < Math.min(list.size(), 4); i++) {
-            RectF r = new RectF(col.left, col.top + i * (cardH + gap), col.right, col.top + i * (cardH + gap) + cardH);
+            float x = col.left + i % columns * (cardW + gap), y = col.top + i / columns * (cardH + gap);
+            RectF r = new RectF(x, y, x + cardW, y + cardH);
             JSONObject o = list.get(i);
             boolean sel = session.tab == TAB_PARTY && session.member == o.optInt("i");
             window(c, r, u, pressedOn(r) || sel);
@@ -741,7 +759,7 @@ final class CompanionView extends View {
         return Lang.t("Guest");
     }
 
-    private void drawParty(Canvas c, RectF in, float u) {
+    private void drawParty(Canvas c, RectF in, float u, boolean narrow) {
         List<JSONObject> list = members(), active = activeParty();
         if (list.isEmpty()) {
             empty(c, in, Lang.t("No party yet"), u);
@@ -770,7 +788,7 @@ final class CompanionView extends View {
             detail(c, Lang.t(SLOTS[i]), session.data.item(gear.optInt(i, -1)), mid + 24 * u, in.right, y + i * row, u);
         }
         detail(c, Lang.t("Esper"), session.data.esper(o.optInt("esper", 255)), mid + 24 * u, in.right, y + 6 * row, u);
-        if (list.size() > 1 && !partyHidden) {
+        if (list.size() > 1 && !partyHidden && !narrow) {
             label(c, Lang.t("Tap a party member on the left to see them here"), in.centerX(), in.bottom - 6 * u, 22 * u, DIM, Paint.Align.CENTER, regular);
         }
     }
