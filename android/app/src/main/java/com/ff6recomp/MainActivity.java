@@ -132,6 +132,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     private final List<Ff6Menu.Row> rows = new ArrayList<>();
     private FrameLayout pageHost;
     private boolean tallHome;
+    private SettingRow launcherOrientationRow;
     private PlayProgressView progress;
     private Ff6Menu.PartyPanel partyPanel;
 
@@ -252,9 +253,10 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     }
 
     private void render() {
-        // Initial setup has its own landscape pages. Rotate the main menu independently of play.
-        int rotation = !welcome && setupStep == HOME ? GameSettings.launcherOrientation(prefs) : GameSettings.LANDSCAPE;
+        int rotation = GameSettings.launcherOrientation(prefs);
         if (getRequestedOrientation() != rotation) setRequestedOrientation(rotation);
+        Configuration config = getResources().getConfiguration();
+        tallHome = config.screenHeightDp > config.screenWidthDp;
         if (dialog != null) dialog.dismiss();
         gameStatus = modsStatus = setupStatus = accessNote = heroLine = banner = notifyValue = null;
         setupPlay = nextButton = pickGame = backButton = null;
@@ -267,6 +269,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         heroLit = null;
         partyPanel = null;
         pageHost = null;
+        launcherOrientationRow = null;
         rows.clear();
         if (welcome) renderWelcome();
         else if (setupStep == HOME) renderHome();
@@ -295,14 +298,16 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     private void renderWelcome() {
         FrameLayout frame = frame();
         LinearLayout root = new LinearLayout(this);
-        root.setPadding(dp(28), dp(16), dp(24), dp(16));
+        root.setOrientation(tallHome ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        root.setPadding(dp(tallHome ? 14 : 28), dp(16), dp(tallHome ? 14 : 24), dp(16));
         frame.addView(root, new FrameLayout.LayoutParams(-1, -1));
 
         // left: the greeting and the way in, centered when the screen has room
         LinearLayout left = column();
         left.setGravity(Gravity.CENTER_VERTICAL);
         left.setPadding(0, 0, dp(4), 0);
-        root.addView(scroller(left), new LinearLayout.LayoutParams(0, -1, 0.46f));
+        root.addView(scroller(left), tallHome ? new LinearLayout.LayoutParams(-1, 0, 0.52f)
+                : new LinearLayout.LayoutParams(0, -1, 0.46f));
         TextView hello = Ff6Menu.text(this, Lang.t("WELCOME TO"), 13, Ff6Menu.LABEL, true);
         hello.setLetterSpacing(0.3f);
         hello.setPadding(dp(4), 0, 0, 0);
@@ -347,8 +352,10 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         LinearLayout right = column();
         right.setBackground(Ff6Menu.window(this));
         right.setPadding(dp(22), dp(14), dp(22), dp(12));
-        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0, -1, 0.54f);
-        rp.leftMargin = dp(20);
+        LinearLayout.LayoutParams rp = tallHome ? new LinearLayout.LayoutParams(-1, 0, 0.48f)
+                : new LinearLayout.LayoutParams(0, -1, 0.54f);
+        if (tallHome) rp.topMargin = dp(8);
+        else rp.leftMargin = dp(20);
         root.addView(right, rp);
         LinearLayout list = column();
         right.addView(scroller(list), new LinearLayout.LayoutParams(-1, 0, 1));
@@ -494,7 +501,6 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         FrameLayout frame = frame();
         LinearLayout root = new LinearLayout(this);
         Configuration config = getResources().getConfiguration();
-        tallHome = config.screenHeightDp > config.screenWidthDp;
         root.setOrientation(tallHome ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         int edge = dp(tallHome ? 10 : 20);
         root.setPadding(edge, dp(tallHome ? 8 : 14), edge, dp(12));
@@ -833,6 +839,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         steamSessionValue = null;
         controllerRow = null;
         settingRows.clear();
+        launcherOrientationRow = null;
         Ff6Menu.Row row = rowFor(which);
         if (row != null) choose(row);
         switch (which) {
@@ -1212,6 +1219,13 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     private void refreshSettings() {
         for (SettingRow s : settingRows) s.refresh();
+        if (launcherOrientationRow != null) {
+            Configuration config = getResources().getConfiguration();
+            String hint = GameSettings.rotationHint(GameSettings.LAUNCHER_ROTATION.get(prefs),
+                    config.screenWidthDp, config.screenHeightDp);
+            launcherOrientationRow.about.setText(hint);
+            launcherOrientationRow.about.setVisibility(hint.isEmpty() ? View.GONE : View.VISIBLE);
+        }
     }
 
     private SettingRow settingFor(View v) {
@@ -1318,6 +1332,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 choice(GameSettings.LAYOUT));
         option(list, Lang.t("Game orientation"), Lang.t("The direction you hold the screen while playing"),
                 choice(GameSettings.ROTATION));
+        launcherOrientationRow = option(list, Lang.t("Launcher orientation"), "", choice(GameSettings.LAUNCHER_ROTATION));
         option(list, Lang.t("Aspect ratio"), Lang.t("The picture's shape on the screen"), aspectOptions());
         option(list, Lang.t("Resolution"), Lang.t("Lower is softer, but cooler and easier on the battery"), resolutionOptions());
         toggle(list, Lang.t("Frame rate counter"), Lang.t("Frames per second in the top corner while you play"), GameSettings.SHOW_FPS, false);
@@ -1350,7 +1365,6 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         toggle(list, Lang.t("Companion"), Lang.t("Below the game in portrait or on a second screen"), "companion", true);
 
         section(list, Lang.t("Launcher"));
-        option(list, Lang.t("Launcher orientation"), "", choice(GameSettings.LAUNCHER_ROTATION));
         option(list, Lang.t("Menu wallpaper"), Lang.t("The game's menu art behind this launcher"), wallpaperOptions());
         toggle(list, Lang.t("Check for updates"), Lang.t("Look for new GitHub releases when the app opens"), CHECK_FOR_UPDATES, true);
         notifyValue = action(list, Lang.t("Notifications"), Lang.t("Build progress and \"Game ready\" while the launcher is away"),
@@ -1506,7 +1520,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         boolean pad = "1".equals(touch) || ("auto".equals(touch) && !TouchControls.hasGamepad());
         GameActivity.AspectRatio a = aspectRatio();
         android.graphics.Rect area = new android.graphics.Rect();
-        PlayArea.viewport(area, portrait ? h : w, portrait ? w : h, m.density, a, layout, companion, pad, false);
+        PlayArea.viewport(area, portrait ? h : w, portrait ? w : h, m.density, a, layout,
+                companion, pad, false, prefs.getInt(GameSettings.SIDE_WIDTH, 0));
         int scale = Math.max(1, a.pictureScale(area.width(), area.height()));
         return new int[] {scale * a.width, scale * a.height};
     }
@@ -2195,9 +2210,11 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         FrameLayout frame = frame();
         LinearLayout root = column();
         root.setBackground(Ff6Menu.window(this));
-        root.setPadding(dp(26), dp(16), dp(26), dp(12));
+        int edge = dp(tallHome ? 12 : 26);
+        root.setPadding(edge, dp(16), edge, dp(12));
         FrameLayout.LayoutParams wp = new FrameLayout.LayoutParams(-1, -1);
-        wp.setMargins(dp(36), dp(16), dp(36), dp(16));
+        int margin = dp(tallHome ? 8 : 36);
+        wp.setMargins(margin, dp(16), margin, dp(16));
         frame.addView(root, wp);
 
         LinearLayout steps = new LinearLayout(this);
@@ -2207,13 +2224,17 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             if (i > 0) {
                 View line = new View(this);
                 line.setBackgroundColor(i <= setupStep ? Ff6Menu.GOLD : 0x50D8BC74);
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(28), Math.max(1, dp(2)));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(tallHome ? 10 : 28), Math.max(1, dp(2)));
                 lp.setMargins(dp(8), 0, dp(8), 0);
                 steps.addView(line, lp);
             }
             TextView t = Ff6Menu.text(this, (i < setupStep ? "✓ " : (i + 1) + "  ") + names[i], 13,
                     i == setupStep ? Ff6Menu.GOLD : i < setupStep ? Ff6Menu.TEXT : Ff6Menu.DISABLED, i == setupStep);
-            steps.addView(t);
+            if (tallHome) {
+                t.setMaxLines(2);
+                t.setEllipsize(TextUtils.TruncateAt.END);
+                steps.addView(t, new LinearLayout.LayoutParams(0, -2, i == 0 ? 1.4f : 1f));
+            } else steps.addView(t);
         }
         root.addView(steps);
         String[] headings = {Lang.t("Choose your game folder"), Lang.t("Choose a preset"), Lang.t("Ready to play")};
@@ -2600,7 +2621,21 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         shownConfig = new Configuration(config);
         if ((diff & (ActivityInfo.CONFIG_ORIENTATION | ActivityInfo.CONFIG_SCREEN_SIZE | ActivityInfo.CONFIG_SMALLEST_SCREEN_SIZE
                 | ActivityInfo.CONFIG_SCREEN_LAYOUT | ActivityInfo.CONFIG_DENSITY | ActivityInfo.CONFIG_UI_MODE)) != 0) {
+            // Rebuild for the new shape without sending the cursor back to Play.
+            View focus = getCurrentFocus();
+            int row = settingRows.indexOf(settingFor(focus));
+            boolean touch = pageHost != null && pageHost.isInTouchMode();
+            if (row < 0 && touch && launcherOrientationRow != null
+                    && launcherOrientationRow.row.getLocalVisibleRect(new android.graphics.Rect()))
+                row = settingRows.indexOf(launcherOrientationRow);
             render();
+            if (row >= 0 && row < settingRows.size()) {
+                View target = settingRows.get(row).row;
+                target.post(() -> {
+                    if (!touch) target.requestFocus();
+                    target.requestRectangleOnScreen(new android.graphics.Rect(0, 0, target.getWidth(), target.getHeight()), true);
+                });
+            }
         }
     }
 

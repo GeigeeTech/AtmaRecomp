@@ -75,10 +75,41 @@ final class GameMenu extends FrameLayout {
 
     private static final int DIM_ARROW = 0x38F2CF6E, SCRIM = 0xA0000000;
 
-    /** One row: the name, and ‹ value › on the right. */
+    /** Keep one focusable row when a narrow window needs the value below its label. */
+    private final class Fields extends LinearLayout {
+        final Ff6Menu.Row row;
+        final LinearLayout buttons;
+
+        Fields(Ff6Menu.Row row) {
+            super(row.getContext());
+            this.row = row;
+            setGravity(Gravity.CENTER_VERTICAL);
+            row.removeView(row.label);
+            LinearLayout.LayoutParams fill = new LinearLayout.LayoutParams(0, -2, 1);
+            fill.leftMargin = dp(6);
+            row.addView(this, fill);
+            addView(row.label, new LinearLayout.LayoutParams(0, -2, 1));
+            buttons = new LinearLayout(getContext());
+            buttons.setGravity(Gravity.CENTER_VERTICAL);
+            addView(buttons, new LinearLayout.LayoutParams(-2, -2));
+        }
+
+        void arrange(boolean stacked) {
+            int orientation = stacked ? VERTICAL : HORIZONTAL;
+            if (getOrientation() == orientation) return;
+            setOrientation(orientation);
+            row.getChildAt(0).getLayoutParams().width = dp(stacked ? 20 : 40);
+            LinearLayout.LayoutParams label = (LinearLayout.LayoutParams) row.label.getLayoutParams();
+            label.width = stacked ? -1 : 0;
+            label.weight = stacked ? 0 : 1;
+            buttons.getLayoutParams().width = stacked ? -1 : -2;
+        }
+    }
+
     private final class Line {
         final Item item;
         final Ff6Menu.Row row;
+        final Fields fields;
         final TextView value, less, more;
 
         Line(Item item) {
@@ -90,11 +121,13 @@ final class GameMenu extends FrameLayout {
             more = arrow("›");
             value = Ff6Menu.text(getContext(), "", 15, Ff6Menu.LABEL, true);
             value.setGravity(Gravity.CENTER);
-            value.setSingleLine(true);
+            if (item.key.equals(GameSettings.LAYOUT.key)) value.setMaxLines(2);
+            else value.setSingleLine(true);
             value.setEllipsize(TextUtils.TruncateAt.END);
-            row.addView(less, new LinearLayout.LayoutParams(dp(36), dp(40)));
-            row.addView(value, new LinearLayout.LayoutParams(dp(150), -2));
-            row.addView(more, new LinearLayout.LayoutParams(dp(36), dp(40)));
+            fields = new Fields(row);
+            fields.buttons.addView(less, new LinearLayout.LayoutParams(dp(36), dp(40)));
+            fields.buttons.addView(value, new LinearLayout.LayoutParams(dp(150), -2));
+            fields.buttons.addView(more, new LinearLayout.LayoutParams(dp(36), dp(40)));
             row.setPadding(0, dp(3), dp(2), dp(3));
             row.setMinimumHeight(dp(46));
             less.setOnClickListener(v -> step(-1, false));
@@ -127,16 +160,19 @@ final class GameMenu extends FrameLayout {
             if (next == i) return;
             host.set(item.key, item.values[next]);
             refresh();
+            if (item.key.equals(GameSettings.ROTATION.key)) requestLayout();
         }
     }
 
     private final Host host;
     private final float density;
+    private final ScrollView scroll;
     private final List<Line> lines = new ArrayList<>();
     private final View scrim;
     private final LinearLayout sheet, buttons, confirm;
     private final TextView confirmNote, controllerValue, title, paused, help, more, question;
     private final Ff6Menu.Row controller;
+    private final Fields controllerFields;
     private TextView keys;                          /* the controller's keys, with a controller */
     private final Button resume, leave, stay, confirmLeave;
     private boolean open, leaveWithoutSaving;
@@ -190,7 +226,9 @@ final class GameMenu extends FrameLayout {
         sheet.addView(help);
 
         // the settings
-        ScrollView scroll = new ScrollView(context);
+        scroll = new ScrollView(context);
+        // A pending smooth scroll can finish at the old row coordinates after a resize.
+        scroll.setSmoothScrollingEnabled(false);
         scroll.setVerticalFadingEdgeEnabled(true);
         scroll.setFadingEdgeLength(dp(24));
         LinearLayout list = new LinearLayout(context);
@@ -207,7 +245,8 @@ final class GameMenu extends FrameLayout {
         controllerValue.setSingleLine(true);
         controllerValue.setEllipsize(TextUtils.TruncateAt.END);
         controllerValue.setGravity(Gravity.END);
-        controller.addView(controllerValue, new LinearLayout.LayoutParams(dp(156), -2));
+        controllerFields = new Fields(controller);
+        controllerFields.buttons.addView(controllerValue, new LinearLayout.LayoutParams(dp(156), -2));
         controller.setOnClickListener(v -> host.controllerButtons());
         list.addView(controller, new LinearLayout.LayoutParams(-1, -2));
 
@@ -285,23 +324,55 @@ final class GameMenu extends FrameLayout {
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int width = MeasureSpec.getSize(widthMeasureSpec);
+        String hint = GameSettings.rotationHint(host.value(GameSettings.ROTATION.key), width, MeasureSpec.getSize(heightMeasureSpec));
+        String message = hint.isEmpty() ? Lang.t("Changes apply now, and next time you play.") : hint;
+        if (!message.contentEquals(help.getText())) help.setText(message);
         LayoutParams params = (LayoutParams) sheet.getLayoutParams();
         int available = Math.max(0, width - params.leftMargin - params.rightMargin);
-        boolean narrow = width <= MeasureSpec.getSize(heightMeasureSpec);
-        int target = narrow ? available : Math.round(width * 0.62f);
+        boolean tall = width <= MeasureSpec.getSize(heightMeasureSpec);
+        int target = tall ? available : Math.max(dp(420), Math.round(width * 0.62f));
         params.width = Math.min(dp(540), Math.min(available, target));
+        boolean narrow = tall || params.width < dp(430);
+        boolean stacked = params.width < dp(360);
+        int inset = dp(stacked ? 7 : 18);
+        sheet.setPadding(inset, dp(14), inset, dp(14));
+        int padding = dp(stacked ? 4 : 20);
+        resume.setPadding(padding, dp(8), padding, dp(8));
+        leave.setPadding(padding, dp(8), padding, dp(8));
+        controllerFields.arrange(stacked);
+        controllerValue.getLayoutParams().width = stacked ? -1 : dp(156);
         int valueWidth = narrow ? Math.min(dp(150), Math.round(params.width * 0.25f)) : dp(150);
         for (Line line : lines) {
-            line.value.getLayoutParams().width = valueWidth;
+            line.fields.arrange(stacked);
+            LinearLayout.LayoutParams value = (LinearLayout.LayoutParams) line.value.getLayoutParams();
+            value.width = stacked ? 0 : valueWidth;
+            value.weight = stacked ? 1 : 0;
             if (compact != narrow) {
                 line.row.label.setSingleLine(!narrow);
                 line.row.label.setMaxLines(narrow ? 2 : 1);
-                line.value.setSingleLine(!narrow);
-                line.value.setMaxLines(narrow ? 2 : 1);
+                boolean wrap = narrow || line.item.key.equals(GameSettings.LAYOUT.key);
+                line.value.setSingleLine(!wrap);
+                line.value.setMaxLines(wrap ? 2 : 1);
             }
         }
         compact = narrow;
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int oldW, int oldH) {
+        super.onSizeChanged(w, h, oldW, oldH);
+        // The same setting can move far down the list once labels stack above values.
+        if (!open) return;
+        scroll.post(() -> {
+            View row = scroll.findFocus();
+            if (!open || !(row instanceof Ff6Menu.Row)) return;
+            int gap = dp(24);
+            if (row.getTop() < scroll.getScrollY() + gap
+                    || row.getBottom() > scroll.getScrollY() + scroll.getHeight() - gap) {
+                scroll.scrollTo(0, row.getTop() - (scroll.getHeight() - row.getHeight()) / 2);
+            }
+        });
     }
 
     boolean isOpen() {

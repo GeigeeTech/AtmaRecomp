@@ -1,7 +1,7 @@
 # AtmaRecomp
 
 <p align="center">
-  <img alt="status" src="https://img.shields.io/badge/release-0.2.1-brightgreen"> <!-- PEANUTS -->
+  <img alt="version" src="https://img.shields.io/badge/version-0.3.0-brightgreen"> <!-- PEANUTS -->
   <img alt="license" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue">
   <img alt="platform" src="https://img.shields.io/badge/platform-Android%2013%2B-green">
 </p>
@@ -134,14 +134,14 @@ three minutes, the screens are allowed to turn off (Settings → Screens turn of
 **Settings while you play.** Swipe in from the left or right edge of the screen, or press L3, and
 the game pauses under a settings panel:
 - game speed, battle speed, random battles, autosave, game volume, language, frame rate counter, screen
-  timeout, touch controls, second-screen companion, and controller bindings;
+  timeout, touch controls, companion screen, game layout, game orientation, and controller bindings;
 - each change applies at once and is kept for the next time;
 - **Resume** (or B, Start, L3, a tap beside the panel, another swipe) carries on;
 - **Leave game** autosaves first where saving is available. If the save fails or takes too long,
   choose **Stay** or **Leave anyway**.
 
-A tab at the right edge shows the swipe until you have opened the panel once. Change orientation,
-resolution, and aspect ratio in the launcher's Settings before starting the game. Device sleep
+A tab at the right edge shows the swipe until you have opened the panel once. Change resolution
+and aspect ratio in the launcher's Settings before starting the game. Device sleep
 pauses game audio.
 
 ## Launcher
@@ -154,7 +154,7 @@ pauses game audio.
   Changes apply the next time the game starts.
   - **Language:** Game language, one of the 12 the game has. Menus, dialogue and names use it, and
     so does the app's own text (launcher, in-game settings, second screen).
-  - **Display:** Game layout and game orientation, Aspect ratio (Original 3:2,
+  - **Display:** Game layout, Game orientation, Launcher orientation, Aspect ratio (Original 3:2,
     Widescreen 16:9 or Fill screen), Resolution (Lowest
     to Full; lower is cooler and easier on the battery), Frame rate counter, Screens turn off
     (after 3, 10 or 30 minutes without input, or Never). **Fill screen (stretch)** stretches the
@@ -163,6 +163,10 @@ pauses game audio.
     With **Game orientation → Auto**, a dual-screen handheld with a controller and an
     active companion display keeps the game horizontal. Pick **Portrait** or **Landscape**
     under Game orientation to request a specific rotation independently of the layout.
+    **Launcher orientation** controls the main menu, welcome and setup pages separately.
+    In portrait, Play and the menu commands sit above the current page. Choose **Auto** to
+    follow the device. A device-wide rotation lock or a multi-window session may override
+    either choice. Check the device's forced landscape setting if Portrait stays horizontal.
   - **Controls:**
     - **Controller buttons** opens its own page. Pick a game function (Confirm, Cancel,
       Hint/Auto battle, Menu, L, R, Start, Select, Speed), then press the button you want
@@ -173,8 +177,7 @@ pauses game audio.
     Double), Autosave (every minute, 5 or 10 minutes, or Off).
   - **Sound:** Game volume, under the system volume.
   - **Second screen:** Turn the companion on or off for both portrait play and dual-screen devices.
-  - **Launcher:** Launcher orientation (Landscape, Portrait, or Auto to follow the device),
-    Menu wallpaper, **Check for updates**, Notifications, and Restore default
+  - **Launcher:** Menu wallpaper, **Check for updates**, Notifications, and Restore default
     settings (mods and saves stay). Update checks are on by default. When a newer stable release
     is available, the launcher shows **Update available** at startup. **View release** opens its
     GitHub page.
@@ -247,8 +250,9 @@ utilities, launcher tweaks, and ReShade require the PC installer.
 
 ## Second screen
 
-Choose **Settings → Display → Game layout** before starting the game. **Settings → Second
-screen → Companion** enables the live panel for all layouts.
+Choose **Settings → Display → Game layout** in the launcher, or swipe inward from either
+edge or press **L3** during play and change **Game layout**. Enable **Companion screen**
+in that menu or **Settings → Second screen → Companion** in the launcher to see the live panel.
 
 - **Landscape** uses the second screen for the companion when one is available.
 - **Portrait** places the companion below the game and above the controls in a tall window.
@@ -259,10 +263,15 @@ screen → Companion** enables the live panel for all layouts.
   top left to restore the controls. In short windows, the companion uses a second screen
   if one is available or opens from a movable button over the game. The layout adjusts
   during play as you resize the window or connect a display.
-- **Panel on right** and **Panel on left** place the companion beside the game in wide windows.
-  Tap the arrow to collapse or reopen it. A tall window stacks the panel below the game.
-- **Floating companion** adds a movable button over the game. Drag it to move it, tap it to
-  open the panel, and tap outside or press Back to close it. The game keeps running.
+- **Side by side · right** and **Side by side · left** put the companion on the chosen side
+  of the game in a wide window. Drag the gold arrow horizontally and release to resize.
+  Both sides share the saved width. Drag back near the original position to snap to the
+  default width. Tap the arrow to hide the companion and tap again
+  to reopen it. Smaller or upright windows use Adaptive Split until there is room again.
+- **Floating companion** adds a movable button over the game. Tap it to open the panel,
+  then drag the title bar to move the compact panel. Use **+** to expand and **−** to
+  return to its previous position. Tap **×**, tap outside or press Back to close the
+  companion. The game keeps running.
 
 The companion has four parts:
 - **Header:** where you are, play time, gil, and the journal book.

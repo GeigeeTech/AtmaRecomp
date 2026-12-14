@@ -71,14 +71,21 @@ final class GameSettings {
     static final int LANDSCAPE = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,
             PORTRAIT = ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT,
             SPLIT = 100, SIDE_RIGHT = 101, SIDE_LEFT = 102, FLOATING = 103;
+    // Fraction of the window in thousandths, shared by the two sides. Zero uses the default.
+    static final String SIDE_WIDTH = "side_width";
+
+    static boolean isSide(int layout) {
+        return layout == SIDE_LEFT || layout == SIDE_RIGHT;
+    }
+
     static final Choice LAYOUT = new Choice("game_orientation", LANDSCAPE,
             new int[] {LANDSCAPE, PORTRAIT, SPLIT, SIDE_RIGHT, SIDE_LEFT, FLOATING},
             new String[] {Lang.mark("Landscape"), Lang.mark("Portrait"), Lang.mark("Adaptive Split"),
-                    Lang.mark("Panel on right"), Lang.mark("Panel on left"), Lang.mark("Floating companion")},
+                    Lang.mark("Side by side · right"), Lang.mark("Side by side · left"), Lang.mark("Floating companion")},
             new String[] {"", Lang.mark("Companion and controls below the game on tall screens"),
                     Lang.mark("Fits the companion below the game, on the second screen or behind a floating button"),
-                    Lang.mark("Tap the arrow to hide or show the panel"),
-                    Lang.mark("Tap the arrow to hide or show the panel"),
+                    Lang.mark("Drag the arrow to resize the companion, tap to hide or show it"),
+                    Lang.mark("Drag the arrow to resize the companion, tap to hide or show it"),
                     Lang.mark("Drag the button to move it, tap to open the panel")});
 
     private static final int AUTO = 0;
@@ -93,7 +100,16 @@ final class GameSettings {
 
     static int launcherOrientation(SharedPreferences prefs) {
         int rotation = LAUNCHER_ROTATION.get(prefs);
+        // The launcher has no SDL surface and can request a fixed portrait window.
+        if (rotation == PORTRAIT) return ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
         return rotation == AUTO ? ActivityInfo.SCREEN_ORIENTATION_FULL_USER : rotation;
+    }
+
+    /** The OS may keep a forced orientation or a multi-window shape despite our request. */
+    static String rotationHint(int choice, int width, int height) {
+        if ((choice == PORTRAIT && width > height) || (choice == LANDSCAPE && height > width))
+            return Lang.t("Screen did not rotate. Check the device rotation lock or window size.");
+        return "";
     }
 
     /** On dual-screen handhelds Android may rotate just the top screen or letterbox the
@@ -184,6 +200,7 @@ final class GameSettings {
 
     static Intent putExtras(Intent game, SharedPreferences p) {
         return game.putExtra(LAYOUT.key, LAYOUT.get(p))
+                .putExtra(SIDE_WIDTH, p.getInt(SIDE_WIDTH, 0))
                 .putExtra(ROTATION.key, ROTATION.get(p))
                 .putExtra(RESOLUTION.key, RESOLUTION.get(p))
                 .putExtra(SHOW_FPS, p.getBoolean(SHOW_FPS, false))
@@ -207,7 +224,7 @@ final class GameSettings {
     /** What the game may set: GameMenu's choices and the controller layout. */
     static final List<String> FROM_GAME_KEYS = Arrays.asList(BATTLE_SPEED.key, GAME_SPEED.key, GameActivity.EXTRA_ENCOUNTERS,
             AUTOSAVE.key, LANGUAGE.key, VOLUME.key, SHOW_FPS, SCREEN_OFF.key, GameActivity.EXTRA_TOUCH_CONTROLS, TOUCH_SIZE.key,
-            TOUCH_OPACITY.key, TOUCH_HAPTICS, GameActivity.EXTRA_COMPANION, PadMap.PREF);
+            TOUCH_OPACITY.key, TOUCH_HAPTICS, GameActivity.EXTRA_COMPANION, LAYOUT.key, ROTATION.key, SIDE_WIDTH, PadMap.PREF);
 
     /** The game process: one more change, added to those the launcher has not taken yet. */
     static synchronized void keepFromGame(Context c, String key, String value) {
@@ -239,6 +256,8 @@ final class GameSettings {
                 e.putString(key, v);
             } else if (key.equals(PadMap.PREF)) {
                 e.putString(key, PadMap.parse(v).toString());
+            } else if (key.equals(SIDE_WIDTH) && v.equals("0")) {
+                e.remove(SIDE_WIDTH);
             } else if (key.equals(SHOW_FPS) || key.equals(TOUCH_HAPTICS) || key.equals(GameActivity.EXTRA_COMPANION)) {
                 e.putBoolean(key, v.equals("1"));
             } else {
@@ -271,6 +290,6 @@ final class GameSettings {
         for (Choice c : new Choice[] {LAYOUT, ROTATION, LAUNCHER_ROTATION, RESOLUTION, SCREEN_OFF, TOUCH_SIZE, TOUCH_OPACITY, BATTLE_SPEED, GAME_SPEED, AUTOSAVE,
                 LANGUAGE, VOLUME})
             e.remove(c.key);
-        e.remove(SHOW_FPS).remove(TOUCH_HAPTICS).remove(GameActivity.EXTRA_AUTOSAVE);
+        e.remove(SHOW_FPS).remove(TOUCH_HAPTICS).remove(SIDE_WIDTH).remove(GameActivity.EXTRA_AUTOSAVE);
     }
 }

@@ -482,44 +482,44 @@ th แสดงหน้าจอคู่หูใต้เกม บนจอ�
 ru Помощник под игрой, на втором экране или по нажатию плавающей кнопки в зависимости от места
 pt-BR Conforme o espaço, o assistente fica abaixo do jogo, na segunda tela ou em um botão flutuante
 
-= Panel on right
-ja 右にパネル
-de Panel rechts
-fr Panneau à droite
-it Pannello a destra
-es Panel a la derecha
-zh-CN 面板居右
-zh-TW 面板靠右
-ko 오른쪽 패널
-th แผงด้านขวา
-ru Панель справа
-pt-BR Painel à direita
+= Side by side · right
+ja 横並び・右にパネル
+de Nebeneinander · rechts
+fr Côte à côte · droite
+it Affiancati · destra
+es En paralelo · derecha
+zh-CN 并排 · 面板居右
+zh-TW 並排 · 面板靠右
+ko 나란히 · 오른쪽
+th เคียงข้าง · ขวา
+ru Рядом · справа
+pt-BR Lado a lado · direita
 
-= Panel on left
-ja 左にパネル
-de Panel links
-fr Panneau à gauche
-it Pannello a sinistra
-es Panel a la izquierda
-zh-CN 面板居左
-zh-TW 面板靠左
-ko 왼쪽 패널
-th แผงด้านซ้าย
-ru Панель слева
-pt-BR Painel à esquerda
+= Side by side · left
+ja 横並び・左にパネル
+de Nebeneinander · links
+fr Côte à côte · gauche
+it Affiancati · sinistra
+es En paralelo · izquierda
+zh-CN 并排 · 面板居左
+zh-TW 並排 · 面板靠左
+ko 나란히 · 왼쪽
+th เคียงข้าง · ซ้าย
+ru Рядом · слева
+pt-BR Lado a lado · esquerda
 
-= Tap the arrow to hide or show the panel
-ja 矢印をタップしてパネルを表示・非表示
-de Pfeil antippen, um das Panel ein- oder auszublenden
-fr Touchez la flèche pour masquer ou afficher le panneau
-it Tocca la freccia per nascondere o mostrare il pannello
-es Toca la flecha para ocultar o mostrar el panel
-zh-CN 点按箭头可隐藏或显示面板
-zh-TW 輕觸箭頭以隱藏或顯示面板
-ko 화살표를 눌러 패널을 숨기거나 표시하세요
-th แตะลูกศรเพื่อซ่อนหรือแสดงแผง
-ru Коснитесь стрелки, чтобы скрыть или показать панель
-pt-BR Toque na seta para ocultar ou mostrar o painel
+= Drag the arrow to resize the companion, tap to hide or show it
+ja 矢印をドラッグしてパネルの幅を調整、タップで表示・非表示
+de Pfeil ziehen, um die Breite zu ändern, antippen zum Ein- oder Ausblenden
+fr Faites glisser la flèche pour ajuster la largeur du panneau ou touchez-la pour le masquer ou l’afficher
+it Trascina la freccia per ridimensionare il pannello, toccala per nasconderlo o mostrarlo
+es Arrastra la flecha para ajustar el ancho del panel o tócala para ocultarlo o mostrarlo
+zh-CN 拖动箭头调整助手面板宽度，点按可隐藏或显示面板
+zh-TW 拖曳箭頭調整助手面板寬度，輕觸可隱藏或顯示面板
+ko 화살표를 드래그하여 패널 너비를 조절하고 누르면 패널을 숨기거나 표시합니다
+th ลากลูกศรเพื่อปรับความกว้างของแผง แตะเพื่อซ่อนหรือแสดงแผง
+ru Перетащите стрелку, чтобы изменить ширину панели, или нажмите, чтобы скрыть или показать её
+pt-BR Arraste a seta para ajustar a largura do painel ou toque nela para ocultar ou mostrar o painel
 
 = Floating companion
 ja フローティングパネル
@@ -546,6 +546,19 @@ ko 버튼을 끌어서 이동하고 눌러서 패널을 여세요
 th ลากปุ่มเพื่อย้าย แตะเพื่อเปิดแผง
 ru Перетащите кнопку для перемещения, нажмите для открытия панели
 pt-BR Arraste o botão para movê-lo ou toque para abrir o painel
+
+= Screen did not rotate. Check the device rotation lock or window size.
+ja 画面が回転しません。端末の回転ロックやウィンドウのサイズを確認してください。
+de Bildschirm nicht gedreht. Drehsperre oder Fenstergröße prüfen.
+fr L’écran ne pivote pas. Vérifiez le verrouillage de la rotation ou la taille de la fenêtre.
+it Lo schermo non ruota. Controlla il blocco della rotazione o le dimensioni della finestra.
+es La pantalla no giró. Revisa el bloqueo de rotación o el tamaño de la ventana.
+zh-CN 屏幕未旋转。请检查设备的旋转锁定或窗口大小。
+zh-TW 螢幕未旋轉。請檢查裝置的旋轉鎖定或視窗大小。
+ko 화면이 회전하지 않았습니다. 기기 회전 잠금이나 창 크기를 확인하세요.
+th หน้าจอไม่หมุน ตรวจสอบการล็อกการหมุนหรือขนาดหน้าต่าง
+ru Экран не повернулся. Проверьте блокировку поворота или размер окна.
+pt-BR A tela não girou. Verifique o bloqueio de rotação ou o tamanho da janela.
 
 = Launcher orientation
 ja ランチャーの向き

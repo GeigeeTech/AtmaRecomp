@@ -339,6 +339,9 @@ public final class GameActivity extends SDLActivity {
         if (controls != null) controls.releaseAll();
         String game = getIntent().getStringExtra(EXTRA_GAME_DIR);
         Intent next = new Intent(getIntent())
+                .putExtra(GameSettings.LAYOUT.key, setting(GameSettings.LAYOUT.key))
+                .putExtra(GameSettings.ROTATION.key, setting(GameSettings.ROTATION.key))
+                .putExtra(GameSettings.SIDE_WIDTH, setting(GameSettings.SIDE_WIDTH))
                 .putExtra(GameSettings.BATTLE_SPEED.key, setting(GameSettings.BATTLE_SPEED.key))
                 .putExtra(GameSettings.GAME_SPEED.key, setting(GameSettings.GAME_SPEED.key))
                 .putExtra(EXTRA_ENCOUNTERS, setting(EXTRA_ENCOUNTERS))
@@ -575,7 +578,8 @@ public final class GameActivity extends SDLActivity {
         companion = new Companion(this, GameActivity::nativeCompanionState, new PanelCommands());
         // Group the three views before SDL's first frame. Resizes keep the same live surface.
         mLayout.removeView(mSurface);
-        playArea = new PlayArea(this, mSurface, companion, controls, aspect, layout);
+        playArea = new PlayArea(this, mSurface, companion, controls, aspect, layout,
+                setting(GameSettings.SIDE_WIDTH), width -> changeSetting(GameSettings.SIDE_WIDTH, width));
         mLayout.addView(playArea, new RelativeLayout.LayoutParams(-1, -1));
         mSurface.requestFocus();
 
@@ -623,6 +627,12 @@ public final class GameActivity extends SDLActivity {
             fp.topMargin = fp.rightMargin = Math.round(8 * density);
             mLayout.addView(fps, fp);
         }
+        // The right panel's journal occupies the usual corner for the FPS and save badges.
+        companion.slot.addOnLayoutChangeListener((v, l, t, r, b, oldL, oldT, oldR, oldB) -> {
+            int shift = l > 0 && t == 0 && r == playArea.getWidth() ? l - r : 0;
+            fps.setTranslationX(shift);
+            notice.setTranslationX(shift);
+        });
         if (steamAchievements != null && mLayout instanceof RelativeLayout gameLayout) {
             achievementPopup = new SteamAchievementPopup(this, gameLayout, new File(steamAchievements));
         }
@@ -773,12 +783,14 @@ public final class GameActivity extends SDLActivity {
         if (key.equals(GameSettings.SHOW_FPS)) return i.getBooleanExtra(key, false) ? 1 : 0;
         if (key.equals(GameSettings.TOUCH_HAPTICS)) return i.getBooleanExtra(key, true) ? 1 : 0;
         if (key.equals(EXTRA_COMPANION)) return i.getBooleanExtra(key, true) ? 1 : 0;
+        if (key.equals(GameSettings.SIDE_WIDTH)) return i.getIntExtra(key, 0);
         if (key.equals(TOUCH_KEY)) return touchMode(i.getStringExtra(TOUCH_KEY));
         if (key.equals(EXTRA_ENCOUNTERS)) return i.getIntExtra(key, 100);
         if (key.equals(GameSettings.AUTOSAVE.key))
             return i.getIntExtra(key, i.getBooleanExtra(EXTRA_AUTOSAVE, true) ? 1 : 0);
         if (key.equals(GameSettings.SCREEN_OFF.key)) return i.getIntExtra(key, (int) (IDLE_SCREEN_MS / 60_000));
-        for (GameSettings.Choice c : new GameSettings.Choice[] {GameSettings.VOLUME, GameSettings.TOUCH_SIZE,
+        for (GameSettings.Choice c : new GameSettings.Choice[] {GameSettings.LAYOUT, GameSettings.ROTATION,
+                GameSettings.VOLUME, GameSettings.TOUCH_SIZE,
                 GameSettings.TOUCH_OPACITY, GameSettings.BATTLE_SPEED, GameSettings.GAME_SPEED, GameSettings.LANGUAGE}) {
             if (c.key.equals(key)) return i.getIntExtra(key, c.fallback);
         }
@@ -802,6 +814,8 @@ public final class GameActivity extends SDLActivity {
             if (Lang.use(this, value) && menu != null) menu.words();     // and the app's, the sheet's at once
         } else if (key.equals(GameSettings.VOLUME.key)) {
             nativeSetVolume(value);
+        } else if (key.equals(GameSettings.LAYOUT.key)) {
+            playArea.setGameLayout(value);
         } else if (key.equals(EXTRA_COMPANION)) {
             if (value != 0 && resumed) {
                 companion.keepScreenOn(screenHeld);
@@ -828,6 +842,11 @@ public final class GameActivity extends SDLActivity {
                         setting(GameSettings.TOUCH_SIZE.key) / 100f, setting(GameSettings.TOUCH_OPACITY.key) / 100f,
                         setting(GameSettings.TOUCH_HAPTICS) != 0);
             }
+        }
+        if (key.equals(GameSettings.LAYOUT.key) || key.equals(GameSettings.ROTATION.key) || key.equals(EXTRA_COMPANION)) {
+            int rotation = GameSettings.orientation(this, setting(GameSettings.LAYOUT.key),
+                    setting(GameSettings.ROTATION.key), setting(EXTRA_COMPANION) != 0);
+            if (getRequestedOrientation() != rotation) setRequestedOrientation(rotation);
         }
         keepSetting(key, kept);
     }
@@ -897,6 +916,8 @@ public final class GameActivity extends SDLActivity {
         items.add(GameMenu.Item.of(GameSettings.TOUCH_OPACITY, Lang.mark("Touch control opacity")));
         items.add(GameMenu.Item.toggle(GameSettings.TOUCH_HAPTICS, Lang.mark("Touch vibration")));
         items.add(GameMenu.Item.toggle(EXTRA_COMPANION, Lang.mark("Companion screen")));
+        items.add(GameMenu.Item.of(GameSettings.LAYOUT, Lang.mark("Game layout")));
+        items.add(GameMenu.Item.of(GameSettings.ROTATION, Lang.mark("Game orientation")));
         menu = new GameMenu(this, new GameMenu.Host() {
             @Override public int value(String key) {
                 return setting(key);
@@ -1074,6 +1095,7 @@ public final class GameActivity extends SDLActivity {
             if (action == MotionEvent.ACTION_DOWN) edgePointer = -1;
             if (edgePointer >= 0 || !started || leaving) return false;
             int i = e.getActionIndex();
+            if (playArea != null && playArea.onFloatingControl(e.getX(i), e.getY(i))) return false;
             float x = e.getX(i), width = getWindow().getDecorView().getWidth(), zone = EDGE_DP * density;
             edgeInward = x <= zone ? 1 : x >= width - zone ? -1 : 0;
             if (edgeInward != 0) {
