@@ -123,7 +123,7 @@ final class CompanionView extends View {
     private final int touchSlop;
     private final RectF mapRect = new RectF(), listRect = new RectF();
     private final CompanionMap mapView;
-    private String last = "";
+    private byte[] last = new byte[0];
     private JSONObject state = new JSONObject();
     private float scroll, contentH;
     private float downX, downY, lastX, lastY;
@@ -297,7 +297,7 @@ final class CompanionView extends View {
         draw(new Canvas(b));
         try (java.io.FileOutputStream out = new java.io.FileOutputStream(new java.io.File(dir, "companion.png"))) {
             b.compress(Bitmap.CompressFormat.PNG, 100, out);
-            java.nio.file.Files.write(new java.io.File(dir, "companion.json").toPath(), last.getBytes(StandardCharsets.UTF_8));
+            java.nio.file.Files.write(new java.io.File(dir, "companion.json").toPath(), last);
         } catch (java.io.IOException ignored) {
             // a developer aid only
         }
@@ -312,12 +312,11 @@ final class CompanionView extends View {
             invalidate();
         }
         byte[] b = snapshots.state();
-        if (b == null) return;
-        String s = new String(b, StandardCharsets.UTF_8);
-        if (s.equals(last)) return;
-        last = s;
+        // JNI returns a fresh byte array. Decode only when the snapshot actually changes.
+        if (b == null || java.util.Arrays.equals(b, last)) return;
+        last = b;
         try {
-            state = new JSONObject(s);
+            state = new JSONObject(new String(b, StandardCharsets.UTF_8));
         } catch (org.json.JSONException e) {
             state = new JSONObject();
         }

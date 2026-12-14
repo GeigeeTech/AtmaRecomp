@@ -267,12 +267,18 @@ final class PlayArea extends ViewGroup {
         handle.layout(x, y, x + hw, y + hh);
     }
 
+    // A drag changes position only. Keep hit targets in sync without remeasuring SDL.
+    private static void moveBy(View view, int dx, int dy) {
+        if (dx != 0) view.offsetLeftAndRight(dx);
+        if (dy != 0) view.offsetTopAndBottom(dy);
+    }
+
     /** Remember the compact panel separately from its launcher and expanded view. */
     private final class MovePanel implements OnTouchListener {
         private float dx, dy;
 
         @Override public boolean onTouch(View v, MotionEvent event) {
-            if (enlarged) return true;
+            if (!open || enlarged) return true;
             int margin = dp(8);
             if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
                 dx = event.getRawX() - v.getLeft() + margin;
@@ -282,7 +288,13 @@ final class PlayArea extends ViewGroup {
                 int rangeY = getHeight() - panel.height() - v.getHeight() - 2 * margin;
                 if (rangeX > 0) overlayX = Math.max(0, Math.min(1, (event.getRawX() - dx) / rangeX));
                 if (rangeY > 0) overlayY = Math.max(0, Math.min(1, (event.getRawY() - dy) / rangeY));
-                requestLayout();
+                int shiftX = margin + Math.round(rangeX * overlayX) - v.getLeft();
+                int shiftY = margin + Math.round(rangeY * overlayY) - v.getTop();
+                panel.offset(shiftX, shiftY);
+                moveBy(slot, shiftX, shiftY);
+                moveBy(title, shiftX, shiftY);
+                moveBy(zoom, shiftX, shiftY);
+                moveBy(handle, shiftX, shiftY);
             }
             return true;
         }
@@ -343,7 +355,8 @@ final class PlayArea extends ViewGroup {
                     moved = true;
                     buttonX = Math.max(0, Math.min(1, (x + dx) / Math.max(1, getWidth() - v.getWidth())));
                     buttonY = Math.max(0, Math.min(1, (y + dy) / Math.max(1, getHeight() - v.getHeight())));
-                    requestLayout();
+                    moveBy(v, Math.round(buttonX * Math.max(0, getWidth() - v.getWidth())) - v.getLeft(),
+                            Math.round(buttonY * Math.max(0, getHeight() - v.getHeight())) - v.getTop());
                     break;
                 case MotionEvent.ACTION_UP:
                     boolean commit = resizing && moved && proposed != sideWidth;
