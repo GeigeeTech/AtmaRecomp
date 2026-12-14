@@ -102,6 +102,12 @@ final class Companion implements DisplayManager.DisplayListener {
         return secondary != null;
     }
 
+    // The game's snapshot does not advance while the settings sheet is open.
+    void refreshCheats() {
+        if (embedded != null) embedded.invalidate();
+        if (panel != null) panel.view.invalidate();
+    }
+
     private void refreshDisplay() {
         if (!started) return;
         boolean hadDisplay = hasSecondary();

@@ -56,7 +56,7 @@ final class CompanionView extends View {
     interface Commands {
         void menu();
         boolean cheatsEnabled();
-        android.app.AlertDialog cheats(CompanionView source, CompanionData names);
+        Cheats cheats(CompanionView source, CompanionData names);
         void save(java.util.function.Consumer<String> note);
         void load(java.util.function.Consumer<String> note);
         /** FF6_PANEL_* setting or toggle (src/hle/ff6_hle.h). */
@@ -89,6 +89,7 @@ final class CompanionView extends View {
     /** Random battles in percent of the game's own (FF6_PANEL_ENCOUNTERS), as Extras lists them. */
     private static final int[] RATES = {0, 50, 100, 200};
     private static final String[] RATE_NAMES = {Lang.mark("None"), Lang.mark("Half"), Lang.mark("Normal"), Lang.mark("Double")};
+    private static final String[] SPEEDS = {"1×", "2×", "3×", "4×"};
     /** The game's menu select sound (the native side plays 0x152, its item-used sound, after a use). */
     private static final int SOUND_SELECT = 0x164;
 
@@ -126,12 +127,15 @@ final class CompanionView extends View {
     private final RectF mapRect = new RectF(), listRect = new RectF();
     private final CompanionMap mapView;
     private byte[] last = new byte[0];
+    private long nextDebugCheck;
+    private long lastGil = Long.MIN_VALUE, lastTime = Long.MIN_VALUE;
+    private String gil, time;
     private JSONObject state = new JSONObject();
     private float scroll, contentH;
     private float downX, downY, lastX, lastY;
     private boolean mapGesture, listGesture, dragged, partyHidden;
     private Hit pressed;
-    private android.app.AlertDialog editor;
+    private Cheats editor;
     private String note;
     private long noteUntil;
     private int scrolledView = -1;
@@ -139,6 +143,7 @@ final class CompanionView extends View {
     private int pickItem = -1;                    // the field item waiting for who gets it
 
     static final class Session {
+        volatile boolean writingShot;
         final Map<Integer, Route> routes = new LinkedHashMap<>();
         volatile CompanionData data = new CompanionData();
         /** The embedded ROM's map data (MapData), once read. */
@@ -283,6 +288,10 @@ final class CompanionView extends View {
      *  companion.json for diagnostics when the display is off. */
     private void selfShot() {
         if ((getContext().getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) return;
+        // Keep diagnostic file checks off most of the live panel's 100 ms refreshes.
+        long now = SystemClock.uptimeMillis();
+        if (now < nextDebugCheck) return;
+        nextDebugCheck = now + 400;
         java.io.File dir = getContext().getExternalFilesDir(null);
         java.io.File tap = dir == null ? null : new java.io.File(dir, "companion.tap");
         if (tap != null && tap.isFile()) {                  // "x y": a tap there (adb cannot reach this panel while its screen is off)
@@ -302,16 +311,23 @@ final class CompanionView extends View {
             tap.delete();
         }
         java.io.File request = dir == null ? null : new java.io.File(dir, "companion.shot");
-        if (request == null || !request.delete() || getWidth() == 0) return;
+        if (request == null || session.writingShot || getWidth() == 0 || getHeight() == 0 || !request.delete()) return;
         Bitmap b = Bitmap.createBitmap(getWidth(), getHeight(), Bitmap.Config.ARGB_8888);
         draw(new Canvas(b));
-        try (java.io.FileOutputStream out = new java.io.FileOutputStream(new java.io.File(dir, "companion.png"))) {
-            b.compress(Bitmap.CompressFormat.PNG, 100, out);
-            java.nio.file.Files.write(new java.io.File(dir, "companion.json").toPath(), last);
-        } catch (java.io.IOException ignored) {
-            // a developer aid only
-        }
-        b.recycle();
+        // Snapshot bytes are immutable. Keep them with this frame while live updates continue.
+        byte[] captured = last;
+        session.writingShot = true;
+        new Thread(() -> {
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(new java.io.File(dir, "companion.png"))) {
+                if (b.compress(Bitmap.CompressFormat.PNG, 100, out))
+                    java.nio.file.Files.write(new java.io.File(dir, "companion.json").toPath(), captured);
+            } catch (java.io.IOException ignored) {
+                // a developer aid only
+            } finally {
+                b.recycle();
+                session.writingShot = false;
+            }
+        }, "FF6 companion screenshot").start();
     }
 
     private void refresh() {
@@ -331,6 +347,15 @@ final class CompanionView extends View {
             state = new JSONObject();
         }
         if (state.has("lang")) session.language(state.optInt("lang"));
+        long balance = state.optLong("gil"), seconds = state.optLong("time");
+        if (balance != lastGil) {
+            lastGil = balance;
+            gil = String.format(Locale.US, "%,d G", balance);
+        }
+        if (seconds != lastTime) {
+            lastTime = seconds;
+            time = String.format(Locale.US, "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60);
+        }
         int done = state.optInt("bmDone");
         if (done != battleDone) {                   // a battle menu request finished
             battleDone = done;
@@ -437,9 +462,6 @@ final class CompanionView extends View {
         drawBook(c, book, pressedOn(journal), u);
         label(c, Lang.t("Journal"), journal.centerX(), journal.bottom - 10 * u, 20 * u, TEXT, Paint.Align.CENTER, bold);
         hits.add(new Hit(journal, () -> show(SHOW_JOURNAL), true));
-        String gil = String.format(Locale.US, "%,d G", state.optLong("gil"));
-        long t = state.optLong("time");
-        String time = String.format(Locale.US, "%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60);
         float right = journal.left - 20 * u;
         text.setTypeface(regular);
         text.setTextSize(32 * u);
@@ -1175,12 +1197,11 @@ final class CompanionView extends View {
         // the deck's boosters, every choice in view
         float gap = 16 * u;
         float bh = Math.min(112 * u, (in.height() - 6 * gap) / 5.4f), step = bh + gap;
-        String[] speeds = {"1×", "2×", "3×", "4×"};
-        optionRow(c, in, in.top, bh, Lang.t("Game speed"), speeds, gameSpeed() - 1, i -> {
+        optionRow(c, in, in.top, bh, Lang.t("Game speed"), SPEEDS, gameSpeed() - 1, i -> {
             commands.set(SET_GAME_SPEED, i + 1);
             gameSpeedNote(i + 1);
         }, u);
-        optionRow(c, in, in.top + step, bh, Lang.t("Battle speed"), speeds, battleSpeed() - 1, i -> {
+        optionRow(c, in, in.top + step, bh, Lang.t("Battle speed"), SPEEDS, battleSpeed() - 1, i -> {
             commands.set(SET_SPEED, i + 1);
             speedNote(i + 1);
         }, u);

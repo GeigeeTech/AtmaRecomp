@@ -165,7 +165,7 @@ public final class GameActivity extends SDLActivity {
     private PadMap padMap = new PadMap();
     private final SparseArray<KeyEvent> heldGameButtons = new SparseArray<>();
     private AlertDialog controllerDialog;
-    private AlertDialog companionDialog;
+    private Cheats companionDialog;
     private boolean cheatsEnabled;
     private static native void nativeTouchButtons(int buttons);
     private static native byte[] nativeCompanionState();
@@ -202,17 +202,23 @@ public final class GameActivity extends SDLActivity {
             return cheatsEnabled;
         }
 
-        @Override public AlertDialog cheats(CompanionView source, CompanionData names) {
+        @Override public Cheats cheats(CompanionView source, CompanionData names) {
             if (companionDialog != null) return companionDialog;
-            if (!started || !resumed || leaving || loading || saving || menuOpen() || isFinishing()
-                    || !source.isAttachedToWindow()) return null;
+            if (!started || !resumed || leaving || isFinishing() || !source.isAttachedToWindow()) return null;
+            if (loading || saving || menuOpen()) {
+                source.note(Lang.t(loading ? "Loading…" : saving ? "Saving…" : "PAUSED"));
+                return null;
+            }
             pauseForSettings();
             try {
-                companionDialog = cheatEditor(source.getContext()).showOnCompanion(source, names, () -> {
-                    companionDialog = null;
+                Cheats editor = cheatEditor(source.getContext());
+                editor.showOnCompanion(source, names, () -> {
                     source.editorClosed();
+                    if (companionDialog != editor) return;
+                    companionDialog = null;
                     if (!menuOpen()) nativePause(false);
                 });
+                companionDialog = editor;
             } catch (android.view.WindowManager.InvalidDisplayException | android.view.WindowManager.BadTokenException e) {
                 // The display may have disconnected while the presentation was still attached.
                 nativePause(false);
@@ -242,7 +248,13 @@ public final class GameActivity extends SDLActivity {
          *  written, that slot is kept as a save state (SaveStates). */
         @Override public void save(java.util.function.Consumer<String> note) {
             String game = getIntent().getStringExtra(EXTRA_GAME_DIR);
-            if (saving || loading || game == null) return;
+            if (saving || loading || leaving || isFinishing() || game == null) return;
+            // Only a running frame can consume PANEL_SAVE. A timed-out request would
+            // otherwise overwrite Continue as soon as the player closed settings.
+            if (!started || !resumed || menuOpen() || companionDialog != null) {
+                note.accept(Lang.t("PAUSED"));
+                return;
+            }
             saving = true;
             int request = nativeCompanionSet(PANEL_SAVE, 0);
             note.accept(Lang.t("Saving…"));
@@ -923,9 +935,12 @@ public final class GameActivity extends SDLActivity {
     }
 
     private void applyCheats(int[] config) {
+        boolean wasEnabled = cheatsEnabled;
         cheatsEnabled = Cheats.enabled(config);
         nativeCheats(config);
+        if (wasEnabled == cheatsEnabled) return;
         if (menu != null) menu.refreshCheats();
+        if (companion != null) companion.refreshCheats();
     }
 
     private Cheats cheatEditor(Context context) {
@@ -972,6 +987,10 @@ public final class GameActivity extends SDLActivity {
                 cheatEditor(GameActivity.this).show(GameActivity.this::showControllerDialog);
             }
 
+            @Override public boolean cheatsEnabled() {
+                return cheatsEnabled;
+            }
+
             @Override public String controllerLayout() {
                 return padMap.label();
             }
@@ -1010,6 +1029,10 @@ public final class GameActivity extends SDLActivity {
     /** Over the game, which waits: not before it shows (the cover) or while it is leaving. */
     private void openMenu(boolean controller) {
         if (!started || leaving || menuOpen() || companionDialog != null || isFinishing() || mLayout == null) return;
+        if (saving || loading) {
+            showNotice(Lang.t(saving ? "Wait for the save to finish" : "Loading…"));
+            return;
+        }
         pauseForSettings();
         menu().show(controller);
         getSharedPreferences("ff6game", MODE_PRIVATE).edit().putBoolean("menu_used", true).apply();
@@ -1017,7 +1040,10 @@ public final class GameActivity extends SDLActivity {
 
     private void closeMenu(boolean animate) {
         if (companionDialog != null) {
-            companionDialog.dismiss();
+            // On pause, SDL needs to run immediately, before the queued dismiss callback.
+            Cheats editor = companionDialog;
+            companionDialog = null;
+            editor.dismiss();
             nativePause(false);
         }
         if (!menuOpen()) return;
@@ -1034,7 +1060,7 @@ public final class GameActivity extends SDLActivity {
 
     private void toggleMenu(boolean controller) {
         if (companionDialog != null) {
-            companionDialog.dismiss();
+            companionDialog.back();
             return;
         }
         if (playArea != null && playArea.dismissOverlay()) return;
@@ -1393,7 +1419,7 @@ public final class GameActivity extends SDLActivity {
         int key = e.getKeyCode();
         if (companionDialog != null && key != KeyEvent.KEYCODE_VOLUME_UP && key != KeyEvent.KEYCODE_VOLUME_DOWN) {
             if ((key == KeyEvent.KEYCODE_BUTTON_B || key == KeyEvent.KEYCODE_BACK)
-                    && e.getAction() == KeyEvent.ACTION_UP) companionDialog.dismiss();
+                    && e.getAction() == KeyEvent.ACTION_UP) companionDialog.back();
             return true;
         }
         if (leaving) return key != android.view.KeyEvent.KEYCODE_VOLUME_UP && key != android.view.KeyEvent.KEYCODE_VOLUME_DOWN

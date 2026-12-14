@@ -132,7 +132,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     private final List<Ff6Menu.Row> rows = new ArrayList<>();
     private FrameLayout pageHost;
     private boolean tallHome;
-    private SettingRow launcherOrientationRow;
+    private SettingRow launcherOrientationRow, cheatsRow;
+    private boolean cheatsEnabled;
     private PlayProgressView progress;
     private Ff6Menu.PartyPanel partyPanel;
 
@@ -269,7 +270,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         heroLit = null;
         partyPanel = null;
         pageHost = null;
-        launcherOrientationRow = null;
+        launcherOrientationRow = cheatsRow = null;
         rows.clear();
         if (welcome) renderWelcome();
         else if (setupStep == HOME) renderHome();
@@ -839,7 +840,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         steamSessionValue = null;
         controllerRow = null;
         settingRows.clear();
-        launcherOrientationRow = null;
+        launcherOrientationRow = cheatsRow = null;
         Ff6Menu.Row row = rowFor(which);
         if (row != null) choose(row);
         switch (which) {
@@ -1356,9 +1357,11 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 choice(GameSettings.BATTLE_SPEED));
         option(list, Lang.t("Random battles"), Lang.t("How often they happen. The second screen changes it in play"),
                 encounterOptions());
-        action(list, Lang.t("Cheats"), Lang.t("Character stats, battle rewards and drops"),
-                () -> Cheats.status(this), () -> new Cheats(this, gamePath, GameSettings.LANGUAGE.get(prefs), null,
-                        values -> refreshSettings()).show(this::showDialog));
+        cheatsEnabled = Cheats.enabled(Cheats.load(this));
+        cheatsRow = action(list, Lang.t("Cheats"), Lang.t("Character stats, battle rewards and drops"),
+                () -> Lang.t(cheatsEnabled ? "On" : "Off"),
+                () -> new Cheats(this, gamePath, GameSettings.LANGUAGE.get(prefs), null,
+                        this::refreshCheats).show(this::showDialog));
         option(list, Lang.t("Autosave"), Lang.t("Keeps the Autosave in Save States up to date while you play"), autosaveOptions());
 
         section(list, Lang.t("Sound"));
@@ -1413,6 +1416,13 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                     d.dismiss();
                 })
                 .setNegativeButton(android.R.string.cancel, null));
+    }
+
+    private void refreshCheats(int[] values) {
+        boolean enabled = Cheats.enabled(values);
+        if (enabled == cheatsEnabled) return;
+        cheatsEnabled = enabled;
+        if (cheatsRow != null) cheatsRow.refresh();
     }
 
     private Options choice(GameSettings.Choice c) {
@@ -1927,7 +1937,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             if (repair && tree != null) selected = treeToPath(tree);
         }
         File managed = new File(storage, "game"), target = selected == null ? managed : new File(selected);
-        if (!target.equals(managed) && !Environment.isExternalStorageManager()) {
+        if (!target.equals(managed) && !canUseSharedFolder(target)) {
             report(Lang.t("Allow file access or choose a folder AtmaRecomp can write to."), true);
             return;
         }
@@ -2805,7 +2815,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         PlayJob.get().launcherVisible(true);
         getSystemService(NotificationManager.class).cancel(DONE_NOTIFICATION);
         refreshMods();
-        // what the player changed in the game's own settings (GameMenu) is the launcher's now too
+        // The game process writes cheats separately, even when no other setting changed.
+        if (cheatsRow != null) refreshCheats(Cheats.load(this));
         if (GameSettings.takeFromGame(this, prefs)) refreshSettings();
         if (Lang.use(this, GameSettings.LANGUAGE.get(prefs))) languageChanged();
         if (notifyValue != null) notifyValue.setText(notificationsOn() ? Lang.t("On") : Lang.t("Off"));
@@ -2993,15 +3004,25 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         return ended;
     }
 
+    private static boolean canUseSharedFolder(File folder) {
+        // Android 10 has no All files access switch. The engine uses direct file I/O.
+        if (Build.VERSION.SDK_INT >= 30) return Environment.isExternalStorageManager();
+        return folder.isDirectory() && folder.canRead() && folder.canWrite();
+    }
+
     private boolean canAccessGame() {
         if (gamePath == null) return false;
-        if (Environment.isExternalStorageManager()) return true;
         File own = getExternalFilesDir(null);
-        return own != null && gamePath.startsWith(own.getAbsolutePath() + File.separator);
+        return (own != null && gamePath.startsWith(own.getAbsolutePath() + File.separator))
+                || canUseSharedFolder(new File(gamePath));
     }
 
     /** "All files access", explained first; what was asked carries on when the player comes back. */
     private void askAccess(String what, String autoload) {
+        if (Build.VERSION.SDK_INT < 30) {
+            report(Lang.t("Allow file access or choose a folder AtmaRecomp can write to."), true);
+            return;
+        }
         showDialog(Ff6Menu.dialog(this).setTitle(Lang.t("Allow access to the game folder"))
                 .setMessage(Lang.f("The game reads its files straight from %s. On the next screen, turn on "
                         + "\"All files access\" for AtmaRecomp, then come back.", gamePath) + " "
@@ -3013,6 +3034,10 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     /** The system's "All files access" page for this app; what was asked carries on on return. */
     private void openAccessSettings(String what, String autoload) {
+        if (Build.VERSION.SDK_INT < 30) {
+            report(Lang.t("Allow file access or choose a folder AtmaRecomp can write to."), true);
+            return;
+        }
         pendingAccess = what;
         pendingAutoload = autoload;
         try {

@@ -4,6 +4,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
+import java.util.regex.Pattern;
 
 /** Names read from the player's pinned 2015 FF6 executable, in the game's language. */
 final class CompanionData {
@@ -18,6 +19,8 @@ final class CompanionData {
     /** Japanese (slot 0) comes before an entry's English record: read from this much earlier. */
     private static final int BEFORE = 1024;
     private static final int ESPER_TEXT_INDEX = 336;
+    private static final Pattern STYLE_MARKER = Pattern.compile("^[\\u0000-\\u001f\\u022c\\u022e]+");
+    private static final Pattern SPACES = Pattern.compile(" +");
 
     /** The text slot the names are in (GameSettings.LANGUAGE). */
     final int language;
@@ -41,10 +44,20 @@ final class CompanionData {
 
     /** The names in one of the game's languages; a name it leaves empty stays English. */
     static CompanionData load(String gameDir, int language) {
+        return load(gameDir, language, false);
+    }
+
+    /** The drop picker needs only the item names, even when no companion is running. */
+    static CompanionData loadItems(String gameDir, int language) {
+        return load(gameDir, language, true);
+    }
+
+    private static CompanionData load(String gameDir, int language, boolean itemsOnly) {
         CompanionData data = new CompanionData(language);
         if (gameDir == null || gameDir.isEmpty()) return data;
         try (RandomAccessFile exe = new RandomAccessFile(new File(gameDir, "FF6.exe"), "r")) {
-            data.names = names(exe, ITEM_TEXT, 0x18000, 390, language);
+            data.names = names(exe, ITEM_TEXT, 0x18000, itemsOnly ? 271 : 390, language);
+            if (itemsOnly) return data;
             data.places = names(exe, LOCATION_TEXT, 0x26000, 432, language);
             data.monsters = names(exe, MONSTER_TEXT, 0x40000, 420, language);
             data.keyItems = names(exe, KEY_ITEM_TEXT, 0x2000, 19, language);
@@ -86,9 +99,9 @@ final class CompanionData {
             if (!split(block, i)) continue;
             int entry = (record - wanted) / LANGUAGES;
             if (record >= wanted && (record - wanted) % LANGUAGES == 0 && i - start <= 120) {
-                String value = new String(block, start, i - start, StandardCharsets.UTF_8)
-                        .replaceFirst("^[\\u0000-\\u001f\\u022c\\u022e]+", "")   // key items' style marker
-                        .replace('\r', ' ').replace('\n', ' ').trim().replaceAll(" +", " ");
+                String raw = new String(block, start, i - start, StandardCharsets.UTF_8);
+                String value = STYLE_MARKER.matcher(raw).replaceFirst("").replace('\r', ' ').replace('\n', ' ').trim();
+                if (value.contains("  ")) value = SPACES.matcher(value).replaceAll(" ");
                 if (value.codePoints().noneMatch(c -> Character.isISOControl(c) || c == 0xfffd)) {
                     result[entry] = value;
                 }
@@ -113,7 +126,9 @@ final class CompanionData {
     }
 
     String item(int id) {
-        return id < 0 || id == 255 ? "—" : id < 271 ? at(names, id, Lang.f("Item %d", id)) : Lang.f("Item %d", id);
+        if (id < 0 || id == 255) return "—";
+        if (id < 271 && id < names.length && names[id] != null && !names[id].isEmpty()) return names[id];
+        return Lang.f("Item %d", id);
     }
 
     String esper(int id) {
