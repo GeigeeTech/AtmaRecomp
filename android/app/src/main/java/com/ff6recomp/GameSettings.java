@@ -73,10 +73,10 @@ final class GameSettings {
             SPLIT = 100, SIDE_RIGHT = 101, SIDE_LEFT = 102, FLOATING = 103;
     static final Choice LAYOUT = new Choice("game_orientation", LANDSCAPE,
             new int[] {LANDSCAPE, PORTRAIT, SPLIT, SIDE_RIGHT, SIDE_LEFT, FLOATING},
-            new String[] {Lang.mark("Landscape"), Lang.mark("Portrait"), Lang.mark("Split"),
+            new String[] {Lang.mark("Landscape"), Lang.mark("Portrait"), Lang.mark("Adaptive Split"),
                     Lang.mark("Panel on right"), Lang.mark("Panel on left"), Lang.mark("Floating companion")},
             new String[] {"", Lang.mark("Companion and controls below the game on tall screens"),
-                    Lang.mark("Controls beside the companion when space allows"),
+                    Lang.mark("Fits the companion below the game, on the second screen or behind a floating button"),
                     Lang.mark("Tap the arrow to hide or show the panel"),
                     Lang.mark("Tap the arrow to hide or show the panel"),
                     Lang.mark("Drag the button to move it, tap to open the panel")});

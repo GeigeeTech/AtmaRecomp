@@ -456,31 +456,31 @@ th ตำแหน่งของเกม หน้าจอคู่หู แ
 ru Расположение игры, помощника и кнопок
 pt-BR Posição do jogo, do assistente e dos controles
 
-= Split
-ja 分割
-de Geteilt
-fr Écran partagé
-it Schermo diviso
-es Pantalla dividida
-zh-CN 分屏
-zh-TW 分割畫面
-ko 화면 분할
-th แบ่งหน้าจอ
-ru Разделение
-pt-BR Tela dividida
+= Adaptive Split
+ja 自動分割
+de Adaptive Teilung
+fr Écran partagé adaptatif
+it Divisione adattiva
+es División adaptable
+zh-CN 自适应分屏
+zh-TW 自適應分割畫面
+ko 자동 화면 분할
+th แบ่งหน้าจออัตโนมัติ
+ru Адаптивное разделение
+pt-BR Divisão adaptável
 
-= Controls beside the companion when space allows
-ja 十分なスペースがあればコンパニオンの両側に操作ボタンを表示
-de Bei genug Platz stehen die Tasten neben dem Begleiter
-fr Commandes de chaque côté du compagnon si possible
-it Comandi ai lati dell’assistente se c’è spazio
-es Controles a los lados del asistente si hay espacio
-zh-CN 空间足够时，操作按键显示在助手两侧
-zh-TW 空間足夠時，在助手兩側顯示操作按鈕
-ko 공간이 충분하면 도우미 양옆에 조작 버튼 표시
-th แสดงปุ่มควบคุมข้างหน้าจอคู่หูเมื่อมีพื้นที่พอ
-ru Кнопки по бокам помощника, если хватает места
-pt-BR Controles ao lado do assistente se houver espaço
+= Fits the companion below the game, on the second screen or behind a floating button
+ja 画面に合わせてコンパニオンをゲームの下、第2画面、またはフローティングボタンで表示
+de Begleiter je nach Platz unter dem Spiel, auf dem zweiten Bildschirm oder per Schwebetaste
+fr Selon la place, le compagnon apparaît sous le jeu, sur le deuxième écran ou via un bouton flottant
+it Assistente sotto il gioco, sul secondo schermo o tramite un pulsante mobile in base allo spazio
+es Según el espacio, el asistente se muestra debajo del juego, en la segunda pantalla o con un botón flotante
+zh-CN 按可用空间在游戏下方或第二屏幕显示助手，也可通过悬浮按钮打开
+zh-TW 依空間在遊戲下方或第二螢幕顯示助手，也可用浮動按鈕開啟
+ko 공간에 따라 게임 아래, 두 번째 화면 또는 플로팅 버튼으로 도우미 표시
+th แสดงหน้าจอคู่หูใต้เกม บนจอที่สอง หรือเปิดด้วยปุ่มลอยตามพื้นที่
+ru Помощник под игрой, на втором экране или по нажатию плавающей кнопки в зависимости от места
+pt-BR Conforme o espaço, o assistente fica abaixo do jogo, na segunda tela ou em um botão flutuante
 
 = Panel on right
 ja 右にパネル

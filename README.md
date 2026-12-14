@@ -253,8 +253,12 @@ screen → Companion** enables the live panel for all layouts.
 - **Landscape** uses the second screen for the companion when one is available.
 - **Portrait** places the companion below the game and above the controls in a tall window.
   Tap the gamepad button to hide the controls and enlarge the companion, then tap again to restore them.
-- **Split** puts the controls on either side of the companion when space permits. Smaller
-  windows use stacked controls or return the companion to the second screen.
+- **Adaptive Split** fits the game across the top and puts the companion below it when there
+  is room. Touch controls sit beside the companion on wide tablets and below it on phones.
+  Tap the gamepad button to give the companion the whole lower area. Tap it again at the
+  top left to restore the controls. In short windows, the companion uses a second screen
+  if one is available or opens from a movable button over the game. The layout adjusts
+  during play as you resize the window or connect a display.
 - **Panel on right** and **Panel on left** place the companion beside the game in wide windows.
   Tap the arrow to collapse or reopen it. A tall window stacks the panel below the game.
 - **Floating companion** adds a movable button over the game. Drag it to move it, tap it to

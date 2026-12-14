@@ -160,11 +160,12 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
         return Math.min(available * 3 / 5, Math.round(dp(24 + 306 * size)));
     }
 
-    /** Two usable control columns and at least 260 dp for the live companion between them. */
+    boolean padHidden() {
+        return getVisibility() == VISIBLE && !enabled;
+    }
+
     int splitInset(int width, int height) {
-        if (!enabled || height < dp(222)) return 0;
-        int inset = Math.min((width - Math.round(dp(260))) / 2, Math.round(dp(24 + 170 * size)));
-        return inset >= dp(144) ? inset : 0;
+        return enabled ? AdaptiveSplit.inset(width, height, density, size) : 0;
     }
 
     void setLayoutMode(boolean portrait, int splitInset) {
@@ -235,7 +236,7 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
 
     private void layoutSplit(int width, int height) {
         inBars = pillsInBars = true;
-        k = Math.min(size, Math.min((splitInset - dp(16)) / dp(170), (height - dp(12)) / dp(268)));
+        k = Math.min((splitInset - dp(16)) / dp(170), AdaptiveSplit.controlScale(height, density, size));
         padArm = dp(66) * k;
         faceR = dp(31) * k;
         faceSpread = dp(54) * k;
