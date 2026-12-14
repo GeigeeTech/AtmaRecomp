@@ -40,6 +40,7 @@
 #include "recomp_types.h"
 #include "guest_alloc.h"
 #include "ff6_boot.h"
+#include "ff6_cheats.h"
 #include "ff6_hle.h"
 #include "ff6_mods.h"
 
@@ -676,6 +677,7 @@ void ff6_companion_install(void) {
         if (s >= 1 && s <= 4) atomic_store(&g_game_speed, s);
         if (s > 1) ff6_log("game speed: %dx to start with", s);
     }
+    ff6_cheats_install();
     ff6_callsite_install(FIELD_CHECK_RESTART, field_check_restart);
     ff6_callsite_install(FIELD_INIT, field_init);
     ff6_callsite_install(CONTINUE_READ, continue_read);
@@ -963,6 +965,7 @@ void ff6_companion_frame(void) {
     static unsigned frame;
     g_frames++;
     atomic_store(&g_can_save, can_save_now());  /* the in-game settings' Leave game says what it keeps */
+    ff6_cheats_frame(atomic_load(&g_can_save));
     if (g_launch_answered && menu_allowed()) launch_restore("the game is loaded");
     autosave_frame();
     clock_frame();                              /* at the speed the frame ran */

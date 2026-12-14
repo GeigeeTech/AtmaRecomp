@@ -34,6 +34,7 @@ final class GameMenu extends FrameLayout {
         void set(String key, int value);
 
         void controllerButtons();
+        void cheats();
 
         String controllerLayout();
 
@@ -172,6 +173,8 @@ final class GameMenu extends FrameLayout {
     private final LinearLayout sheet, buttons, confirm;
     private final TextView confirmNote, controllerValue, title, paused, help, more, question;
     private final Ff6Menu.Row controller;
+    private final Ff6Menu.Row cheats;
+    private final TextView cheatsValue;
     private final Fields controllerFields;
     private TextView keys;                          /* the controller's keys, with a controller */
     private final Button resume, leave, stay, confirmLeave;
@@ -240,6 +243,11 @@ final class GameMenu extends FrameLayout {
             lines.add(l);
             list.addView(l.row, new LinearLayout.LayoutParams(-1, -2));
         }
+        cheats = new Ff6Menu.Row(context, "", 16, Ff6Menu.TEXT);
+        cheatsValue = Ff6Menu.text(context, "", 15, Ff6Menu.LABEL, true);
+        cheats.addView(cheatsValue);
+        cheats.setOnClickListener(v -> host.cheats());
+        list.addView(cheats, new LinearLayout.LayoutParams(-1, -2));
         controller = new Ff6Menu.Row(context, "", 16, Ff6Menu.TEXT);
         controllerValue = Ff6Menu.text(context, "", 15, Ff6Menu.LABEL, true);
         controllerValue.setSingleLine(true);
@@ -294,6 +302,7 @@ final class GameMenu extends FrameLayout {
         paused.setText(Lang.t("PAUSED"));
         help.setText(Lang.t("Changes apply now, and next time you play."));
         controller.label.setText(Lang.t("Controller buttons"));
+        cheats.label.setText(Lang.t("Cheats"));
         more.setText(Lang.t("Resolution and aspect ratio are in the launcher's Settings."));
         if (keys != null) keys.setText(Lang.t("◀ ▶  change      A  next      B  resume"));
         resume.setText(Lang.t("Resume"));
@@ -381,6 +390,7 @@ final class GameMenu extends FrameLayout {
 
     /** Slides in, values as they are now; with a controller the first setting has the cursor. */
     void show(boolean controller) {
+        refreshCheats();
         open = true;
         showButtons(false);
         for (Line l : lines) l.refresh();
@@ -391,6 +401,10 @@ final class GameMenu extends FrameLayout {
         sheet.setTranslationX(sheet.getWidth() > 0 ? sheet.getWidth() + dp(12) : dp(560));
         sheet.animate().translationX(0).setDuration(240).setInterpolator(new DecelerateInterpolator(2f)).start();
         if (controller) focusFirst();
+    }
+
+    void refreshCheats() {
+        cheatsValue.setText(Cheats.status(getContext()) + "   ›");
     }
 
     void refreshControllerLayout() {

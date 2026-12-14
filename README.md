@@ -134,7 +134,7 @@ three minutes, the screens are allowed to turn off (Settings → Screens turn of
 **Settings while you play.** Swipe in from the left or right edge of the screen, or press L3, and
 the game pauses under a settings panel:
 - game speed, battle speed, random battles, autosave, game volume, language, frame rate counter, screen
-  timeout, touch controls, companion screen, game layout, game orientation, and controller bindings;
+  timeout, touch controls, companion screen, game layout, game orientation, [cheats](#cheats) and controller bindings;
 - each change applies at once and is kept for the next time;
 - **Resume** (or B, Start, L3, a tap beside the panel, another swipe) carries on;
 - **Leave game** autosaves first where saving is available. If the save fails or takes too long,
@@ -143,6 +143,28 @@ the game pauses under a settings panel:
 A tab at the right edge shows the swipe until you have opened the panel once. Change resolution
 and aspect ratio in the launcher's Settings before starting the game. Device sleep
 pauses game audio.
+
+## Cheats
+
+Open **Settings → Gameplay → Cheats** in the launcher, **Extras → Cheats** on the companion,
+or swipe in from either edge during play and select **Cheats**. All three menus share the
+same choices. The companion editor pauses gameplay until you close it. Cheats start off. Turning
+them off stops further changes and keeps your choices for next time.
+
+- **Character editor** sets Vigor, Speed, Stamina and Magic (1–128), Max HP (1–9,999)
+  and Max MP (1–999). Leave a field blank to let the game manage that stat. **Default**
+  clears that character's overrides. Overrides apply across saves when the character
+  is in a party and you regain control outside battle.
+- **Gil multiplier** offers 0.5×, 1×, 2×, 5×, 10× and 100×. **EXP multiplier** offers
+  0.5×, 1×, 2×, 3× and 4×. Both start at 1× and apply to battle rewards independently.
+- **Drop rate 100%** guarantees a drop from each defeated enemy with a drop item.
+- **Drop item** replaces the normal roll, even for enemies with no drop. Choose an item by
+  ID and name, then set **Count per enemy** from 1 to 99. For example, selecting
+  **#28 Ultima Weapon** and a count of 2 gives four after defeating two enemies. Stacks
+  cap at 99. Choose **Default** to use the enemy's own drops again.
+
+**Keep a separate save before experimenting.** Turning cheats off or clearing an override
+doesn't undo stat changes or rewards already recorded in a save.
 
 ## Launcher
 
@@ -174,7 +196,7 @@ pauses game audio.
     - **Touch controls** (Without a controller, Always or Never), with their size, opacity and
       vibration.
   - **Gameplay:** Game speed and Battle speed to start with (1× to 4× each), Random battles (None, Half, Normal or
-    Double), Autosave (every minute, 5 or 10 minutes, or Off).
+    Double), [Cheats](#cheats) and Autosave (every minute, 5 or 10 minutes, or Off).
   - **Sound:** Game volume, under the system volume.
   - **Second screen:** Turn the companion on or off for both portrait play and dual-screen devices.
   - **Launcher:** Menu wallpaper, **Check for updates**, Notifications, and Restore default
@@ -288,8 +310,10 @@ The tabs:
 - **Map:** follows your position and heading on the route you have explored this session.
   Drag to pan, pinch to zoom, and tap **Recenter** to follow the party again.
 - **Items** and **Key items.**
-- **Extras:** game speed and battle speed (1× to 4× each), random battles, and the collections the game keeps: Espers,
-  Bushido, Blitzes, Lores, Rages and Dances.
+- **Extras** keeps game speed, battle speed (1× to 4× each) and random battles within reach.
+  - **Cheats** shows whether [cheats](#cheats) are on. Tap to open the editor.
+  - **Player info** shows steps and progress for Espers, Bushido, Blitzes, Lores, Rages and
+    Dances. Tap **Back** or **Extras** to return to the controls.
 
 The journal book lists places visited this session. Tap a place to see its route on the map.
 

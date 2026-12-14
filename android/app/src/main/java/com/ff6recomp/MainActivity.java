@@ -1356,6 +1356,9 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 choice(GameSettings.BATTLE_SPEED));
         option(list, Lang.t("Random battles"), Lang.t("How often they happen. The second screen changes it in play"),
                 encounterOptions());
+        action(list, Lang.t("Cheats"), Lang.t("Character stats, battle rewards and drops"),
+                () -> Cheats.status(this), () -> new Cheats(this, gamePath, GameSettings.LANGUAGE.get(prefs), null,
+                        values -> refreshSettings()).show(this::showDialog));
         option(list, Lang.t("Autosave"), Lang.t("Keeps the Autosave in Save States up to date while you play"), autosaveOptions());
 
         section(list, Lang.t("Sound"));
@@ -1842,6 +1845,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                             .remove(GameActivity.ASPECT_RATIO).remove(TOUCH_CONTROLS)
                             .remove(PadMap.PREF).remove(WALLPAPER).remove(CHECK_FOR_UPDATES);
                     GameSettings.clear(e);
+                    Cheats.reset(this);
                     e.apply();
                     setRequestedOrientation(GameSettings.launcherOrientation(prefs));
                     applyWallpaper();
