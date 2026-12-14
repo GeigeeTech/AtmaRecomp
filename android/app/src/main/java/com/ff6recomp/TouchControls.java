@@ -51,7 +51,7 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
     private final InputManager input;
     private final float density;
     private final GameActivity.AspectRatio aspect;
-    private boolean portrait;
+    private boolean portrait, side;
     private int splitInset;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -168,10 +168,11 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
         return enabled ? AdaptiveSplit.inset(width, height, density, size) : 0;
     }
 
-    void setLayoutMode(boolean portrait, int splitInset) {
-        if (this.portrait == portrait && this.splitInset == splitInset) return;
+    void setLayoutMode(boolean portrait, int splitInset, boolean side) {
+        if (this.portrait == portrait && this.splitInset == splitInset && this.side == side) return;
         this.portrait = portrait;
         this.splitInset = splitInset;
+        this.side = side;
         requestLayout();
         releaseAll();
     }
@@ -192,13 +193,16 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
         // in the bars at up to a quarter smaller (a face button still 47 dp across), else full size
         float full = 2 * dp(54 + 31);                           // the face buttons, the wider cluster
         inBars = bar >= full * 0.74f + dp(12);
-        k = inBars ? Math.min(size, (bar - dp(12)) / full) : size;
+        // When the companion takes up to half the screen, leave room between both
+        // thumb clusters and the two system buttons, even with Large selected.
+        float fit = side ? Math.min(size, Math.min((w - dp(24)) / dp(420), (h - dp(92)) / dp(202))) : size;
+        k = inBars ? Math.min(fit, (bar - dp(12)) / full) : fit;
         padArm = dp(66) * k;
         faceR = dp(31) * k;
         faceSpread = dp(54) * k;
         float cluster = 2 * (faceSpread + faceR), edge = dp(12), t = dp(40);
         toggle.set(edge, edge, edge + t, edge + t);
-        float pillW = dp(70) * size, pillH = dp(32) * size, small = dp(62) * size;
+        float pillW = dp(70) * fit, pillH = dp(32) * fit, small = dp(62) * fit;
         pillsInBars = inBars || bar >= dp(56);
         if (inBars) {
             // everything beside the picture: L and R above the clusters, Select and Start below

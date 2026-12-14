@@ -11,20 +11,26 @@ import android.widget.TextView;
 
 import com.ff6recomp.GameActivity.AspectRatio;
 
+import java.util.function.IntConsumer;
+
 /** Resize the live SDL surface in place. The companion has one host, even across rotations. */
 final class PlayArea extends ViewGroup {
-    private final View surface, slot, shade;
+    private final View surface, slot, shade, divider;
     private final Companion companion;
     private final TouchControls controls;
-    private final TextView handle;
+    private final TextView handle, title, zoom;
     private final AspectRatio aspect;
-    private final int layout;
+    private final Drag drag;
+    private final IntConsumer saveWidth;
+    private int layout, sideWidth;
     private final float density;
     private final Rect game = new Rect(), panel = new Rect(), pad = new Rect();
-    private boolean collapsed, floating, open;
+    private boolean collapsed, floating, open, enlarged;
     private float buttonX = 0.5f, buttonY = 0.03f;
+    private float overlayX = 1, overlayY = 1;
 
-    PlayArea(Context context, View surface, Companion companion, TouchControls controls, AspectRatio aspect, int layout) {
+    PlayArea(Context context, View surface, Companion companion, TouchControls controls, AspectRatio aspect,
+             int layout, int sideWidth, IntConsumer saveWidth) {
         super(context);
         this.surface = surface;
         this.companion = companion;
@@ -32,6 +38,8 @@ final class PlayArea extends ViewGroup {
         this.controls = controls;
         this.aspect = aspect;
         this.layout = layout;
+        this.sideWidth = sideWidth;
+        this.saveWidth = saveWidth;
         density = getResources().getDisplayMetrics().density;
         addView(surface);
         addView(controls);
@@ -40,18 +48,44 @@ final class PlayArea extends ViewGroup {
         shade.setOnClickListener(v -> dismissOverlay());
         addView(shade);
         addView(slot);
-        handle = Ff6Menu.text(context, "", 25, Ff6Menu.GOLD, true);
-        handle.setGravity(Gravity.CENTER);
-        handle.setBackground(Ff6Menu.window(context, true, true));
+        divider = new View(context);
+        divider.setBackgroundColor(Ff6Menu.GOLD);
+        divider.setAlpha(0.5f);
+        addView(divider);
+        title = panelButton(context, 15);
+        title.setOnTouchListener(new MovePanel());
+        zoom = panelButton(context, 22);
+        zoom.setOnClickListener(v -> {
+            enlarged = !enlarged;
+            requestLayout();
+        });
+        handle = panelButton(context, 25);
         handle.setOnClickListener(v -> {
             controls.releaseAll();
             if (floating) open = !open;
             else collapsed = !collapsed;
             requestLayout();
         });
-        handle.setFocusable(false);
-        if (layout == GameSettings.FLOATING || layout == GameSettings.SPLIT) handle.setOnTouchListener(new Drag());
-        addView(handle);
+        drag = new Drag();
+        handle.setOnTouchListener(drag);
+    }
+
+    private TextView panelButton(Context context, int size) {
+        TextView view = Ff6Menu.text(context, "", size, Ff6Menu.GOLD, true);
+        view.setGravity(Gravity.CENTER);
+        view.setBackground(Ff6Menu.window(context, true, true));
+        view.setFocusable(false);
+        addView(view);
+        return view;
+    }
+
+    void setGameLayout(int value) {
+        if (layout == value) return;
+        drag.cancel();
+        controls.releaseAll();
+        layout = value;
+        collapsed = open = false;
+        requestLayout();
     }
 
     boolean dismissOverlay() {
@@ -61,24 +95,49 @@ final class PlayArea extends ViewGroup {
         return true;
     }
 
-    /** Shared by the launcher resolution preview and the actual window. A landscape handheld
-     *  with too little room below the picture keeps using its separate companion display. */
+    /** Let a drag that starts on the floating controls reach them even at the screen edge. */
+    boolean onFloatingControl(float x, float y) {
+        if (!floating) return false;
+        if (open) return x >= panel.left && x < panel.right && y >= panel.top - dp(46) && y < panel.top;
+        return x >= handle.getLeft() && x < handle.getRight() && y >= handle.getTop() && y < handle.getBottom();
+    }
+
+    // Keep at least 360 dp for the game and 220 dp for the companion's compact controls.
+    private static boolean fitsSide(int w, int h, float density) {
+        return w > h && w >= Math.round(580 * density) && h >= Math.round(240 * density);
+    }
+
+    private static int panelWidth(int w, float density, int share) {
+        int desired = share > 0 ? Math.round(w * (share / 1000f)) : Math.max(w / 3, Math.round(260 * density));
+        return clampWidth(w, density, desired);
+    }
+
+    private static int clampWidth(int w, float density, int desired) {
+        int min = Math.max(w / 4, Math.round(220 * density));
+        int max = Math.min(w / 2, w - Math.round(360 * density));
+        return Math.min(max, Math.max(min, desired));
+    }
+
+    /** Shared by the launcher resolution preview and the actual window. */
     static boolean viewport(Rect out, int w, int h, float density, AspectRatio aspect, int layout,
-                            boolean companion, boolean touch, boolean collapsed) {
+                            boolean companion, boolean touch, boolean collapsed, int sideWidth) {
         out.set(0, 0, w, h);
-        if (layout == GameSettings.SPLIT) {
+        boolean side = GameSettings.isSide(layout);
+        if (side && fitsSide(w, h, density)) {
+            if (companion && !collapsed) {
+                int width = panelWidth(w, density, sideWidth);
+                if (layout == GameSettings.SIDE_LEFT) out.left += width;
+                else out.right -= width;
+            }
+            return false;
+        }
+        if (layout == GameSettings.SPLIT || side) {
             int pictureHeight = w / aspect.width * aspect.height;
             int gameH = AdaptiveSplit.gameHeight(w, h, density, pictureHeight,
                     aspect == AspectRatio.FILL, companion, touch);
             if (gameH == 0) return false;
             out.bottom = gameH;
             return true;
-        }
-        boolean side = layout == GameSettings.SIDE_LEFT || layout == GameSettings.SIDE_RIGHT;
-        if (side && w > h && companion && !collapsed) {
-            int panelW = Math.min(w * 2 / 5, Math.max(Math.round(260 * density), w / 3));
-            if (layout == GameSettings.SIDE_LEFT) out.left += panelW;
-            else out.right -= panelW;
         }
         boolean stacked = (companion || touch) && layout != GameSettings.FLOATING && h > w;
         out.bottom = aspect.gameAreaHeight(h, stacked);
@@ -96,12 +155,13 @@ final class PlayArea extends ViewGroup {
         int w = MeasureSpec.getSize(widthSpec), h = MeasureSpec.getSize(heightSpec);
         setMeasuredDimension(w, h);
         boolean enabled = slot.getVisibility() == VISIBLE;
-        boolean split = layout == GameSettings.SPLIT;
-        boolean side = enabled && w > h && (layout == GameSettings.SIDE_LEFT || layout == GameSettings.SIDE_RIGHT);
+        boolean side = GameSettings.isSide(layout) && fitsSide(w, h, density);
+        boolean split = layout == GameSettings.SPLIT || (GameSettings.isSide(layout) && !side);
+        boolean showHandle = side && enabled;
         boolean left = layout == GameSettings.SIDE_LEFT;
         boolean hiddenPad = split && controls.padHidden();
         boolean stacked = viewport(game, w, h, density, aspect, layout, enabled,
-                controls.getVisibility() == VISIBLE && !hiddenPad, collapsed);
+                controls.getVisibility() == VISIBLE && !hiddenPad, collapsed, sideWidth);
         floating = enabled && (layout == GameSettings.FLOATING || (split && !stacked && !companion.hasSecondary()));
         if (!floating) open = false;
         pad.set(game.left, 0, game.right, h);
@@ -129,28 +189,50 @@ final class PlayArea extends ViewGroup {
             int panelBottom = enabled ? h - padH : game.bottom;
             if (enabled) panel.set(inset, game.bottom, w - inset, panelBottom);
             pad.top = inset > 0 ? game.bottom : panelBottom;
-        } else if (side && !collapsed) {
+        } else if (showHandle && !collapsed) {
             panel.set(left ? 0 : pad.right, 0, left ? pad.left : w, h);
         } else if (open) {
-            int pw = Math.max(0, Math.min(w - dp(24), Math.round(h * 1.25f)));
-            int ph = Math.max(0, Math.min(h - dp(24), Math.round(w * 1.25f)));
-            int x = (w - pw) / 2, y = (h - ph) / 2;
+            int margin = dp(8), bar = dp(46);
+            int maxW = Math.max(0, w - 2 * margin), maxH = Math.max(0, h - bar - 2 * margin);
+            int pw = enlarged ? Math.min(maxW, Math.round(maxH * 1.35f))
+                    : Math.min(maxW, Math.max(dp(300), Math.round(Math.min(w * 0.42f, h * 0.8f))));
+            int ph = Math.min(maxH, Math.round(pw * (enlarged ? 1.32f : 0.96f)));
+            int x = margin + Math.round((maxW - pw) * (enlarged ? 0.5f : overlayX));
+            int y = margin + bar + Math.round((maxH - ph) * (enlarged ? 0.5f : overlayY));
             panel.set(x, y, x + pw, y + ph);
-            // Reserve a strip for Close when the panel nearly fills the display.
-            if (x < dp(50) && y < dp(50)) panel.top = Math.min(panel.bottom, dp(52));
+            String caption = enlarged ? Lang.t("Companion") : "⠿  " + Lang.t("Companion");
+            if (!caption.contentEquals(title.getText())) title.setText(caption);
+            String symbol = enlarged ? "−" : "+";
+            if (!symbol.contentEquals(zoom.getText())) zoom.setText(symbol);
+            zoom.setContentDescription(enlarged ? Lang.t("Small") : Lang.t("Large"));
+            size(title, pw - 2 * bar, bar);
+            size(zoom, bar, bar);
         }
-        controls.setLayoutMode(stacked && !hiddenPad, inset);
+        // Keep the pad's touch targets clear of the divider, including the collapsed tab.
+        if (showHandle) {
+            if (left) pad.left += dp(44);
+            else pad.right -= dp(44);
+        }
+        controls.setLayoutMode(stacked && !hiddenPad, inset, showHandle);
         size(surface, game.width(), game.height());
         size(controls, pad.width(), pad.height());
         size(slot, panel.width(), panel.height());
         shade.setVisibility(open ? VISIBLE : GONE);
+        shade.setAlpha(enlarged ? 1f : 0.42f);
+        title.setVisibility(open ? VISIBLE : GONE);
+        zoom.setVisibility(open ? VISIBLE : GONE);
         size(shade, w, h);
-        handle.setVisibility(side || floating ? VISIBLE : GONE);
-        if (side || floating) {
+        boolean expanded = showHandle && !collapsed;
+        if (drag.resizing && (!expanded || w != getWidth() || h != getHeight())) drag.cancel();
+        divider.setVisibility(expanded ? VISIBLE : GONE);
+        if (expanded) size(divider, dp(1), h);
+        handle.setVisibility(showHandle || floating ? VISIBLE : GONE);
+        if (showHandle || floating) {
             String icon = floating ? (open ? "×" : "▤") : (left == collapsed ? "›" : "‹");
             if (!icon.contentEquals(handle.getText())) handle.setText(icon);
-            handle.setContentDescription(open || (side && !collapsed) ? Lang.t("Close") : Lang.t("Companion"));
-            size(handle, dp(side ? 36 : 46), dp(46));
+            handle.setContentDescription(expanded ? Lang.t("Drag the arrow to resize the companion, tap to hide or show it")
+                    : Lang.t(open ? "Close" : "Companion"));
+            size(handle, dp(showHandle ? 44 : 46), dp(46));
         }
     }
 
@@ -165,24 +247,69 @@ final class PlayArea extends ViewGroup {
         if (handle.getVisibility() != VISIBLE) return;
         int hw = handle.getMeasuredWidth(), hh = handle.getMeasuredHeight();
         int x, y;
-        if (floating) {
-            x = open ? w - hw - dp(3) : Math.round(buttonX * (w - hw));
-            y = open ? dp(3) : Math.round(buttonY * (h - hh));
+        if (open) {
+            x = panel.right - hw;
+            y = panel.top - hh;
+            title.layout(panel.left, y, x - hw, panel.top);
+            zoom.layout(x - hw, y, x, panel.top);
+        } else if (floating) {
+            x = Math.round(buttonX * Math.max(0, w - hw));
+            y = Math.round(buttonY * Math.max(0, h - hh));
         } else {
-            x = layout == GameSettings.SIDE_LEFT ? pad.left : pad.right - hw;
+            boolean left = layout == GameSettings.SIDE_LEFT;
+            x = left ? pad.left - hw : pad.right;
             y = (h - hh) / 2;
+            if (!collapsed) {
+                int edge = left ? panel.right : panel.left - divider.getMeasuredWidth();
+                divider.layout(edge, 0, edge + divider.getMeasuredWidth(), h);
+            }
         }
         handle.layout(x, y, x + hw, y + hh);
     }
 
-    /** Store fractions so a moved button stays reachable through a resize. */
+    /** Remember the compact panel separately from its launcher and expanded view. */
+    private final class MovePanel implements OnTouchListener {
+        private float dx, dy;
+
+        @Override public boolean onTouch(View v, MotionEvent event) {
+            if (enlarged) return true;
+            int margin = dp(8);
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                dx = event.getRawX() - v.getLeft() + margin;
+                dy = event.getRawY() - v.getTop() + margin;
+            } else if (event.getActionMasked() == MotionEvent.ACTION_MOVE) {
+                int rangeX = getWidth() - panel.width() - 2 * margin;
+                int rangeY = getHeight() - panel.height() - v.getHeight() - 2 * margin;
+                if (rangeX > 0) overlayX = Math.max(0, Math.min(1, (event.getRawX() - dx) / rangeX));
+                if (rangeY > 0) overlayY = Math.max(0, Math.min(1, (event.getRawY() - dy) / rangeY));
+                requestLayout();
+            }
+            return true;
+        }
+    }
+
+    /** Preview a drag with the gold line. Resize SDL just once, when the finger lifts. */
     private final class Drag implements OnTouchListener {
         private final int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
         private float downX, downY, x, y;
-        private boolean moved;
+        private boolean moved, resizing;
+        private int proposed;
+
+        void cancelResize() {
+            if (!resizing) return;
+            resizing = false;
+            handle.setTranslationX(0);
+            divider.setTranslationX(0);
+            divider.setAlpha(0.5f);
+        }
+
+        void cancel() {
+            cancelResize();
+            moved = true;
+        }
 
         @Override public boolean onTouch(View v, MotionEvent event) {
-            if (open) return false;
+            if (open || (!floating && collapsed)) return false;
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     downX = event.getRawX();
@@ -190,17 +317,46 @@ final class PlayArea extends ViewGroup {
                     x = v.getLeft();
                     y = v.getTop();
                     moved = false;
+                    resizing = !floating;
+                    proposed = sideWidth;
                     break;
                 case MotionEvent.ACTION_MOVE:
                     float dx = event.getRawX() - downX, dy = event.getRawY() - downY;
                     if (!moved && Math.hypot(dx, dy) < slop) break;
+                    if (resizing) {
+                        if (!moved && Math.abs(dx) < slop) break;
+                        if (!moved) controls.releaseAll();
+                        moved = true;
+                        int sign = layout == GameSettings.SIDE_LEFT ? 1 : -1;
+                        int w = getWidth();
+                        int width = clampWidth(w, density, panel.width() + sign * Math.round(dx));
+                        int standard = panelWidth(w, density, 0);
+                        if (Math.abs(width - standard) <= dp(6)) width = standard;
+                        proposed = width == standard ? 0 : Math.round(width * 1000f / w);
+                        int offset = sign * (width - panel.width());
+                        divider.setAlpha(1);
+                        divider.setTranslationX(offset);
+                        handle.setTranslationX(offset);
+                        break;
+                    }
+                    if (!floating) break;
                     moved = true;
                     buttonX = Math.max(0, Math.min(1, (x + dx) / Math.max(1, getWidth() - v.getWidth())));
                     buttonY = Math.max(0, Math.min(1, (y + dy) / Math.max(1, getHeight() - v.getHeight())));
                     requestLayout();
                     break;
                 case MotionEvent.ACTION_UP:
+                    boolean commit = resizing && moved && proposed != sideWidth;
+                    cancelResize();
                     if (!moved) v.performClick();
+                    else if (commit) {
+                        sideWidth = proposed;
+                        saveWidth.accept(sideWidth);
+                        requestLayout();
+                    }
+                    break;
+                case MotionEvent.ACTION_CANCEL:
+                    cancel();
                     break;
             }
             return true;
