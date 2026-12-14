@@ -1,7 +1,7 @@
 # AtmaRecomp
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.3.0-brightgreen"> <!-- PEANUTS -->
+  <img alt="version" src="https://img.shields.io/badge/version-0.4.0-brightgreen"> <!-- PEANUTS -->
   <img alt="license" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue">
   <img alt="platform" src="https://img.shields.io/badge/platform-Android%2013%2B-green">
 </p>
