@@ -67,23 +67,49 @@ final class GameSettings {
 
     // ---- display ----------------------------------------------------------------------------------
 
-    static final Choice ORIENTATION = new Choice("game_orientation", ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,
-            new int[] {ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE, ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT},
-            new String[] {Lang.mark("Landscape"), Lang.mark("Portrait")},
-            new String[] {"", Lang.mark("Companion and controls below the game on tall screens")});
+    // Keep the existing preference and both original values when upgrading.
+    static final int LANDSCAPE = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,
+            PORTRAIT = ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT,
+            SPLIT = 100, SIDE_RIGHT = 101, SIDE_LEFT = 102, FLOATING = 103;
+    static final Choice LAYOUT = new Choice("game_orientation", LANDSCAPE,
+            new int[] {LANDSCAPE, PORTRAIT, SPLIT, SIDE_RIGHT, SIDE_LEFT, FLOATING},
+            new String[] {Lang.mark("Landscape"), Lang.mark("Portrait"), Lang.mark("Split"),
+                    Lang.mark("Panel on right"), Lang.mark("Panel on left"), Lang.mark("Floating companion")},
+            new String[] {"", Lang.mark("Companion and controls below the game on tall screens"),
+                    Lang.mark("Controls beside the companion when space allows"),
+                    Lang.mark("Tap the arrow to hide or show the panel"),
+                    Lang.mark("Tap the arrow to hide or show the panel"),
+                    Lang.mark("Drag the button to move it, tap to open the panel")});
+
+    private static final int AUTO = 0;
+    static final Choice ROTATION = rotation("game_rotation", AUTO);
+    static final Choice LAUNCHER_ROTATION = rotation("launcher_rotation", LANDSCAPE);
+
+    private static Choice rotation(String key, int fallback) {
+        return new Choice(key, fallback, new int[] {AUTO, LANDSCAPE, PORTRAIT},
+                new String[] {Lang.mark("Auto"), Lang.mark("Landscape"), Lang.mark("Portrait")},
+                new String[] {"", "", ""});
+    }
+
+    static int launcherOrientation(SharedPreferences prefs) {
+        int rotation = LAUNCHER_ROTATION.get(prefs);
+        return rotation == AUTO ? ActivityInfo.SCREEN_ORIENTATION_FULL_USER : rotation;
+    }
 
     /** On dual-screen handhelds Android may rotate just the top screen or letterbox the
      *  activity. Keep the two screens aligned when there's a display for the companion. */
-    static int orientation(Activity activity, int requested, boolean companion) {
-        if (requested != ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT) return ORIENTATION.fallback;
+    static int orientation(Activity activity, int layout, int rotation, boolean companion) {
+        if (rotation == PORTRAIT || rotation == LANDSCAPE) return rotation;
+        if (layout == LANDSCAPE) return LANDSCAPE;
         if (companion && !activity.isInMultiWindowMode() && TouchControls.hasGamepad()
-                && Companion.pick(activity) != null) return ORIENTATION.fallback;
-        return requested;
+                && Companion.pick(activity) != null) return LANDSCAPE;
+        return layout == PORTRAIT ? PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_FULL_USER;
     }
 
     static int orientation(Activity activity, Intent game) {
-        if (game == null) return ORIENTATION.fallback;
-        return orientation(activity, game.getIntExtra(ORIENTATION.key, ORIENTATION.fallback),
+        if (game == null) return LANDSCAPE;
+        return orientation(activity, game.getIntExtra(LAYOUT.key, LAYOUT.fallback),
+                game.getIntExtra(ROTATION.key, ROTATION.fallback),
                 game.getBooleanExtra(GameActivity.EXTRA_COMPANION, true));
     }
 
@@ -157,7 +183,8 @@ final class GameSettings {
     // ---- to the game ------------------------------------------------------------------------------
 
     static Intent putExtras(Intent game, SharedPreferences p) {
-        return game.putExtra(ORIENTATION.key, ORIENTATION.get(p))
+        return game.putExtra(LAYOUT.key, LAYOUT.get(p))
+                .putExtra(ROTATION.key, ROTATION.get(p))
                 .putExtra(RESOLUTION.key, RESOLUTION.get(p))
                 .putExtra(SHOW_FPS, p.getBoolean(SHOW_FPS, false))
                 .putExtra(SCREEN_OFF.key, SCREEN_OFF.get(p))
@@ -241,7 +268,7 @@ final class GameSettings {
 
     /** Everything above back to its default (Settings' Restore default settings). */
     static void clear(SharedPreferences.Editor e) {
-        for (Choice c : new Choice[] {ORIENTATION, RESOLUTION, SCREEN_OFF, TOUCH_SIZE, TOUCH_OPACITY, BATTLE_SPEED, GAME_SPEED, AUTOSAVE,
+        for (Choice c : new Choice[] {LAYOUT, ROTATION, LAUNCHER_ROTATION, RESOLUTION, SCREEN_OFF, TOUCH_SIZE, TOUCH_OPACITY, BATTLE_SPEED, GAME_SPEED, AUTOSAVE,
                 LANGUAGE, VOLUME})
             e.remove(c.key);
         e.remove(SHOW_FPS).remove(TOUCH_HAPTICS).remove(GameActivity.EXTRA_AUTOSAVE);

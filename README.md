@@ -154,14 +154,15 @@ pauses game audio.
   Changes apply the next time the game starts.
   - **Language:** Game language, one of the 12 the game has. Menus, dialogue and names use it, and
     so does the app's own text (launcher, in-game settings, second screen).
-  - **Display:** Game orientation (Landscape or Portrait), Aspect ratio (Original 3:2,
+  - **Display:** Game layout and game orientation, Aspect ratio (Original 3:2,
     Widescreen 16:9 or Fill screen), Resolution (Lowest
     to Full; lower is cooler and easier on the battery), Frame rate counter, Screens turn off
     (after 3, 10 or 30 minutes without input, or Never). **Fill screen (stretch)** stretches the
     original picture, including menus and battles, to the edges of the game area. In portrait
     the game takes the top half when the companion or touch controls need space below.
-    On a dual-screen handheld with a controller and an active second display, Portrait keeps
-    the game horizontal on the upper display when the companion is enabled.
+    With **Game orientation → Auto**, a dual-screen handheld with a controller and an
+    active companion display keeps the game horizontal. Pick **Portrait** or **Landscape**
+    under Game orientation to request a specific rotation independently of the layout.
   - **Controls:**
     - **Controller buttons** opens its own page. Pick a game function (Confirm, Cancel,
       Hint/Auto battle, Menu, L, R, Start, Select, Speed), then press the button you want
@@ -172,7 +173,8 @@ pauses game audio.
     Double), Autosave (every minute, 5 or 10 minutes, or Off).
   - **Sound:** Game volume, under the system volume.
   - **Second screen:** Turn the companion on or off for both portrait play and dual-screen devices.
-  - **Launcher:** Menu wallpaper, **Check for updates**, Notifications, and Restore default
+  - **Launcher:** Launcher orientation (Landscape, Portrait, or Auto to follow the device),
+    Menu wallpaper, **Check for updates**, Notifications, and Restore default
     settings (mods and saves stay). Update checks are on by default. When a newer stable release
     is available, the launcher shows **Update available** at startup. **View release** opens its
     GitHub page.
@@ -245,12 +247,18 @@ utilities, launcher tweaks, and ReShade require the PC installer.
 
 ## Second screen
 
-On a phone, choose **Settings → Display → Game orientation → Portrait**. The companion sits
-between the game and the touch controls. Hide the controls with the gamepad button to enlarge
-the companion. Tap the button again to bring them back.
+Choose **Settings → Display → Game layout** before starting the game. **Settings → Second
+screen → Companion** enables the live panel for all layouts.
 
-In landscape, a secondary display can show the companion. The controller stays with the game
-while you touch the companion. Turn it off with **Settings → Second screen → Companion**.
+- **Landscape** uses the second screen for the companion when one is available.
+- **Portrait** places the companion below the game and above the controls in a tall window.
+  Tap the gamepad button to hide the controls and enlarge the companion, then tap again to restore them.
+- **Split** puts the controls on either side of the companion when space permits. Smaller
+  windows use stacked controls or return the companion to the second screen.
+- **Panel on right** and **Panel on left** place the companion beside the game in wide windows.
+  Tap the arrow to collapse or reopen it. A tall window stacks the panel below the game.
+- **Floating companion** adds a movable button over the game. Drag it to move it, tap it to
+  open the panel, and tap outside or press Back to close it. The game keeps running.
 
 The companion has four parts:
 - **Header:** where you are, play time, gil, and the journal book.

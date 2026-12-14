@@ -430,6 +430,136 @@ th การแสดงผล
 ru Экран
 pt-BR Tela
 
+= Game layout
+ja ゲームのレイアウト
+de Spielanordnung
+fr Disposition du jeu
+it Disposizione di gioco
+es Distribución del juego
+zh-CN 游戏布局
+zh-TW 遊戲配置
+ko 게임 배치
+th เค้าโครงเกม
+ru Компоновка игры
+pt-BR Layout do jogo
+
+= Where the game, companion and controls appear
+ja ゲーム、コンパニオン、操作ボタンの配置
+de Position von Spiel, Begleiter und Steuerung
+fr Position du jeu, du compagnon et des commandes
+it Posizione del gioco, assistente e comandi
+es Posición del juego, el asistente y los controles
+zh-CN 游戏、助手和操作按键的位置
+zh-TW 遊戲、助手與操作按鈕的位置
+ko 게임, 도우미, 조작 버튼의 위치
+th ตำแหน่งของเกม หน้าจอคู่หู และปุ่มควบคุม
+ru Расположение игры, помощника и кнопок
+pt-BR Posição do jogo, do assistente e dos controles
+
+= Split
+ja 分割
+de Geteilt
+fr Écran partagé
+it Schermo diviso
+es Pantalla dividida
+zh-CN 分屏
+zh-TW 分割畫面
+ko 화면 분할
+th แบ่งหน้าจอ
+ru Разделение
+pt-BR Tela dividida
+
+= Controls beside the companion when space allows
+ja 十分なスペースがあればコンパニオンの両側に操作ボタンを表示
+de Bei genug Platz stehen die Tasten neben dem Begleiter
+fr Commandes de chaque côté du compagnon si possible
+it Comandi ai lati dell’assistente se c’è spazio
+es Controles a los lados del asistente si hay espacio
+zh-CN 空间足够时，操作按键显示在助手两侧
+zh-TW 空間足夠時，在助手兩側顯示操作按鈕
+ko 공간이 충분하면 도우미 양옆에 조작 버튼 표시
+th แสดงปุ่มควบคุมข้างหน้าจอคู่หูเมื่อมีพื้นที่พอ
+ru Кнопки по бокам помощника, если хватает места
+pt-BR Controles ao lado do assistente se houver espaço
+
+= Panel on right
+ja 右にパネル
+de Panel rechts
+fr Panneau à droite
+it Pannello a destra
+es Panel a la derecha
+zh-CN 面板居右
+zh-TW 面板靠右
+ko 오른쪽 패널
+th แผงด้านขวา
+ru Панель справа
+pt-BR Painel à direita
+
+= Panel on left
+ja 左にパネル
+de Panel links
+fr Panneau à gauche
+it Pannello a sinistra
+es Panel a la izquierda
+zh-CN 面板居左
+zh-TW 面板靠左
+ko 왼쪽 패널
+th แผงด้านซ้าย
+ru Панель слева
+pt-BR Painel à esquerda
+
+= Tap the arrow to hide or show the panel
+ja 矢印をタップしてパネルを表示・非表示
+de Pfeil antippen, um das Panel ein- oder auszublenden
+fr Touchez la flèche pour masquer ou afficher le panneau
+it Tocca la freccia per nascondere o mostrare il pannello
+es Toca la flecha para ocultar o mostrar el panel
+zh-CN 点按箭头可隐藏或显示面板
+zh-TW 輕觸箭頭以隱藏或顯示面板
+ko 화살표를 눌러 패널을 숨기거나 표시하세요
+th แตะลูกศรเพื่อซ่อนหรือแสดงแผง
+ru Коснитесь стрелки, чтобы скрыть или показать панель
+pt-BR Toque na seta para ocultar ou mostrar o painel
+
+= Floating companion
+ja フローティングパネル
+de Schwebender Begleiter
+fr Compagnon flottant
+it Assistente mobile
+es Asistente flotante
+zh-CN 悬浮助手
+zh-TW 懸浮助手
+ko 플로팅 도우미
+th หน้าจอคู่หูลอย
+ru Плавающая панель
+pt-BR Assistente flutuante
+
+= Drag the button to move it, tap to open the panel
+ja ボタンをドラッグして移動、タップしてパネルを開く
+de Taste zum Verschieben ziehen, zum Öffnen antippen
+fr Glissez le bouton pour le déplacer, touchez-le pour ouvrir le panneau
+it Trascina il pulsante per spostarlo, toccalo per aprire il pannello
+es Arrastra el botón para moverlo y tócalo para abrir el panel
+zh-CN 拖动按钮可移动，点按可打开面板
+zh-TW 拖曳按鈕可移動，輕觸可開啟面板
+ko 버튼을 끌어서 이동하고 눌러서 패널을 여세요
+th ลากปุ่มเพื่อย้าย แตะเพื่อเปิดแผง
+ru Перетащите кнопку для перемещения, нажмите для открытия панели
+pt-BR Arraste o botão para movê-lo ou toque para abrir o painel
+
+= Launcher orientation
+ja ランチャーの向き
+de Launcher-Ausrichtung
+fr Orientation du lanceur
+it Orientamento del launcher
+es Orientación del lanzador
+zh-CN 启动器方向
+zh-TW 啟動器方向
+ko 런처 방향
+th แนวหน้าจอตัวเปิดเกม
+ru Ориентация меню запуска
+pt-BR Orientação do inicializador
+
 = Game orientation
 ja ゲーム画面の向き
 de Bildschirmausrichtung im Spiel

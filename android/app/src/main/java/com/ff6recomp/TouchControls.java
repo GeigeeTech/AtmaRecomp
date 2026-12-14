@@ -52,6 +52,7 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
     private final float density;
     private final GameActivity.AspectRatio aspect;
     private boolean portrait;
+    private int splitInset;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final Runnable republish = this::publishState;
@@ -159,9 +160,17 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
         return Math.min(available * 3 / 5, Math.round(dp(24 + 306 * size)));
     }
 
-    void setPortrait(boolean portrait) {
-        if (this.portrait == portrait) return;
+    /** Two usable control columns and at least 260 dp for the live companion between them. */
+    int splitInset(int width, int height) {
+        if (!enabled || height < dp(222)) return 0;
+        int inset = Math.min((width - Math.round(dp(260))) / 2, Math.round(dp(24 + 170 * size)));
+        return inset >= dp(144) ? inset : 0;
+    }
+
+    void setLayoutMode(boolean portrait, int splitInset) {
+        if (this.portrait == portrait && this.splitInset == splitInset) return;
         this.portrait = portrait;
+        this.splitInset = splitInset;
         requestLayout();
         releaseAll();
     }
@@ -169,6 +178,10 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         int w = right - left, h = bottom - top;
+        if (splitInset > 0) {
+            layoutSplit(w, h);
+            return;
+        }
         if (portrait) {
             layoutPortrait(w, h);
             return;
@@ -218,6 +231,25 @@ final class TouchControls extends View implements InputManager.InputDeviceListen
             place(SELECT, w / 2 - dp(6) - small, h - edge - dp(28), small, dp(28));
             place(START, w / 2 + dp(6), h - edge - dp(28), small, dp(28));
         }
+    }
+
+    private void layoutSplit(int width, int height) {
+        inBars = pillsInBars = true;
+        k = Math.min(size, Math.min((splitInset - dp(16)) / dp(170), (height - dp(12)) / dp(268)));
+        padArm = dp(66) * k;
+        faceR = dp(31) * k;
+        faceSpread = dp(54) * k;
+        padX = splitInset / 2f;
+        faceX = width - padX;
+        padY = faceY = height - dp(6) - dp(88) * k;
+        float unit = dp(1) * k;
+        float y = (padY - dp(90) * k - 80 * unit) / 2;
+        float buttonW = 68 * unit, buttonH = 34 * unit;
+        place(L, padX - 16 * unit, y, buttonW, buttonH);
+        place(R, faceX - buttonW / 2, y, buttonW, buttonH);
+        toggle.set(padX - 68 * unit, y, padX - 30 * unit, y + 38 * unit);
+        place(SELECT, padX - buttonW / 2, y + 46 * unit, buttonW, buttonH);
+        place(START, faceX - buttonW / 2, y + 46 * unit, buttonW, buttonH);
     }
 
     private void layoutPortrait(int width, int height) {

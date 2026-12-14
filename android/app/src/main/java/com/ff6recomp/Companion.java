@@ -48,7 +48,7 @@ final class Companion implements DisplayManager.DisplayListener {
         slot.setVisibility(View.GONE);
         // Wait until layout has finished before attaching a view or opening a presentation.
         slot.addOnLayoutChangeListener((v, l, t, r, b, oldL, oldT, oldR, oldB) -> {
-            if (oldR == oldL || (b == t) != (oldB == oldT)) ui.post(this::update);
+            if ((r == l) != (oldR == oldL) || (b == t) != (oldB == oldT)) ui.post(this::update);
         });
     }
 
@@ -97,7 +97,12 @@ final class Companion implements DisplayManager.DisplayListener {
     }
 
     private void update() {
-        if (!started || activity.isFinishing() || slot.getWidth() == 0) return;
+        if (!started || activity.isFinishing()) return;
+        if (slot.getWidth() == 0) {
+            removeEmbedded();
+            dismiss();
+            return;
+        }
         if (slot.getHeight() > 0) {
             dismiss();
             if (embedded == null) {

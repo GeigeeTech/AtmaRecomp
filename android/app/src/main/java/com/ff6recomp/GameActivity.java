@@ -5,7 +5,6 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.content.pm.ActivityInfo;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
@@ -146,7 +145,7 @@ public final class GameActivity extends SDLActivity {
     }
 
     private AspectRatio aspect;
-    private boolean portraitRequested;
+    private PlayArea playArea;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private View cover;
     private TextView notice, fps;
@@ -423,8 +422,7 @@ public final class GameActivity extends SDLActivity {
 
     @Override
     public void setOrientationBis(int width, int height, boolean resizable, String hint) {
-        // SDL infers orientation from the wide game buffer, which sits inside a portrait window.
-        if (!portraitRequested) super.setOrientationBis(width, height, resizable, hint);
+        // The launcher controls rotation. SDL sees only the wide game buffer, even in portrait.
     }
 
     @Override
@@ -495,8 +493,7 @@ public final class GameActivity extends SDLActivity {
     @Override
     protected void onCreate(Bundle state) {
         // USER_PORTRAIT lets SDL accept a landscape-shaped SurfaceView in the portrait window.
-        portraitRequested = getIntent().getIntExtra(GameSettings.ORIENTATION.key, GameSettings.ORIENTATION.fallback)
-                == ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT;
+        int layout = getIntent().getIntExtra(GameSettings.LAYOUT.key, GameSettings.LAYOUT.fallback);
         setRequestedOrientation(GameSettings.orientation(this, getIntent()));
         aspect = AspectRatio.read(getIntent().getStringExtra(ASPECT_RATIO));
         loadDevEnv();
@@ -578,7 +575,8 @@ public final class GameActivity extends SDLActivity {
         companion = new Companion(this, GameActivity::nativeCompanionState, new PanelCommands());
         // Group the three views before SDL's first frame. Resizes keep the same live surface.
         mLayout.removeView(mSurface);
-        mLayout.addView(new PlayArea(), new RelativeLayout.LayoutParams(-1, -1));
+        playArea = new PlayArea(this, mSurface, companion.slot, controls, aspect, layout);
+        mLayout.addView(playArea, new RelativeLayout.LayoutParams(-1, -1));
         mSurface.requestFocus();
 
         coverUntilLoaded = holdPad = autoload != null && !autoload.isEmpty();
@@ -965,6 +963,7 @@ public final class GameActivity extends SDLActivity {
     }
 
     private void toggleMenu(boolean controller) {
+        if (playArea != null && playArea.dismissOverlay()) return;
         if (menuOpen()) {
             if (!menu.back()) closeMenu(true);
         } else {
@@ -1328,7 +1327,7 @@ public final class GameActivity extends SDLActivity {
         if (key == android.view.KeyEvent.KEYCODE_BACK
                 || padMap.gameButton(key) == android.view.KeyEvent.KEYCODE_BUTTON_THUMBL) {
             if (e.getAction() == android.view.KeyEvent.ACTION_UP && e.getRepeatCount() == 0 && !e.isCanceled())
-                openMenu(key != android.view.KeyEvent.KEYCODE_BACK
+                toggleMenu(key != android.view.KeyEvent.KEYCODE_BACK
                         || (e.getSource() & android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD);
             return true;
         }
@@ -1413,52 +1412,6 @@ public final class GameActivity extends SDLActivity {
         if (achievementPopup != null) achievementPopup.close();
         android.os.Process.killProcess(android.os.Process.myPid());
         super.onDestroy();
-    }
-
-    /** Android can keep a handheld in landscape even when portrait was requested. Lay out the
-     *  window we actually got, including when Android resizes it during play. */
-    private final class PlayArea extends ViewGroup {
-        private boolean stacked;
-
-        PlayArea() {
-            super(GameActivity.this);
-            addView(mSurface);
-            addView(companion.slot);
-            addView(controls);
-        }
-
-        private int exact(int pixels) {
-            return MeasureSpec.makeMeasureSpec(pixels, MeasureSpec.EXACTLY);
-        }
-
-        @Override protected void onMeasure(int widthSpec, int heightSpec) {
-            int width = MeasureSpec.getSize(widthSpec), height = MeasureSpec.getSize(heightSpec);
-            setMeasuredDimension(width, height);
-            boolean panel = companion.slot.getVisibility() == VISIBLE;
-            stacked = portraitRequested && height > width && (panel || controls.getVisibility() == VISIBLE);
-            int areaH = aspect.gameAreaHeight(height, stacked);
-            int scale = aspect.pictureScale(width, areaH);
-            int gameW = aspect == AspectRatio.FILL ? width : scale * aspect.width;
-            int gameH = aspect == AspectRatio.FILL ? areaH : scale * aspect.height;
-            mSurface.measure(exact(gameW), exact(gameH));
-
-            controls.setPortrait(stacked);
-            int remaining = height - gameH;
-            int panelH = stacked && panel ? remaining - controls.portraitHeight(remaining) : 0;
-            companion.slot.measure(exact(panel ? width : 0), exact(panelH));
-            controls.measure(exact(width), exact(stacked ? remaining - panelH : height));
-        }
-
-        @Override protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
-            int width = right - left, height = bottom - top;
-            int gameW = mSurface.getMeasuredWidth(), gameH = mSurface.getMeasuredHeight();
-            int x = (width - gameW) / 2, y = stacked ? 0 : (height - gameH) / 2;
-            mSurface.layout(x, y, x + gameW, y + gameH);
-            int panelTop = stacked ? gameH : 0;
-            int panelBottom = panelTop + companion.slot.getMeasuredHeight();
-            companion.slot.layout(0, panelTop, companion.slot.getMeasuredWidth(), panelBottom);
-            controls.layout(0, panelBottom, width, height);
-        }
     }
 
     private static final class GameSurface extends SDLSurface {
