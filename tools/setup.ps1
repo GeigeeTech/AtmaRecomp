@@ -12,7 +12,7 @@ $pins = @(
     # pcrecomp + FF7Recomp's 21 patches (0001-0014 from nfsu2-recompiled, 0015-0021 from FF7Recomp)
     @{ name = 'pcrecomp'; url = 'https://github.com/sp00nznet/pcrecomp.git'; rev = '35548b8d0fd8aa853da67edcf7cd6134f6b9cdc7'; patches = 'patches/pcrecomp' },
     # M2: the window/input layer (zlib) and desktop GL 1.x on GLES (MIT)
-    @{ name = 'SDL2';     url = 'https://github.com/libsdl-org/SDL.git';     rev = 'c98c4fbff6d8f3016a3ce6685bf8f43433c3efcc'; patches = $null },   # release-2.30.9
+    @{ name = 'SDL2';     url = 'https://github.com/libsdl-org/SDL.git';     rev = 'c98c4fbff6d8f3016a3ce6685bf8f43433c3efcc'; patches = 'patches/SDL2' },   # release-2.30.9
     @{ name = 'gl4es';    url = 'https://github.com/ptitSeb/gl4es.git';      rev = '8b1a3da5d2331d0f88b70be25963182d46eed857'; patches = $null }
 )
 
