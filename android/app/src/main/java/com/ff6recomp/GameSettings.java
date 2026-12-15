@@ -84,8 +84,8 @@ final class GameSettings {
                     Lang.mark("Side by side · right"), Lang.mark("Side by side · left"), Lang.mark("Floating companion")},
             new String[] {"", Lang.mark("Companion and controls below the game on tall screens"),
                     Lang.mark("Fits the companion below the game, on the second screen or behind a floating button"),
-                    Lang.mark("Drag the arrow to resize the companion, tap to hide or show it"),
-                    Lang.mark("Drag the arrow to resize the companion, tap to hide or show it"),
+                    Lang.mark("Game at full height, companion in the space beside it. Drag the arrow to resize, tap to hide"),
+                    Lang.mark("Game at full height, companion in the space beside it. Drag the arrow to resize, tap to hide"),
                     Lang.mark("Drag the button to move it, tap to open the panel")});
 
     private static final int AUTO = 0;
