@@ -1943,3 +1943,14 @@ on the Thor in the player's autosave (Owzer's Mansion, 7:31): "Find Setzer at th
 "★ Jidoor" exit lit, 5 steps south. Saves and prefs restored by checksum afterwards. 14 new
 strings in 11 languages (`lang_check`: 1,058 keys, 0 problems). Version 0.2.1 (versionCode 11),
 a patch: it fixes the guide. Released as `build/release/0.2.1/AtmaRecomp-0.2.1.apk`.
+
+## 2026-12-15 0.4.1: the SDL USB permission fix, released
+
+`patches/SDL2/0001-scope-android-usb-permission-receiver.patch` (commit 3f34569, applied by
+`tools/setup.ps1`) registers SDL's USB permission callback separately, `RECEIVER_NOT_EXPORTED` on
+API 33+, keeping the system attach/detach broadcasts on the plain registration. The Thor had been
+running a 0.4.0 build with this fix while the published 0.4.0 was built before it; both said
+0.4.0/13, so the update check could never offer the fix. 0.4.1 (versionCode 14) is a patch
+release carrying only it: `build/release/0.4.1/AtmaRecomp-0.4.1.apk`, installed on the Thor.
+Builds are `gradlew assembleRelease -PatmaApplicationId=com.ff6recomp.atmatest` (the release
+type is signed with the debug key, so it updates the same installation).
