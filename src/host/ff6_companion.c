@@ -13,8 +13,9 @@
  *                commands, stats, esper, equipment
  *   $1850 + i    character i's party bits: 0-2 party (0 = not in one), 3-4 battle slot, 5 row
  *   $1860 gil (3 bytes), $1866 steps (3 bytes), $1F64 map number (the field loader uses $82)
- *   $1A69-$1A6C espers, $1CF7 Bushido, $1D28 Blitzes, $1D29-$1D2B Lores, $1D2C-$1D4B Rages,
- *                $1D4C Dances (bits: known)
+ *   $1869 + 64*i character i's spells (54, in the SNES order; 0xFF learned, else percent). This
+ *                is the SNES inventory's place: the port keeps its items, and the espers, apart
+ *   $1CF7 Bushido, $1D28 Blitzes, $1D29-$1D2B Lores, $1D2C-$1D4B Rages, $1D4C Dances (bits: known)
  *   $1EBA-$1EBC  key items (bits, in the order of the game's key item names; not yet checked
  *                against a save that has any)
  *   $1F6E        the random-encounter counter: steps add to it and a battle resets it. A
@@ -24,7 +25,8 @@
  *                ID, $3BF4 HP, $3C08 MP, $3C1C max HP, $3C30 max MP (16-bit each)
  * Names are a separate table of 27-byte UTF-8 strings at 0x01438550 (empty: not joined yet).
  * The PC item accessor at 0x004e4180 uses a 288-slot inventory with parallel item IDs and
- * quantities. The high bit of the quantity adds 256 to the item ID.
+ * quantities. The high bit of the quantity adds 256 to the item ID. The esper bits (SNES order:
+ * Ramuh is bit 0) are the 16 bytes before the item IDs.
  *
  * The frame limiter (0x0045FEF0) picks its period from the table at 0x0121ECF0. The battle
  * speed toggle divides those periods during combat and disables waiting for the display.
@@ -50,6 +52,10 @@
 #define ITEM_IDS 0x014927CCu
 #define ITEM_COUNTS 0x014928ECu
 #define ITEM_SLOTS 0x120
+#define ESPERS (ITEM_IDS - 0x10u)       /* bits; a save's Continue slot keeps them before the items too */
+#define SPELLS 0x1869                   /* 64 bytes a character, 54 spells, 0xFF learned (ff6_cheats.c) */
+#define SPELL_COUNT 54
+#define MAGIC_USERS 12
 #define KEY_ITEMS 19
 #define FRAME_PERIODS 0x0121ECF0u
 #define FRAME_MODES 6
@@ -373,9 +379,15 @@ static void build(unsigned frame) {
         }
     }
     n += snprintf(s + n, cap - n, "],\"counters\":{\"espers\":%d,\"bushido\":%d,\"blitz\":%d,\"lores\":%d,"
-                  "\"rages\":%d,\"dances\":%d},\"foes\":[",
-                  bits(SNES(0x1A69), 4), bits(SNES(0x1CF7), 1), bits(SNES(0x1D28), 1),
+                  "\"rages\":%d,\"dances\":%d,\"magic\":[",
+                  bits(ESPERS, 4), bits(SNES(0x1CF7), 1), bits(SNES(0x1D28), 1),
                   bits(SNES(0x1D29), 3), bits(SNES(0x1D2C), 32), bits(SNES(0x1D4C), 1));
+    for (int i = 0; i < MAGIC_USERS; i++) {                 /* spells each character has learned */
+        int known = 0;
+        for (int k = 0; k < SPELL_COUNT; k++) known += MEM8(SNES(SPELLS + 64 * i) + k) == 0xFF;
+        n += snprintf(s + n, cap - n, "%s%d", i ? "," : "", known);
+    }
+    n += snprintf(s + n, cap - n, "]},\"foes\":[");
     for (int e = 4, first = 1; battle && e < 10 && n < cap - 64; e++) {
         unsigned id = MEM16(SNES(0x33A8) + 2 * e), mhp = MEM16(SNES(0x3C1C) + 2 * e);
         if (id == 0xFFFF || mhp == 0xFFFF) continue;

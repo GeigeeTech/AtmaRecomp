@@ -1986,3 +1986,74 @@ as TV static, flickering. The activity stays resumed there; only the window's fo
 - **Checked on the Thor:** title and field (the player's autosave on the Blackjack): the card's
   adjacent-pixel difference went from about 159 (static) to a normal picture's 1-11; back in the
   game the field's timer kept counting. The player's autosave unchanged (md5).
+
+## 2026-12-15 Cheats: Abilities (all Lores, Rages, spells, per character)
+
+**Asked for** (a player's request): all of Strago's Lores and Gau's Rages from the start. It was widened
+to every set a character otherwise learns during the story, chosen per character.
+
+**Where the port keeps abilities.** Found in the player's own saves (read-only copies of
+`states/autosave.ff6slot` and `game/userdata/data`) and in the lifted battle code:
+- **A Continue slot** (0x6410 bytes; the autosave has the same layout) is a 16-byte header, then
+  SNES RAM `$1600-$1FFF` from offset 0x10. At +0xA10 are the esper bits, at +0xA20 the 288 item IDs,
+  and at +0xB40 their counts. The container's regular slots use a smaller layout.
+- **Spells are not at the SNES `$1A6E`** (zero in every save). They are at `$1869 + 64 × character`:
+  the SNES inventory's old place, now free because the port keeps its items elsewhere.
+  - Each row holds 54 bytes in the SNES spell order; 0xFF means learned.
+  - Proof from the saves: Terra (Lv 13) has 0, 4, 45 and 50 (Fire, Drain, Cure, Antidote), and Celes
+    (Lv 17), at `$1869 + 6 × 64`, has 1, 35, 45 and 50 (Ice, Imp, Cure, Antidote). Both are exactly
+    their natural magic, and nobody else has any (no esper has been equipped yet).
+  - The battle code agrees: 0x00AE33AD-0x00AE3421 multiplies the character by 0x40 through the
+    emulated multiplier and adds `$1869`. The text table at 0xC9D3C1 has the spell names at entries
+    279-332, in the same order.
+- **Espers are not at `$1A69`**: that address is Relm's spell row (`$1869 + 8 × 64`). They are
+  the 16 bytes before the live item IDs (0x014927BC). The saves have `09 01 02 00` there: bits 0, 3,
+  8 and 17 = Ramuh, Siren, Stray/Cait Sith and Kirin, the set Zozo gives. The companion's
+  Player info read `$1A69` and would have counted Relm's spells as espers. It reads 0x014927BC now.
+- **Skills** stay where the SNES game had them and the saves agree: Bushido `$1CF7` (0x0F for Cyan
+  Lv 16 = 4 techs), Blitzes `$1D28` (0x0F, Sabin Lv 17), Lores `$1D29-$1D2B` (the 3 starting
+  ones), Rages `$1D2C-$1D4B` (9) and Dances `$1D4C` (1).
+- **Rage n is monster n.** Monster 255 is Tonberries (the SNES Pugs), outside the 255-entry list.
+  Siegfried (55) and Typhon (64) never appear on the Veldt, so "all" sets the other 253 bits.
+
+**What it does** (`ff6_cheats.c`; one more word per character in `cheats.json` and in JNI):
+- **Bits:** 1 = all 54 spells (Terra to Gau), 2 = the character's own set (Cyan, Sabin, Strago,
+  Mog, Gau).
+- **When it applies:** on every safe frame (when the game would allow a save) while cheats are on,
+  learned bits and bytes are set and never cleared. Spells go only to a row whose record is that
+  character, not to a stand-in such as Narshe's moogles in Strago's and Relm's slots. Skills are
+  set before the character joins.
+- **Saved files:** a `cheats.json` from before this change (90 numbers) loads with no abilities
+  on.
+- **The editor:** **Abilities** has Skills first, then Magic per character, each with a progress
+  line from the companion's counters. The snapshot now also sends `counters.magic`: learned spells
+  per character. **Turn all on** / **Turn all off** stay in the dialog. Labels reuse the companion's
+  translated "Lores (Strago)" etc.; the new strings are in `cheats.txt` in 12 languages.
+
+**Left out:**
+- Terra's Morph, which the Zozo scene gives (her commands already list it).
+- Edgar's Tools, which are items.
+- Gogo, who copies the others' commands.
+- Espers, which no character owns.
+
+**Seen, not fixed:** `CompanionData.esper()` names esper n from text entry 336 + n. But 336 is
+Siren (esper 3), and Ramuh, Ifrit and Shiva have no entries there: 333-335 read Flood, Gravija
+and Valor. An equipped esper's name on the companion is probably wrong. To be checked with a save
+that has espers equipped.
+
+**Checked on the Thor** (APK sha256 9f742977..., 0.4.1/14):
+- **The game (autosave, on the Blackjack):**
+  - The log showed "character 1 learned 54 spells", "all Lores learned" and "all Rages learned"
+    right after the load.
+  - The in-game Abilities screen showed Lores 24 of 24, Rages 253 of 253, Locke 54 of 54, Terra
+    4 of 54, Bushido 4 of 8, Blitzes 4 of 8 and Dances 1 of 8.
+  - FF6's own Abilities menu listed Locke's white magic, Cure to Reraise. Gau was KO in this
+    save, so his Rage list could not be opened.
+- **The launcher:** the dialog shows "24 in all"-style totals, and the main row shows "3 on ›".
+  Turn all on, then Turn all off, both worked.
+- **The player's data:** the app was force-stopped so nothing was saved. The autosave md5 (1c69fd...)
+  is unchanged. The container differs only in its startup header bytes (0x44 and 0x60-0x63). Cheats
+  are back to Off with nothing on. `lang_check`: 1103 keys, 0 problems.
+- **Testing method:** adb's `input keyevent` does not reach the game as a controller. `sendevent`
+  on `/dev/input/event9` (the built-in pad, "Xbox Wireless Controller") does: 304 A, 305 B, 308 Y
+  (FF6's menu), 544-547 for the D-pad.

@@ -13,10 +13,45 @@
 #define DROP_TABLE 0x0871BB9Eu
 #define ITEM_ARG 0x01CAF6E4u
 
+/* The port moved the spells into the SNES inventory's old place (the port keeps its inventory
+ * elsewhere): 64 bytes a character from $1869, the 54 spells in the SNES order, 0xFF learned and
+ * anything less the percent learned so far. The battle code finds a row as character * 0x40 +
+ * $1869 (0x00AE33AD-0x00AE3421). The skills are the SNES bit sets, known bits set. */
+#define SPELLS 0x1869
+#define SPELL_COUNT 54
+#define MAGIC_USERS 12                  /* Terra to Gau; Gogo and Umaro learn no spells */
+
+static const struct {
+    int actor;
+    unsigned addr, bytes;
+    const char *name;
+} skills[] = {
+    {2, 0x1CF7, 1, "Bushido"},
+    {5, 0x1D28, 1, "Blitzes"},
+    {7, 0x1D29, 3, "Lores"},
+    {10, 0x1D4C, 1, "Dances"},
+    {11, 0x1D2C, 32, "Rages"},
+};
+
+/* Rage n is monster n. Siegfried (55) and Typhon (64) never appear on the Veldt, and 255 is
+ * past the 255-entry list, so "all" is the 253 a player can learn. */
+static unsigned skill_mask(int actor, unsigned byte) {
+    if (actor != 11) return 0xFF;
+    return byte == 6 ? 0x7F : byte == 8 ? 0xFE : byte == 31 ? 0x7F : 0xFF;
+}
+
+static int skill_of(int actor) {
+    for (unsigned k = 0; k < sizeof skills / sizeof *skills; k++)
+        if (skills[k].actor == actor) return (int)k;
+    return -1;
+}
+
 typedef struct {
     int gil, exp, guarantee, item, count;
     int stats[CHEAT_ACTORS][CHEAT_STATS];
     unsigned actors;
+    unsigned abilities[CHEAT_ACTORS];
+    int any_ability;
 } Cheats;
 
 static Cheats active, pending;
@@ -43,12 +78,48 @@ void ff6_cheats_set(const int v[CHEAT_WORDS]) {
                     c.actors |= 1u << i;
                 }
             }
+            unsigned allowed = (i < MAGIC_USERS ? CHEAT_SPELLS : 0) | (skill_of(i) >= 0 ? CHEAT_SKILL : 0);
+            c.abilities[i] = (unsigned)v[CHEAT_ABILITIES + i] & allowed;
+            c.any_ability |= c.abilities[i] != 0;
         }
     }
     pthread_mutex_lock(&lock);
     pending = c;
     atomic_store(&changed, 1);
     pthread_mutex_unlock(&lock);
+}
+
+/* Abilities only ever get added: turning one off leaves what was learned, as the game would.
+ * Spells go to the character's own row only while that row's record is the character (not a
+ * stand-in such as the moogles who fill Strago's and Relm's slots in Narshe); the skill sets are
+ * shared bits, so they are ready by the time the character joins. */
+static void learn(void) {
+    for (int i = 0; i < CHEAT_ACTORS; i++) {
+        unsigned a = active.abilities[i];
+        int k = skill_of(i);
+        if ((a & CHEAT_SKILL) && k >= 0) {
+            int added = 0;
+            for (unsigned b = 0; b < skills[k].bytes; b++) {
+                uint32_t addr = RAM(skills[k].addr + b);
+                unsigned m = skill_mask(i, b);
+                if ((MEM8(addr) & m) != m) {
+                    MEM8(addr) |= m;
+                    added = 1;
+                }
+            }
+            if (added) ff6_log("cheats: all %s learned", skills[k].name);
+        }
+        if (!(a & CHEAT_SPELLS) || MEM8(RAM(0x1600 + 37 * i)) != i) continue;
+        int added = 0;
+        for (int s = 0; s < SPELL_COUNT; s++) {
+            uint32_t addr = RAM(SPELLS + 64 * i + s);
+            if (MEM8(addr) != 0xFF) {
+                MEM8(addr) = 0xFF;
+                added++;
+            }
+        }
+        if (added) ff6_log("cheats: character %d learned %d spells", i, added);
+    }
 }
 
 /* Only the game thread touches active or guest memory. Skip temporary substitutes, empty
@@ -60,7 +131,9 @@ void ff6_cheats_frame(int safe) {
         atomic_store(&changed, 0);
         pthread_mutex_unlock(&lock);
     }
-    if (!safe || !active.actors) return;
+    if (!safe) return;
+    if (active.any_ability) learn();
+    if (!active.actors) return;
     for (int i = 0; i < CHEAT_ACTORS; i++) {
         if (!(active.actors & (1u << i))) continue;
         uint32_t r = RAM(0x1600 + 37 * i);

@@ -949,7 +949,7 @@ public final class GameActivity extends SDLActivity {
 
     private Cheats cheatEditor(Context context) {
         return new Cheats(context, getIntent().getStringExtra(EXTRA_GAME_DIR),
-                setting(GameSettings.LANGUAGE.key), companionStatus().optJSONArray("chars"), this::applyCheats);
+                setting(GameSettings.LANGUAGE.key), companionStatus(), this::applyCheats);
     }
 
     private GameMenu menu() {

@@ -155,6 +155,18 @@ them off stops further changes and keeps your choices for next time.
   and Max MP (1–999). Leave a field blank to let the game manage that stat. **Default**
   clears that character's overrides. Overrides apply across saves when the character
   is in a party and you regain control outside battle.
+- **Abilities** teaches, per character, the abilities the game otherwise hands out over the
+  whole story. Each switch is one character's set:
+  - **Skills:** Cyan's 8 Bushido, Sabin's 8 Blitzes, Strago's 24 Lores, Mog's 8 Dances and
+    Gau's 253 Rages (every Rage the Veldt can teach).
+  - **Magic: every spell:** all 54 spells, separately for each character from Terra to Gau.
+
+  A set is learned whole the next time the party is on the map. A Skills set is ready before
+  that character joins. During play, each line shows how much the party has learned so far,
+  such as "3 of 24 learned". **Turn all on** and **Turn all off** change every switch at once.
+  What a character learns stays in the save, even if you turn the switch off later. Not
+  included: Terra's Morph, which a story scene unlocks; Edgar's Tools, which are items (use
+  **Drop item**); and Gogo, who uses the other characters' commands.
 - **Gil multiplier** offers 0.5×, 1×, 2×, 5×, 10× and 100×. **EXP multiplier** offers
   0.5×, 1×, 2×, 3× and 4×. Both start at 1× and apply to battle rewards independently.
 - **Drop rate 100%** guarantees a drop from each defeated enemy with a drop item.
@@ -164,7 +176,7 @@ them off stops further changes and keeps your choices for next time.
   cap at 99. Choose **Default** to use the enemy's own drops again.
 
 **Keep a separate save before experimenting.** Turning cheats off or clearing an override
-doesn't undo stat changes or rewards already recorded in a save.
+doesn't undo stat changes, learned abilities or rewards already recorded in a save.
 
 ## Launcher
 
