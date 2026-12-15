@@ -66,6 +66,8 @@ void ff6_gl_install_dash_icon(void);
 /* At each frame's end, before the swap: with Widescreen on, a 3:2 screen's side bars get a blurred,
  * dimmed copy of the picture (only when shown, 1). Also ends the frame's widescreen bookkeeping. */
 void ff6_gl_side_fill(int shown);
+/* Whether the game cleared or drew anything since the last call (once per swap). */
+int ff6_gl_frame_drawn(void);
 void ff6_autosave_background(void);
 int ff6_companion_autosaves(void);            /* autosaves written so far (any thread) */
 int ff6_battle_speed(void);                    /* the chosen battle speed, 1-4 (any thread) */

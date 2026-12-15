@@ -418,9 +418,63 @@ static void shown_frame(void) {
     }
 }
 
+/* FF6 suspends while its window has no input focus (SDL_WINDOWEVENT_FOCUS_LOST until
+ * FOCUS_GAINED; its SoundSystem logs "system suspended") but keeps swapping, one frame with
+ * nothing drawn and one with no picture in turn. Android's Recents (a swipe up from the bottom)
+ * takes the focus and shows the game in a live card, so those frames put undefined buffers on
+ * screen: static, flickering as the buffers took turns. Those frames are not presented, nor any
+ * other with nothing drawn; the screen keeps the last picture. The game's frame limiter still
+ * paces its loop; the wait below only keeps a loop with no swap to block it from running faster
+ * than the frames it would have shown. */
+static int g_unfocused;                 /* the game got FOCUS_LOST and not FOCUS_GAINED since */
+static unsigned g_unpresented;          /* frames in a row not presented */
+
+static void track_focus(const SDL_Event *e) {
+    if (e->type != SDL_WINDOWEVENT) return;
+    if (e->window.event == SDL_WINDOWEVENT_FOCUS_LOST) g_unfocused = 1;
+    else if (e->window.event == SDL_WINDOWEVENT_FOCUS_GAINED) g_unfocused = 0;
+}
+
+static int skip_unpresentable_frame(void) {
+    static uint64_t last, since;
+    static int logged_undrawn;
+    const uint64_t hz = SDL_GetPerformanceFrequency(), now = SDL_GetPerformanceCounter();
+    if (ff6_gl_frame_drawn() && !g_unfocused) {
+        /* A suspended game may hardly loop at all, so the gap is measured in time, not frames. */
+        if (g_unpresented && now - since >= hz / 4) {
+            ff6_log("presenting again after %.1f s (%u frames not presented)",
+                    (double)(now - since) / (double)hz, g_unpresented);
+            g_after_pause = 3;              /* the frame statistics skip the gap */
+        }
+        g_unpresented = 0;
+        last = now;
+        return 0;
+    }
+    if (!g_unpresented++) {
+        since = now;
+        if (g_unfocused) ff6_log("window not focused (game suspended): the screen keeps the last picture");
+        else if (!logged_undrawn++) ff6_log("a frame with nothing drawn was not presented (logged once)");
+    }
+    const uint64_t frame = hz / (60u * (uint64_t)g_present_every);
+    if (last && now - last < frame) {
+        int d = mach_release_all();
+        SDL_Delay((uint32_t)((frame - (now - last)) * 1000u / hz) + 1u);
+        mach_reacquire(d);
+    }
+    last = SDL_GetPerformanceCounter();
+    return 1;
+}
+
 static void s_GL_SwapWindow(void) {
     SDL_Window *w = h_get(H_WINDOW, A32(0));
     ff6_gl_pre_swap();
+    if (skip_unpresentable_frame()) {
+        ff6_gl_side_fill(0);                /* ends the frame's widescreen bookkeeping */
+        ff6_companion_frame();
+        wait_while_paused();
+        RET(0, 0);
+        return;
+    }
     static int unshown;
     const int shown = !(g_present_every > 1 && ++unshown < g_present_every);
     ff6_gl_side_fill(shown);
@@ -661,6 +715,7 @@ static void s_PollEvent(void) {                               /* (SDL_Event *) *
         mach_reacquire(d);
     } while (got && out && battle_speed_event(&e));
     if (got && out) {
+        track_focus(&e);
         if (e.type == SDL_APP_WILLENTERBACKGROUND) {
             ff6_autosave_background();
             g_after_pause = 3;
