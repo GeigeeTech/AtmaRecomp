@@ -377,6 +377,7 @@ public final class GameActivity extends SDLActivity {
         String game = getIntent().getStringExtra(EXTRA_GAME_DIR);
         Intent next = new Intent(getIntent())
                 .putExtra(GameSettings.LAYOUT.key, setting(GameSettings.LAYOUT.key))
+                .putExtra(GameSettings.SWAP.key, setting(GameSettings.SWAP.key))
                 .putExtra(GameSettings.ROTATION.key, setting(GameSettings.ROTATION.key))
                 .putExtra(GameSettings.SIDE_WIDTH, setting(GameSettings.SIDE_WIDTH))
                 .putExtra(GameSettings.BATTLE_SPEED.key, setting(GameSettings.BATTLE_SPEED.key))
@@ -613,7 +614,8 @@ public final class GameActivity extends SDLActivity {
         // FF6_COMPANION can override which state the second screen starts in.
         String c = android.system.Os.getenv("FF6_COMPANION");
         if (c != null) settings.put(EXTRA_COMPANION, "0".equals(c) ? 0 : 1);
-        companion = new Companion(this, GameActivity::nativeCompanionState, new PanelCommands());
+        companion = new Companion(this, GameActivity::nativeCompanionState, new PanelCommands(),
+                mLayout, setting(GameSettings.SWAP.key));
         // Group the three views before SDL's first frame. Resizes keep the same live surface.
         mLayout.removeView(mSurface);
         playArea = new PlayArea(this, mSurface, companion, controls, aspect, layout,
@@ -827,7 +829,7 @@ public final class GameActivity extends SDLActivity {
         if (key.equals(GameSettings.AUTOSAVE.key))
             return i.getIntExtra(key, i.getBooleanExtra(EXTRA_AUTOSAVE, true) ? 1 : 0);
         if (key.equals(GameSettings.SCREEN_OFF.key)) return i.getIntExtra(key, (int) (IDLE_SCREEN_MS / 60_000));
-        for (GameSettings.Choice c : new GameSettings.Choice[] {GameSettings.LAYOUT, GameSettings.ROTATION,
+        for (GameSettings.Choice c : new GameSettings.Choice[] {GameSettings.LAYOUT, GameSettings.SWAP, GameSettings.ROTATION,
                 GameSettings.VOLUME, GameSettings.TOUCH_SIZE,
                 GameSettings.TOUCH_OPACITY, GameSettings.BATTLE_SPEED, GameSettings.GAME_SPEED, GameSettings.LANGUAGE}) {
             if (c.key.equals(key)) return i.getIntExtra(key, c.fallback);
@@ -854,6 +856,8 @@ public final class GameActivity extends SDLActivity {
             nativeSetVolume(value);
         } else if (key.equals(GameSettings.LAYOUT.key)) {
             playArea.setGameLayout(value);
+        } else if (key.equals(GameSettings.SWAP.key)) {
+            companion.swapMode(value);
         } else if (key.equals(EXTRA_COMPANION)) {
             if (value != 0 && resumed) {
                 companion.keepScreenOn(screenHeld);
@@ -968,6 +972,7 @@ public final class GameActivity extends SDLActivity {
         items.add(GameMenu.Item.of(GameSettings.TOUCH_OPACITY, Lang.mark("Touch control opacity")));
         items.add(GameMenu.Item.toggle(GameSettings.TOUCH_HAPTICS, Lang.mark("Touch vibration")));
         items.add(GameMenu.Item.toggle(EXTRA_COMPANION, Lang.mark("Companion screen")));
+        items.add(GameMenu.Item.of(GameSettings.SWAP, Lang.mark("Swap screens")));
         items.add(GameMenu.Item.of(GameSettings.LAYOUT, Lang.mark("Game layout")));
         items.add(GameMenu.Item.of(GameSettings.ROTATION, Lang.mark("Game orientation")));
         menu = new GameMenu(this, new GameMenu.Host() {
@@ -1146,6 +1151,15 @@ public final class GameActivity extends SDLActivity {
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent e) {
+        if (companion != null && companion.swapped()) {
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) companionTouched();
+            return super.dispatchTouchEvent(e);
+        }
+        return gameTouch(e, false);
+    }
+
+    boolean gameTouch(MotionEvent e, boolean external) {
+        if (external && e.getActionMasked() == MotionEvent.ACTION_DOWN) onUserInteraction();
         if (companionDialog != null) return true;
         lastInputKind = "touch";
         int action = e.getActionMasked();
@@ -1157,13 +1171,14 @@ public final class GameActivity extends SDLActivity {
             edgeSwallow = action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL;
             MotionEvent cancel = MotionEvent.obtain(e);              // the game and the touch controls let go
             cancel.setAction(MotionEvent.ACTION_CANCEL);
-            super.dispatchTouchEvent(cancel);
+            if (external) mLayout.dispatchTouchEvent(cancel);
+            else super.dispatchTouchEvent(cancel);
             cancel.recycle();
             getWindow().getDecorView().performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
             toggleMenu(false);
             return true;
         }
-        return super.dispatchTouchEvent(e);
+        return external ? mLayout.dispatchTouchEvent(e) : super.dispatchTouchEvent(e);
     }
 
     /** True once a finger that came down at a side edge has gone far enough inward, and more
@@ -1176,7 +1191,7 @@ public final class GameActivity extends SDLActivity {
             if (edgePointer >= 0 || !started || leaving) return false;
             int i = e.getActionIndex();
             if (playArea != null && playArea.onFloatingControl(e.getX(i), e.getY(i))) return false;
-            float x = e.getX(i), width = getWindow().getDecorView().getWidth(), zone = EDGE_DP * density;
+            float x = e.getX(i), width = mLayout.getWidth(), zone = EDGE_DP * density;
             edgeInward = x <= zone ? 1 : x >= width - zone ? -1 : 0;
             if (edgeInward != 0) {
                 edgePointer = e.getPointerId(i);
@@ -1443,13 +1458,18 @@ public final class GameActivity extends SDLActivity {
             if (e.getAction() == KeyEvent.ACTION_DOWN) heldGameButtons.put(key, mapped);
             else if (e.getAction() == KeyEvent.ACTION_UP) heldGameButtons.remove(key);
         }
-        return super.dispatchKeyEvent(mapped);
+        return gameKey(mapped);
+    }
+
+    private boolean gameKey(KeyEvent event) {
+        if (companion != null && companion.swapped() && mSurface.dispatchKeyEvent(event)) return true;
+        return super.dispatchKeyEvent(event);
     }
 
     /** Releases keys with the mapping used when each was pressed. */
     private void releaseGameButtons() {
         for (int i = 0; i < heldGameButtons.size(); i++)
-            super.dispatchKeyEvent(KeyEvent.changeAction(heldGameButtons.valueAt(i), KeyEvent.ACTION_UP));
+            gameKey(KeyEvent.changeAction(heldGameButtons.valueAt(i), KeyEvent.ACTION_UP));
         heldGameButtons.clear();
     }
 
@@ -1461,6 +1481,7 @@ public final class GameActivity extends SDLActivity {
         if (pad && companionDialog != null) return true;
         if (pad && menuOpen()) return menuMotion(e);
         if (pad && (holdPad || leaving)) return true;   // sticks, D-pad hat
+        if (pad && companion != null && companion.swapped() && mSurface.dispatchGenericMotionEvent(e)) return true;
         return super.dispatchGenericMotionEvent(e);
     }
 

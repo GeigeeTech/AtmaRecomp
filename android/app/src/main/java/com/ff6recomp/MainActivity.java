@@ -1369,6 +1369,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
         section(list, Lang.t("Second screen"));
         toggle(list, Lang.t("Companion"), Lang.t("Below the game in portrait or on a second screen"), "companion", true);
+        option(list, Lang.t("Swap screens"), Lang.t("Switch the game and companion between two screens"),
+                choice(GameSettings.SWAP));
 
         section(list, Lang.t("Launcher"));
         option(list, Lang.t("Menu wallpaper"), Lang.t("The game's menu art behind this launcher"), wallpaperOptions());
@@ -1533,8 +1535,15 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         boolean pad = "1".equals(touch) || ("auto".equals(touch) && !TouchControls.hasGamepad());
         GameActivity.AspectRatio a = aspectRatio();
         android.graphics.Rect area = new android.graphics.Rect();
-        PlayArea.viewport(area, portrait ? h : w, portrait ? w : h, m.density, a, layout,
+        boolean stacked = PlayArea.viewport(area, portrait ? h : w, portrait ? w : h, m.density, a, layout,
                 companion, pad, false, prefs.getInt(GameSettings.SIDE_WIDTH, 0));
+        if (companion && !stacked && layout != GameSettings.FLOATING && area.width() == (portrait ? h : w)) {
+            android.view.Display other = Companion.pick(this);
+            if (other != null && Companion.shouldSwap(this, other, GameSettings.SWAP.get(prefs))) {
+                other.getRealMetrics(m);
+                area.set(0, 0, m.widthPixels, m.heightPixels);
+            }
+        }
         int scale = Math.max(1, a.pictureScale(area.width(), area.height()));
         return new int[] {scale * a.width, scale * a.height};
     }

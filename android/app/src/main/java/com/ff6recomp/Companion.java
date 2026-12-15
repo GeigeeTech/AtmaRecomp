@@ -12,6 +12,7 @@ import android.view.Display;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -27,7 +28,9 @@ import android.widget.FrameLayout;
  * added or removed, and is taken down while the game is in the background.
  */
 final class Companion implements DisplayManager.DisplayListener {
-    private final Activity activity;
+    private final GameActivity activity;
+    private final ViewGroup game;
+    private int swapMode;
     private final CompanionView.SnapshotSource snapshots;
     private final CompanionView.Commands commands;
     private final DisplayManager displays;
@@ -40,8 +43,11 @@ final class Companion implements DisplayManager.DisplayListener {
     private boolean started;
     private boolean keepOn = true;
 
-    Companion(Activity activity, CompanionView.SnapshotSource snapshots, CompanionView.Commands commands) {
+    Companion(GameActivity activity, CompanionView.SnapshotSource snapshots, CompanionView.Commands commands,
+              ViewGroup game, int swapMode) {
         this.activity = activity;
+        this.game = game;
+        this.swapMode = swapMode;
         this.snapshots = snapshots;
         this.commands = commands;
         this.displays = (DisplayManager) activity.getSystemService(Context.DISPLAY_SERVICE);
@@ -102,6 +108,31 @@ final class Companion implements DisplayManager.DisplayListener {
         return secondary != null;
     }
 
+    void swapMode(int mode) {
+        swapMode = mode;
+        ui.post(this::update); // Finish the current menu event before moving its window.
+    }
+
+    boolean swapped() {
+        return originalWindow() != null;
+    }
+
+    ViewGroup originalWindow() {
+        return panel == null ? null : panel.home;
+    }
+
+    private static long pixels(Display display) {
+        Display.Mode mode = display.getMode();
+        return (long) mode.getPhysicalWidth() * mode.getPhysicalHeight();
+    }
+
+    @SuppressWarnings("deprecation")
+    static boolean shouldSwap(Activity activity, Display other, int mode) {
+        if (mode != 0) return mode == 2;
+        Display local = activity.getWindowManager().getDefaultDisplay();
+        return pixels(other) > pixels(local);
+    }
+
     // The game's snapshot does not advance while the settings sheet is open.
     void refreshCheats() {
         if (embedded != null) embedded.invalidate();
@@ -136,14 +167,18 @@ final class Companion implements DisplayManager.DisplayListener {
         }
         removeEmbedded();
         Display d = secondary;
-        if (panel != null && (d == null || panel.getDisplay().getDisplayId() != d.getDisplayId())) dismiss();
+        boolean swap = d != null && shouldSwap(activity, d, swapMode);
+        if (panel != null && (d == null || panel.getDisplay().getDisplayId() != d.getDisplayId()
+                || swap != swapped() || !panel.isShowing())) dismiss();
         if (d != null && panel == null) {
             try {
                 loadSession();
-                Panel p = new Panel(activity, d);
+                Panel p = new Panel(activity, d, swap);
                 p.show();
                 panel = p;
-            } catch (WindowManager.InvalidDisplayException e) {
+                p.attach();
+            } catch (WindowManager.InvalidDisplayException | SecurityException e) {
+                dismiss();
                 secondary = null;                   // the display went away meanwhile
                 slot.requestLayout();
             }
@@ -161,9 +196,11 @@ final class Companion implements DisplayManager.DisplayListener {
 
     private void dismiss() {
         if (panel == null) return;
-        panel.view.stop();
-        panel.dismiss();
+        Panel old = panel;
         panel = null;
+        old.view.stop();
+        old.restore();
+        old.dismiss();
     }
 
     @Override public void onDisplayAdded(int id) { refreshDisplay(); }
@@ -173,9 +210,40 @@ final class Companion implements DisplayManager.DisplayListener {
     private final class Panel extends Presentation {
         final CompanionView view;
 
-        Panel(Context outer, Display display) {
+        // Keep the activity on Android's primary display. Presentations can only
+        // target secondary displays, so exchange the views between the windows.
+        final FrameLayout remote;
+        final ViewGroup home;
+
+        Panel(Context outer, Display display, boolean swap) {
             super(outer, display);
-            view = new CompanionView(getContext(), snapshots, session, commands, false);
+            home = swap ? (ViewGroup) game.getParent() : null;
+            remote = new FrameLayout(getContext());
+            view = new CompanionView(swap ? activity : getContext(), snapshots, session, commands, false);
+        }
+
+        void attach() {
+            if (home != null) {
+                home.removeView(game);
+                remote.addView(game, -1, -1);
+                home.addView(view, -1, -1);
+                home.addOnLayoutChangeListener(homeResize);
+            } else {
+                remote.addView(view, -1, -1);
+            }
+            view.start();
+        }
+
+        private final View.OnLayoutChangeListener homeResize = (v, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l != or - ol || b - t != ob - ot) game.requestLayout();
+        };
+
+        void restore() {
+            if (home == null) return;
+            home.removeOnLayoutChangeListener(homeResize);
+            home.removeView(view);
+            remote.removeView(game);
+            home.addView(game, -1, -1);
         }
 
         @Override
@@ -184,10 +252,9 @@ final class Companion implements DisplayManager.DisplayListener {
             Window w = getWindow();
             w.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                     | (keepOn ? WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON : 0));
-            setContentView(view);
+            setContentView(remote);
             hideBars(w);
             preferFastestMode(w);
-            view.start();
         }
 
         @SuppressWarnings("deprecation")
@@ -224,7 +291,8 @@ final class Companion implements DisplayManager.DisplayListener {
         /** A touch here is someone playing too (GameActivity.onUserInteraction). */
         @Override
         public boolean dispatchTouchEvent(MotionEvent e) {
-            if (e.getActionMasked() == MotionEvent.ACTION_DOWN && activity instanceof GameActivity) ((GameActivity) activity).companionTouched();
+            if (home != null) return activity.gameTouch(e, true);
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) activity.companionTouched();
             return super.dispatchTouchEvent(e);
         }
 
