@@ -167,15 +167,132 @@ th ใช้กับสมาชิกคนนี้นอกการต่�
 ru Действует на этого участника вне боя во всех сохранениях. Пустые поля не меняются. Отключение читов не отменяет сохранённые изменения.
 pt-BR Vale para este integrante fora de combate em todos os jogos salvos. Campos vazios não mudam. Desativar as trapaças não desfaz alterações salvas.
 
-= Character stats, battle rewards and drops
-ja 能力値、戦闘報酬、ドロップ
-de Charakterwerte, Kampfbelohnungen und Beute
-fr Caractéristiques, récompenses et butin
-it Statistiche, ricompense e bottino
-es Atributos, recompensas y botín
-zh-CN 角色属性、战斗奖励和掉落
-zh-TW 角色屬性、戰鬥獎勵和掉落
-ko 캐릭터 능력치, 전투 보상 및 드롭
-th ค่าสถานะ รางวัลต่อสู้ และของดรอป
-ru Характеристики, награды и добыча
-pt-BR Atributos, recompensas e saque
+= Character stats and abilities, battle rewards and drops
+ja 能力値とアビリティ、戦闘報酬、ドロップ
+de Charakterwerte und Fähigkeiten, Kampfbelohnungen und Beute
+fr Caractéristiques et capacités, récompenses et butin
+it Statistiche e abilità, ricompense e bottino
+es Atributos y habilidades, recompensas y botín
+zh-CN 角色属性和技能、战斗奖励和掉落
+zh-TW 角色屬性和技能、戰鬥獎勵和掉落
+ko 캐릭터 능력치와 어빌리티, 전투 보상 및 드롭
+th ค่าสถานะและความสามารถ รางวัลต่อสู้ และของดรอป
+ru Характеристики и способности, награды и добыча
+pt-BR Atributos e habilidades, recompensas e saque
+
+= Abilities
+ja アビリティ
+de Fähigkeiten
+fr Capacités
+it Abilità
+es Habilidades
+zh-CN 技能
+zh-TW 技能
+ko 어빌리티
+th ความสามารถ
+ru Способности
+pt-BR Habilidades
+
+= A set is learned all at once, the next time the party is on the map. What a character learns stays in the save, even if you turn it off later.
+ja 次にマップに出たとき、まとめて覚えます。覚えたものは、あとでオフにしてもセーブに残ります。
+de Ein Set wird auf einmal gelernt, sobald die Gruppe wieder auf der Karte ist. Was eine Figur gelernt hat, bleibt im Spielstand, auch wenn du es später ausschaltest.
+fr Un ensemble s'apprend d'un coup, dès que l'équipe revient sur la carte. Ce qu'un personnage apprend reste dans la sauvegarde, même si vous le désactivez ensuite.
+it Un set si impara tutto in una volta, appena il gruppo torna sulla mappa. Ciò che un personaggio impara resta nel salvataggio, anche se poi lo disattivi.
+es Un conjunto se aprende de una vez, en cuanto el grupo vuelve al mapa. Lo que aprende un personaje se queda en la partida, aunque luego lo desactives.
+zh-CN 队伍下次回到地图上时，会一次学会整套。角色学会的内容会保留在存档中，之后关闭也不会消失。
+zh-TW 隊伍下次回到地圖上時，會一次學會整套。角色學會的內容會保留在存檔中，之後關閉也不會消失。
+ko 파티가 다음에 맵에 나오면 한 번에 모두 배웁니다. 배운 것은 나중에 꺼도 세이브에 남습니다.
+th จะเรียนรู้ทั้งชุดในครั้งเดียว เมื่อปาร์ตี้กลับมาอยู่บนแผนที่ สิ่งที่ตัวละครเรียนรู้แล้วจะอยู่ในเซฟ แม้จะปิดในภายหลัง
+ru Набор изучается целиком, как только отряд снова окажется на карте. Изученное остаётся в сохранении, даже если потом выключить.
+pt-BR Um conjunto é aprendido de uma vez, assim que o grupo voltar ao mapa. O que um personagem aprende fica no save, mesmo que você desative depois.
+
+= Skills
+ja 固有アビリティ
+de Eigene Techniken
+fr Techniques propres
+it Tecniche proprie
+es Técnicas propias
+zh-CN 专属技能
+zh-TW 專屬技能
+ko 고유 기술
+th ทักษะเฉพาะตัว
+ru Особые умения
+pt-BR Técnicas próprias
+
+= Magic: every spell
+ja まほう：すべての魔法
+de Magie: alle Zauber
+fr Magie : tous les sorts
+it Magia: tutti gli incantesimi
+es Magia: todos los hechizos
+zh-CN 魔法：全部魔法
+zh-TW 魔法：全部魔法
+ko 마법: 모든 마법
+th เวทมนตร์: ทุกคาถา
+ru Магия: все заклинания
+pt-BR Magia: todas as magias
+
+= %1$d of %2$d learned
+ja %2$d中%1$d習得
+de %1$d von %2$d gelernt
+fr %1$d sur %2$d appris
+it %1$d su %2$d appresi
+es %1$d de %2$d aprendidos
+zh-CN 已学会 %1$d/%2$d
+zh-TW 已學會 %1$d/%2$d
+ko %2$d개 중 %1$d개 습득
+th เรียนแล้ว %1$d จาก %2$d
+ru Изучено: %1$d из %2$d
+pt-BR %1$d de %2$d aprendidos
+
+= %d in all
+ja 全%d種
+de %d insgesamt
+fr %d au total
+it %d in tutto
+es %d en total
+zh-CN 共 %d 个
+zh-TW 共 %d 個
+ko 총 %d개
+th ทั้งหมด %d
+ru Всего: %d
+pt-BR %d no total
+
+= Turn all on
+ja すべてオン
+de Alle an
+fr Tout activer
+it Attiva tutto
+es Activar todo
+zh-CN 全部开启
+zh-TW 全部開啟
+ko 모두 켜기
+th เปิดทั้งหมด
+ru Включить все
+pt-BR Ativar tudo
+
+= Turn all off
+ja すべてオフ
+de Alle aus
+fr Tout désactiver
+it Disattiva tutto
+es Desactivar todo
+zh-CN 全部关闭
+zh-TW 全部關閉
+ko 모두 끄기
+th ปิดทั้งหมด
+ru Выключить все
+pt-BR Desativar tudo
+
+= %d on
+ja %d個オン
+de %d an
+fr Actifs : %d
+it Attivi: %d
+es Activos: %d
+zh-CN 已开启 %d
+zh-TW 已開啟 %d
+ko %d개 켜짐
+th เปิด %d
+ru Вкл.: %d
+pt-BR Ativos: %d

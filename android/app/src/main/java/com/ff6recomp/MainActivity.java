@@ -1358,7 +1358,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         option(list, Lang.t("Random battles"), Lang.t("How often they happen. The second screen changes it in play"),
                 encounterOptions());
         cheatsEnabled = Cheats.enabled(Cheats.load(this));
-        cheatsRow = action(list, Lang.t("Cheats"), Lang.t("Character stats, battle rewards and drops"),
+        cheatsRow = action(list, Lang.t("Cheats"), Lang.t("Character stats and abilities, battle rewards and drops"),
                 () -> Lang.t(cheatsEnabled ? "On" : "Off"),
                 () -> new Cheats(this, gamePath, GameSettings.LANGUAGE.get(prefs), null,
                         this::refreshCheats).show(this::showDialog));
