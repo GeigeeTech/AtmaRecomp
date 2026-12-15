@@ -2057,3 +2057,15 @@ that has espers equipped.
 - **Testing method:** adb's `input keyevent` does not reach the game as a controller. `sendevent`
   on `/dev/input/event9` (the built-in pad, "Xbox Wireless Controller") does: 304 A, 305 B, 308 Y
   (FF6's menu), 544-547 for the D-pad.
+
+## 2026-12-15 0.4.2, released
+
+versionCode 15. Carries everything since 0.4.1:
+- e76f625: Side by side sizes the game first (#10).
+- 33c42e8: the Recents (Switch Apps) static fix.
+- 9d05c37: Swap screens (#9).
+- ac48173: Cheats → Abilities.
+
+The user asked for 0.4.2. By the rule in "The app's own text in the game's language", new features
+would make this a MINOR release (0.5.0). The APK is in `build/release/0.4.2/AtmaRecomp-0.4.2.apk`
+and installed on the Thor.
