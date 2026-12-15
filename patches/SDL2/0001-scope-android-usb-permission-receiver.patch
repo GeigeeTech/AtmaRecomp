@@ -1,0 +1,21 @@
+diff --git a/android-project/app/src/main/java/org/libsdl/app/HIDDeviceManager.java b/android-project/app/src/main/java/org/libsdl/app/HIDDeviceManager.java
+--- a/android-project/app/src/main/java/org/libsdl/app/HIDDeviceManager.java
++++ b/android-project/app/src/main/java/org/libsdl/app/HIDDeviceManager.java
+@@ -191,9 +191,14 @@
+-        // Register for USB broadcasts and permission completions
++        // Keep protected system broadcasts separate from our permission callback.
+         IntentFilter filter = new IntentFilter();
+         filter.addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED);
+         filter.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED);
+-        filter.addAction(HIDDeviceManager.ACTION_USB_PERMISSION);
+         mContext.registerReceiver(mUsbBroadcast, filter);
+-
++
++        // openDevice targets our package on API 33+. Unregistering mUsbBroadcast
++        // removes both filters when the USB manager shuts down.
++        IntentFilter permission = new IntentFilter(HIDDeviceManager.ACTION_USB_PERMISSION);
++        int flags = Build.VERSION.SDK_INT >= 33 ? Context.RECEIVER_NOT_EXPORTED : 0;
++        mContext.registerReceiver(mUsbBroadcast, permission, flags);
++
+         for (UsbDevice usbDevice : mUsbManager.getDeviceList().values()) {
+             handleUsbDeviceAttached(usbDevice);
