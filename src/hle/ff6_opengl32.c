@@ -130,10 +130,20 @@ void ff6_gl_install_widescreen(void) {
     ff6_callsite_install(0x0044AF08u, draw_wide_map_tiles);
 }
 
+/* Whether the game cleared or drew anything since the last swap: a clear, glDrawArrays, glBegin,
+ * glCallList, glBitmap or glDrawPixels (its only ways to draw; it has no framebuffer objects, so
+ * they all reach the screen). Our own side fill calls GL directly and does not count. */
+static int g_frame_drawn;
+int ff6_gl_frame_drawn(void) {
+    const int drawn = g_frame_drawn;
+    g_frame_drawn = 0;
+    return drawn;
+}
+
 /* ---- state ---------------------------------------------------------------------------------- */
 static void g_AlphaFunc(void)   { glAlphaFunc(E(0), F(1)); RET(0, 2); }
 static void g_BlendFunc(void)   { glBlendFunc(E(0), E(1)); RET(0, 2); }
-static void g_Clear(void)       { glClear((GLbitfield)A32(0)); RET(0, 1); }
+static void g_Clear(void)       { g_frame_drawn = 1; glClear((GLbitfield)A32(0)); RET(0, 1); }
 static void g_ClearColor(void)  { glClearColor(F(0), F(1), F(2), F(3)); RET(0, 4); }
 static void g_ClearDepth(void)  { glClearDepth(D(0)); RET(0, 2); }
 static void g_ColorMask(void)   { glColorMask(A32(0) & 0xFF, A32(1) & 0xFF, A32(2) & 0xFF, A32(3) & 0xFF); RET(0, 4); }
@@ -420,6 +430,7 @@ static void g_DrawArrays(void) {
     GLint first = I(1);
     GLsizei count = I(2);
     float saved[6];
+    g_frame_drawn = 1;
     if (g_cur_func == FLB_SPRITE_DRAW && dash_icon_hidden()) {
         RET(0, 3);
         return;
@@ -437,7 +448,7 @@ static void g_DrawArrays(void) {
 }
 
 /* ---- immediate mode and display lists (ftgl.dll) -------------------------------------------- */
-static void g_Begin(void)       { glBegin(E(0)); RET(0, 1); }
+static void g_Begin(void)       { g_frame_drawn = 1; glBegin(E(0)); RET(0, 1); }
 static void g_End(void)         { glEnd(); RET(0, 0); }
 static void g_Color4f(void)     { glColor4f(F(0), F(1), F(2), F(3)); RET(0, 4); }
 static void g_TexCoord2f(void)  { glTexCoord2f(F(0), F(1)); RET(0, 2); }
@@ -449,10 +460,10 @@ static void g_Normal3dv(void)   { glNormal3dv(P(0)); RET(0, 1); }
 static void g_GenLists(void)    { RET(glGenLists(I(0)), 1); }
 static void g_NewList(void)     { glNewList((GLuint)A32(0), E(1)); RET(0, 2); }
 static void g_EndList(void)     { glEndList(); RET(0, 0); }
-static void g_CallList(void)    { glCallList((GLuint)A32(0)); RET(0, 1); }
+static void g_CallList(void)    { g_frame_drawn = 1; glCallList((GLuint)A32(0)); RET(0, 1); }
 static void g_DeleteLists(void) { glDeleteLists((GLuint)A32(0), I(1)); RET(0, 2); }
-static void g_Bitmap(void)      { glBitmap(I(0), I(1), F(2), F(3), F(4), F(5), P(6)); RET(0, 7); }
-static void g_DrawPixels(void)  { glDrawPixels(I(0), I(1), E(2), E(3), P(4)); RET(0, 5); }
+static void g_Bitmap(void)      { g_frame_drawn = 1; glBitmap(I(0), I(1), F(2), F(3), F(4), F(5), P(6)); RET(0, 7); }
+static void g_DrawPixels(void)  { g_frame_drawn = 1; glDrawPixels(I(0), I(1), E(2), E(3), P(4)); RET(0, 5); }
 
 /* ---- textures ------------------------------------------------------------------------------- */
 static void g_GenTextures(void)    { glGenTextures(I(0), P(1)); RET(0, 2); }

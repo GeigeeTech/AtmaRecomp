@@ -1969,3 +1969,20 @@ The launcher's Resolution row uses the same `viewport`.
 the top screen set to 2414×1080 at 420 dpi (the issue's phone): Widescreen 605 px and 1808×1017
 (was 1600×900), Original 794 px and 1620×1080. Hide, show, drag and the snap back all work. Size,
 density, volume and the player's Landscape/Widescreen settings restored afterwards.
+
+## 2026-12-15 Recents showed static: frames of a suspended game are not presented
+
+**Seen:** a swipe up from the bottom (Recents, `ACTION_TOGGLE_RECENTS`) showed the game's live card
+as TV static, flickering. The activity stays resumed there; only the window's focus goes.
+- **Why:** on `SDL_WINDOWEVENT_FOCUS_LOST` FF6 suspends (`[guest] system suspended`, its
+  SoundSystem) but keeps swapping: in turn a frame with no GL call at all and one with calls but no
+  picture. With EGL's undefined back buffers those frames put garbage on screen, and the widescreen
+  side fill blurred it grey. In 2,049 focused frames there was not one empty frame.
+- **Now** (`src/hle/ff6_sdl2.c`, `skip_unpresentable_frame`): from FOCUS_LOST until FOCUS_GAINED
+  (`track_focus`, in `s_PollEvent`), and for any frame with nothing drawn (`ff6_gl_frame_drawn`,
+  set by the clear and draw shims in `ff6_opengl32.c`), the swap is skipped, so the card keeps the
+  last picture. The loop is kept to the frames it would have shown; the frame statistics skip the
+  gap. Log: "window not focused (game suspended)…" and "presenting again after N s…".
+- **Checked on the Thor:** title and field (the player's autosave on the Blackjack): the card's
+  adjacent-pixel difference went from about 159 (static) to a normal picture's 1-11; back in the
+  game the field's timer kept counting. The player's autosave unchanged (md5).
