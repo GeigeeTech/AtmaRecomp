@@ -2379,3 +2379,16 @@ ko A, B, X, Y, L, R, Start, Select, L3, R3 중에서 고르세요.
 th เลือก A, B, X, Y, L, R, Start, Select, L3 หรือ R3
 ru Выберите A, B, X, Y, L, R, Start, Select, L3 или R3.
 pt-BR Escolha A, B, X, Y, L, R, Start, Select, L3 ou R3.
+
+= Game at full height, companion in the space beside it. Drag the arrow to resize, tap to hide
+ja ゲームは画面の高さいっぱいに、コンパニオンはその横の空きスペースに。矢印をドラッグでサイズ変更、タップで隠す
+de Spiel in voller Höhe, Begleiter im Platz daneben. Pfeil ziehen zum Anpassen, tippen zum Ausblenden
+fr Le jeu sur toute la hauteur, le compagnon dans l'espace à côté. Faites glisser la flèche pour redimensionner, touchez pour masquer
+it Gioco a tutta altezza, compagno nello spazio accanto. Trascina la freccia per ridimensionare, tocca per nascondere
+es Juego a toda la altura, acompañante en el espacio de al lado. Arrastra la flecha para cambiar el tamaño, toca para ocultar
+zh-CN 游戏占满屏幕高度，辅助屏幕显示在旁边的空间。拖动箭头调整大小，点按隐藏
+zh-TW 遊戲占滿螢幕高度，輔助螢幕顯示在旁邊的空間。拖曳箭頭調整大小，點按隱藏
+ko 게임은 화면 높이에 꽉 차게, 컴패니언은 옆 공간에. 화살표를 끌어 크기 조절, 탭하여 숨기기
+th เกมเต็มความสูงจอ คอมพาเนียนอยู่ในพื้นที่ข้างๆ ลากลูกศรเพื่อปรับขนาด แตะเพื่อซ่อน
+ru Игра на всю высоту, компаньон в свободном месте рядом. Перетащите стрелку, чтобы изменить размер, коснитесь, чтобы скрыть
+pt-BR Jogo na altura total, companheiro no espaço ao lado. Arraste a seta para redimensionar, toque para ocultar

@@ -107,8 +107,11 @@ final class PlayArea extends ViewGroup {
         return w > h && w >= Math.round(580 * density) && h >= Math.round(240 * density);
     }
 
-    private static int panelWidth(int w, float density, int share) {
-        int desired = share > 0 ? Math.round(w * (share / 1000f)) : Math.max(w / 3, Math.round(260 * density));
+    /** The companion's width beside the game: the player's dragged share, or by default the room
+     *  the game's picture leaves when it is as tall as the window (FF7Recomp's Side by side, issue
+     *  #10: a 21:9 phone keeps a full-height 16:9 picture with the companion in the side bars). */
+    private static int panelWidth(int w, int h, float density, int share, AspectRatio aspect) {
+        int desired = share > 0 ? Math.round(w * (share / 1000f)) : w - h / aspect.height * aspect.width;
         return clampWidth(w, density, desired);
     }
 
@@ -125,7 +128,7 @@ final class PlayArea extends ViewGroup {
         boolean side = GameSettings.isSide(layout);
         if (side && fitsSide(w, h, density)) {
             if (companion && !collapsed) {
-                int width = panelWidth(w, density, sideWidth);
+                int width = panelWidth(w, h, density, sideWidth, aspect);
                 if (layout == GameSettings.SIDE_LEFT) out.left += width;
                 else out.right -= width;
             }
@@ -342,7 +345,7 @@ final class PlayArea extends ViewGroup {
                         int sign = layout == GameSettings.SIDE_LEFT ? 1 : -1;
                         int w = getWidth();
                         int width = clampWidth(w, density, panel.width() + sign * Math.round(dx));
-                        int standard = panelWidth(w, density, 0);
+                        int standard = panelWidth(w, getHeight(), density, 0, aspect);
                         if (Math.abs(width - standard) <= dp(6)) width = standard;
                         proposed = width == standard ? 0 : Math.round(width * 1000f / w);
                         int offset = sign * (width - panel.width());

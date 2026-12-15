@@ -286,7 +286,10 @@ in that menu or **Settings → Second screen → Companion** in the launcher to 
   if one is available or opens from a movable button over the game. The layout adjusts
   during play as you resize the window or connect a display.
 - **Side by side · right** and **Side by side · left** put the companion on the chosen side
-  of the game in a wide window. Drag the gold arrow horizontally and release to resize.
+  of the game in a wide window. The game stays as tall as the screen at its own aspect ratio,
+  and the companion uses the space left beside it, at least a quarter of the width. On a 21:9
+  phone, a Widescreen picture fills the height and the companion takes the side bars instead
+  of the game being stretched. Drag the gold arrow horizontally and release to resize.
   Both sides share the saved width. Drag back near the original position to snap to the
   default width. Tap the arrow to hide the companion and tap again
   to reopen it. Smaller or upright windows use Adaptive Split until there is room again.

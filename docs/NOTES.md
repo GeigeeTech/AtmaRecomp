@@ -1954,3 +1954,18 @@ running a 0.4.0 build with this fix while the published 0.4.0 was built before i
 release carrying only it: `build/release/0.4.1/AtmaRecomp-0.4.1.apk`, installed on the Thor.
 Builds are `gradlew assembleRelease -PatmaApplicationId=com.ff6recomp.atmatest` (the release
 type is signed with the debug key, so it updates the same installation).
+
+## 2026-12-15 Side by side sizes the game first (issue #10)
+
+FF7Recomp's "Side by side (wide screens)" (`GameActivity.AspectFrame`) makes the game as tall as
+the window at its own aspect, up to 75% of the width, and gives the panels what is left. Ours
+sized the companion first (a third of the width, at least 260 dp), so a 21:9 phone shrank a 16:9
+picture to 1600×900. `PlayArea.panelWidth` now defaults to the width a full-height picture leaves
+(`w - h / aspect.height * aspect.width`), still clamped to at least a quarter of the width or
+220 dp and leaving the game 360 dp; a dragged width wins, and the drag snaps to the new default.
+The launcher's Resolution row uses the same `viewport`.
+
+**Checked on the Thor:** 1920×1080 Widescreen: companion 507 px, picture 1408×792 (was 1280×720);
+the top screen set to 2414×1080 at 420 dpi (the issue's phone): Widescreen 605 px and 1808×1017
+(was 1600×900), Original 794 px and 1620×1080. Hide, show, drag and the snap back all work. Size,
+density, volume and the player's Landscape/Widescreen settings restored afterwards.
