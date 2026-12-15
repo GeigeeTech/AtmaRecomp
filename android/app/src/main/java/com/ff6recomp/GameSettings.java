@@ -89,6 +89,10 @@ final class GameSettings {
                     Lang.mark("Drag the button to move it, tap to open the panel")});
 
     private static final int AUTO = 0;
+    static final Choice SWAP = new Choice("swap_screens", AUTO, new int[] {AUTO, 1, 2},
+            new String[] {Lang.mark("Auto"), Lang.mark("Off"), Lang.mark("On")},
+            new String[] {Lang.mark("Game on the higher resolution screen"),
+                    Lang.mark("Game on the launcher screen"), Lang.mark("Game on the other screen")});
     static final Choice ROTATION = rotation("game_rotation", AUTO);
     static final Choice LAUNCHER_ROTATION = rotation("launcher_rotation", LANDSCAPE);
 
@@ -200,6 +204,7 @@ final class GameSettings {
 
     static Intent putExtras(Intent game, SharedPreferences p) {
         return game.putExtra(LAYOUT.key, LAYOUT.get(p))
+                .putExtra(SWAP.key, SWAP.get(p))
                 .putExtra(SIDE_WIDTH, p.getInt(SIDE_WIDTH, 0))
                 .putExtra(ROTATION.key, ROTATION.get(p))
                 .putExtra(RESOLUTION.key, RESOLUTION.get(p))
@@ -224,7 +229,7 @@ final class GameSettings {
     /** What the game may set: GameMenu's choices and the controller layout. */
     static final List<String> FROM_GAME_KEYS = Arrays.asList(BATTLE_SPEED.key, GAME_SPEED.key, GameActivity.EXTRA_ENCOUNTERS,
             AUTOSAVE.key, LANGUAGE.key, VOLUME.key, SHOW_FPS, SCREEN_OFF.key, GameActivity.EXTRA_TOUCH_CONTROLS, TOUCH_SIZE.key,
-            TOUCH_OPACITY.key, TOUCH_HAPTICS, GameActivity.EXTRA_COMPANION, LAYOUT.key, ROTATION.key, SIDE_WIDTH, PadMap.PREF);
+            TOUCH_OPACITY.key, TOUCH_HAPTICS, GameActivity.EXTRA_COMPANION, LAYOUT.key, SWAP.key, ROTATION.key, SIDE_WIDTH, PadMap.PREF);
 
     /** The game process: one more change, added to those the launcher has not taken yet. */
     static synchronized void keepFromGame(Context c, String key, String value) {
@@ -287,7 +292,7 @@ final class GameSettings {
 
     /** Everything above back to its default (Settings' Restore default settings). */
     static void clear(SharedPreferences.Editor e) {
-        for (Choice c : new Choice[] {LAYOUT, ROTATION, LAUNCHER_ROTATION, RESOLUTION, SCREEN_OFF, TOUCH_SIZE, TOUCH_OPACITY, BATTLE_SPEED, GAME_SPEED, AUTOSAVE,
+        for (Choice c : new Choice[] {LAYOUT, SWAP, ROTATION, LAUNCHER_ROTATION, RESOLUTION, SCREEN_OFF, TOUCH_SIZE, TOUCH_OPACITY, BATTLE_SPEED, GAME_SPEED, AUTOSAVE,
                 LANGUAGE, VOLUME})
             e.remove(c.key);
         e.remove(SHOW_FPS).remove(TOUCH_HAPTICS).remove(SIDE_WIDTH).remove(GameActivity.EXTRA_AUTOSAVE);

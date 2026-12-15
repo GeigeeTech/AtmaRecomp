@@ -158,12 +158,25 @@ final class PlayArea extends ViewGroup {
         int w = MeasureSpec.getSize(widthSpec), h = MeasureSpec.getSize(heightSpec);
         setMeasuredDimension(w, h);
         boolean enabled = slot.getVisibility() == VISIBLE;
-        boolean side = GameSettings.isSide(layout) && fitsSide(w, h, density);
+        // Choose the layout using the original window even after a swap. Otherwise
+        // a taller second screen can request an embedded panel and swap back forever.
+        View home = companion.originalWindow();
+        if (home != null) {
+            int x = home.getWidth(), y = home.getHeight();
+            boolean local = layout == GameSettings.FLOATING
+                    || (GameSettings.isSide(layout) && fitsSide(x, y, density))
+                    || viewport(game, x, y, density, aspect, layout, enabled,
+                            controls.getVisibility() == VISIBLE && !controls.padHidden(), collapsed, sideWidth);
+            if (local) enabled = false;
+        }
+        boolean side = home == null && GameSettings.isSide(layout) && fitsSide(w, h, density);
         boolean split = layout == GameSettings.SPLIT || (GameSettings.isSide(layout) && !side);
         boolean showHandle = side && enabled;
         boolean left = layout == GameSettings.SIDE_LEFT;
         boolean hiddenPad = split && controls.padHidden();
-        boolean stacked = viewport(game, w, h, density, aspect, layout, enabled,
+        boolean stacked = false;
+        if (home != null) game.set(0, 0, w, h);
+        else stacked = viewport(game, w, h, density, aspect, layout, enabled,
                 controls.getVisibility() == VISIBLE && !hiddenPad, collapsed, sideWidth);
         floating = enabled && (layout == GameSettings.FLOATING || (split && !stacked && !companion.hasSecondary()));
         if (!floating) open = false;

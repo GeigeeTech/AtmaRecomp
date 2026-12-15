@@ -276,7 +276,10 @@ Choose **Settings → Display → Game layout** in the launcher, or swipe inward
 edge or press **L3** during play and change **Game layout**. Enable **Companion screen**
 in that menu or **Settings → Second screen → Companion** in the launcher to see the live panel.
 
-- **Landscape** uses the second screen for the companion when one is available.
+- **Landscape** puts the game on the higher-resolution screen and the companion on the other.
+  To reverse them, open **Settings → Second screen → Swap screens** or change **Swap screens**
+  from the in-game settings. **On** moves the game to the other screen, **Off** keeps it on
+  the launcher screen, and **Auto** uses the launcher screen if the resolutions match.
 - **Portrait** places the companion below the game and above the controls in a tall window.
   Tap the gamepad button to hide the controls and enlarge the companion, then tap again to restore them.
 - **Adaptive Split** fits the game across the top and puts the companion below it when there

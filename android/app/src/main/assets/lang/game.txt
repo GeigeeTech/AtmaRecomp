@@ -1,3 +1,68 @@
+= Swap screens
+ja 画面の入れ替え
+de Bildschirme tauschen
+fr Inverser les écrans
+it Scambia schermi
+es Intercambiar pantallas
+zh-CN 交换屏幕
+zh-TW 交換螢幕
+ko 화면 바꾸기
+th สลับหน้าจอ
+ru Поменять экраны
+pt-BR Trocar telas
+
+= Game on the higher resolution screen
+ja 解像度が高い画面でプレイ
+de Spiel auf dem Bildschirm mit höherer Auflösung
+fr Jeu sur l’écran de plus haute résolution
+it Gioco sullo schermo a risoluzione più alta
+es Juego en la pantalla con mayor resolución
+zh-CN 在分辨率更高的屏幕上玩游戏
+zh-TW 在解析度較高的螢幕上遊玩
+ko 해상도가 높은 화면에서 플레이
+th เล่นเกมบนหน้าจอที่มีความละเอียดสูงกว่า
+ru Игра на экране с большим разрешением
+pt-BR Jogo na tela de maior resolução
+
+= Game on the launcher screen
+ja ランチャーの画面でプレイ
+de Spiel auf dem Launcher-Bildschirm
+fr Jeu sur l’écran du lanceur
+it Gioco sullo schermo del launcher
+es Juego en la pantalla del lanzador
+zh-CN 在启动器所在屏幕上玩游戏
+zh-TW 在啟動器所在的螢幕上遊玩
+ko 런처 화면에서 플레이
+th เล่นเกมบนหน้าจอของตัวเรียกใช้
+ru Игра на экране запуска
+pt-BR Jogo na tela do inicializador
+
+= Game on the other screen
+ja もう一方の画面でプレイ
+de Spiel auf dem anderen Bildschirm
+fr Jeu sur l’autre écran
+it Gioco sull’altro schermo
+es Juego en la otra pantalla
+zh-CN 在另一块屏幕上玩游戏
+zh-TW 在另一個螢幕上遊玩
+ko 다른 화면에서 플레이
+th เล่นเกมบนอีกหน้าจอ
+ru Игра на другом экране
+pt-BR Jogo na outra tela
+
+= Switch the game and companion between two screens
+ja ゲームとコンパニオンの画面を入れ替えます
+de Spiel und Begleiter zwischen den Bildschirmen tauschen
+fr Échanger les écrans du jeu et du compagnon
+it Scambia gli schermi del gioco e del compagno
+es Intercambia el juego y el asistente entre las dos pantallas
+zh-CN 互换游戏和助手的显示屏幕
+zh-TW 交換遊戲與助手的顯示螢幕
+ko 게임과 도우미의 화면을 서로 바꿉니다
+th สลับหน้าจอเกมกับหน้าจอผู้ช่วย
+ru Поменять местами экраны игры и помощника
+pt-BR Troque as telas do jogo e do assistente
+
 # The in-game settings sheet, the game screen's notes and the second screen (companion).
 # See tools/lang_check.py for the format.
 
