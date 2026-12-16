@@ -2183,3 +2183,60 @@ second screen does not pull the eye from the story.
   dialogue left it bright. Settings were set back (Dim On, Landscape), the game force-stopped,
   and the state load's rewrite of userdata/data and userdata/cloud/data was undone (both back
   to cc3fb0e4…; autosave and settings.bin unchanged).
+
+## 2026-12-16 SD card storage (research spike)
+
+Fifth item of the 0.5.0 plan: can the big files live on an SD card, and what would it take?
+Research only; no code changed.
+
+**What AtmaRecomp keeps where (the Thor, with the user's mod set):**
+- `Android/data/<pkg>/files/game`: 747 MB (main.obb 739 MB, FF6.exe 17.6 MB) plus the game's own
+  saves in `game/userdata`. A folder picked with the system picker and All files access works
+  too, but only in internal storage: `MainActivity.treeToPath` returns null for any volume but
+  `primary:`, so an SD folder gets "Choose the game folder in internal storage".
+- `files/atma/Mods` + `Patches`: 611 MB of downloaded .7z files.
+- `files/atma/cache`: each selected archive extracted into its own folder (131 here) plus
+  `_rom`; the shell cannot read their size (the folders are mode 2700).
+- `files/states`: 5.7 MB of save states; `files/logs` 44 KB.
+- Internal app data (`files/device-build`, the compiled game) plus `atma/cache`: about 1.9 GB
+  together (StorageStats data 3.31 GB minus the 1.37 GB measured above).
+
+**The SD card on the Thor:** a portable volume (`public:179,1`, id 6534-3931), exFAT, mounted
+`noexec,dirsync`, reached through FUSE at `/storage/6534-3931`. Adoptable storage is not offered.
+- Reads are fine: 86 MB/s sequential (600 MB of an existing file, cold), and 200 random 64 KB
+  reads took the same time as on internal storage (the cost was dd's process start).
+- Writes are slow: FF7Recomp measured 8 MB/s and 18 ms per new file through FUSE to a card on
+  the Thor, against 700 MB/s and 0.2 ms internal (their GitHub #136). Not re-measured here, to
+  keep test files off the user's card.
+- `noexec` does not matter for the game files: the engine reads FF6.exe and main.obb with plain
+  file I/O into anonymous mappings (`ff6_boot.c`, `ff6_modules.c`). Code can never run from the
+  card, so `device-build` stays internal.
+
+**How FF7Recomp does it** (`Storage.java`, bhuiyah/ff7-recomp-android 1ab16a5): Settings >
+Storage with three places: the app's internal folder, the app's own folder on the card
+(`getExternalFilesDirs(null)[1]`, no permission needed, removed on uninstall), or a custom folder
+anywhere (All files access). A separate mods folder can be chosen too. A move copies everything
+with progress, checks free space first, and deletes the source only after the whole copy
+succeeded. Before moving, `probe()` writes, reads back and deletes a 4 MB file (GitHub #120: a
+Retroid Pocket 4 Pro card took the move, then failed every later write with EPERM). The launcher
+says so when the card is missing. The mod cache (unpacked files, written during play) stays
+internal when the files are on a card, under a 2 GB limit (#136). The native side gets the
+paths through environment variables.
+
+**What it would take here:**
+- **A, SD folder through the picker (about half a day):** `treeToPath` maps any
+  `com.android.externalstorage.documents` volume to `/storage/<id>/...` (FF7Recomp's version).
+  Needs All files access, as picked folders already do. Moves only the game (747 MB) and its
+  saves; the player copies the files themselves.
+- **B, Settings → Storage: Internal or SD card (about 2 days):** the managed `game` folder and
+  `atma/Mods` + `Patches` move to the app's folder on the card, with no permission. Includes the
+  copy-then-delete move with progress, the space check and write probe, the card-missing message
+  at Play, and Report-zip lines. `atma/cache`, `device-build`, `states` and logs stay internal,
+  because they are written during play or must be executable. Frees about 1.36 GB with this mod
+  set; the internal floor stays about 2 GB.
+- **C, FF7Recomp parity (B + custom folder anywhere + separate mods folder, about 1 more day):**
+  mostly useful for backups and sync, which nobody has asked for yet.
+
+Risks either way: the card can be removed while the game runs (game saves in `game/userdata`
+would then fail to write); some cards misbehave (#120), hence the probe; Steam downloads and mod
+downloads to the card run at card write speed.
