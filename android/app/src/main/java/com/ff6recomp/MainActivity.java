@@ -5,11 +5,15 @@ import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
+import android.content.BroadcastReceiver;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
+import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
@@ -119,6 +123,18 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     private LauncherBackdrop backdrop;
     private boolean updateCheckStarted;
     private AppUpdate availableUpdate;
+    /** Update now: from the download until Android answers (or its prompt closes). */
+    private boolean updating, updatePrompted;
+    private volatile boolean updateCanceled;
+    private AppUpdate installing;
+    private InstallProgressView updateProgress;
+    /** Android's answer to an update's install session (AppInstaller): its prompt, or how it ended. */
+    private final BroadcastReceiver updateStatus = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context c, Intent i) {
+            updateAnswer(i);
+        }
+    };
 
     // the main menu
     private Ff6Menu.Row hero, modsRow, downloadedRow, statesRow, settingsRow, filesRow;
@@ -182,6 +198,9 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         super.onCreate(state);
         prefs = getSharedPreferences("ff6recomp", MODE_PRIVATE);
         Lang.fromSettings(this);
+        IntentFilter answers = new IntentFilter(AppInstaller.action(this));
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(updateStatus, answers, RECEIVER_NOT_EXPORTED);
+        else registerReceiver(updateStatus, answers);
         setupStep = Math.min(prefs.getInt(SETUP_STEP, HOME), READY);
         // before anything below writes a setting: firstRun() reads an empty store as a fresh install
         welcome = state != null ? state.getBoolean("welcome", false)
@@ -233,7 +252,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     /** Busy with something Play or the pages must wait for. */
     private boolean busy() {
-        return job.running() || loadingSave || repairing || steam.busy();
+        return job.running() || loadingSave || repairing || steam.busy() || updating;
     }
 
     /** A press made while the game folder is checked (about a second on return to the launcher)
@@ -2802,24 +2821,164 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 || isFinishing() || isDestroyed() || !prefs.getBoolean(CHECK_FOR_UPDATES, true)) return;
         AppUpdate update = availableUpdate;
         availableUpdate = null;
-        showDialog(Ff6Menu.dialog(this).setTitle(Lang.t("Update available"))
-                .setMessage(Lang.f("AtmaRecomp %1$s is available on GitHub.\nInstalled version: %2$s", update.tag(),
-                        BuildInfo.versionName(this)))
+        offerUpdate(update);
+    }
+
+    /** "Update available". With an APK in the release, Update now installs it here; otherwise the
+     *  release page opens. */
+    private void offerUpdate(AppUpdate update) {
+        String installed = BuildInfo.versionName(this);
+        AlertDialog.Builder b = Ff6Menu.dialog(this).setTitle(Lang.t("Update available"))
+                .setNegativeButton(Lang.t("Later"), null);
+        if (update.apkUrl() == null) {
+            showDialog(b.setMessage(Lang.f("AtmaRecomp %1$s is available on GitHub.\nInstalled version: %2$s", update.tag(), installed))
+                    .setPositiveButton(Lang.t("View release"), (d, w) -> openRelease(update)));
+            return;
+        }
+        StringBuilder m = new StringBuilder(Lang.f("AtmaRecomp %1$s is available.\nInstalled version: %2$s", update.tag(), installed));
+        if (update.apkSize() > 0) m.append('\n').append(Lang.f("Download: %s", Formatter.formatShortFileSize(this, update.apkSize())));
+        m.append("\n\n").append(Lang.t("Your saves, settings and mods are kept."));
+        if (!getPackageManager().canRequestPackageInstalls()) m.append("\n\n")
+                .append(Lang.t("The first time, Android asks you to let AtmaRecomp install apps. Allow it, then go back to finish the update."));
+        if (gameAlive()) m.append("\n\n").append(Lang.t("The game is still open in the background. Updating closes it, so save first."));
+        AlertDialog d = showDialog(b.setMessage(m)
+                .setNeutralButton(Lang.t("What's new"), null)
+                .setPositiveButton(Lang.t("Update now"), (x, w) -> startUpdate(update)));
+        // What's new keeps the question open for the return from the browser.
+        if (d != null) d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> openRelease(update));
+    }
+
+    private void openRelease(AppUpdate update) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(update.releaseUrl())));
+        } catch (ActivityNotFoundException unavailable) {
+            showDialog(Ff6Menu.dialog(this).setTitle(Lang.t("Open this release in a browser"))
+                    .setMessage(update.releaseUrl()).setPositiveButton(android.R.string.ok, null));
+        }
+    }
+
+    /** Update now: the download with its bar, then Android's own install prompt (updateAnswer). */
+    private void startUpdate(AppUpdate update) {
+        if (updating || busy()) return;
+        InstallProgressView view = new InstallProgressView(this);
+        view.setPadding(dp(24), dp(14), dp(24), dp(4));
+        view.show(Lang.t("Downloading"), 0, "");
+        AlertDialog d = showDialog(Ff6Menu.dialog(this).setTitle(Lang.f("Updating to %s", update.tag()))
+                .setView(view)
+                .setCancelable(false)
+                .setNegativeButton(Lang.t("Cancel"), (x, w) -> updateCanceled = true));
+        if (d == null) return;
+        if (d.getWindow() != null) d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        updating = true;
+        updatePrompted = false;
+        updateCanceled = false;
+        installing = update;
+        updateProgress = view;
+        background(updateIo, () -> {
+            try {
+                AppInstaller.downloadAndInstall(this, update, (done, total) -> ui.post(() -> {
+                    if (updateProgress != view) return;
+                    view.show(Lang.t("Downloading"), total > 0 ? (int) (done * 100 / total) : 0, total > 0
+                            ? Lang.f("%1$s of %2$s", Formatter.formatShortFileSize(this, done), Formatter.formatShortFileSize(this, total))
+                            : Formatter.formatShortFileSize(this, done));
+                }), () -> updateCanceled);
+                ui.post(() -> {
+                    if (updateProgress == view) view.busy(Lang.t("Installing…"));
+                });
+            } catch (AppInstaller.Canceled canceled) {
+                ui.post(() -> {
+                    updateDone();
+                    report(Lang.t("Update canceled."), false);
+                });
+            } catch (IOException | RuntimeException error) {
+                Log.w(BuildInfo.LOG_TAG, "App update failed", error);
+                String why = error instanceof AppInstaller.Mismatch
+                        ? Lang.t("The downloaded file did not match the release, so nothing was installed. Try again.")
+                        : noSpace(error) ? spaceNeeded(update)
+                        : Lang.t("The update could not be downloaded. Check the internet connection and try again.");
+                ui.post(() -> updateFailed(update, why));
+            }
+        });
+    }
+
+    private static boolean noSpace(Throwable error) {
+        for (Throwable e = error; e != null; e = e.getCause()) {
+            String s = String.valueOf(e.getMessage());
+            if (s.contains("ENOSPC") || s.contains("No space") || s.contains("allocate")) return true;
+        }
+        return false;
+    }
+
+    private String spaceNeeded(AppUpdate update) {
+        return Lang.f("There isn't enough free space for the update. Free up %s and try again.",
+                Formatter.formatShortFileSize(this, Math.max(update.apkSize(), 1)));
+    }
+
+    /** STATUS_PENDING_USER_ACTION brings Android's prompt; SUCCESS ends this process as the app is replaced. */
+    private void updateAnswer(Intent answer) {
+        int status = answer.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+        String detail = answer.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+        Log.i(BuildInfo.LOG_TAG, "App update status " + status + (detail != null ? ": " + detail : ""));
+        if (status == PackageInstaller.STATUS_SUCCESS) return;
+        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            Intent prompt = Build.VERSION.SDK_INT >= 33 ? answer.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class)
+                    : answer.getParcelableExtra(Intent.EXTRA_INTENT);
+            if (prompt != null) {
+                try {
+                    startActivity(prompt);
+                    updatePrompted = true;
+                    return;
+                } catch (ActivityNotFoundException | SecurityException unavailable) {
+                    Log.w(BuildInfo.LOG_TAG, "No install prompt", unavailable);
+                }
+            }
+        }
+        AppUpdate update = installing;
+        updateDone();
+        if (status == PackageInstaller.STATUS_FAILURE_ABORTED) {
+            report(Lang.t("Update canceled."), false);
+            return;
+        }
+        if (update == null) return;
+        String why = status == PackageInstaller.STATUS_FAILURE_CONFLICT || status == PackageInstaller.STATUS_FAILURE_INCOMPATIBLE
+                ? Lang.t("Android could not install the update over this copy of AtmaRecomp, because it was signed differently. Your current version still works.")
+                : status == PackageInstaller.STATUS_FAILURE_STORAGE ? spaceNeeded(update)
+                : Lang.f("Android could not install the update: %s", detail != null ? detail : String.valueOf(status));
+        updateFailed(update, why);
+    }
+
+    private void updateDone() {
+        updating = false;
+        updatePrompted = false;
+        installing = null;
+        updateProgress = null;
+        if (dialog != null && dialog.isShowing()) dialog.dismiss();
+    }
+
+    private void updateFailed(AppUpdate update, String why) {
+        updateDone();
+        showDialog(Ff6Menu.dialog(this).setTitle(Lang.t("Update failed"))
+                .setMessage(why)
                 .setNegativeButton(Lang.t("Later"), null)
-                .setPositiveButton(Lang.t("View release"), (d, w) -> {
-                    try {
-                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(update.releaseUrl())));
-                    } catch (ActivityNotFoundException unavailable) {
-                        showDialog(Ff6Menu.dialog(this).setTitle(Lang.t("Open this release in a browser"))
-                                .setMessage(update.releaseUrl()).setPositiveButton(android.R.string.ok, null));
-                    }
-                }));
+                .setNeutralButton(Lang.t("View release"), (d, w) -> openRelease(update))
+                .setPositiveButton(Lang.t("Try again"), (d, w) -> startUpdate(update)));
+    }
+
+    /** The game's process still running (in Recents), which an update would end. */
+    private boolean gameAlive() {
+        List<ActivityManager.RunningAppProcessInfo> processes = getSystemService(ActivityManager.class).getRunningAppProcesses();
+        if (processes == null) return false;
+        for (ActivityManager.RunningAppProcessInfo p : processes) {
+            if ((getPackageName() + ":game").equals(p.processName)) return true;
+        }
+        return false;
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         resumed = true;
+        if (updating && updatePrompted) updateDone();
         immersive();
         PlayJob.get().launcherVisible(true);
         getSystemService(NotificationManager.class).cancel(DONE_NOTIFICATION);
@@ -3247,6 +3406,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     @Override
     protected void onDestroy() {
+        unregisterReceiver(updateStatus);
+        updateCanceled = true;
         steam.close();
         if (dialog != null) dialog.dismiss();
         if (buildDialog != null) buildDialog.dismiss();

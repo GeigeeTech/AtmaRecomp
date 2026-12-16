@@ -2069,3 +2069,32 @@ versionCode 15. Carries everything since 0.4.1:
 The user asked for 0.4.2. By the rule in "The app's own text in the game's language", new features
 would make this a MINOR release (0.5.0). The APK is in `build/release/0.4.2/AtmaRecomp-0.4.2.apk`
 and installed on the Thor.
+
+## 2026-12-15 Update now: the app installs its own updates
+
+First item of the 0.5.0 plan (quick wins). Before, "Update available" only opened the release page.
+
+- **How:** `AppUpdate` now also reads the release's APK asset: URL, size and GitHub's `digest`
+  (`sha256:…`). `AppInstaller` streams the download straight into a `PackageInstaller` session
+  (`setAppPackageName` so a different app ID fails instead of installing a second app), hashes it
+  on the way, and commits only when size and SHA-256 match. No copy of the APK is kept on the
+  device, and a session left by an interrupted download is abandoned on the next try.
+- **The answer** comes back to a `RECEIVER_NOT_EXPORTED` receiver in `MainActivity`
+  (`updateAnswer`): STATUS_PENDING_USER_ACTION starts Android's prompt, SUCCESS ends the process
+  as the app is replaced, ABORTED shows "Update canceled.", CONFLICT/INCOMPATIBLE (signed
+  differently) and STORAGE get their own messages. Some Android versions send nothing when the
+  prompt is canceled, so returning to the launcher after the prompt also ends the update state.
+- **Manifest:** `REQUEST_INSTALL_PACKAGES`. The dialog says Android asks once to allow
+  AtmaRecomp to install apps (only while `canRequestPackageInstalls()` is false), and warns when
+  the game's process is still open in the background.
+- **The dialog:** Update now / Later / What's new (stays open while the release page is viewed).
+  The download dialog has a bar, "x MB of y MB" and Cancel, and keeps the screen on.
+  19 new strings in 12 languages; `lang_check`: 1122 keys, 0 problems.
+- **Tested on the Thor** with this build labeled 0.4.1 (versionCode 15), so it offered the real
+  v0.4.2: download with progress, checksum passed, Android's "unknown apps" screen, then
+  "Do you want to update this app?" → Update. The installed APK's SHA-256 was the release's
+  (574788da…), with the launcher's data intact. Cancel during the download: "Update canceled.",
+  no session left (`dumpsys package` shows no active install sessions). Afterwards the normal build
+  was installed again and the app's install permission was set back to default.
+- **Test note:** after "Allow from this source" is turned on, Android returns to its prompt by
+  itself; an extra Back there cancels the install (INSTALL_FAILED_ABORTED).

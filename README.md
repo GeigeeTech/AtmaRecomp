@@ -213,8 +213,10 @@ doesn't undo stat changes, learned abilities or rewards already recorded in a sa
   - **Second screen:** Turn the companion on or off for both portrait play and dual-screen devices.
   - **Launcher:** Menu wallpaper, **Check for updates**, Notifications, and Restore default
     settings (mods and saves stay). Update checks are on by default. When a newer stable release
-    is available, the launcher shows **Update available** at startup. **View release** opens its
-    GitHub page.
+    is available, the launcher shows **Update available** at startup. **Update now** downloads it
+    with a progress bar, checks it against the release's SHA-256, and hands it to Android's own
+    install prompt; saves, settings and mods are kept. The first time, Android asks to allow
+    AtmaRecomp to install apps. **What's new** opens the release page.
 - **Game Files:**
   - **Choose game folder**, **Run setup again**, and **Repair game files**. **Repair game files**
     clears downloaded mods and keeps saves.
