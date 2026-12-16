@@ -2458,3 +2458,250 @@ ko 선택 없음: 출시 그대로의 오리지널 게임.
 th ไม่ได้เลือก: เกมต้นฉบับแบบตอนวางจำหน่าย
 ru Ничего не выбрано: оригинальная игра в исходном виде.
 pt-BR Nada escolhido: o jogo original, como foi lançado.
+
+= AtmaRecomp %1$s is available.\nInstalled version: %2$s
+ja AtmaRecomp %1$s が公開されています。\nインストール済みのバージョン：%2$s
+de AtmaRecomp %1$s ist verfügbar.\nInstallierte Version: %2$s
+fr AtmaRecomp %1$s est disponible.\nVersion installée : %2$s
+it AtmaRecomp %1$s è disponibile.\nVersione installata: %2$s
+es AtmaRecomp %1$s está disponible.\nVersión instalada: %2$s
+zh-CN AtmaRecomp %1$s 已发布。\n已安装版本：%2$s
+zh-TW AtmaRecomp %1$s 已發布。\n已安裝版本：%2$s
+ko AtmaRecomp %1$s을(를) 받을 수 있습니다.\n설치된 버전: %2$s
+th AtmaRecomp %1$s พร้อมให้อัปเดตแล้ว\nเวอร์ชันที่ติดตั้ง: %2$s
+ru Доступна AtmaRecomp %1$s.\nУстановленная версия: %2$s
+pt-BR O AtmaRecomp %1$s está disponível.\nVersão instalada: %2$s
+
+= Download: %s
+ja ダウンロード：%s
+de Download: %s
+fr Téléchargement : %s
+it Download: %s
+es Descarga: %s
+zh-CN 下载大小：%s
+zh-TW 下載大小：%s
+ko 다운로드: %s
+th ขนาดดาวน์โหลด: %s
+ru Загрузка: %s
+pt-BR Download: %s
+
+= Your saves, settings and mods are kept.
+ja セーブデータ、設定、MODはそのまま残ります。
+de Spielstände, Einstellungen und Mods bleiben erhalten.
+fr Vos sauvegardes, réglages et mods sont conservés.
+it Salvataggi, impostazioni e mod vengono mantenuti.
+es Se conservan tus partidas, ajustes y mods.
+zh-CN 存档、设置和模组都会保留。
+zh-TW 存檔、設定和模組都會保留。
+ko 세이브, 설정, 모드는 그대로 유지됩니다.
+th เซฟ การตั้งค่า และม็อดจะยังอยู่ครบ
+ru Сохранения, настройки и моды останутся.
+pt-BR Seus saves, configurações e mods são mantidos.
+
+= The first time, Android asks you to let AtmaRecomp install apps. Allow it, then go back to finish the update.
+ja 初回はAndroidがAtmaRecompにアプリのインストールを許可するか確認します。許可してから戻ると、アップデートが完了します。
+de Beim ersten Mal fragt Android, ob AtmaRecomp Apps installieren darf. Erlaube es und gehe dann zurück, um das Update abzuschließen.
+fr La première fois, Android vous demande d'autoriser AtmaRecomp à installer des applis. Autorisez-le, puis revenez pour terminer la mise à jour.
+it La prima volta Android chiede di consentire ad AtmaRecomp di installare app. Consentilo, poi torna indietro per completare l'aggiornamento.
+es La primera vez, Android te pide que permitas a AtmaRecomp instalar apps. Permítelo y vuelve atrás para terminar la actualización.
+zh-CN 首次更新时，Android 会询问是否允许 AtmaRecomp 安装应用。允许后返回即可完成更新。
+zh-TW 首次更新時，Android 會詢問是否允許 AtmaRecomp 安裝應用程式。允許後返回即可完成更新。
+ko 처음에는 Android가 AtmaRecomp의 앱 설치를 허용할지 묻습니다. 허용한 뒤 돌아가면 업데이트가 완료됩니다.
+th ครั้งแรก Android จะถามว่าจะอนุญาตให้ AtmaRecomp ติดตั้งแอปหรือไม่ ให้อนุญาตแล้วกดย้อนกลับเพื่ออัปเดตให้เสร็จ
+ru В первый раз Android попросит разрешить AtmaRecomp устанавливать приложения. Разрешите, затем вернитесь, чтобы завершить обновление.
+pt-BR Na primeira vez, o Android pede para permitir que o AtmaRecomp instale apps. Permita e depois volte para concluir a atualização.
+
+= The game is still open in the background. Updating closes it, so save first.
+ja ゲームがバックグラウンドで開いたままです。アップデートするとゲームが閉じるので、先にセーブしてください。
+de Das Spiel ist noch im Hintergrund geöffnet. Das Update schließt es, also speichere vorher.
+fr Le jeu est encore ouvert en arrière-plan. La mise à jour va le fermer : sauvegardez d'abord.
+it Il gioco è ancora aperto in background. L'aggiornamento lo chiude, quindi salva prima.
+es El juego sigue abierto en segundo plano. La actualización lo cerrará, así que guarda antes.
+zh-CN 游戏仍在后台运行。更新会关闭游戏，请先存档。
+zh-TW 遊戲仍在背景執行。更新會關閉遊戲，請先存檔。
+ko 게임이 아직 백그라운드에서 열려 있습니다. 업데이트하면 게임이 닫히니 먼저 저장하세요.
+th เกมยังเปิดค้างอยู่เบื้องหลัง การอัปเดตจะปิดเกม จึงควรเซฟก่อน
+ru Игра всё ещё открыта в фоне. Обновление закроет её, поэтому сначала сохранитесь.
+pt-BR O jogo ainda está aberto em segundo plano. A atualização vai fechá-lo, então salve antes.
+
+= What's new
+ja 新機能
+de Neuerungen
+fr Nouveautés
+it Novità
+es Novedades
+zh-CN 更新内容
+zh-TW 更新內容
+ko 새로운 기능
+th มีอะไรใหม่
+ru Что нового
+pt-BR Novidades
+
+= Update now
+ja 今すぐアップデート
+de Jetzt aktualisieren
+fr Mettre à jour
+it Aggiorna ora
+es Actualizar ahora
+zh-CN 立即更新
+zh-TW 立即更新
+ko 지금 업데이트
+th อัปเดตเลย
+ru Обновить
+pt-BR Atualizar agora
+
+= Downloading
+ja ダウンロード中
+de Wird heruntergeladen
+fr Téléchargement
+it Download in corso
+es Descargando
+zh-CN 正在下载
+zh-TW 正在下載
+ko 다운로드 중
+th กำลังดาวน์โหลด
+ru Загрузка
+pt-BR Baixando
+
+= Updating to %s
+ja %s にアップデート中
+de Update auf %s
+fr Mise à jour vers %s
+it Aggiornamento a %s
+es Actualizando a %s
+zh-CN 正在更新到 %s
+zh-TW 正在更新至 %s
+ko %s(으)로 업데이트 중
+th กำลังอัปเดตเป็น %s
+ru Обновление до %s
+pt-BR Atualizando para %s
+
+= %1$s of %2$s
+ja %1$s / %2$s
+de %1$s von %2$s
+fr %1$s sur %2$s
+it %1$s di %2$s
+es %1$s de %2$s
+zh-CN %1$s / %2$s
+zh-TW %1$s / %2$s
+ko %1$s / %2$s
+th %1$s จาก %2$s
+ru %1$s из %2$s
+pt-BR %1$s de %2$s
+
+= Installing…
+ja インストール中…
+de Wird installiert…
+fr Installation…
+it Installazione…
+es Instalando…
+zh-CN 正在安装…
+zh-TW 正在安裝…
+ko 설치 중…
+th กำลังติดตั้ง…
+ru Установка…
+pt-BR Instalando…
+
+= Update canceled.
+ja アップデートを中止しました。
+de Update abgebrochen.
+fr Mise à jour annulée.
+it Aggiornamento annullato.
+es Actualización cancelada.
+zh-CN 已取消更新。
+zh-TW 已取消更新。
+ko 업데이트를 취소했습니다.
+th ยกเลิกการอัปเดตแล้ว
+ru Обновление отменено.
+pt-BR Atualização cancelada.
+
+= The downloaded file did not match the release, so nothing was installed. Try again.
+ja ダウンロードしたファイルがリリースと一致しなかったため、何もインストールしていません。もう一度お試しください。
+de Die heruntergeladene Datei passte nicht zum Release, daher wurde nichts installiert. Versuche es erneut.
+fr Le fichier téléchargé ne correspond pas à la version publiée : rien n'a été installé. Réessayez.
+it Il file scaricato non corrisponde alla release, quindi non è stato installato nulla. Riprova.
+es El archivo descargado no coincidía con la versión publicada, así que no se instaló nada. Inténtalo de nuevo.
+zh-CN 下载的文件与发布版本不符，因此没有安装任何内容。请重试。
+zh-TW 下載的檔案與發布版本不符，因此沒有安裝任何內容。請重試。
+ko 다운로드한 파일이 릴리스와 일치하지 않아 아무것도 설치하지 않았습니다. 다시 시도하세요.
+th ไฟล์ที่ดาวน์โหลดไม่ตรงกับรุ่นที่เผยแพร่ จึงไม่ได้ติดตั้งอะไร ลองอีกครั้ง
+ru Загруженный файл не совпал с выпуском, поэтому ничего не установлено. Попробуйте ещё раз.
+pt-BR O arquivo baixado não corresponde à versão publicada, então nada foi instalado. Tente de novo.
+
+= The update could not be downloaded. Check the internet connection and try again.
+ja アップデートをダウンロードできませんでした。インターネット接続を確認して、もう一度お試しください。
+de Das Update konnte nicht heruntergeladen werden. Prüfe die Internetverbindung und versuche es erneut.
+fr Impossible de télécharger la mise à jour. Vérifiez la connexion Internet et réessayez.
+it Impossibile scaricare l'aggiornamento. Controlla la connessione a Internet e riprova.
+es No se pudo descargar la actualización. Comprueba la conexión a Internet e inténtalo de nuevo.
+zh-CN 无法下载更新。请检查网络连接后重试。
+zh-TW 無法下載更新。請檢查網路連線後重試。
+ko 업데이트를 다운로드하지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요.
+th ดาวน์โหลดอัปเดตไม่ได้ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองอีกครั้ง
+ru Не удалось загрузить обновление. Проверьте подключение к интернету и попробуйте ещё раз.
+pt-BR Não foi possível baixar a atualização. Verifique a conexão com a internet e tente de novo.
+
+= There isn't enough free space for the update. Free up %s and try again.
+ja アップデートに必要な空き容量が足りません。%s を空けてから、もう一度お試しください。
+de Für das Update ist nicht genug Speicher frei. Gib %s frei und versuche es erneut.
+fr Il n'y a pas assez d'espace libre pour la mise à jour. Libérez %s et réessayez.
+it Non c'è abbastanza spazio libero per l'aggiornamento. Libera %s e riprova.
+es No hay suficiente espacio libre para la actualización. Libera %s e inténtalo de nuevo.
+zh-CN 可用空间不足，无法更新。请释放 %s 后重试。
+zh-TW 可用空間不足，無法更新。請釋放 %s 後重試。
+ko 업데이트할 저장 공간이 부족합니다. %s를 확보한 뒤 다시 시도하세요.
+th พื้นที่ว่างไม่พอสำหรับอัปเดต เคลียร์พื้นที่ %s แล้วลองอีกครั้ง
+ru Недостаточно свободного места для обновления. Освободите %s и попробуйте ещё раз.
+pt-BR Não há espaço livre suficiente para a atualização. Libere %s e tente de novo.
+
+= Android could not install the update over this copy of AtmaRecomp, because it was signed differently. Your current version still works.
+ja このAtmaRecompは署名が異なるため、Androidはアップデートを上書きインストールできませんでした。今のバージョンはそのまま使えます。
+de Android konnte das Update nicht über diese AtmaRecomp-Kopie installieren, weil sie anders signiert ist. Deine aktuelle Version funktioniert weiterhin.
+fr Android n'a pas pu installer la mise à jour sur cette copie d'AtmaRecomp, car elle est signée différemment. Votre version actuelle fonctionne toujours.
+it Android non ha potuto installare l'aggiornamento su questa copia di AtmaRecomp, perché è firmata in modo diverso. La versione attuale funziona ancora.
+es Android no pudo instalar la actualización sobre esta copia de AtmaRecomp porque está firmada de otra forma. Tu versión actual sigue funcionando.
+zh-CN 此 AtmaRecomp 的签名不同，Android 无法覆盖安装更新。当前版本仍可正常使用。
+zh-TW 此 AtmaRecomp 的簽章不同，Android 無法覆蓋安裝更新。目前版本仍可正常使用。
+ko 이 AtmaRecomp는 서명이 달라 Android가 업데이트를 덮어 설치하지 못했습니다. 현재 버전은 그대로 사용할 수 있습니다.
+th Android ติดตั้งอัปเดตทับ AtmaRecomp ชุดนี้ไม่ได้ เพราะลงลายเซ็นต่างกัน เวอร์ชันปัจจุบันยังใช้งานได้ตามปกติ
+ru Android не смог установить обновление поверх этой копии AtmaRecomp: она подписана иначе. Текущая версия продолжает работать.
+pt-BR O Android não conseguiu instalar a atualização sobre esta cópia do AtmaRecomp, porque ela foi assinada de outra forma. Sua versão atual continua funcionando.
+
+= Android could not install the update: %s
+ja Androidはアップデートをインストールできませんでした：%s
+de Android konnte das Update nicht installieren: %s
+fr Android n'a pas pu installer la mise à jour : %s
+it Android non ha potuto installare l'aggiornamento: %s
+es Android no pudo instalar la actualización: %s
+zh-CN Android 无法安装更新：%s
+zh-TW Android 無法安裝更新：%s
+ko Android가 업데이트를 설치하지 못했습니다: %s
+th Android ติดตั้งอัปเดตไม่ได้: %s
+ru Android не смог установить обновление: %s
+pt-BR O Android não conseguiu instalar a atualização: %s
+
+= Update failed
+ja アップデートに失敗しました
+de Update fehlgeschlagen
+fr Échec de la mise à jour
+it Aggiornamento non riuscito
+es Error al actualizar
+zh-CN 更新失败
+zh-TW 更新失敗
+ko 업데이트 실패
+th อัปเดตไม่สำเร็จ
+ru Не удалось обновить
+pt-BR Falha na atualização
+
+= Try again
+ja もう一度
+de Erneut versuchen
+fr Réessayer
+it Riprova
+es Reintentar
+zh-CN 重试
+zh-TW 重試
+ko 다시 시도
+th ลองอีกครั้ง
+ru Повторить
+pt-BR Tentar de novo

@@ -1,5 +1,6 @@
 package com.ff6recomp;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -9,11 +10,16 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** The latest published stable GitHub release, when it is newer than this installation. */
-record AppUpdate(String tag) {
+/**
+ * The latest published stable GitHub release, when it is newer than this installation, with its APK
+ * (null when the release has none: then only its page can be opened). {@code sha256} is GitHub's digest
+ * of the APK in hex, or null when GitHub gave none.
+ */
+record AppUpdate(String tag, String apkUrl, long apkSize, String sha256) {
     /** The project on GitHub (also BugReport's issue form). */
     static final String REPO = "GeigeeTech/AtmaRecomp";
     private static final String API = "https://api.github.com/repos/" + REPO + "/releases/latest";
@@ -53,7 +59,21 @@ record AppUpdate(String tag) {
         JSONObject release = new JSONObject(response);
         String tag = release.optString("tag_name", "");
         if (release.optBoolean("draft") || release.optBoolean("prerelease") || !isNewer(tag, installed)) return null;
-        return new AppUpdate(tag);
+        JSONArray assets = release.optJSONArray("assets");
+        JSONObject apk = null;
+        for (int i = 0; assets != null && i < assets.length(); i++) {
+            JSONObject asset = assets.getJSONObject(i);
+            String name = asset.optString("name", "");
+            if (!name.toLowerCase(Locale.ROOT).endsWith(".apk") || !"uploaded".equals(asset.optString("state", "uploaded"))) continue;
+            // One APK per release; should there be more, the one named for the app.
+            if (apk == null || name.startsWith("AtmaRecomp")) apk = asset;
+        }
+        if (apk == null) return new AppUpdate(tag, null, 0, null);
+        String url = apk.optString("browser_download_url", "");
+        if (!url.startsWith("https://")) return new AppUpdate(tag, null, 0, null);
+        String digest = apk.optString("digest", "");
+        String sha256 = digest.matches("sha256:[0-9a-fA-F]{64}") ? digest.substring(7).toLowerCase(Locale.ROOT) : null;
+        return new AppUpdate(tag, url, Math.max(0, apk.optLong("size", 0)), sha256);
     }
 
     private static boolean isNewer(String tag, String installed) {

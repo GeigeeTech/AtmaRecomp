@@ -79,6 +79,18 @@ final class InstallProgressView extends LinearLayout {
         detail.setText(u.detail());
     }
 
+    /** One step with a percentage and a line under it, such as an app update's download. */
+    void show(String label, int pct, String line) {
+        setVisibility(VISIBLE);
+        bar.setIndeterminate(false);
+        bar.setProgress(pct, true);
+        process.setText(label);
+        percent.setText(pct + "%");
+        percent.setVisibility(VISIBLE);
+        mods.setVisibility(GONE);
+        detail.setText(line);
+    }
+
     /** Work that has no percentage, such as checking the selected files or an import. */
     void busy(String label) {
         setVisibility(VISIBLE);
