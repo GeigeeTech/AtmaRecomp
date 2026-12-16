@@ -2286,3 +2286,15 @@ folder is the "public folder" route of the research: plain file paths with "All 
   Default (all files matched except userdata/data and cloud/data, rewritten by the launch and
   restored from the backup, cc3fb0e4…). Not tested: taking the card out, or withdrawing "All
   files access" (both would affect the user's other apps).
+
+## 2026-12-16 0.5.0, released
+
+versionCode 16. The "quick wins" release, everything since 0.4.2:
+- 5066c79: Update now (the app downloads and installs its own updates).
+- 6f61d02: Report a problem saves one zip with logs, settings and crash records.
+- f5c48b2: Booster icons for active speed, random battle and cheat boosters.
+- 2e756bb: Cutscene dim (the companion dims while a scene plays).
+- Settings → Storage: Default or a folder you choose (above).
+
+A MINOR release, since it adds features. The APK is in `build/release/0.5.0/AtmaRecomp-0.5.0.apk`
+and installed on the Thor.
