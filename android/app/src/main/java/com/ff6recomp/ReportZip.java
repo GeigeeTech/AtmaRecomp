@@ -95,8 +95,10 @@ final class ReportZip {
         if (external != null) s.append("Shared storage free: ").append(free(external)).append('\n');
         File card = Storage.card(c);
         if (card != null) s.append("SD card free: ").append(free(card)).append('\n');
-        s.append("Game files and mods: ").append(Storage.onCard(c)
-                ? "SD card, " + Storage.root(c) + (Storage.cardMissing(c) ? " (not inserted)" : "") : "internal storage").append('\n');
+        int place = Storage.place(c);
+        s.append("Game files and mods: ").append(place == Storage.DEFAULT ? "default folder"
+                : "chosen folder, " + Storage.root(c) + (Storage.missing(c) ? " (can't be reached)" : "")).append('\n');
+        if (place == Storage.CUSTOM) s.append("All files access: ").append(Storage.allFilesAccess(c)).append('\n');
 
         section(s, "Launcher settings");
         prefs(s, c.getSharedPreferences("ff6recomp", Context.MODE_PRIVATE));

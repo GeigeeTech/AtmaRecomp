@@ -2,7 +2,10 @@ package com.ff6recomp;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Environment;
+import android.provider.DocumentsContract;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -15,8 +18,9 @@ import java.util.Arrays;
 /**
  * Where the big files live (Settings → Storage): the game folder the app manages (game/, with the
  * game's own saves in game/userdata) and the downloaded mods (atma/Mods, atma/Patches), in the
- * app's folder in internal storage or the app's folder on an SD card. Neither needs a storage
- * permission, and Android removes both when the app is uninstalled.
+ * app's own folder in internal storage (Default) or a folder the player chooses anywhere on the device
+ * or its SD card. The app's own folder needs no storage permission and Android removes it when the
+ * app is uninstalled; a chosen folder needs "All files access" and stays.
  *
  * Everything else stays in internal storage: the built game (Android runs no code from an SD card,
  * which is mounted noexec), the extracted mods in atma/cache (written in many small files, which a
@@ -39,7 +43,9 @@ final class Storage {
 
     static final class Canceled extends IOException {}
 
-    private static final String PREFS = "ff6recomp", KEY_CARD = "storage_sd", KEY_CARD_PATH = "storage_sd_path";
+    private static final String PREFS = "ff6recomp", KEY_CUSTOM = "storage_custom";
+    /** Settings → Storage's places: the app's own folder, or a folder the player chose. */
+    static final int DEFAULT = 0, CUSTOM = 1;
     /** What a move takes along, relative to the root. */
     static final String[] ITEMS = {"game", "atma/Mods", "atma/Patches"};
     private static final long SPARE = 64L << 20;
@@ -54,7 +60,8 @@ final class Storage {
         return c.getExternalFilesDir(null);
     }
 
-    /** The app's folder on an inserted SD card, or null. */
+    /** The app's own folder on an inserted SD card, or null (never a place for the files: the
+     *  player picks a folder on the card instead). */
     static File card(Context c) {
         File[] dirs = c.getExternalFilesDirs(null);
         for (int i = 1; i < dirs.length; i++)
@@ -63,25 +70,35 @@ final class Storage {
         return null;
     }
 
-    /** The files were moved to an SD card (which may be out now). */
-    static boolean onCard(Context c) {
-        return prefs(c).getBoolean(KEY_CARD, false);
+    /** The folder the player chose, or null when the files are in one of the app's own folders. */
+    static File custom(Context c) {
+        String p = prefs(c).getString(KEY_CUSTOM, "");
+        return p == null || p.isEmpty() ? null : new File(p);
     }
 
-    /** The folder holding game/ and atma/Mods, atma/Patches. On the card it is that card's folder
-     *  even while the card is out or another card is in (cardMissing), so nothing lands elsewhere. */
+    static int place(Context c) {
+        return custom(c) != null ? CUSTOM : DEFAULT;
+    }
+
+    /** "All files access" (Android 11+), needed for a chosen folder. Android 10 has no such switch:
+     *  there the folder itself must be writable, which missing(), useCustom() and move()'s write
+     *  probe check (as the launcher's canUseSharedFolder does for the game folder). */
+    static boolean allFilesAccess(Context c) {
+        return Build.VERSION.SDK_INT < 30 || Environment.isExternalStorageManager();
+    }
+
+    /** The folder holding game/ and atma/Mods, atma/Patches. A chosen folder stays the place even
+     *  while it can't be reached (missing), so nothing lands elsewhere. */
     static File root(Context c) {
-        if (!onCard(c)) return internal(c);
-        String path = prefs(c).getString(KEY_CARD_PATH, "");
-        File card = card(c);
-        if (card != null && (path.isEmpty() || card.getAbsolutePath().equals(path))) return card;
-        return path.isEmpty() ? internal(c) : new File(path);
+        File custom = custom(c);
+        return custom != null ? custom : internal(c);
     }
 
-    /** On the SD card, but that card is not there. */
-    static boolean cardMissing(Context c) {
-        File root = root(c);
-        return onCard(c) && (root == null || !root.isDirectory());
+    /** The files are in a chosen folder the app can't reach now (All files access was turned off,
+     *  or the SD card it is on was taken out). */
+    static boolean missing(Context c) {
+        File custom = custom(c);
+        return custom != null && (!custom.isDirectory() || !allFilesAccess(c) || !custom.canWrite());
     }
 
     /** The game folder the app manages (Steam download, setup). */
@@ -102,22 +119,91 @@ final class Storage {
         return n;
     }
 
-    /** Use internal storage from now on, leaving the files on a card that is not there. */
-    static void forgetCard(Context c) {
-        remember(c, false, null);
+    /** Use the default folder from now on, leaving the files where they can't be reached. */
+    static void forget(Context c) {
+        remember(c, DEFAULT, null);
     }
 
     /**
-     * Moves the files to the SD card or back to internal storage, then remembers the place. The
+     * A folder from the system's folder picker (ACTION_OPEN_DOCUMENT_TREE) as a path the app can
+     * open with All files access, or null for one that is not on this device or its SD card.
+     */
+    static File treeToPath(Uri tree) {
+        if (tree == null || !"com.android.externalstorage.documents".equals(tree.getAuthority())) return null;
+        String id = DocumentsContract.getTreeDocumentId(tree);
+        int colon = id.indexOf(':');
+        if (colon < 0) return null;
+        String volume = id.substring(0, colon), rel = id.substring(colon + 1);
+        File base = volume.equalsIgnoreCase("primary") ? Environment.getExternalStorageDirectory() : new File("/storage", volume);
+        return rel.isEmpty() ? base : new File(base, rel);
+    }
+
+    /** f is d or inside it. */
+    static boolean within(File f, File d) {
+        String a = f.getAbsolutePath(), b = d.getAbsolutePath();
+        return a.equals(b) || a.startsWith(b.endsWith("/") ? b : b + "/");
+    }
+
+    /** Why the files can't go to this chosen folder, or null when they can. */
+    static String refusal(Context c, File to) {
+        if (to == null) return Lang.t("Pick a folder on this device or its SD card.");
+        File internal = internal(c), card = card(c), from = root(c);
+        if ((internal != null && within(to, internal.getParentFile())) || (card != null && within(to, card.getParentFile())))
+            return Lang.t("That is AtmaRecomp's own folder: choose Default instead.");
+        if (from != null && (within(to, from) || within(from, to))) return Lang.f("Pick a folder outside %s.", from.getAbsolutePath());
+        String a = to.getAbsolutePath();
+        if (a.equals(Environment.getExternalStorageDirectory().getAbsolutePath()) || a.matches("/storage/[^/]+/?"))
+            return Lang.t("Pick or create a folder for AtmaRecomp, not the top of the storage.");
+        return null;
+    }
+
+    /** The folder already holds AtmaRecomp's files (a backup, or from before a reinstall). */
+    static boolean looksLikeOurs(File d) {
+        return new File(d, "game/FF6.exe").isFile() || new File(d, "atma/Mods").isDirectory();
+    }
+
+    /** Nothing in it but hidden files (.nomedia, a sync app's marker). */
+    static boolean emptyEnough(File d) {
+        File[] kids = d.listFiles();
+        if (kids != null) for (File k : kids) if (!k.getName().startsWith(".")) return false;
+        return true;
+    }
+
+    /** Use the files already in a chosen folder, leaving the current ones where they are. */
+    static void useCustom(Context c, File to) throws IOException {
+        String why = refusal(c, to);
+        if (why != null) throw new Failure(why);
+        if (!to.isDirectory() || !to.canWrite()) throw new Failure(Lang.f("AtmaRecomp can't write to %s.", to.getAbsolutePath()));
+        noMedia(to);
+        remember(c, CUSTOM, to);
+    }
+
+    /** Keeps gallery apps out of the game's and mods' pictures. */
+    private static void noMedia(File d) {
+        try {
+            new File(d, ".nomedia").createNewFile();
+        } catch (IOException ignored) {
+            // only a nicety
+        }
+    }
+
+    /**
+     * Moves the files to the default folder or into the empty chosen folder `custom`, then remembers it. The
      * originals are deleted only after the whole copy succeeded; a failed or canceled move removes
      * the partial copy and leaves them as they were.
      */
-    static void move(Context c, boolean toCard, Progress p) throws IOException {
-        File from = root(c), to = toCard ? card(c) : internal(c);
-        if (to == null) throw new Failure(toCard ? Lang.t("No SD card is inserted.") : Lang.t("Internal storage is unavailable."));
-        if (from == null || !from.isDirectory()) throw new Failure(MainActivity.cardMissingMessage());
+    static void move(Context c, int place, File custom, Progress p) throws IOException {
+        File from = root(c), to = place == CUSTOM ? custom : internal(c);
+        if (to == null) throw new Failure(Lang.t("Internal storage is unavailable."));
+        if (from == null || missing(c)) throw new Failure(MainActivity.storageMissingMessage(c));
+        if (place == CUSTOM) {
+            String why = refusal(c, to);
+            if (why != null) throw new Failure(why);
+            if (!to.isDirectory() && !to.mkdirs()) throw new Failure(Lang.f("AtmaRecomp can't write to %s.", to.getAbsolutePath()));
+            if (!emptyEnough(to)) throw new Failure(Lang.t("Pick an empty folder, or create a new one."));
+        }
         if (from.getAbsolutePath().equals(to.getAbsolutePath())) {
-            remember(c, toCard, to);
+            remember(c, place, to);
             return;
         }
         String bad = probe(to);
@@ -136,17 +222,19 @@ final class Storage {
             }
         } catch (IOException | RuntimeException e) {
             for (String item : ITEMS) deleteTree(new File(to, item));
+            new File(to, "atma").delete();
             throw e;
         }
-        remember(c, toCard, to);
+        if (place == CUSTOM) noMedia(to);
+        remember(c, place, to);
         p.removing();
         for (String item : ITEMS) deleteTree(new File(from, item));
-        new File(from, "atma").delete();                     // only when nothing else is in it (on the card)
+        new File(from, "atma").delete();                     // only when nothing else is in it
     }
 
-    private static void remember(Context c, boolean card, File to) {
-        prefs(c).edit().putBoolean(KEY_CARD, card)
-                .putString(KEY_CARD_PATH, card && to != null ? to.getAbsolutePath() : "").commit();
+    private static void remember(Context c, int place, File to) {
+        prefs(c).edit().putString(KEY_CUSTOM, place == CUSTOM && to != null ? to.getAbsolutePath() : "")
+                .remove("storage_sd").remove("storage_sd_path").commit();   // an SD card place in test builds
     }
 
     /**

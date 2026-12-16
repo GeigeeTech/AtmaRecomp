@@ -217,12 +217,15 @@ doesn't undo stat changes, learned abilities or rewards already recorded in a sa
     and **Dim during cutscenes** (on by default, also in the in-game settings): the companion dims
     while a scene or dialogue plays and brightens when you have control again. A tap wakes it for
     10 seconds; that first tap only wakes it, so it never presses a button by accident.
-  - **Storage:** **Game files and mods** in internal storage or on an SD card. Moving copies the
-    game folder, its saves and the downloaded mods (about 1.3 GB with a full Atma Weapon set) with a
-    progress bar, and deletes the originals only after the whole copy succeeded; Cancel leaves
-    everything where it was. The card is write-tested first. The built game, unpacked mods and
-    save states always stay in internal storage: Android runs no code from a card, and unpacked
-    files are read and written during play. No storage permission is needed.
+  - **Storage:** **Game files and mods** in the **Default** folder (the app's own, removed with the
+    app) or **Choose a folder** anywhere on the device or its SD card (needs Android's "All files
+    access"; the folder survives uninstalling). Moving copies the game folder, its saves and the
+    downloaded mods (about 1.3 GB with a full Atma Weapon set) with a progress bar, and deletes the
+    originals only after the whole copy succeeded; Cancel leaves everything where it was. Picking a
+    folder that already holds AtmaRecomp's files uses them as they are, so a reinstall finds its
+    game and mods again. The built game, unpacked mods and save states always stay in the app's
+    own folder: Android runs no code from shared storage, and unpacked files are read and written
+    during play.
   - **Launcher:** Menu wallpaper, **Check for updates**, Notifications, and Restore default
     settings (mods and saves stay). Update checks are on by default. When a newer stable release
     is available, the launcher shows **Update available** at startup. **Update now** downloads it

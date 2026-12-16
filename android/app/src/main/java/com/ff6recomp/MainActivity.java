@@ -82,7 +82,9 @@ import java.util.function.Supplier;
  * whenever it runs, failed, or has a game ready.
  */
 public final class MainActivity extends Activity implements PlayJob.Listener {
-    private static final int REQ_GAME_TREE = 1, REQ_MODS_AND_PLAY = 2, REQ_SETUP_MODS = 4, REQ_NOTIFY = 5;
+    private static final int REQ_GAME_TREE = 1, REQ_MODS_AND_PLAY = 2, REQ_SETUP_MODS = 4, REQ_NOTIFY = 5, REQ_STORAGE_TREE = 6;
+    /** pendingAccess: All files access was asked for Settings → Storage's chosen folder. */
+    private static final String STORAGE_ACCESS = "storage";
     private static final int HOME = -1, GAME = 0, PRESET = 1, READY = 2;
     private static final int PAGE_PARTY = 0, PAGE_STATES = 1, PAGE_SETTINGS = 2, PAGE_FILES = 3,
             PAGE_CONTROLS = 4;              // Settings' Controller buttons
@@ -248,7 +250,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 || DeviceBuild.workDir(this).exists() || DeviceBuild.logFile(this).exists()
                 || mods != null && mods.length > 0
                 || own != null && (new File(own, "logs/game.log").exists() || new File(own, "states").exists()
-                        || new File(own, "game/FF6.exe").exists() || Storage.onCard(this));
+                        || new File(own, "game/FF6.exe").exists() || Storage.place(this) != Storage.DEFAULT);
         if (used) prefs.edit().putBoolean(WELCOMED, true).apply();
         return !used;
     }
@@ -1399,7 +1401,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 choice(GameSettings.SWAP));
 
         section(list, Lang.t("Storage"));
-        action(list, Lang.t("Game files and mods"), Lang.t("The game, its saves and the downloaded mods. The rest stays in internal storage"), this::storageLabel, this::chooseStorage);
+        action(list, Lang.t("Game files and mods"), Lang.t("Where the game, its saves and the downloaded mods are kept"), this::storageLabel, this::chooseStorage);
 
         section(list, Lang.t("Launcher"));
         option(list, Lang.t("Menu wallpaper"), Lang.t("The game's menu art behind this launcher"), wallpaperOptions());
@@ -1452,12 +1454,29 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     // ---- Settings → Storage ---------------------------------------------------------------------
 
     private String storageLabel() {
-        if (!Storage.onCard(this)) return Lang.t("Internal storage");
-        return Storage.cardMissing(this) ? Lang.t("SD card (not inserted)") : Lang.t("SD card");
+        File custom = Storage.custom(this);
+        if (custom == null) return Lang.t("Default");
+        return custom.getName() + (Storage.missing(this) ? "  ⚠" : "");
     }
 
-    static String cardMissingMessage() {
-        return Lang.t("The SD card with your game files isn't inserted. Insert it, or choose internal storage in Settings → Storage.");
+    /** "Internal storage/AtmaRecomp", "SD card/Games/AtmaRecomp" or the path itself. */
+    static String shownPath(File f) {
+        String p = f.getAbsolutePath(), primary = Environment.getExternalStorageDirectory().getAbsolutePath();
+        if (within(p, primary)) return Lang.t("Internal storage") + p.substring(primary.length());
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^/storage/([0-9A-Fa-f]{4}-[0-9A-Fa-f]{4})(/.*)?$").matcher(p);
+        if (m.matches()) return Lang.t("SD card") + (m.group(2) == null ? "" : m.group(2));
+        return p;
+    }
+
+    private static boolean within(String path, String dir) {
+        return path.equals(dir) || path.startsWith(dir + "/");
+    }
+
+    /** Why the game files and mods can't be reached now, for the game check and the move. */
+    static String storageMissingMessage(Context c) {
+        File custom = Storage.custom(c);
+        return Lang.f("AtmaRecomp can't reach your files in %s. Turn on \"All files access\" or insert the card it is on, "
+                + "or choose another place in Settings → Storage.", shownPath(custom));
     }
 
     /** A choice's name with a smaller grey line under it. */
@@ -1475,60 +1494,112 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     }
 
     private void chooseStorage() {
-        File internal = Storage.internal(this), card = Storage.card(this);
-        boolean onCard = Storage.onCard(this);
+        File internal = Storage.internal(this), custom = Storage.custom(this);
+        int place = Storage.place(this);
         CharSequence[] items = {
-                twoLines(Lang.t("Internal storage"), internal == null ? Lang.t("Internal storage is unavailable.") : freeOn(internal)),
-                twoLines(Lang.t("SD card"), card == null ? Lang.t("No SD card is inserted.") : freeOn(card))};
+                twoLines(Lang.t("Default"), Lang.t("AtmaRecomp's own folder in internal storage, removed if the app is uninstalled")
+                        + (internal == null ? "" : " · " + freeOn(internal))),
+                twoLines(Lang.t("Choose a folder"), custom != null ? shownPath(custom)
+                        : Lang.t("Anywhere on this device or its SD card. Needs \"All files access\""))};
         showDialog(Ff6Menu.dialog(this)
                 .setTitle(Lang.t("Game files and mods"))
-                .setSingleChoiceItems(items, onCard ? 1 : 0, (d, which) -> {
+                .setSingleChoiceItems(items, place, (d, which) -> {
                     d.dismiss();
-                    boolean toCard = which == 1;
-                    if (toCard == onCard && !(toCard && Storage.cardMissing(this))) return;
-                    if (toCard && card == null) report(Lang.t("No SD card is inserted."), true);
-                    else confirmMove(toCard);
+                    if (which == Storage.CUSTOM) chooseFolder();
+                    else if (place != Storage.DEFAULT) confirmMove(Storage.DEFAULT, null);
                 })
                 .setNegativeButton(Lang.t("Cancel"), null));
     }
 
-    private void confirmMove(boolean toCard) {
+    /** A folder of the player's own: All files access first, then the system's folder picker. */
+    private void chooseFolder() {
+        if (busy()) return;
+        if (Storage.allFilesAccess(this)) {
+            open(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQ_STORAGE_TREE, Lang.t("This device has no folder picker."));
+            return;
+        }
+        showDialog(Ff6Menu.dialog(this).setTitle(Lang.t("Allow access to your folder"))
+                .setMessage(Lang.t("AtmaRecomp reads and writes its files straight from the folder you choose. On the next "
+                        + "screen, turn on \"All files access\" for AtmaRecomp, then come back."))
+                .setPositiveButton(Lang.t("Open settings"), (d, w) -> openAccessSettings(STORAGE_ACCESS, null))
+                .setNegativeButton(android.R.string.cancel, null));
+    }
+
+    /** Back from the folder picker. */
+    private void pickedStorageFolder(Uri tree) {
+        File to = Storage.treeToPath(tree);
+        String why = Storage.refusal(this, to);
+        if (why != null) {
+            report(why, true);
+            return;
+        }
+        if (Storage.looksLikeOurs(to)) {
+            showDialog(Ff6Menu.dialog(this).setTitle(Lang.t("Use the files in this folder?"))
+                    .setMessage(Lang.f("%s already has AtmaRecomp's game files or mods. Use them, and leave the current ones "
+                            + "where they are?", shownPath(to)))
+                    .setNegativeButton(Lang.t("Cancel"), null)
+                    .setPositiveButton(Lang.t("Use these files"), (d, w) -> {
+                        try {
+                            Storage.useCustom(this, to);
+                            storageChanged(Lang.f("Your files are now in %s.", shownPath(to)), false);
+                        } catch (IOException e) {
+                            report(e.getMessage(), true);
+                        }
+                    }));
+            return;
+        }
+        if (!Storage.emptyEnough(to)) {
+            report(Lang.t("Pick an empty folder, or create a new one."), true);
+            return;
+        }
+        confirmMove(Storage.CUSTOM, to);
+    }
+
+    private void storageChanged(String message, boolean error) {
+        PlayJob.get().clear();
+        refreshSettings();
+        refreshGame(false);
+        report(message, error);
+        updateState();
+    }
+
+    private void confirmMove(int place, File custom) {
         if (busy()) return;
         if (gameAlive()) {
             report(Lang.t("Close the game first. Your files can't move while it is open."), true);
             return;
         }
-        if (!toCard && Storage.cardMissing(this)) {
-            showDialog(Ff6Menu.dialog(this).setTitle(Lang.t("Use internal storage without the card?"))
-                    .setMessage(Lang.t("The SD card with your game files and mods isn't inserted. AtmaRecomp will use internal "
-                            + "storage, and you can set up the game and mods there again."))
+        if (Storage.missing(this)) {
+            if (place != Storage.DEFAULT) {
+                report(storageMissingMessage(this), true);
+                return;
+            }
+            showDialog(Ff6Menu.dialog(this).setTitle(Lang.t("Go back to the default folder?"))
+                    .setMessage(Lang.t("The folder with your game files and mods can't be reached. AtmaRecomp will use its default "
+                            + "folder, and you can set up the game and mods there again."))
                     .setNegativeButton(Lang.t("Cancel"), null)
-                    .setPositiveButton(Lang.t("Use internal storage"), (d, w) -> {
-                        Storage.forgetCard(this);
-                        PlayJob.get().clear();
-                        refreshSettings();
-                        refreshGame(false);
+                    .setPositiveButton(Lang.t("Use the default folder"), (d, w) -> {
+                        Storage.forget(this);
+                        storageChanged("", false);
                     }));
             return;
         }
-        if (toCard && Storage.cardMissing(this)) {          // another card is in: the files are on the missing one
-            report(cardMissingMessage(), true);
-            return;
-        }
+        String where = place == Storage.CUSTOM ? shownPath(custom) : null;
         background(io, () -> {
             long size = Storage.movingSize(this);
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
-                showDialog(Ff6Menu.dialog(this).setTitle(toCard ? Lang.t("Move to the SD card?") : Lang.t("Move to internal storage?"))
+                showDialog(Ff6Menu.dialog(this).setTitle(place == Storage.DEFAULT ? Lang.t("Move back to the default folder?")
+                                : Lang.f("Move to %s?", where))
                         .setMessage(Lang.f("Moves the game files, your saves and the downloaded mods (%s). This takes a few minutes. "
                                 + "Your files stay where they are until the copy is complete.", megabytesOrGigabytes(size)))
                         .setNegativeButton(Lang.t("Cancel"), null)
-                        .setPositiveButton(Lang.t("Move"), (d, w) -> startMove(toCard)));
+                        .setPositiveButton(Lang.t("Move"), (d, w) -> startMove(place, custom)));
             });
         });
     }
 
-    private void startMove(boolean toCard) {
+    private void startMove(int place, File custom) {
         if (busy()) return;
         InstallProgressView view = new InstallProgressView(this);
         view.setPadding(dp(24), dp(14), dp(24), dp(4));
@@ -1548,7 +1619,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             String message;
             boolean error;
             try {
-                Storage.move(this, toCard, new Storage.Progress() {
+                Storage.move(this, place, custom, new Storage.Progress() {
                     @Override public void copied(long done, long total) {
                         int pct = total > 0 ? (int) (done * 100 / total) : 0;
                         if (pct == shown[0]) return;
@@ -1565,7 +1636,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                         return moveCanceled;
                     }
                 });
-                message = toCard ? Lang.t("Your files are now on the SD card.") : Lang.t("Your files are now in internal storage.");
+                message = place == Storage.DEFAULT ? Lang.t("Your files are back in the default folder.")
+                        : Lang.f("Your files are now in %s.", shownPath(custom));
                 error = false;
             } catch (Storage.Canceled canceled) {
                 message = Lang.t("Move canceled. Your files stay where they were.");
@@ -1584,10 +1656,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                 moving = false;
                 if (dialog.isShowing()) dialog.dismiss();
                 if (isDestroyed()) return;
-                refreshSettings();
-                refreshGame(false);
-                report(said, bad);
-                updateState();
+                storageChanged(said, bad);
             });
         });
     }
@@ -2120,8 +2189,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             if (repair && tree != null) selected = treeToPath(tree);
         }
         File managed = Storage.gameDir(this), target = selected == null ? managed : new File(selected);
-        if (target.equals(managed) && Storage.cardMissing(this)) {
-            report(cardMissingMessage(), true);
+        if (target.equals(managed) && Storage.missing(this)) {
+            report(storageMissingMessage(this), true);
             return;
         }
         if (!target.equals(managed) && !canUseSharedFolder(target)) {
@@ -2887,6 +2956,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             else getIntent().putExtra("autoplay", true).putExtra(GameActivity.EXTRA_AUTOLOAD, autoload);
         } else if (req == REQ_GAME_TREE && data != null && data.getData() != null) {
             verifyPickedFolder(data.getData());
+        } else if (req == REQ_STORAGE_TREE && data != null && data.getData() != null) {
+            pickedStorageFolder(data.getData());
         }
     }
 
@@ -3359,7 +3430,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     private boolean canAccessGame() {
         if (gamePath == null) return false;
-        File own = getExternalFilesDir(null), root = Storage.root(this);
+        File own = getExternalFilesDir(null), root = Storage.place(this) == Storage.CUSTOM ? null : Storage.root(this);
         return (own != null && gamePath.startsWith(own.getAbsolutePath() + File.separator))
                 || (root != null && gamePath.startsWith(root.getAbsolutePath() + File.separator))
                 || canUseSharedFolder(new File(gamePath));
@@ -3406,6 +3477,11 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         if (pendingAccess == null || checkingGame) return;
         String what = pendingAccess, autoload = pendingAutoload;
         pendingAccess = pendingAutoload = null;
+        if (STORAGE_ACCESS.equals(what)) {
+            if (Storage.allFilesAccess(this)) chooseFolder();
+            else report(Lang.t("AtmaRecomp needs \"All files access\" to keep its files in a folder you choose."), true);
+            return;
+        }
         if (!canAccessGame()) {
             report(Lang.f("AtmaRecomp still cannot read %s. Allow \"All files access\" to play from there.",
                     gamePath == null ? Lang.t("the game folder") : gamePath), true);
@@ -3468,8 +3544,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             String tree = prefs.getString("game_tree", null);
             String path = null, message = Lang.t("No game folder selected.");
             boolean badFolder = false;
-            if (tree == null && Storage.cardMissing(this)) {
-                message = cardMissingMessage();
+            if (tree == null && Storage.missing(this)) {
+                message = storageMissingMessage(this);
                 badFolder = true;
             }
             try {
