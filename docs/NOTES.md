@@ -2241,37 +2241,48 @@ Risks either way: the card can be removed while the game runs (game saves in `ga
 would then fail to write); some cards misbehave (#120), hence the probe; Steam downloads and mod
 downloads to the card run at card write speed.
 
-## 2026-12-16 Settings → Storage: game files and mods on an SD card
+## 2026-12-16 Settings → Storage: Default or a folder you choose
 
-Option B of the research above, after FF7Recomp's `Storage.java`.
+Built first as option B of the research above (internal storage or the app's folder on the
+card), then changed on request to two choices: **Default** (the app's own external files folder
+in internal storage) or **Choose a folder** anywhere on the device or its SD card. The chosen
+folder is the "public folder" route of the research: plain file paths with "All files access".
 
-- **`Storage`**: `root()` is the app's external files folder in internal storage or on the card
-  (`getExternalFilesDirs(null)[1]`, no permission), chosen by the `ff6recomp` prefs `storage_sd`
-  and `storage_sd_path`. While the card is out (or another card is in), `root()` stays on the
-  remembered card path, so nothing is written elsewhere and `cardMissing()` is true; the game
-  check then says the card isn't inserted. `gameDir()` (the managed `game/`, with the game's
-  saves) and `modsHome()` (`atma/Mods`, `atma/Patches`) live there. `ModsPrep.root()` (cache,
-  selection, profile, URLs.ini) stays internal; `modsDir`/`patchesDir` follow `modsHome()`.
-  A folder picked in Game Files never moves.
+- **`Storage`**: `root()` is the chosen folder (the `ff6recomp` pref `storage_custom`), else the
+  app's own folder. `missing()` is true when the chosen folder can't be reached (card out, or
+  "All files access" withdrawn); `root()` still answers the chosen folder so nothing is written
+  elsewhere, and the game check says what is wrong. `gameDir()` (the managed `game/`, with the
+  game's saves) and `modsHome()` (`atma/Mods`, `atma/Patches`) live under the root.
+  `ModsPrep.root()` (cache, selection, profile, URLs.ini) stays internal; `modsDir`/`patchesDir`
+  follow `modsHome()`. A folder picked in Game Files never moves.
+- **Choosing a folder**: without "All files access" the launcher explains it and opens the
+  setting, then continues with the picker. `ACTION_OPEN_DOCUMENT_TREE`'s tree URI is turned into
+  a path (`primary` → `Environment.getExternalStorageDirectory()`, else `/storage/<volume>`).
+  Refused: the app's own folders (internal or card: "choose Default instead"), a folder inside
+  or around the current one, and the top of a volume. A folder that already holds `game/FF6.exe`
+  or `atma/Mods` is offered as "Use these files" (no copy, e.g. after a reinstall); any other
+  folder must be empty (hidden files allowed). A `.nomedia` keeps the game's images out of
+  the gallery.
 - **`Storage.move`**: write probe (4 MB written, read back, deleted), free-space check (size +
   64 MB), clears what an earlier move left at the destination, copies with fsync and length check
   and keeps the modified time (the extracted mods' "unchanged" stamp is size + mtime, so nothing
   is extracted again), remembers the place, then deletes the originals and an empty `atma/`.
   A failure or Cancel deletes the partial copy. The patched ROM's cache key holds the obb's path,
   so it is patched again once after a move (a second or two).
-- **Launcher**: Settings → Storage → Game files and mods (Internal storage / SD card, with free
-  space), a confirmation naming the size, a progress dialog with Cancel (screen kept on), and
-  `busy()` while moving. Refused while the game process is alive. With the card missing,
-  choosing Internal storage offers "Use internal storage without the card". Steam downloads,
-  Repair (also deletes the card's Mods/Patches), the mods size and the first-run check use the
-  new paths. The report zip names the place and the card's free space and lists the card's mods.
-- 28 new strings in 12 languages (1157 keys, 0 problems).
-- **Tested on the Thor** with the user's 1.3 GB (game + 131 mod archives): Cancel at 53% left no
-  copy on the card and all 152 internal files unchanged by md5. The full move took about 50 s
-  (the game's 739 MB obb at ~90 MB/s, much faster than FF7Recomp's 8 MB/s figure; the mods
-  slower); all 152 files on the card matched by md5 with their dates. Play from the card: the
-  game folder, userdata and the 5 exe patches came from `/storage/6534-3931/...`, the 125
-  overlays from the internal cache with no re-extraction, and the title came up within 20 s.
-  Moving back to internal matched all files except userdata/data and cloud/data, which the
-  launch had rewritten; both were restored from the backup (cc3fb0e4…). Not tested: taking the
-  card out (it would unmount the user's card for every app).
+- **Launcher**: Settings → Storage → Game files and mods (the value is "Default" or the folder's
+  name, with ⚠ while it can't be reached), a confirmation naming the size, a progress dialog with
+  Cancel (screen kept on), and `busy()` while moving. Refused while the game process is alive.
+  With the chosen folder unreachable, Default offers "Use the default folder" without moving.
+  Steam downloads, Repair, the mods size and the first-run check use the new paths. The report
+  zip names the place, the folder, whether it can be reached and "All files access".
+- Strings in 12 languages (1170 keys, 0 problems).
+- **Tested on the Thor** with the user's 1.3 GB (game + 131 mod archives). SD card build: Cancel
+  at 53% left no copy and all 152 files unchanged by md5; the move to the card took about 50 s
+  (the 739 MB obb at ~90 MB/s); all 152 files matched with their dates; the game played from
+  `/storage/6534-3931/...` (the 5 exe patches from there, the 125 overlays from the internal cache
+  with no re-extraction). Chosen-folder build: the picker's grant, a move to
+  `Internal storage/AtmaRecompTest` (152 files matched by md5), play from there (game folder,
+  userdata and exe patches from the chosen folder, title screen reached), and the move back to
+  Default (all files matched except userdata/data and cloud/data, rewritten by the launch and
+  restored from the backup, cc3fb0e4…). Not tested: taking the card out, or withdrawing "All
+  files access" (both would affect the user's other apps).

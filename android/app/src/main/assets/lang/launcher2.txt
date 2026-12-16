@@ -2745,7 +2745,7 @@ th แชร์
 ru Поделиться
 pt-BR Compartilhar
 
-# Settings → Storage: the game files and mod downloads in internal storage or on an SD card.
+# Settings → Storage: the game files and mod downloads in the default folder or a folder the player chooses.
 
 = Storage
 ja ストレージ
@@ -2773,19 +2773,6 @@ th ไฟล์เกมและม็อด
 ru Файлы игры и моды
 pt-BR Arquivos do jogo e mods
 
-= The game, its saves and the downloaded mods. The rest stays in internal storage
-ja ゲーム本体、セーブデータ、ダウンロードしたMOD。それ以外は内部ストレージに残ります
-de Das Spiel, seine Spielstände und die heruntergeladenen Mods. Der Rest bleibt im internen Speicher
-fr Le jeu, ses sauvegardes et les mods téléchargés. Le reste reste dans le stockage interne
-it Il gioco, i suoi salvataggi e le mod scaricate. Il resto rimane nella memoria interna
-es El juego, sus partidas guardadas y los mods descargados. El resto se queda en el almacenamiento interno
-zh-CN 游戏、存档和已下载的模组。其余内容保留在内部存储中
-zh-TW 遊戲、存檔和已下載的模組。其餘內容會留在內部儲存空間
-ko 게임, 세이브 데이터, 다운로드한 모드. 나머지는 내부 저장공간에 남습니다
-th ตัวเกม เซฟ และม็อดที่ดาวน์โหลด ส่วนที่เหลืออยู่ในพื้นที่จัดเก็บภายใน
-ru Игра, её сохранения и загруженные моды. Остальное остаётся во внутренней памяти
-pt-BR O jogo, seus saves e os mods baixados. O resto fica no armazenamento interno
-
 = Internal storage
 ja 内部ストレージ
 de Interner Speicher
@@ -2799,19 +2786,6 @@ th พื้นที่จัดเก็บภายใน
 ru Внутренняя память
 pt-BR Armazenamento interno
 
-= SD card (not inserted)
-ja SDカード(未挿入)
-de SD-Karte (nicht eingesetzt)
-fr Carte SD (non insérée)
-it Scheda SD (non inserita)
-es Tarjeta SD (no insertada)
-zh-CN SD 卡(未插入)
-zh-TW SD 卡(未插入)
-ko SD 카드(삽입되지 않음)
-th การ์ด SD (ไม่ได้ใส่)
-ru SD-карта (не вставлена)
-pt-BR Cartão SD (não inserido)
-
 = SD card
 ja SDカード
 de SD-Karte
@@ -2824,19 +2798,6 @@ ko SD 카드
 th การ์ด SD
 ru SD-карта
 pt-BR Cartão SD
-
-= The SD card with your game files isn't inserted. Insert it, or choose internal storage in Settings → Storage.
-ja ゲームファイルが入ったSDカードが挿入されていません。挿入するか、「設定」→「ストレージ」で内部ストレージを選んでください。
-de Die SD-Karte mit deinen Spieldateien ist nicht eingesetzt. Setze sie ein oder wähle unter Einstellungen → Speicher den internen Speicher.
-fr La carte SD contenant vos fichiers du jeu n'est pas insérée. Insérez-la, ou choisissez le stockage interne dans Paramètres → Stockage.
-it La scheda SD con i file di gioco non è inserita. Inseriscila o scegli la memoria interna in Impostazioni → Memoria.
-es La tarjeta SD con los archivos del juego no está insertada. Insértala o elige el almacenamiento interno en Ajustes → Almacenamiento.
-zh-CN 存有游戏文件的 SD 卡未插入。请插入该卡，或在“设置 → 存储”中选择内部存储。
-zh-TW 存有遊戲檔案的 SD 卡未插入。請插入該卡，或在「設定 → 儲存空間」中選擇內部儲存空間。
-ko 게임 파일이 있는 SD 카드가 삽입되어 있지 않습니다. 카드를 넣거나 설정 → 저장공간에서 내부 저장공간을 선택하세요.
-th ไม่ได้ใส่การ์ด SD ที่มีไฟล์เกม ใส่การ์ด หรือเลือกพื้นที่จัดเก็บภายในที่ การตั้งค่า → พื้นที่จัดเก็บ
-ru SD-карта с файлами игры не вставлена. Вставьте её или выберите внутреннюю память в разделе «Настройки → Хранилище».
-pt-BR O cartão SD com os arquivos do jogo não está inserido. Insira-o ou escolha o armazenamento interno em Configurações → Armazenamento.
 
 = %s free
 ja 空き %s
@@ -2864,19 +2825,6 @@ th ใช้พื้นที่จัดเก็บภายในไม่�
 ru Внутренняя память недоступна.
 pt-BR O armazenamento interno não está disponível.
 
-= No SD card is inserted.
-ja SDカードが挿入されていません。
-de Es ist keine SD-Karte eingesetzt.
-fr Aucune carte SD n'est insérée.
-it Nessuna scheda SD inserita.
-es No hay ninguna tarjeta SD insertada.
-zh-CN 未插入 SD 卡。
-zh-TW 未插入 SD 卡。
-ko SD 카드가 삽입되어 있지 않습니다.
-th ไม่ได้ใส่การ์ด SD
-ru SD-карта не вставлена.
-pt-BR Nenhum cartão SD inserido.
-
 = Close the game first. Your files can't move while it is open.
 ja 先にゲームを閉じてください。ゲームが開いている間はファイルを移動できません。
 de Schließe zuerst das Spiel. Deine Dateien können nicht verschoben werden, solange es geöffnet ist.
@@ -2889,71 +2837,6 @@ ko 먼저 게임을 닫으세요. 게임이 열려 있는 동안에는 파일을
 th ปิดเกมก่อน ย้ายไฟล์ไม่ได้ขณะที่เกมเปิดอยู่
 ru Сначала закройте игру. Пока она открыта, файлы нельзя перенести.
 pt-BR Feche o jogo primeiro. Seus arquivos não podem ser movidos enquanto ele estiver aberto.
-
-= Use internal storage without the card?
-ja カードなしで内部ストレージを使いますか?
-de Ohne die Karte den internen Speicher verwenden?
-fr Utiliser le stockage interne sans la carte ?
-it Usare la memoria interna senza la scheda?
-es ¿Usar el almacenamiento interno sin la tarjeta?
-zh-CN 不使用该卡，改用内部存储？
-zh-TW 不使用該卡，改用內部儲存空間？
-ko 카드 없이 내부 저장공간을 사용할까요?
-th ใช้พื้นที่จัดเก็บภายในโดยไม่มีการ์ดไหม
-ru Использовать внутреннюю память без карты?
-pt-BR Usar o armazenamento interno sem o cartão?
-
-= The SD card with your game files and mods isn't inserted. AtmaRecomp will use internal storage, and you can set up the game and mods there again.
-ja ゲームファイルとMODが入ったSDカードが挿入されていません。AtmaRecompは内部ストレージを使います。そこでゲームとMODをもう一度セットアップできます。
-de Die SD-Karte mit deinen Spieldateien und Mods ist nicht eingesetzt. AtmaRecomp verwendet dann den internen Speicher, und du kannst Spiel und Mods dort neu einrichten.
-fr La carte SD contenant vos fichiers du jeu et vos mods n'est pas insérée. AtmaRecomp utilisera le stockage interne, où vous pourrez réinstaller le jeu et les mods.
-it La scheda SD con i file di gioco e le mod non è inserita. AtmaRecomp userà la memoria interna, dove potrai configurare di nuovo il gioco e le mod.
-es La tarjeta SD con los archivos del juego y los mods no está insertada. AtmaRecomp usará el almacenamiento interno, donde podrás volver a configurar el juego y los mods.
-zh-CN 存有游戏文件和模组的 SD 卡未插入。AtmaRecomp 将使用内部存储，你可以在那里重新设置游戏和模组。
-zh-TW 存有遊戲檔案和模組的 SD 卡未插入。AtmaRecomp 將使用內部儲存空間，你可以在那裡重新設定遊戲和模組。
-ko 게임 파일과 모드가 있는 SD 카드가 삽입되어 있지 않습니다. AtmaRecomp는 내부 저장공간을 사용하며, 그곳에서 게임과 모드를 다시 설정할 수 있습니다.
-th ไม่ได้ใส่การ์ด SD ที่มีไฟล์เกมและม็อด AtmaRecomp จะใช้พื้นที่จัดเก็บภายใน และคุณตั้งค่าเกมกับม็อดที่นั่นใหม่ได้
-ru SD-карта с файлами игры и модами не вставлена. AtmaRecomp будет использовать внутреннюю память, где можно заново настроить игру и моды.
-pt-BR O cartão SD com os arquivos do jogo e os mods não está inserido. O AtmaRecomp usará o armazenamento interno, onde você pode configurar o jogo e os mods de novo.
-
-= Use internal storage
-ja 内部ストレージを使う
-de Internen Speicher verwenden
-fr Utiliser le stockage interne
-it Usa la memoria interna
-es Usar el almacenamiento interno
-zh-CN 使用内部存储
-zh-TW 使用內部儲存空間
-ko 내부 저장공간 사용
-th ใช้พื้นที่จัดเก็บภายใน
-ru Использовать внутреннюю память
-pt-BR Usar o armazenamento interno
-
-= Move to the SD card?
-ja SDカードに移動しますか?
-de Auf die SD-Karte verschieben?
-fr Déplacer vers la carte SD ?
-it Spostare sulla scheda SD?
-es ¿Mover a la tarjeta SD?
-zh-CN 移动到 SD 卡？
-zh-TW 移動到 SD 卡？
-ko SD 카드로 옮길까요?
-th ย้ายไปยังการ์ด SD ไหม
-ru Перенести на SD-карту?
-pt-BR Mover para o cartão SD?
-
-= Move to internal storage?
-ja 内部ストレージに移動しますか?
-de In den internen Speicher verschieben?
-fr Déplacer vers le stockage interne ?
-it Spostare nella memoria interna?
-es ¿Mover al almacenamiento interno?
-zh-CN 移动到内部存储？
-zh-TW 移動到內部儲存空間？
-ko 내부 저장공간으로 옮길까요?
-th ย้ายไปยังพื้นที่จัดเก็บภายในไหม
-ru Перенести во внутреннюю память?
-pt-BR Mover para o armazenamento interno?
 
 = Moves the game files, your saves and the downloaded mods (%s). This takes a few minutes. Your files stay where they are until the copy is complete.
 ja ゲームファイル、セーブデータ、ダウンロードしたMOD(%s)を移動します。数分かかります。コピーが完了するまで、ファイルは元の場所に残ります。
@@ -3033,32 +2916,6 @@ th กำลังลบสำเนาเก่า…
 ru Удаление старой копии…
 pt-BR Removendo a cópia antiga…
 
-= Your files are now on the SD card.
-ja ファイルはSDカードに移動しました。
-de Deine Dateien sind jetzt auf der SD-Karte.
-fr Vos fichiers sont maintenant sur la carte SD.
-it I file ora sono sulla scheda SD.
-es Tus archivos ya están en la tarjeta SD.
-zh-CN 文件现在位于 SD 卡上。
-zh-TW 檔案現在位於 SD 卡上。
-ko 이제 파일이 SD 카드에 있습니다.
-th ตอนนี้ไฟล์อยู่ในการ์ด SD แล้ว
-ru Теперь файлы на SD-карте.
-pt-BR Seus arquivos agora estão no cartão SD.
-
-= Your files are now in internal storage.
-ja ファイルは内部ストレージに移動しました。
-de Deine Dateien sind jetzt im internen Speicher.
-fr Vos fichiers sont maintenant dans le stockage interne.
-it I file ora sono nella memoria interna.
-es Tus archivos ya están en el almacenamiento interno.
-zh-CN 文件现在位于内部存储中。
-zh-TW 檔案現在位於內部儲存空間。
-ko 이제 파일이 내부 저장공간에 있습니다.
-th ตอนนี้ไฟล์อยู่ในพื้นที่จัดเก็บภายในแล้ว
-ru Теперь файлы во внутренней памяти.
-pt-BR Seus arquivos agora estão no armazenamento interno.
-
 = Move canceled. Your files stay where they were.
 ja 移動を中止しました。ファイルは元の場所にあります。
 de Verschieben abgebrochen. Deine Dateien bleiben, wo sie waren.
@@ -3110,3 +2967,315 @@ ko 그곳의 여유 공간이 부족합니다. 파일은 %1$s이고 여유 공�
 th พื้นที่ว่างไม่พอ ไฟล์ใช้ %1$s และมีที่ว่าง %2$s
 ru Там недостаточно свободного места: файлы занимают %1$s, свободно %2$s.
 pt-BR Não há espaço livre suficiente lá: seus arquivos ocupam %1$s e há %2$s livres.
+
+= Anywhere on this device or its SD card. Needs "All files access"
+ja この端末またはSDカードのどこでも。「すべてのファイルへのアクセス」が必要です
+de Überall auf diesem Gerät oder seiner SD-Karte. Benötigt „Zugriff auf alle Dateien“
+fr N'importe où sur cet appareil ou sa carte SD. Nécessite « Accès à tous les fichiers »
+it Ovunque su questo dispositivo o sulla sua scheda SD. Richiede "Accesso a tutti i file"
+es En cualquier lugar de este dispositivo o de su tarjeta SD. Necesita "Acceso a todos los archivos"
+zh-CN 本设备或其 SD 卡上的任意位置。需要“所有文件访问权限”
+zh-TW 本裝置或其 SD 卡上的任何位置。需要「所有檔案存取權」
+ko 이 기기나 SD 카드의 어디든 가능. '모든 파일에 대한 접근'이 필요합니다
+th ที่ใดก็ได้ในอุปกรณ์นี้หรือการ์ด SD ต้องใช้ "การเข้าถึงไฟล์ทั้งหมด"
+ru В любом месте на устройстве или его SD-карте. Нужен «Доступ ко всем файлам»
+pt-BR Em qualquer lugar deste aparelho ou do cartão SD. Precisa de "Acesso a todos os arquivos"
+
+= Allow access to your folder
+ja フォルダーへのアクセスを許可
+de Zugriff auf deinen Ordner erlauben
+fr Autoriser l'accès à votre dossier
+it Consenti l'accesso alla tua cartella
+es Permitir el acceso a tu carpeta
+zh-CN 允许访问你的文件夹
+zh-TW 允許存取你的資料夾
+ko 폴더 접근 허용
+th อนุญาตให้เข้าถึงโฟลเดอร์ของคุณ
+ru Разрешите доступ к своей папке
+pt-BR Permitir acesso à sua pasta
+
+= AtmaRecomp reads and writes its files straight from the folder you choose. On the next screen, turn on "All files access" for AtmaRecomp, then come back.
+ja AtmaRecompは選んだフォルダーのファイルを直接読み書きします。次の画面でAtmaRecompの「すべてのファイルへのアクセス」をオンにしてから戻ってください。
+de AtmaRecomp liest und schreibt seine Dateien direkt in dem Ordner deiner Wahl. Schalte auf dem nächsten Bildschirm „Zugriff auf alle Dateien“ für AtmaRecomp ein und komm dann zurück.
+fr AtmaRecomp lit et écrit ses fichiers directement dans le dossier choisi. Sur l'écran suivant, activez « Accès à tous les fichiers » pour AtmaRecomp, puis revenez.
+it AtmaRecomp legge e scrive i suoi file direttamente nella cartella scelta. Nella schermata successiva attiva "Accesso a tutti i file" per AtmaRecomp, poi torna qui.
+es AtmaRecomp lee y escribe sus archivos directamente en la carpeta que elijas. En la siguiente pantalla, activa "Acceso a todos los archivos" para AtmaRecomp y vuelve.
+zh-CN AtmaRecomp 会直接在你选择的文件夹中读写文件。请在下一个界面为 AtmaRecomp 开启“所有文件访问权限”，然后返回。
+zh-TW AtmaRecomp 會直接在你選擇的資料夾中讀寫檔案。請在下一個畫面為 AtmaRecomp 開啟「所有檔案存取權」，然後返回。
+ko AtmaRecomp는 고른 폴더에서 파일을 직접 읽고 씁니다. 다음 화면에서 AtmaRecomp의 '모든 파일에 대한 접근'을 켠 뒤 돌아오세요.
+th AtmaRecomp อ่านและเขียนไฟล์ในโฟลเดอร์ที่คุณเลือกโดยตรง ในหน้าถัดไป ให้เปิด "การเข้าถึงไฟล์ทั้งหมด" สำหรับ AtmaRecomp แล้วกลับมา
+ru AtmaRecomp читает и записывает файлы прямо в выбранной папке. На следующем экране включите для AtmaRecomp «Доступ ко всем файлам» и вернитесь.
+pt-BR O AtmaRecomp lê e grava os arquivos direto na pasta que você escolher. Na próxima tela, ative "Acesso a todos os arquivos" para o AtmaRecomp e volte.
+
+= AtmaRecomp needs "All files access" to keep its files in a folder you choose.
+ja 選んだフォルダーにファイルを置くには、AtmaRecompに「すべてのファイルへのアクセス」が必要です。
+de AtmaRecomp braucht „Zugriff auf alle Dateien“, um seine Dateien in einem Ordner deiner Wahl abzulegen.
+fr AtmaRecomp a besoin de « Accès à tous les fichiers » pour garder ses fichiers dans un dossier de votre choix.
+it AtmaRecomp ha bisogno di "Accesso a tutti i file" per tenere i suoi file in una cartella a tua scelta.
+es AtmaRecomp necesita "Acceso a todos los archivos" para guardar sus archivos en una carpeta que elijas.
+zh-CN AtmaRecomp 需要“所有文件访问权限”才能把文件放在你选择的文件夹中。
+zh-TW AtmaRecomp 需要「所有檔案存取權」才能把檔案放在你選擇的資料夾中。
+ko 고른 폴더에 파일을 두려면 AtmaRecomp에 '모든 파일에 대한 접근'이 필요합니다.
+th AtmaRecomp ต้องใช้ "การเข้าถึงไฟล์ทั้งหมด" เพื่อเก็บไฟล์ไว้ในโฟลเดอร์ที่คุณเลือก
+ru AtmaRecomp нужен «Доступ ко всем файлам», чтобы хранить файлы в выбранной папке.
+pt-BR O AtmaRecomp precisa de "Acesso a todos os arquivos" para guardar os arquivos em uma pasta que você escolher.
+
+= AtmaRecomp can't reach your files in %s. Turn on "All files access" or insert the card it is on, or choose another place in Settings → Storage.
+ja %s のファイルにアクセスできません。「すべてのファイルへのアクセス」をオンにするか、そのフォルダーがあるカードを挿入するか、「設定」→「ストレージ」で別の場所を選んでください。
+de AtmaRecomp erreicht deine Dateien in %s nicht. Schalte „Zugriff auf alle Dateien“ ein, setze die Karte ein, auf der der Ordner liegt, oder wähle unter Einstellungen → Speicher einen anderen Ort.
+fr AtmaRecomp n'arrive pas à accéder à vos fichiers dans %s. Activez « Accès à tous les fichiers », insérez la carte qui les contient, ou choisissez un autre emplacement dans Paramètres → Stockage.
+it AtmaRecomp non riesce a raggiungere i tuoi file in %s. Attiva "Accesso a tutti i file", inserisci la scheda che li contiene o scegli un altro posto in Impostazioni → Memoria.
+es AtmaRecomp no puede acceder a tus archivos en %s. Activa "Acceso a todos los archivos", inserta la tarjeta donde están o elige otro lugar en Ajustes → Almacenamiento.
+zh-CN AtmaRecomp 无法访问 %s 中的文件。请开启“所有文件访问权限”、插入文件所在的卡，或在“设置 → 存储”中选择其他位置。
+zh-TW AtmaRecomp 無法存取 %s 中的檔案。請開啟「所有檔案存取權」、插入檔案所在的卡，或在「設定 → 儲存空間」中選擇其他位置。
+ko %s의 파일에 접근할 수 없습니다. '모든 파일에 대한 접근'을 켜거나, 파일이 있는 카드를 넣거나, 설정 → 저장공간에서 다른 위치를 선택하세요.
+th AtmaRecomp เข้าถึงไฟล์ใน %s ไม่ได้ เปิด "การเข้าถึงไฟล์ทั้งหมด" ใส่การ์ดที่มีไฟล์ หรือเลือกที่อื่นใน การตั้งค่า → พื้นที่จัดเก็บ
+ru AtmaRecomp не может открыть ваши файлы в %s. Включите «Доступ ко всем файлам», вставьте карту, на которой они лежат, или выберите другое место в разделе «Настройки → Хранилище».
+pt-BR O AtmaRecomp não consegue acessar seus arquivos em %s. Ative "Acesso a todos os arquivos", insira o cartão onde eles estão ou escolha outro lugar em Configurações → Armazenamento.
+
+= Use the files in this folder?
+ja このフォルダーのファイルを使いますか?
+de Die Dateien in diesem Ordner verwenden?
+fr Utiliser les fichiers de ce dossier ?
+it Usare i file in questa cartella?
+es ¿Usar los archivos de esta carpeta?
+zh-CN 使用此文件夹中的文件？
+zh-TW 使用此資料夾中的檔案？
+ko 이 폴더의 파일을 사용할까요?
+th ใช้ไฟล์ในโฟลเดอร์นี้ไหม
+ru Использовать файлы из этой папки?
+pt-BR Usar os arquivos desta pasta?
+
+= %s already has AtmaRecomp's game files or mods. Use them, and leave the current ones where they are?
+ja %s にはすでにAtmaRecompのゲームファイルまたはMODがあります。それを使い、今のファイルはそのまま残しますか?
+de %s enthält bereits Spieldateien oder Mods von AtmaRecomp. Diese verwenden und die aktuellen dort lassen, wo sie sind?
+fr %s contient déjà des fichiers du jeu ou des mods d'AtmaRecomp. Les utiliser et laisser les fichiers actuels à leur place ?
+it %s contiene già file di gioco o mod di AtmaRecomp. Usarli e lasciare quelli attuali dove sono?
+es %s ya tiene archivos del juego o mods de AtmaRecomp. ¿Usarlos y dejar los actuales donde están?
+zh-CN %s 中已有 AtmaRecomp 的游戏文件或模组。要使用它们，并保留当前文件不动吗？
+zh-TW %s 中已有 AtmaRecomp 的遊戲檔案或模組。要使用它們，並保留目前的檔案不動嗎？
+ko %s에 이미 AtmaRecomp의 게임 파일이나 모드가 있습니다. 그것을 사용하고 지금 파일은 그대로 둘까요?
+th %s มีไฟล์เกมหรือม็อดของ AtmaRecomp อยู่แล้ว ใช้ไฟล์เหล่านั้น และเก็บไฟล์ปัจจุบันไว้ที่เดิมไหม
+ru В %s уже есть файлы игры или моды AtmaRecomp. Использовать их, а текущие оставить на месте?
+pt-BR %s já tem arquivos do jogo ou mods do AtmaRecomp. Usá-los e deixar os atuais onde estão?
+
+= Use these files
+ja このファイルを使う
+de Diese Dateien verwenden
+fr Utiliser ces fichiers
+it Usa questi file
+es Usar estos archivos
+zh-CN 使用这些文件
+zh-TW 使用這些檔案
+ko 이 파일 사용
+th ใช้ไฟล์เหล่านี้
+ru Использовать эти файлы
+pt-BR Usar estes arquivos
+
+= Your files are now in %s.
+ja ファイルは %s に移動しました。
+de Deine Dateien sind jetzt in %s.
+fr Vos fichiers sont maintenant dans %s.
+it I file ora sono in %s.
+es Tus archivos ya están en %s.
+zh-CN 文件现在位于 %s。
+zh-TW 檔案現在位於 %s。
+ko 이제 파일이 %s에 있습니다.
+th ตอนนี้ไฟล์อยู่ใน %s แล้ว
+ru Теперь файлы в %s.
+pt-BR Seus arquivos agora estão em %s.
+
+= Pick an empty folder, or create a new one.
+ja 空のフォルダーを選ぶか、新しく作成してください。
+de Wähle einen leeren Ordner oder erstelle einen neuen.
+fr Choisissez un dossier vide, ou créez-en un nouveau.
+it Scegli una cartella vuota o creane una nuova.
+es Elige una carpeta vacía o crea una nueva.
+zh-CN 请选择一个空文件夹，或新建一个。
+zh-TW 請選擇一個空資料夾，或新增一個。
+ko 빈 폴더를 고르거나 새로 만드세요.
+th เลือกโฟลเดอร์ว่าง หรือสร้างโฟลเดอร์ใหม่
+ru Выберите пустую папку или создайте новую.
+pt-BR Escolha uma pasta vazia ou crie uma nova.
+
+= Move to %s?
+ja %s に移動しますか?
+de Nach %s verschieben?
+fr Déplacer vers %s ?
+it Spostare in %s?
+es ¿Mover a %s?
+zh-CN 移动到 %s？
+zh-TW 移動到 %s？
+ko %s(으)로 옮길까요?
+th ย้ายไปยัง %s ไหม
+ru Перенести в %s?
+pt-BR Mover para %s?
+
+= Pick a folder on this device or its SD card.
+ja この端末またはSDカード上のフォルダーを選んでください。
+de Wähle einen Ordner auf diesem Gerät oder seiner SD-Karte.
+fr Choisissez un dossier sur cet appareil ou sa carte SD.
+it Scegli una cartella su questo dispositivo o sulla sua scheda SD.
+es Elige una carpeta de este dispositivo o de su tarjeta SD.
+zh-CN 请选择本设备或其 SD 卡上的文件夹。
+zh-TW 請選擇本裝置或其 SD 卡上的資料夾。
+ko 이 기기나 SD 카드의 폴더를 고르세요.
+th เลือกโฟลเดอร์ในอุปกรณ์นี้หรือการ์ด SD
+ru Выберите папку на этом устройстве или его SD-карте.
+pt-BR Escolha uma pasta deste aparelho ou do cartão SD.
+
+= Pick a folder outside %s.
+ja %s の外にあるフォルダーを選んでください。
+de Wähle einen Ordner außerhalb von %s.
+fr Choisissez un dossier en dehors de %s.
+it Scegli una cartella fuori da %s.
+es Elige una carpeta fuera de %s.
+zh-CN 请选择 %s 以外的文件夹。
+zh-TW 請選擇 %s 以外的資料夾。
+ko %s 바깥의 폴더를 고르세요.
+th เลือกโฟลเดอร์ที่อยู่นอก %s
+ru Выберите папку за пределами %s.
+pt-BR Escolha uma pasta fora de %s.
+
+= Pick or create a folder for AtmaRecomp, not the top of the storage.
+ja ストレージの最上位ではなく、AtmaRecomp用のフォルダーを選ぶか作成してください。
+de Wähle oder erstelle einen Ordner für AtmaRecomp, nicht die oberste Ebene des Speichers.
+fr Choisissez ou créez un dossier pour AtmaRecomp, pas la racine du stockage.
+it Scegli o crea una cartella per AtmaRecomp, non la radice della memoria.
+es Elige o crea una carpeta para AtmaRecomp, no la raíz del almacenamiento.
+zh-CN 请为 AtmaRecomp 选择或新建一个文件夹，而不是存储的根目录。
+zh-TW 請為 AtmaRecomp 選擇或新增一個資料夾，而不是儲存空間的根目錄。
+ko 저장공간의 최상위가 아니라 AtmaRecomp용 폴더를 고르거나 만드세요.
+th เลือกหรือสร้างโฟลเดอร์สำหรับ AtmaRecomp ไม่ใช่ระดับบนสุดของพื้นที่จัดเก็บ
+ru Выберите или создайте папку для AtmaRecomp, а не корень хранилища.
+pt-BR Escolha ou crie uma pasta para o AtmaRecomp, não a raiz do armazenamento.
+
+= AtmaRecomp can't write to %s.
+ja %s に書き込めません。
+de AtmaRecomp kann nicht in %s schreiben.
+fr AtmaRecomp ne peut pas écrire dans %s.
+it AtmaRecomp non può scrivere in %s.
+es AtmaRecomp no puede escribir en %s.
+zh-CN AtmaRecomp 无法写入 %s。
+zh-TW AtmaRecomp 無法寫入 %s。
+ko %s에 쓸 수 없습니다.
+th AtmaRecomp เขียนลงใน %s ไม่ได้
+ru AtmaRecomp не может записывать в %s.
+pt-BR O AtmaRecomp não consegue gravar em %s.
+
+= Where the game, its saves and the downloaded mods are kept
+ja ゲーム本体、セーブデータ、ダウンロードしたMODの保存場所
+de Wo das Spiel, seine Spielstände und die heruntergeladenen Mods liegen
+fr L'emplacement du jeu, de ses sauvegardes et des mods téléchargés
+it Dove si trovano il gioco, i suoi salvataggi e le mod scaricate
+es Dónde se guardan el juego, sus partidas y los mods descargados
+zh-CN 游戏、存档和已下载模组的存放位置
+zh-TW 遊戲、存檔和已下載模組的存放位置
+ko 게임, 세이브 데이터, 다운로드한 모드를 두는 곳
+th ที่เก็บตัวเกม เซฟ และม็อดที่ดาวน์โหลด
+ru Где хранятся игра, её сохранения и загруженные моды
+pt-BR Onde ficam o jogo, seus saves e os mods baixados
+
+= AtmaRecomp's own folder in internal storage, removed if the app is uninstalled
+ja 内部ストレージにあるAtmaRecomp専用のフォルダー。アプリをアンインストールすると削除されます
+de AtmaRecomps eigener Ordner im internen Speicher, wird beim Deinstallieren der App gelöscht
+fr Le dossier propre à AtmaRecomp dans le stockage interne, supprimé si l'appli est désinstallée
+it La cartella di AtmaRecomp nella memoria interna, eliminata se disinstalli l'app
+es La carpeta propia de AtmaRecomp en el almacenamiento interno, que se borra al desinstalar la app
+zh-CN 内部存储中 AtmaRecomp 自己的文件夹，卸载应用时会被删除
+zh-TW 內部儲存空間中 AtmaRecomp 自己的資料夾，解除安裝應用程式時會被刪除
+ko 내부 저장공간의 AtmaRecomp 전용 폴더. 앱을 삭제하면 함께 지워집니다
+th โฟลเดอร์ของ AtmaRecomp ในพื้นที่จัดเก็บภายใน จะถูกลบเมื่อถอนการติดตั้งแอป
+ru Собственная папка AtmaRecomp во внутренней памяти; удаляется вместе с приложением
+pt-BR A pasta do próprio AtmaRecomp no armazenamento interno, apagada se o app for desinstalado
+
+= Choose a folder
+ja フォルダーを選ぶ
+de Ordner wählen
+fr Choisir un dossier
+it Scegli una cartella
+es Elegir una carpeta
+zh-CN 选择文件夹
+zh-TW 選擇資料夾
+ko 폴더 선택
+th เลือกโฟลเดอร์
+ru Выбрать папку
+pt-BR Escolher uma pasta
+
+= Go back to the default folder?
+ja 既定のフォルダーに戻しますか?
+de Zum Standardordner zurückkehren?
+fr Revenir au dossier par défaut ?
+it Tornare alla cartella predefinita?
+es ¿Volver a la carpeta predeterminada?
+zh-CN 改回默认文件夹？
+zh-TW 改回預設資料夾？
+ko 기본 폴더로 되돌릴까요?
+th กลับไปใช้โฟลเดอร์เริ่มต้นไหม
+ru Вернуться к папке по умолчанию?
+pt-BR Voltar para a pasta padrão?
+
+= The folder with your game files and mods can't be reached. AtmaRecomp will use its default folder, and you can set up the game and mods there again.
+ja ゲームファイルとMODが入ったフォルダーにアクセスできません。AtmaRecompは既定のフォルダーを使います。そこでゲームとMODをもう一度セットアップできます。
+de Der Ordner mit deinen Spieldateien und Mods ist nicht erreichbar. AtmaRecomp verwendet dann seinen Standardordner, und du kannst Spiel und Mods dort neu einrichten.
+fr Le dossier contenant vos fichiers du jeu et vos mods est inaccessible. AtmaRecomp utilisera son dossier par défaut, où vous pourrez réinstaller le jeu et les mods.
+it La cartella con i file di gioco e le mod non è raggiungibile. AtmaRecomp userà la sua cartella predefinita, dove potrai configurare di nuovo il gioco e le mod.
+es No se puede acceder a la carpeta con los archivos del juego y los mods. AtmaRecomp usará su carpeta predeterminada, donde podrás volver a configurar el juego y los mods.
+zh-CN 无法访问存有游戏文件和模组的文件夹。AtmaRecomp 将使用默认文件夹，你可以在那里重新设置游戏和模组。
+zh-TW 無法存取存有遊戲檔案和模組的資料夾。AtmaRecomp 將使用預設資料夾，你可以在那裡重新設定遊戲和模組。
+ko 게임 파일과 모드가 있는 폴더에 접근할 수 없습니다. AtmaRecomp는 기본 폴더를 사용하며, 그곳에서 게임과 모드를 다시 설정할 수 있습니다.
+th เข้าถึงโฟลเดอร์ที่มีไฟล์เกมและม็อดไม่ได้ AtmaRecomp จะใช้โฟลเดอร์เริ่มต้น และคุณตั้งค่าเกมกับม็อดที่นั่นใหม่ได้
+ru Папка с файлами игры и модами недоступна. AtmaRecomp будет использовать папку по умолчанию, где можно заново настроить игру и моды.
+pt-BR Não é possível acessar a pasta com os arquivos do jogo e os mods. O AtmaRecomp usará a pasta padrão, onde você pode configurar o jogo e os mods de novo.
+
+= Use the default folder
+ja 既定のフォルダーを使う
+de Standardordner verwenden
+fr Utiliser le dossier par défaut
+it Usa la cartella predefinita
+es Usar la carpeta predeterminada
+zh-CN 使用默认文件夹
+zh-TW 使用預設資料夾
+ko 기본 폴더 사용
+th ใช้โฟลเดอร์เริ่มต้น
+ru Использовать папку по умолчанию
+pt-BR Usar a pasta padrão
+
+= Move back to the default folder?
+ja 既定のフォルダーに戻しますか?
+de Zurück in den Standardordner verschieben?
+fr Revenir au dossier par défaut ?
+it Riportare nella cartella predefinita?
+es ¿Volver a mover a la carpeta predeterminada?
+zh-CN 移回默认文件夹？
+zh-TW 移回預設資料夾？
+ko 기본 폴더로 다시 옮길까요?
+th ย้ายกลับไปที่โฟลเดอร์เริ่มต้นไหม
+ru Вернуть в папку по умолчанию?
+pt-BR Mover de volta para a pasta padrão?
+
+= Your files are back in the default folder.
+ja ファイルは既定のフォルダーに戻りました。
+de Deine Dateien sind wieder im Standardordner.
+fr Vos fichiers sont de retour dans le dossier par défaut.
+it I file sono di nuovo nella cartella predefinita.
+es Tus archivos vuelven a estar en la carpeta predeterminada.
+zh-CN 文件已移回默认文件夹。
+zh-TW 檔案已移回預設資料夾。
+ko 파일이 기본 폴더로 돌아왔습니다.
+th ไฟล์กลับมาอยู่ในโฟลเดอร์เริ่มต้นแล้ว
+ru Файлы снова в папке по умолчанию.
+pt-BR Seus arquivos voltaram para a pasta padrão.
+
+= That is AtmaRecomp's own folder: choose Default instead.
+ja それはAtmaRecomp専用のフォルダーです。代わりに「デフォルト」を選んでください。
+de Das ist AtmaRecomps eigener Ordner: Wähle stattdessen Standard.
+fr C'est le dossier propre à AtmaRecomp : choisissez plutôt Par défaut.
+it Questa è la cartella di AtmaRecomp: scegli invece Predefinito.
+es Esa es la carpeta propia de AtmaRecomp: elige Predeterminado en su lugar.
+zh-CN 那是 AtmaRecomp 自己的文件夹：请改选“默认”。
+zh-TW 那是 AtmaRecomp 自己的資料夾：請改選「預設」。
+ko 그것은 AtmaRecomp 전용 폴더입니다. 대신 '기본'을 선택하세요.
+th นั่นคือโฟลเดอร์ของ AtmaRecomp เอง ให้เลือก ค่าเริ่มต้น แทน
+ru Это собственная папка AtmaRecomp: выберите «По умолчанию».
+pt-BR Essa é a pasta do próprio AtmaRecomp: escolha Padrão.
