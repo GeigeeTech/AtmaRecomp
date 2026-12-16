@@ -9,14 +9,13 @@ body:
         on a fix instead of asking you questions first.
 
         **Quickest way:** in AtmaRecomp, open **Game Files** and tap **Report a problem**. It saves
-        both logs to the **Download/AtmaRecomp** folder and opens this form with your device and
-        version filled in.
-
-        Or save the logs yourself: **Game Files** → **Download game log**, then **Download build log**.
+        one report file (*AtmaRecomp report ….zip*) to the **Download/AtmaRecomp** folder and opens
+        this form with your device and version filled in. The report holds the logs, your settings
+        and mod list, and Android's crash records. It has no saves, passwords or Steam sign-in.
 
         > [!IMPORTANT]
-        > The game log starts over each time the game starts. Save it right after the problem
-        > happens, before you play again.
+        > The game log starts over each time the game starts. Make the report right after the
+        > problem happens, before you play again.
 
         **Title:** say what went wrong and where, for example *"Crash before Terra's name screen"*.
 
@@ -54,25 +53,14 @@ body:
       required: true
 
   - type: textarea
-    id: game-log
+    id: report
     attributes:
-      label: Game log
+      label: Report file
       description: >-
-        Attach the "AtmaRecomp game log" file from Download/AtmaRecomp: drag it into this box,
-        or use "Paste, drop, or click to add files" under it. If the game never started, write
-        "No game log".
-      placeholder: Attach the game log file here.
-    validations:
-      required: true
-
-  - type: textarea
-    id: build-log
-    attributes:
-      label: Build log
-      description: >-
-        Attach the "AtmaRecomp build log" file the same way. If the launcher says the build log
-        is empty, write "Empty".
-      placeholder: Attach the build log file here.
+        Attach the "AtmaRecomp report" .zip from Download/AtmaRecomp: drag it into this box, or use
+        "Paste, drop, or click to add files" under it. On AtmaRecomp 0.4.2 or older, attach the
+        "AtmaRecomp game log" and "AtmaRecomp build log" files instead.
+      placeholder: Attach the report file here.
     validations:
       required: true
 

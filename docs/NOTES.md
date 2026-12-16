@@ -2098,3 +2098,32 @@ First item of the 0.5.0 plan (quick wins). Before, "Update available" only opene
   was installed again and the app's install permission was set back to default.
 - **Test note:** after "Allow from this source" is turned on, Android returns to its prompt by
   itself; an extra Back there cancels the install (INSTALL_FAILED_ABORTED).
+
+## 2026-12-15 Report a problem: one zip
+
+Second item of the 0.5.0 plan. Before, Report a problem saved the game and build logs as two
+files and the form asked for both.
+
+- **`ReportZip.save`** writes `AtmaRecomp report <date time>.zip` to Download/AtmaRecomp through
+  MediaStore (IS_PENDING while written, deleted on failure). Inside:
+  - `report.txt`: BugReport's header, free space, the `ff6recomp`, `ff6game` and `ff6companion`
+    preferences (keys that look private, matching steam/token/pass/secret/account/login/cookie/
+    guard/user, are written as "(left out)"; Steam keeps no sign-in today anyway),
+    `settings_from_game.properties`, `cheats.json`, `selection.txt`, the Mods/ and Patches/ file
+    lists with sizes, and up to 16 `ApplicationExitInfo` records (Android 11+: time, process,
+    reason, status, importance, PSS/RSS, description).
+  - every non-empty file in `logs/`, each under BugReport's header; a log over 8 MB keeps its end.
+  - `exits/…-anr.txt` and `exits/…-tombstone.pb` from `getTraceInputStream()` for ANRs and native
+    crashes (up to 4 MB each; tombstones are Android's protobuf).
+  - No saves, game files or mods themselves.
+- **The dialog** names the file, says what is inside and how old the game log is, and has
+  Open GitHub / Share / Cancel. Share (ACTION_SEND with the MediaStore Uri and a read grant)
+  keeps the dialog open. If saving fails, the dialog still offers the form.
+- **The GitHub form** (`bug_report.yml`) now has one required "Report file" box instead of the
+  game log and build log boxes, with a note for 0.4.2 and older.
+- Strings: 7 new and 4 retired; `lang_check`: 1125 keys, 0 problems.
+- **Tested on the Thor:** the zip (9.5 KB: report.txt 11.6 KB, game.log 39 KB, build.log) had
+  the settings, the 131-file selection, the mod list and 16 exit records, including this
+  session's updates ("installPackageLI") and a SIGKILL of :game at 10:44. Share opened Android's
+  chooser with the file's name, and Back returned to the dialog. The test zip was deleted from
+  Download afterwards.

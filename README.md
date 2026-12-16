@@ -222,9 +222,12 @@ doesn't undo stat changes, learned abilities or rewards already recorded in a sa
     clears downloaded mods and keeps saves.
   - **Download from Steam…**, **Repair from Steam**, **Steam achievements**, and **Steam Cloud saves**.
   - **Sign in to Steam** becomes **Sign out of Steam** while the session is active.
-  - **Report a problem** saves both logs to Download/AtmaRecomp and opens the
+  - **Report a problem** saves one report file (*AtmaRecomp report ….zip*) to Download/AtmaRecomp:
+    the logs, your settings, mod selection and mod files, and Android's records of how the app
+    closed (crashes, ANRs, low memory), with their traces. It has no saves, passwords or Steam
+    sign-in. **Open GitHub** opens the
     [GitHub form](https://github.com/GeigeeTech/AtmaRecomp/issues/new/choose) with your device and
-    version filled in; attach the two files there.
+    version filled in, where you attach the file; **Share** sends it another way.
   - **Download build log** and **Download game log**. Each saved log starts with the app version,
     device, Android version, chip, GPU, memory and screens.
 

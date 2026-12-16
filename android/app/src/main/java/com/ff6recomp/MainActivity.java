@@ -2092,34 +2092,26 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         }
     }
 
-    /** Report a problem: both logs saved to Download/AtmaRecomp (each with the device at its top),
-     *  then GitHub's form with the device and version filled in, where the player attaches them. */
+    /** Report a problem: one zip in Download/AtmaRecomp (ReportZip: logs, settings, mod list and
+     *  Android's crash records), then GitHub's form with the device and version filled in, where the
+     *  player attaches it; or Share, to send it another way. */
     private void reportProblem() {
-        report(Lang.t("Saving the logs for your report…"), false);
-        String[] titles = {"Game log", "Build log"}, none = {"No game log", "Empty"};
-        File[] files = {GameActivity.logFile(this), DeviceBuild.logFile(this)};
+        report(Lang.t("Saving the report…"), false);
         background(io, () -> {
-            List<String> lines = new ArrayList<>();
-            boolean savedAny = false;
-            for (int i = 0; i < files.length; i++) {
-                String kind = Lang.t(titles[i].toLowerCase(Locale.US));
-                if (!files[i].isFile() || files[i].length() == 0) {
-                    lines.add("• " + Lang.f("No %1$s yet. Write \"%2$s\" in its box.", kind, none[i]));
-                    continue;
-                }
-                try {
-                    String name = saveLog(titles[i], files[i]);
-                    savedAny = true;
-                    lines.add("• " + name + (i == 0 ? "\n   " + Lang.f("from your last play, %s", ago(files[i].lastModified())) : ""));
-                } catch (IOException | RuntimeException error) {
-                    lines.add("• " + Lang.f("Could not save the %s.", kind) + " " + PlayJob.describe(error));
-                }
+            ReportZip.Saved saved = null;
+            String failure = null;
+            try {
+                saved = ReportZip.save(this, logFolder());
+            } catch (IOException | RuntimeException error) {
+                Log.w(BuildInfo.LOG_TAG, "Report not saved", error);
+                failure = PlayJob.describe(error);
             }
             Uri link = BugReport.formLink(this);
-            boolean saved = savedAny;
+            ReportZip.Saved zip = saved;
+            String why = failure;
             runOnUiThread(() -> {
                 report("", false);
-                showReportDialog(lines, saved, link);
+                showReportDialog(zip, why, link);
             });
         });
     }
@@ -2136,13 +2128,20 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         return Lang.f("%1$s at %2$s", DateFormat.getDateInstance(DateFormat.MEDIUM, Lang.locale()).format(new Date(time)), clock);
     }
 
-    private void showReportDialog(List<String> lines, boolean saved, Uri link) {
-        String message = (saved ? Lang.f("Saved in %s:", logFolder()) + "\n" : "") + String.join("\n", lines)
-                + "\n\n" + (saved ? Lang.f("GitHub opens next, with your device and version filled in. Say what happened, "
-                + "then attach the saved files from %s.", logFolder())
-                : Lang.t("GitHub opens next, with your device and version filled in. Say what happened."))
-                + " " + Lang.t("You need a free GitHub account.");
-        showDialog(Ff6Menu.dialog(this).setTitle(Lang.t("Report a problem"))
+    private void showReportDialog(ReportZip.Saved zip, String failure, Uri link) {
+        if (isFinishing() || isDestroyed()) return;
+        String account = " " + Lang.t("You need a free GitHub account.");
+        String message = zip == null
+                ? Lang.t("Could not save the report.") + " " + failure + "\n\n"
+                        + Lang.t("GitHub opens next, with your device and version filled in. Say what happened.") + account
+                : Lang.f("Saved in %s:", logFolder()) + "\n• " + zip.name() + "\n\n"
+                        + Lang.t("Inside: the logs, your settings and mod list, and Android's crash records. "
+                        + "No saves, passwords or Steam sign-in.") + "\n"
+                        + (zip.gameLogTime() > 0 ? Lang.f("The game log is from your last play, %s.", ago(zip.gameLogTime()))
+                        : Lang.t("There is no game log yet.")) + "\n\n"
+                        + Lang.t("GitHub opens next, with your device and version filled in. Say what happened, then attach "
+                        + "this file.") + account;
+        AlertDialog.Builder b = Ff6Menu.dialog(this).setTitle(Lang.t("Report a problem"))
                 .setMessage(message)
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(Lang.t("Open GitHub"), (d, w) -> {
@@ -2155,7 +2154,22 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                                 .setMessage(Lang.t("The form's link is copied. Open it in a browser:") + "\n" + link)
                                 .setPositiveButton(android.R.string.ok, null));
                     }
-                }));
+                });
+        if (zip != null) b.setNeutralButton(Lang.t("Share"), null);
+        AlertDialog d = showDialog(b);
+        // Share keeps the dialog, so Open GitHub is still there afterwards.
+        if (d != null && zip != null) d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+            Intent send = new Intent(Intent.ACTION_SEND).setType("application/zip")
+                    .putExtra(Intent.EXTRA_STREAM, zip.uri())
+                    .putExtra(Intent.EXTRA_SUBJECT, zip.name())
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            send.setClipData(ClipData.newRawUri(zip.name(), zip.uri()));
+            try {
+                startActivity(Intent.createChooser(send, Lang.t("Share")));
+            } catch (ActivityNotFoundException unavailable) {
+                report(Lang.f("Saved in %s:", logFolder()) + " " + zip.name(), false);
+            }
+        });
     }
 
     /** A log's end in a scrolling dialog, with Copy for a bug report. */

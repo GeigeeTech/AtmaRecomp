@@ -1354,45 +1354,6 @@ th Android ไม่ได้เปิดไฟล์
 ru Android не открыл файл.
 pt-BR O Android não abriu o arquivo.
 
-= Saving the logs for your report…
-ja 報告用のログを保存中…
-de Protokolle für deine Meldung werden gespeichert…
-fr Enregistrement des journaux pour votre signalement…
-it Salvataggio dei registri per la segnalazione…
-es Guardando los registros para tu informe…
-zh-CN 正在为你的报告保存日志…
-zh-TW 正在為你的回報儲存記錄…
-ko 신고용 로그를 저장하는 중…
-th กำลังบันทึกล็อกสำหรับรายงานของคุณ…
-ru Сохранение журналов для отчёта…
-pt-BR Salvando os registros para o seu relato…
-
-= No %1$s yet. Write "%2$s" in its box.
-ja %1$sはまだありません。その欄に「%2$s」と書いてください。
-de Noch kein %1$s. Schreibe „%2$s“ in sein Feld.
-fr Pas encore de %1$s. Écrivez « %2$s » dans sa case.
-it Nessun %1$s per ora. Scrivi "%2$s" nella sua casella.
-es Aún no hay %1$s. Escribe "%2$s" en su casilla.
-zh-CN 还没有%1$s。请在对应栏中填写“%2$s”。
-zh-TW 還沒有%1$s。請在對應欄中填寫「%2$s」。
-ko 아직 %1$s이(가) 없습니다. 해당 칸에 "%2$s"라고 쓰세요.
-th ยังไม่มี%1$s เขียน "%2$s" ในช่องนั้น
-ru Файла «%1$s» пока нет. Напишите «%2$s» в его поле.
-pt-BR Ainda não há %1$s. Escreva "%2$s" no campo dele.
-
-= from your last play, %s
-ja 前回のプレイ（%s）
-de vom letzten Spielen, %s
-fr de votre dernière partie, %s
-it dall'ultima partita, %s
-es de tu última partida, %s
-zh-CN 来自你上次游玩，%s
-zh-TW 來自你上次遊玩，%s
-ko 마지막 플레이, %s
-th จากการเล่นครั้งล่าสุด %s
-ru с последней игры, %s
-pt-BR da sua última partida, %s
-
 = just now
 ja たった今
 de gerade eben
@@ -1483,19 +1444,6 @@ ko %s에 저장했습니다:
 th บันทึกไว้ใน %s:
 ru Сохранено в %s:
 pt-BR Salvo em %s:
-
-= GitHub opens next, with your device and version filled in. Say what happened, then attach the saved files from %s.
-ja 次にGitHubが開き、端末とバージョンが入力済みになっています。何が起きたかを書いて、%sに保存したファイルを添付してください。
-de Als Nächstes öffnet sich GitHub, Gerät und Version sind schon eingetragen. Beschreibe, was passiert ist, und hänge die gespeicherten Dateien aus %s an.
-fr GitHub s'ouvre ensuite, avec votre appareil et la version déjà remplis. Décrivez ce qui s'est passé, puis joignez les fichiers enregistrés dans %s.
-it Poi si apre GitHub, con dispositivo e versione già compilati. Racconta cosa è successo, poi allega i file salvati in %s.
-es A continuación se abre GitHub con tu dispositivo y versión ya rellenados. Cuenta qué pasó y adjunta los archivos guardados en %s.
-zh-CN 接下来会打开 GitHub，已填好你的设备和版本。请说明发生了什么，然后附上保存在 %s 的文件。
-zh-TW 接下來會開啟 GitHub，已填好你的裝置和版本。請說明發生了什麼，然後附上儲存在 %s 的檔案。
-ko 다음으로 GitHub가 열리며 기기와 버전이 채워져 있습니다. 무슨 일이 있었는지 쓰고 %s에 저장된 파일을 첨부하세요.
-th ถัดไปจะเปิด GitHub โดยกรอกอุปกรณ์และเวอร์ชันไว้ให้แล้ว เล่าว่าเกิดอะไรขึ้น แล้วแนบไฟล์ที่บันทึกไว้จาก %s
-ru Затем откроется GitHub, устройство и версия уже заполнены. Опишите, что произошло, и приложите файлы, сохранённые в %s.
-pt-BR Em seguida o GitHub abre, com seu aparelho e a versão já preenchidos. Conte o que aconteceu e anexe os arquivos salvos em %s.
 
 = GitHub opens next, with your device and version filled in. Say what happened.
 ja 次にGitHubが開き、端末とバージョンが入力済みになっています。何が起きたかを書いてください。
@@ -2705,3 +2653,94 @@ ko 다시 시도
 th ลองอีกครั้ง
 ru Повторить
 pt-BR Tentar de novo
+
+= Saving the report…
+ja レポートを保存しています…
+de Bericht wird gespeichert…
+fr Enregistrement du rapport…
+it Salvataggio del rapporto…
+es Guardando el informe…
+zh-CN 正在保存报告…
+zh-TW 正在儲存報告…
+ko 보고서를 저장하는 중…
+th กำลังบันทึกรายงาน…
+ru Сохранение отчёта…
+pt-BR Salvando o relatório…
+
+= Could not save the report.
+ja レポートを保存できませんでした。
+de Der Bericht konnte nicht gespeichert werden.
+fr Impossible d'enregistrer le rapport.
+it Impossibile salvare il rapporto.
+es No se pudo guardar el informe.
+zh-CN 无法保存报告。
+zh-TW 無法儲存報告。
+ko 보고서를 저장하지 못했습니다.
+th บันทึกรายงานไม่ได้
+ru Не удалось сохранить отчёт.
+pt-BR Não foi possível salvar o relatório.
+
+= Inside: the logs, your settings and mod list, and Android's crash records. No saves, passwords or Steam sign-in.
+ja 中身：ログ、設定とMODの一覧、Androidのクラッシュ記録。セーブデータ、パスワード、Steamのサインイン情報は含まれません。
+de Enthalten: die Logs, deine Einstellungen und Mod-Liste sowie Androids Absturzberichte. Keine Spielstände, Passwörter oder Steam-Anmeldung.
+fr Contenu : les journaux, vos réglages et la liste des mods, et les rapports de plantage d'Android. Aucune sauvegarde, aucun mot de passe ni connexion Steam.
+it Contiene: i log, le impostazioni e l'elenco delle mod, e i registri dei crash di Android. Niente salvataggi, password o accesso a Steam.
+es Contiene: los registros, tus ajustes y lista de mods, y los registros de fallos de Android. Sin partidas, contraseñas ni inicio de sesión de Steam.
+zh-CN 内容：日志、你的设置和模组列表，以及 Android 的崩溃记录。不含存档、密码或 Steam 登录信息。
+zh-TW 內容：日誌、你的設定和模組清單，以及 Android 的當機記錄。不含存檔、密碼或 Steam 登入資訊。
+ko 포함 내용: 로그, 설정과 모드 목록, Android의 비정상 종료 기록. 세이브, 비밀번호, Steam 로그인 정보는 없습니다.
+th ข้างในมี: ล็อก การตั้งค่าและรายการม็อด และบันทึกการแครชของ Android ไม่มีเซฟ รหัสผ่าน หรือข้อมูลล็อกอิน Steam
+ru Внутри: журналы, ваши настройки и список модов, записи Android о сбоях. Без сохранений, паролей и входа в Steam.
+pt-BR Contém: os logs, suas configurações e lista de mods, e os registros de falhas do Android. Sem saves, senhas ou login da Steam.
+
+= The game log is from your last play, %s.
+ja ゲームログは前回のプレイ（%s）のものです。
+de Das Spiel-Log stammt von deiner letzten Sitzung, %s.
+fr Le journal du jeu date de votre dernière partie, %s.
+it Il log di gioco è della tua ultima partita, %s.
+es El registro del juego es de tu última partida, %s.
+zh-CN 游戏日志来自你上次游玩，%s。
+zh-TW 遊戲日誌來自你上次遊玩，%s。
+ko 게임 로그는 마지막 플레이(%s)의 기록입니다.
+th ล็อกเกมมาจากการเล่นครั้งล่าสุด %s
+ru Журнал игры — с последней игры, %s.
+pt-BR O log do jogo é da sua última partida, %s.
+
+= There is no game log yet.
+ja ゲームログはまだありません。
+de Es gibt noch kein Spiel-Log.
+fr Il n'y a pas encore de journal du jeu.
+it Non c'è ancora un log di gioco.
+es Todavía no hay registro del juego.
+zh-CN 还没有游戏日志。
+zh-TW 還沒有遊戲日誌。
+ko 아직 게임 로그가 없습니다.
+th ยังไม่มีล็อกเกม
+ru Журнала игры пока нет.
+pt-BR Ainda não há log do jogo.
+
+= GitHub opens next, with your device and version filled in. Say what happened, then attach this file.
+ja 次にGitHubが開き、端末とバージョンが入力済みです。何が起きたかを書いて、このファイルを添付してください。
+de Als Nächstes öffnet sich GitHub, Gerät und Version sind schon eingetragen. Beschreibe, was passiert ist, und hänge diese Datei an.
+fr GitHub s'ouvre ensuite, avec votre appareil et votre version déjà remplis. Décrivez ce qui s'est passé, puis joignez ce fichier.
+it Poi si apre GitHub, con dispositivo e versione già compilati. Descrivi cosa è successo, poi allega questo file.
+es Después se abre GitHub con tu dispositivo y versión ya rellenados. Cuenta qué pasó y adjunta este archivo.
+zh-CN 接下来会打开 GitHub，并已填好你的设备和版本。描述发生了什么，然后附上这个文件。
+zh-TW 接下來會開啟 GitHub，並已填好你的裝置和版本。描述發生了什麼，然後附上這個檔案。
+ko 다음으로 GitHub가 열리고 기기와 버전이 미리 입력됩니다. 무슨 일이 있었는지 적고 이 파일을 첨부하세요.
+th ต่อไป GitHub จะเปิดขึ้นพร้อมกรอกอุปกรณ์และเวอร์ชันไว้แล้ว เล่าว่าเกิดอะไรขึ้น แล้วแนบไฟล์นี้
+ru Затем откроется GitHub, устройство и версия уже заполнены. Опишите, что случилось, и прикрепите этот файл.
+pt-BR Em seguida o GitHub abre, com seu aparelho e versão já preenchidos. Conte o que aconteceu e anexe este arquivo.
+
+= Share
+ja 共有
+de Teilen
+fr Partager
+it Condividi
+es Compartir
+zh-CN 分享
+zh-TW 分享
+ko 공유
+th แชร์
+ru Поделиться
+pt-BR Compartilhar
