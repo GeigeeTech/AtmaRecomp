@@ -2152,3 +2152,34 @@ afterwards that the game was still at 3× or had no random battles.
   the chips. Booster icons Off hid them with the boosters still on. Everything was set back
   (1×, 1×, Normal, On) and the game force-stopped. The autosave was unchanged; the game's launch
   rewrite of userdata/data and userdata/cloud/data was undone (both back to cc3fb0e4…).
+
+## 2026-12-15 Cutscene dim
+
+Fourth item of the 0.5.0 plan, after FF7Recomp's companion, which dims while a scene plays so the
+second screen does not pull the eye from the story.
+
+- **Native signal** `"scene"` in the companion JSON (`ff6_companion.c`, `scene_running()`): the
+  party is loaded, no battle, no main menu, no continue prompt, and the field/world "menu OK"
+  hooks (`menu_ok_field` 0x0082931E, `menu_ok_world` 0x006E07D8, which set `g_menu_ok_at`) have
+  not fired for 120 presented frames × game speed. Those hooks run every frame the player could
+  open the menu, i.e. has control; events, dialogue and scripted walks stop them. `g_frames`
+  counts presented frames, so a paused game (settings sheet, companion editor) never looks like
+  a scene. Battles are left out: the companion's battle page is live input.
+- **`CompanionView`**: `updateDim()` runs on the 100 ms poll and fades an overlay (drawn after
+  the children in `draw()`) to 65% black over 600 ms, or back over 250 ms. A touch keeps it bright
+  for 10 s (`awakeUntil`); while dimmed, the whole first gesture is swallowed so a wake tap never
+  presses a button. Open editors (cheats, picker) are never dimmed.
+- **Setting** `companion_dim` (boolean, default on): launcher Settings → Second screen and the
+  in-game sheet ("Dim during cutscenes", after Companion screen), kept through
+  settings_from_game, cleared by Restore default settings. 2 new strings in 12 languages;
+  `lang_check`: 1129 keys, 0 problems.
+- **Tested on the Thor** with Game layout set to Side by side · right for the test (the AYN
+  overlay blacks out the bottom screen in captures). The title's credits march counts as a
+  battle and stayed bright; the title with no party stayed bright. With the Blackjack save
+  state loaded, the panel stayed bright under control past the 10 s wake window. Talking to
+  Setzer had dimmed it by the 4 s capture, and it stayed dim through the following scene; a tap woke it
+  without selecting the Party tab under the finger, and it dimmed again 10 s later. Loading the
+  state again brought control back and the panel brightened. With the setting Off, the same
+  dialogue left it bright. Settings were set back (Dim On, Landscape), the game force-stopped,
+  and the state load's rewrite of userdata/data and userdata/cloud/data was undone (both back
+  to cc3fb0e4…; autosave and settings.bin unchanged).

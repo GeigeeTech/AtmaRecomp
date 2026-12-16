@@ -134,6 +134,11 @@ final class Companion implements DisplayManager.DisplayListener {
     }
 
     // The game's snapshot does not advance while the settings sheet is open.
+    /** The in-game settings' Dim during cutscenes, for the panel wherever it shows. */
+    void dimScenes(boolean on) {
+        session.dimScenes = on;
+    }
+
     void refreshCheats() {
         if (embedded != null) embedded.invalidate();
         if (panel != null) panel.view.invalidate();

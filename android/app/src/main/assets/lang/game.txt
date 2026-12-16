@@ -1534,3 +1534,29 @@ ko 게임 속도, 전투 속도, 랜덤 인카운트, 치트를 바꾼 동안 �
 th แสดงไอคอนเล็ก ๆ ที่มุมบนขณะเปลี่ยนความเร็วเกม ความเร็วต่อสู้ การเจอศัตรู หรือสูตรโกง
 ru Маленькие значки в верхнем углу, пока изменены скорость игры, скорость боя, случайные бои или читы
 pt-BR Ícones pequenos no canto superior enquanto a velocidade do jogo, de batalha, as batalhas aleatórias ou as trapaças estão alteradas
+
+= Dim during cutscenes
+ja イベント中は暗くする
+de Bei Zwischensequenzen abdunkeln
+fr Assombrir pendant les scènes
+it Scurisci durante le scene
+es Atenuar durante las escenas
+zh-CN 过场时调暗
+zh-TW 過場時調暗
+ko 컷신 중 어둡게
+th หรี่หน้าจอระหว่างฉากเนื้อเรื่อง
+ru Затемнять во время сцен
+pt-BR Escurecer durante as cenas
+
+= The companion dims while a scene plays and brightens when you have control again. A tap wakes it.
+ja イベントの間はコンパニオンが暗くなり、操作できるようになると明るく戻ります。タップすると点灯します。
+de Der Begleiter wird während einer Szene dunkler und wieder hell, sobald du die Kontrolle zurückhast. Ein Tippen weckt ihn.
+fr Le compagnon s'assombrit pendant une scène et se rallume quand vous reprenez la main. Un toucher le réveille.
+it Il compagno si scurisce durante una scena e torna luminoso quando riprendi il controllo. Un tocco lo riaccende.
+es El acompañante se atenúa durante una escena y vuelve a iluminarse cuando recuperas el control. Un toque lo despierta.
+zh-CN 剧情播放时伴侣屏会变暗，恢复操作后重新变亮。轻触即可唤醒。
+zh-TW 劇情播放時伴侶螢幕會變暗，恢復操作後重新變亮。輕觸即可喚醒。
+ko 장면이 진행되는 동안 컴패니언이 어두워지고, 조작이 돌아오면 다시 밝아집니다. 탭하면 켜집니다.
+th คอมพาเนียนจะหรี่ลงระหว่างฉากเนื้อเรื่อง และสว่างขึ้นเมื่อคุณควบคุมได้อีกครั้ง แตะเพื่อปลุก
+ru Компаньон темнеет во время сцены и снова становится ярким, когда управление возвращается. Касание пробуждает его.
+pt-BR O companheiro escurece durante uma cena e volta a clarear quando você retoma o controle. Um toque o desperta.

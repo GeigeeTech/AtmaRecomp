@@ -617,6 +617,7 @@ public final class GameActivity extends SDLActivity {
         if (c != null) settings.put(EXTRA_COMPANION, "0".equals(c) ? 0 : 1);
         companion = new Companion(this, GameActivity::nativeCompanionState, new PanelCommands(),
                 mLayout, setting(GameSettings.SWAP.key));
+        companion.dimScenes(setting(GameSettings.COMPANION_DIM) != 0);
         // Group the three views before SDL's first frame. Resizes keep the same live surface.
         mLayout.removeView(mSurface);
         playArea = new PlayArea(this, mSurface, companion, controls, aspect, layout,
@@ -839,6 +840,7 @@ public final class GameActivity extends SDLActivity {
         android.content.Intent i = getIntent();
         if (key.equals(GameSettings.SHOW_FPS)) return i.getBooleanExtra(key, false) ? 1 : 0;
         if (key.equals(GameSettings.BOOSTER_ICONS)) return i.getBooleanExtra(key, true) ? 1 : 0;
+        if (key.equals(GameSettings.COMPANION_DIM)) return i.getBooleanExtra(key, true) ? 1 : 0;
         if (key.equals(GameSettings.TOUCH_HAPTICS)) return i.getBooleanExtra(key, true) ? 1 : 0;
         if (key.equals(EXTRA_COMPANION)) return i.getBooleanExtra(key, true) ? 1 : 0;
         if (key.equals(GameSettings.SIDE_WIDTH)) return i.getIntExtra(key, 0);
@@ -893,6 +895,8 @@ public final class GameActivity extends SDLActivity {
             }
         } else if (key.equals(GameSettings.BOOSTER_ICONS)) {
             showBoosters();
+        } else if (key.equals(GameSettings.COMPANION_DIM)) {
+            companion.dimScenes(value != 0);
         } else if (key.equals(GameSettings.SCREEN_OFF.key)) {
             idleScreenMs = value > 0 ? value * 60_000L : 365L * 24 * 3_600_000L;
             ui.removeCallbacks(idleScreen);
@@ -997,6 +1001,7 @@ public final class GameActivity extends SDLActivity {
         items.add(GameMenu.Item.of(GameSettings.TOUCH_OPACITY, Lang.mark("Touch control opacity")));
         items.add(GameMenu.Item.toggle(GameSettings.TOUCH_HAPTICS, Lang.mark("Touch vibration")));
         items.add(GameMenu.Item.toggle(EXTRA_COMPANION, Lang.mark("Companion screen")));
+        items.add(GameMenu.Item.toggle(GameSettings.COMPANION_DIM, Lang.mark("Dim during cutscenes")));
         items.add(GameMenu.Item.of(GameSettings.SWAP, Lang.mark("Swap screens")));
         items.add(GameMenu.Item.of(GameSettings.LAYOUT, Lang.mark("Game layout")));
         items.add(GameMenu.Item.of(GameSettings.ROTATION, Lang.mark("Game orientation")));

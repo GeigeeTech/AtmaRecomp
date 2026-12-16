@@ -1390,6 +1390,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
         section(list, Lang.t("Second screen"));
         toggle(list, Lang.t("Companion"), Lang.t("Below the game in portrait or on a second screen"), "companion", true);
+        toggle(list, Lang.t("Dim during cutscenes"), Lang.t("The companion dims while a scene plays and brightens when you have control again. A tap wakes it."),
+                GameSettings.COMPANION_DIM, true);
         option(list, Lang.t("Swap screens"), Lang.t("Switch the game and companion between two screens"),
                 choice(GameSettings.SWAP));
 

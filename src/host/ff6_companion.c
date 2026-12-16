@@ -283,6 +283,17 @@ static int world_json(char *o, int cap, unsigned map, int battle) {
     return n;
 }
 
+/* A scene is running (the companion dims): on the field or the world map, the game has not passed
+ * its menu check (MENU_OK_FIELD: no event, no fade, the player in control) for two seconds of
+ * play. Frames come faster with the game speed, so the wait grows with it; a paused game
+ * presents none, so the settings sheet never counts. Battles and menus are not scenes. */
+static int scene_running(void) {
+    int speed = atomic_load(&g_game_speed);
+    unsigned wait = 120u * (unsigned)(speed > 1 ? speed : 1);
+    return ff6_companion_party_ready() && !in_battle() && !g_menu_open && !g_continue_prompt_open &&
+           g_frames + 1 - g_menu_ok_at > wait;
+}
+
 static void build(unsigned frame) {
     char s[sizeof g_snap];
     int n = 0, cap = sizeof s, members = 0, battle = in_battle();
@@ -305,12 +316,12 @@ static void build(unsigned frame) {
                   "\"x\":%d,\"y\":%d,\"dir\":%d,\"gil\":%u,\"steps\":%u,\"time\":%u,"
                   "\"speed\":%d,\"battleSpeed\":%d,\"gameSpeed\":%d,\"auto\":%d,\"encounters\":%d,"
                   "\"saveRequest\":%d,\"saveRevision\":%u,\"saveError\":\"%s\","
-                  "\"loadRequest\":%d,\"loadError\":\"%s\",\"menu\":%d,\"cparty\":%u,\"win\":%d,\"lang\":%d,",
+                  "\"loadRequest\":%d,\"loadError\":\"%s\",\"menu\":%d,\"scene\":%d,\"cparty\":%u,\"win\":%d,\"lang\":%d,",
                   members > 0, battle ? "battle" : map <= 1 ? "world" : "field", frame,
                   MEM16(SNES(0x82)) & 0x3FF, x, y, direction, gil, steps, seconds, g_speed,
                   atomic_load(&g_battle_speed), atomic_load(&g_game_speed), ff6_battle_auto_enabled(), g_encounters,
                   g_done_save, g_save_revision, g_save_error, g_done_load, g_load_error, g_menu_open > 0,
-                  MEM8(SNES(CURRENT_PARTY)) & 7, window_pattern(), ff6_language());
+                  !battle && scene_running(), MEM8(SNES(CURRENT_PARTY)) & 7, window_pattern(), ff6_language());
     if (n < cap - 800) n += world_json(s + n, cap - n, map, battle);
     /* In a battle, the slot each character fights in (-1: not in this fight), from the fight's
      * own list of characters ($3ED8, two bytes a slot, actor IDs). With the party split, every
