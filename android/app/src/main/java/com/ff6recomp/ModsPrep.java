@@ -45,7 +45,8 @@ import java.util.zip.ZipInputStream;
  * The result is a profile file (overlay folders, highest priority first, then the exe patches),
  * passed to the game process.
  *
- * Downloads and imported files live under atma/Mods and atma/Patches. Extracted data lives in atma/cache.
+ * Downloads and imported files live under atma/Mods and atma/Patches (internal storage or the SD
+ * card, Storage). Extracted data lives in atma/cache, always in internal storage.
  */
 final class ModsPrep {
     /** Installer order (InstallExecuteSequence 6608-6614, then 6618-6627). */
@@ -76,18 +77,20 @@ final class ModsPrep {
         }
     }
 
+    /** Internal: the extracted mods (cache), the selection and the profile. The downloads in
+     *  Mods/ and Patches/ are where Settings → Storage put them (Storage.modsHome). */
     static File root(Context c) {
         return new File(c.getExternalFilesDir(null), "atma");
     }
 
     static File modsDir(Context c) {
-        File d = new File(root(c), "Mods");
+        File d = new File(Storage.modsHome(c), "Mods");
         d.mkdirs();
         return d;
     }
 
     static File patchesDir(Context c) {
-        File d = new File(root(c), "Patches");
+        File d = new File(Storage.modsHome(c), "Patches");
         d.mkdirs();
         return d;
     }

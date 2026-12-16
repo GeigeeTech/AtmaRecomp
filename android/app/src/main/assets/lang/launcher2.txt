@@ -2744,3 +2744,369 @@ ko 공유
 th แชร์
 ru Поделиться
 pt-BR Compartilhar
+
+# Settings → Storage: the game files and mod downloads in internal storage or on an SD card.
+
+= Storage
+ja ストレージ
+de Speicher
+fr Stockage
+it Memoria
+es Almacenamiento
+zh-CN 存储
+zh-TW 儲存空間
+ko 저장공간
+th พื้นที่จัดเก็บ
+ru Хранилище
+pt-BR Armazenamento
+
+= Game files and mods
+ja ゲームファイルとMOD
+de Spieldateien und Mods
+fr Fichiers du jeu et mods
+it File di gioco e mod
+es Archivos del juego y mods
+zh-CN 游戏文件和模组
+zh-TW 遊戲檔案和模組
+ko 게임 파일과 모드
+th ไฟล์เกมและม็อด
+ru Файлы игры и моды
+pt-BR Arquivos do jogo e mods
+
+= The game, its saves and the downloaded mods. The rest stays in internal storage
+ja ゲーム本体、セーブデータ、ダウンロードしたMOD。それ以外は内部ストレージに残ります
+de Das Spiel, seine Spielstände und die heruntergeladenen Mods. Der Rest bleibt im internen Speicher
+fr Le jeu, ses sauvegardes et les mods téléchargés. Le reste reste dans le stockage interne
+it Il gioco, i suoi salvataggi e le mod scaricate. Il resto rimane nella memoria interna
+es El juego, sus partidas guardadas y los mods descargados. El resto se queda en el almacenamiento interno
+zh-CN 游戏、存档和已下载的模组。其余内容保留在内部存储中
+zh-TW 遊戲、存檔和已下載的模組。其餘內容會留在內部儲存空間
+ko 게임, 세이브 데이터, 다운로드한 모드. 나머지는 내부 저장공간에 남습니다
+th ตัวเกม เซฟ และม็อดที่ดาวน์โหลด ส่วนที่เหลืออยู่ในพื้นที่จัดเก็บภายใน
+ru Игра, её сохранения и загруженные моды. Остальное остаётся во внутренней памяти
+pt-BR O jogo, seus saves e os mods baixados. O resto fica no armazenamento interno
+
+= Internal storage
+ja 内部ストレージ
+de Interner Speicher
+fr Stockage interne
+it Memoria interna
+es Almacenamiento interno
+zh-CN 内部存储
+zh-TW 內部儲存空間
+ko 내부 저장공간
+th พื้นที่จัดเก็บภายใน
+ru Внутренняя память
+pt-BR Armazenamento interno
+
+= SD card (not inserted)
+ja SDカード(未挿入)
+de SD-Karte (nicht eingesetzt)
+fr Carte SD (non insérée)
+it Scheda SD (non inserita)
+es Tarjeta SD (no insertada)
+zh-CN SD 卡(未插入)
+zh-TW SD 卡(未插入)
+ko SD 카드(삽입되지 않음)
+th การ์ด SD (ไม่ได้ใส่)
+ru SD-карта (не вставлена)
+pt-BR Cartão SD (não inserido)
+
+= SD card
+ja SDカード
+de SD-Karte
+fr Carte SD
+it Scheda SD
+es Tarjeta SD
+zh-CN SD 卡
+zh-TW SD 卡
+ko SD 카드
+th การ์ด SD
+ru SD-карта
+pt-BR Cartão SD
+
+= The SD card with your game files isn't inserted. Insert it, or choose internal storage in Settings → Storage.
+ja ゲームファイルが入ったSDカードが挿入されていません。挿入するか、「設定」→「ストレージ」で内部ストレージを選んでください。
+de Die SD-Karte mit deinen Spieldateien ist nicht eingesetzt. Setze sie ein oder wähle unter Einstellungen → Speicher den internen Speicher.
+fr La carte SD contenant vos fichiers du jeu n'est pas insérée. Insérez-la, ou choisissez le stockage interne dans Paramètres → Stockage.
+it La scheda SD con i file di gioco non è inserita. Inseriscila o scegli la memoria interna in Impostazioni → Memoria.
+es La tarjeta SD con los archivos del juego no está insertada. Insértala o elige el almacenamiento interno en Ajustes → Almacenamiento.
+zh-CN 存有游戏文件的 SD 卡未插入。请插入该卡，或在“设置 → 存储”中选择内部存储。
+zh-TW 存有遊戲檔案的 SD 卡未插入。請插入該卡，或在「設定 → 儲存空間」中選擇內部儲存空間。
+ko 게임 파일이 있는 SD 카드가 삽입되어 있지 않습니다. 카드를 넣거나 설정 → 저장공간에서 내부 저장공간을 선택하세요.
+th ไม่ได้ใส่การ์ด SD ที่มีไฟล์เกม ใส่การ์ด หรือเลือกพื้นที่จัดเก็บภายในที่ การตั้งค่า → พื้นที่จัดเก็บ
+ru SD-карта с файлами игры не вставлена. Вставьте её или выберите внутреннюю память в разделе «Настройки → Хранилище».
+pt-BR O cartão SD com os arquivos do jogo não está inserido. Insira-o ou escolha o armazenamento interno em Configurações → Armazenamento.
+
+= %s free
+ja 空き %s
+de %s frei
+fr %s libres
+it %s liberi
+es %s libres
+zh-CN 可用 %s
+zh-TW 可用 %s
+ko %s 남음
+th ว่าง %s
+ru Свободно: %s
+pt-BR %s livres
+
+= Internal storage is unavailable.
+ja 内部ストレージを使用できません。
+de Der interne Speicher ist nicht verfügbar.
+fr Le stockage interne n'est pas disponible.
+it La memoria interna non è disponibile.
+es El almacenamiento interno no está disponible.
+zh-CN 内部存储不可用。
+zh-TW 內部儲存空間無法使用。
+ko 내부 저장공간을 사용할 수 없습니다.
+th ใช้พื้นที่จัดเก็บภายในไม่ได้
+ru Внутренняя память недоступна.
+pt-BR O armazenamento interno não está disponível.
+
+= No SD card is inserted.
+ja SDカードが挿入されていません。
+de Es ist keine SD-Karte eingesetzt.
+fr Aucune carte SD n'est insérée.
+it Nessuna scheda SD inserita.
+es No hay ninguna tarjeta SD insertada.
+zh-CN 未插入 SD 卡。
+zh-TW 未插入 SD 卡。
+ko SD 카드가 삽입되어 있지 않습니다.
+th ไม่ได้ใส่การ์ด SD
+ru SD-карта не вставлена.
+pt-BR Nenhum cartão SD inserido.
+
+= Close the game first. Your files can't move while it is open.
+ja 先にゲームを閉じてください。ゲームが開いている間はファイルを移動できません。
+de Schließe zuerst das Spiel. Deine Dateien können nicht verschoben werden, solange es geöffnet ist.
+fr Fermez d'abord le jeu. Vos fichiers ne peuvent pas être déplacés tant qu'il est ouvert.
+it Chiudi prima il gioco. I file non possono essere spostati mentre è aperto.
+es Cierra primero el juego. Tus archivos no se pueden mover mientras está abierto.
+zh-CN 请先关闭游戏。游戏打开时无法移动文件。
+zh-TW 請先關閉遊戲。遊戲開啟時無法移動檔案。
+ko 먼저 게임을 닫으세요. 게임이 열려 있는 동안에는 파일을 옮길 수 없습니다.
+th ปิดเกมก่อน ย้ายไฟล์ไม่ได้ขณะที่เกมเปิดอยู่
+ru Сначала закройте игру. Пока она открыта, файлы нельзя перенести.
+pt-BR Feche o jogo primeiro. Seus arquivos não podem ser movidos enquanto ele estiver aberto.
+
+= Use internal storage without the card?
+ja カードなしで内部ストレージを使いますか?
+de Ohne die Karte den internen Speicher verwenden?
+fr Utiliser le stockage interne sans la carte ?
+it Usare la memoria interna senza la scheda?
+es ¿Usar el almacenamiento interno sin la tarjeta?
+zh-CN 不使用该卡，改用内部存储？
+zh-TW 不使用該卡，改用內部儲存空間？
+ko 카드 없이 내부 저장공간을 사용할까요?
+th ใช้พื้นที่จัดเก็บภายในโดยไม่มีการ์ดไหม
+ru Использовать внутреннюю память без карты?
+pt-BR Usar o armazenamento interno sem o cartão?
+
+= The SD card with your game files and mods isn't inserted. AtmaRecomp will use internal storage, and you can set up the game and mods there again.
+ja ゲームファイルとMODが入ったSDカードが挿入されていません。AtmaRecompは内部ストレージを使います。そこでゲームとMODをもう一度セットアップできます。
+de Die SD-Karte mit deinen Spieldateien und Mods ist nicht eingesetzt. AtmaRecomp verwendet dann den internen Speicher, und du kannst Spiel und Mods dort neu einrichten.
+fr La carte SD contenant vos fichiers du jeu et vos mods n'est pas insérée. AtmaRecomp utilisera le stockage interne, où vous pourrez réinstaller le jeu et les mods.
+it La scheda SD con i file di gioco e le mod non è inserita. AtmaRecomp userà la memoria interna, dove potrai configurare di nuovo il gioco e le mod.
+es La tarjeta SD con los archivos del juego y los mods no está insertada. AtmaRecomp usará el almacenamiento interno, donde podrás volver a configurar el juego y los mods.
+zh-CN 存有游戏文件和模组的 SD 卡未插入。AtmaRecomp 将使用内部存储，你可以在那里重新设置游戏和模组。
+zh-TW 存有遊戲檔案和模組的 SD 卡未插入。AtmaRecomp 將使用內部儲存空間，你可以在那裡重新設定遊戲和模組。
+ko 게임 파일과 모드가 있는 SD 카드가 삽입되어 있지 않습니다. AtmaRecomp는 내부 저장공간을 사용하며, 그곳에서 게임과 모드를 다시 설정할 수 있습니다.
+th ไม่ได้ใส่การ์ด SD ที่มีไฟล์เกมและม็อด AtmaRecomp จะใช้พื้นที่จัดเก็บภายใน และคุณตั้งค่าเกมกับม็อดที่นั่นใหม่ได้
+ru SD-карта с файлами игры и модами не вставлена. AtmaRecomp будет использовать внутреннюю память, где можно заново настроить игру и моды.
+pt-BR O cartão SD com os arquivos do jogo e os mods não está inserido. O AtmaRecomp usará o armazenamento interno, onde você pode configurar o jogo e os mods de novo.
+
+= Use internal storage
+ja 内部ストレージを使う
+de Internen Speicher verwenden
+fr Utiliser le stockage interne
+it Usa la memoria interna
+es Usar el almacenamiento interno
+zh-CN 使用内部存储
+zh-TW 使用內部儲存空間
+ko 내부 저장공간 사용
+th ใช้พื้นที่จัดเก็บภายใน
+ru Использовать внутреннюю память
+pt-BR Usar o armazenamento interno
+
+= Move to the SD card?
+ja SDカードに移動しますか?
+de Auf die SD-Karte verschieben?
+fr Déplacer vers la carte SD ?
+it Spostare sulla scheda SD?
+es ¿Mover a la tarjeta SD?
+zh-CN 移动到 SD 卡？
+zh-TW 移動到 SD 卡？
+ko SD 카드로 옮길까요?
+th ย้ายไปยังการ์ด SD ไหม
+ru Перенести на SD-карту?
+pt-BR Mover para o cartão SD?
+
+= Move to internal storage?
+ja 内部ストレージに移動しますか?
+de In den internen Speicher verschieben?
+fr Déplacer vers le stockage interne ?
+it Spostare nella memoria interna?
+es ¿Mover al almacenamiento interno?
+zh-CN 移动到内部存储？
+zh-TW 移動到內部儲存空間？
+ko 내부 저장공간으로 옮길까요?
+th ย้ายไปยังพื้นที่จัดเก็บภายในไหม
+ru Перенести во внутреннюю память?
+pt-BR Mover para o armazenamento interno?
+
+= Moves the game files, your saves and the downloaded mods (%s). This takes a few minutes. Your files stay where they are until the copy is complete.
+ja ゲームファイル、セーブデータ、ダウンロードしたMOD(%s)を移動します。数分かかります。コピーが完了するまで、ファイルは元の場所に残ります。
+de Verschiebt die Spieldateien, deine Spielstände und die heruntergeladenen Mods (%s). Das dauert einige Minuten. Deine Dateien bleiben, wo sie sind, bis die Kopie fertig ist.
+fr Déplace les fichiers du jeu, vos sauvegardes et les mods téléchargés (%s). Cela prend quelques minutes. Vos fichiers restent à leur place jusqu'à la fin de la copie.
+it Sposta i file di gioco, i salvataggi e le mod scaricate (%s). Richiede qualche minuto. I file restano dove sono finché la copia non è completa.
+es Mueve los archivos del juego, tus partidas guardadas y los mods descargados (%s). Tarda unos minutos. Tus archivos se quedan donde están hasta que la copia termine.
+zh-CN 移动游戏文件、存档和已下载的模组(%s)。这需要几分钟。复制完成前，文件会保留在原位置。
+zh-TW 移動遊戲檔案、存檔和已下載的模組(%s)。這需要幾分鐘。複製完成前，檔案會留在原位置。
+ko 게임 파일, 세이브 데이터, 다운로드한 모드(%s)를 옮깁니다. 몇 분 걸립니다. 복사가 끝날 때까지 파일은 원래 위치에 남아 있습니다.
+th ย้ายไฟล์เกม เซฟ และม็อดที่ดาวน์โหลด (%s) ใช้เวลาสักครู่ ไฟล์จะอยู่ที่เดิมจนกว่าการคัดลอกจะเสร็จ
+ru Переносит файлы игры, ваши сохранения и загруженные моды (%s). Это займёт несколько минут. Файлы остаются на месте, пока копирование не завершится.
+pt-BR Move os arquivos do jogo, seus saves e os mods baixados (%s). Isso leva alguns minutos. Seus arquivos ficam onde estão até a cópia terminar.
+
+= Move
+ja 移動
+de Verschieben
+fr Déplacer
+it Sposta
+es Mover
+zh-CN 移动
+zh-TW 移動
+ko 옮기기
+th ย้าย
+ru Перенести
+pt-BR Mover
+
+= Checking the storage…
+ja ストレージを確認中…
+de Speicher wird geprüft…
+fr Vérification du stockage…
+it Controllo della memoria…
+es Comprobando el almacenamiento…
+zh-CN 正在检查存储…
+zh-TW 正在檢查儲存空間…
+ko 저장공간 확인 중…
+th กำลังตรวจสอบพื้นที่จัดเก็บ…
+ru Проверка хранилища…
+pt-BR Verificando o armazenamento…
+
+= Moving your files
+ja ファイルを移動中
+de Deine Dateien werden verschoben
+fr Déplacement de vos fichiers
+it Spostamento dei file
+es Moviendo tus archivos
+zh-CN 正在移动文件
+zh-TW 正在移動檔案
+ko 파일을 옮기는 중
+th กำลังย้ายไฟล์
+ru Перенос файлов
+pt-BR Movendo seus arquivos
+
+= Copying
+ja コピー中
+de Kopieren
+fr Copie
+it Copia
+es Copiando
+zh-CN 正在复制
+zh-TW 正在複製
+ko 복사 중
+th กำลังคัดลอก
+ru Копирование
+pt-BR Copiando
+
+= Removing the old copy…
+ja 古いコピーを削除中…
+de Alte Kopie wird entfernt…
+fr Suppression de l'ancienne copie…
+it Rimozione della vecchia copia…
+es Eliminando la copia anterior…
+zh-CN 正在删除旧副本…
+zh-TW 正在刪除舊副本…
+ko 이전 사본 삭제 중…
+th กำลังลบสำเนาเก่า…
+ru Удаление старой копии…
+pt-BR Removendo a cópia antiga…
+
+= Your files are now on the SD card.
+ja ファイルはSDカードに移動しました。
+de Deine Dateien sind jetzt auf der SD-Karte.
+fr Vos fichiers sont maintenant sur la carte SD.
+it I file ora sono sulla scheda SD.
+es Tus archivos ya están en la tarjeta SD.
+zh-CN 文件现在位于 SD 卡上。
+zh-TW 檔案現在位於 SD 卡上。
+ko 이제 파일이 SD 카드에 있습니다.
+th ตอนนี้ไฟล์อยู่ในการ์ด SD แล้ว
+ru Теперь файлы на SD-карте.
+pt-BR Seus arquivos agora estão no cartão SD.
+
+= Your files are now in internal storage.
+ja ファイルは内部ストレージに移動しました。
+de Deine Dateien sind jetzt im internen Speicher.
+fr Vos fichiers sont maintenant dans le stockage interne.
+it I file ora sono nella memoria interna.
+es Tus archivos ya están en el almacenamiento interno.
+zh-CN 文件现在位于内部存储中。
+zh-TW 檔案現在位於內部儲存空間。
+ko 이제 파일이 내부 저장공간에 있습니다.
+th ตอนนี้ไฟล์อยู่ในพื้นที่จัดเก็บภายในแล้ว
+ru Теперь файлы во внутренней памяти.
+pt-BR Seus arquivos agora estão no armazenamento interno.
+
+= Move canceled. Your files stay where they were.
+ja 移動を中止しました。ファイルは元の場所にあります。
+de Verschieben abgebrochen. Deine Dateien bleiben, wo sie waren.
+fr Déplacement annulé. Vos fichiers restent à leur place.
+it Spostamento annullato. I file restano dov'erano.
+es Movimiento cancelado. Tus archivos siguen donde estaban.
+zh-CN 已取消移动。文件仍在原位置。
+zh-TW 已取消移動。檔案仍在原位置。
+ko 이동을 취소했습니다. 파일은 원래 위치에 있습니다.
+th ยกเลิกการย้ายแล้ว ไฟล์ยังอยู่ที่เดิม
+ru Перенос отменён. Файлы остались на месте.
+pt-BR Movimentação cancelada. Seus arquivos continuam onde estavam.
+
+= The move did not finish (%s). Your files stay where they were.
+ja 移動を完了できませんでした(%s)。ファイルは元の場所にあります。
+de Das Verschieben wurde nicht abgeschlossen (%s). Deine Dateien bleiben, wo sie waren.
+fr Le déplacement n'a pas abouti (%s). Vos fichiers restent à leur place.
+it Lo spostamento non è stato completato (%s). I file restano dov'erano.
+es El movimiento no terminó (%s). Tus archivos siguen donde estaban.
+zh-CN 移动未完成(%s)。文件仍在原位置。
+zh-TW 移動未完成(%s)。檔案仍在原位置。
+ko 이동을 끝내지 못했습니다(%s). 파일은 원래 위치에 있습니다.
+th การย้ายไม่เสร็จ (%s) ไฟล์ยังอยู่ที่เดิม
+ru Перенос не завершён (%s). Файлы остались на месте.
+pt-BR A movimentação não terminou (%s). Seus arquivos continuam onde estavam.
+
+= This storage can't be written reliably (%s). Your files stay where they are.
+ja このストレージには正しく書き込めません(%s)。ファイルは元の場所に残ります。
+de Auf diesen Speicher kann nicht zuverlässig geschrieben werden (%s). Deine Dateien bleiben, wo sie sind.
+fr Ce stockage ne peut pas être écrit de façon fiable (%s). Vos fichiers restent à leur place.
+it Questa memoria non può essere scritta in modo affidabile (%s). I file restano dove sono.
+es No se puede escribir de forma fiable en este almacenamiento (%s). Tus archivos se quedan donde están.
+zh-CN 无法可靠地写入此存储(%s)。文件保留在原位置。
+zh-TW 無法可靠地寫入此儲存空間(%s)。檔案會留在原位置。
+ko 이 저장공간에는 안정적으로 쓸 수 없습니다(%s). 파일은 원래 위치에 남습니다.
+th เขียนลงพื้นที่จัดเก็บนี้ได้ไม่น่าเชื่อถือ (%s) ไฟล์จะอยู่ที่เดิม
+ru В это хранилище нельзя надёжно записывать (%s). Файлы остаются на месте.
+pt-BR Não é possível gravar neste armazenamento de forma confiável (%s). Seus arquivos ficam onde estão.
+
+= There isn't enough free space there: your files take %1$s and %2$s is free.
+ja 空き容量が足りません。ファイルは %1$s で、空きは %2$s です。
+de Dort ist nicht genug Platz frei: Deine Dateien belegen %1$s, frei sind %2$s.
+fr Il n'y a pas assez d'espace libre : vos fichiers occupent %1$s et il reste %2$s.
+it Lì non c'è abbastanza spazio libero: i file occupano %1$s e ci sono %2$s liberi.
+es No hay suficiente espacio libre allí: tus archivos ocupan %1$s y hay %2$s libres.
+zh-CN 那里的可用空间不足：文件需要 %1$s，可用 %2$s。
+zh-TW 那裡的可用空間不足：檔案需要 %1$s，可用 %2$s。
+ko 그곳의 여유 공간이 부족합니다. 파일은 %1$s이고 여유 공간은 %2$s입니다.
+th พื้นที่ว่างไม่พอ ไฟล์ใช้ %1$s และมีที่ว่าง %2$s
+ru Там недостаточно свободного места: файлы занимают %1$s, свободно %2$s.
+pt-BR Não há espaço livre suficiente lá: seus arquivos ocupam %1$s e há %2$s livres.

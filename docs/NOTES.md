@@ -2240,3 +2240,38 @@ paths through environment variables.
 Risks either way: the card can be removed while the game runs (game saves in `game/userdata`
 would then fail to write); some cards misbehave (#120), hence the probe; Steam downloads and mod
 downloads to the card run at card write speed.
+
+## 2026-12-16 Settings → Storage: game files and mods on an SD card
+
+Option B of the research above, after FF7Recomp's `Storage.java`.
+
+- **`Storage`**: `root()` is the app's external files folder in internal storage or on the card
+  (`getExternalFilesDirs(null)[1]`, no permission), chosen by the `ff6recomp` prefs `storage_sd`
+  and `storage_sd_path`. While the card is out (or another card is in), `root()` stays on the
+  remembered card path, so nothing is written elsewhere and `cardMissing()` is true; the game
+  check then says the card isn't inserted. `gameDir()` (the managed `game/`, with the game's
+  saves) and `modsHome()` (`atma/Mods`, `atma/Patches`) live there. `ModsPrep.root()` (cache,
+  selection, profile, URLs.ini) stays internal; `modsDir`/`patchesDir` follow `modsHome()`.
+  A folder picked in Game Files never moves.
+- **`Storage.move`**: write probe (4 MB written, read back, deleted), free-space check (size +
+  64 MB), clears what an earlier move left at the destination, copies with fsync and length check
+  and keeps the modified time (the extracted mods' "unchanged" stamp is size + mtime, so nothing
+  is extracted again), remembers the place, then deletes the originals and an empty `atma/`.
+  A failure or Cancel deletes the partial copy. The patched ROM's cache key holds the obb's path,
+  so it is patched again once after a move (a second or two).
+- **Launcher**: Settings → Storage → Game files and mods (Internal storage / SD card, with free
+  space), a confirmation naming the size, a progress dialog with Cancel (screen kept on), and
+  `busy()` while moving. Refused while the game process is alive. With the card missing,
+  choosing Internal storage offers "Use internal storage without the card". Steam downloads,
+  Repair (also deletes the card's Mods/Patches), the mods size and the first-run check use the
+  new paths. The report zip names the place and the card's free space and lists the card's mods.
+- 28 new strings in 12 languages (1157 keys, 0 problems).
+- **Tested on the Thor** with the user's 1.3 GB (game + 131 mod archives): Cancel at 53% left no
+  copy on the card and all 152 internal files unchanged by md5. The full move took about 50 s
+  (the game's 739 MB obb at ~90 MB/s, much faster than FF7Recomp's 8 MB/s figure; the mods
+  slower); all 152 files on the card matched by md5 with their dates. Play from the card: the
+  game folder, userdata and the 5 exe patches came from `/storage/6534-3931/...`, the 125
+  overlays from the internal cache with no re-extraction, and the title came up within 20 s.
+  Moving back to internal matched all files except userdata/data and cloud/data, which the
+  launch had rewritten; both were restored from the backup (cc3fb0e4…). Not tested: taking the
+  card out (it would unmount the user's card for every app).

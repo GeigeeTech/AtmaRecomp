@@ -125,6 +125,9 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     private AppUpdate availableUpdate;
     /** Update now: from the download until Android answers (or its prompt closes). */
     private boolean updating, updatePrompted;
+    /** Settings → Storage is moving the files; moveCanceled asks it to stop. */
+    private boolean moving;
+    private volatile boolean moveCanceled;
     private volatile boolean updateCanceled;
     private AppUpdate installing;
     private InstallProgressView updateProgress;
@@ -239,20 +242,20 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     private boolean firstRun() {
         if (prefs.getBoolean(WELCOMED, false)) return false;
         File own = getExternalFilesDir(null);
-        File[] mods = new File(ModsPrep.root(this), "Mods").listFiles();
+        File[] mods = new File(Storage.modsHome(this), "Mods").listFiles();
         boolean used = !prefs.getAll().isEmpty()
                 || !getSharedPreferences("ff6companion", MODE_PRIVATE).getAll().isEmpty()
                 || DeviceBuild.workDir(this).exists() || DeviceBuild.logFile(this).exists()
                 || mods != null && mods.length > 0
                 || own != null && (new File(own, "logs/game.log").exists() || new File(own, "states").exists()
-                        || new File(own, "game/FF6.exe").exists());
+                        || new File(own, "game/FF6.exe").exists() || Storage.onCard(this));
         if (used) prefs.edit().putBoolean(WELCOMED, true).apply();
         return !used;
     }
 
     /** Busy with something Play or the pages must wait for. */
     private boolean busy() {
-        return job.running() || loadingSave || repairing || steam.busy() || updating;
+        return job.running() || loadingSave || repairing || steam.busy() || updating || moving;
     }
 
     /** A press made while the game folder is checked (about a second on return to the launcher)
@@ -1395,6 +1398,9 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         option(list, Lang.t("Swap screens"), Lang.t("Switch the game and companion between two screens"),
                 choice(GameSettings.SWAP));
 
+        section(list, Lang.t("Storage"));
+        action(list, Lang.t("Game files and mods"), Lang.t("The game, its saves and the downloaded mods. The rest stays in internal storage"), this::storageLabel, this::chooseStorage);
+
         section(list, Lang.t("Launcher"));
         option(list, Lang.t("Menu wallpaper"), Lang.t("The game's menu art behind this launcher"), wallpaperOptions());
         toggle(list, Lang.t("Check for updates"), Lang.t("Look for new GitHub releases when the app opens"), CHECK_FOR_UPDATES, true);
@@ -1441,6 +1447,149 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                     d.dismiss();
                 })
                 .setNegativeButton(android.R.string.cancel, null));
+    }
+
+    // ---- Settings → Storage ---------------------------------------------------------------------
+
+    private String storageLabel() {
+        if (!Storage.onCard(this)) return Lang.t("Internal storage");
+        return Storage.cardMissing(this) ? Lang.t("SD card (not inserted)") : Lang.t("SD card");
+    }
+
+    static String cardMissingMessage() {
+        return Lang.t("The SD card with your game files isn't inserted. Insert it, or choose internal storage in Settings → Storage.");
+    }
+
+    /** A choice's name with a smaller grey line under it. */
+    private static CharSequence twoLines(String label, String detail) {
+        SpannableStringBuilder s = new SpannableStringBuilder(label).append('\n');
+        int start = s.length();
+        s.append(detail);
+        s.setSpan(new RelativeSizeSpan(0.8f), start, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        s.setSpan(new ForegroundColorSpan(Ff6Menu.LABEL), start, s.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return s;
+    }
+
+    private String freeOn(File dir) {
+        return Lang.f("%s free", Formatter.formatShortFileSize(this, dir.getUsableSpace()));
+    }
+
+    private void chooseStorage() {
+        File internal = Storage.internal(this), card = Storage.card(this);
+        boolean onCard = Storage.onCard(this);
+        CharSequence[] items = {
+                twoLines(Lang.t("Internal storage"), internal == null ? Lang.t("Internal storage is unavailable.") : freeOn(internal)),
+                twoLines(Lang.t("SD card"), card == null ? Lang.t("No SD card is inserted.") : freeOn(card))};
+        showDialog(Ff6Menu.dialog(this)
+                .setTitle(Lang.t("Game files and mods"))
+                .setSingleChoiceItems(items, onCard ? 1 : 0, (d, which) -> {
+                    d.dismiss();
+                    boolean toCard = which == 1;
+                    if (toCard == onCard && !(toCard && Storage.cardMissing(this))) return;
+                    if (toCard && card == null) report(Lang.t("No SD card is inserted."), true);
+                    else confirmMove(toCard);
+                })
+                .setNegativeButton(Lang.t("Cancel"), null));
+    }
+
+    private void confirmMove(boolean toCard) {
+        if (busy()) return;
+        if (gameAlive()) {
+            report(Lang.t("Close the game first. Your files can't move while it is open."), true);
+            return;
+        }
+        if (!toCard && Storage.cardMissing(this)) {
+            showDialog(Ff6Menu.dialog(this).setTitle(Lang.t("Use internal storage without the card?"))
+                    .setMessage(Lang.t("The SD card with your game files and mods isn't inserted. AtmaRecomp will use internal "
+                            + "storage, and you can set up the game and mods there again."))
+                    .setNegativeButton(Lang.t("Cancel"), null)
+                    .setPositiveButton(Lang.t("Use internal storage"), (d, w) -> {
+                        Storage.forgetCard(this);
+                        PlayJob.get().clear();
+                        refreshSettings();
+                        refreshGame(false);
+                    }));
+            return;
+        }
+        if (toCard && Storage.cardMissing(this)) {          // another card is in: the files are on the missing one
+            report(cardMissingMessage(), true);
+            return;
+        }
+        background(io, () -> {
+            long size = Storage.movingSize(this);
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                showDialog(Ff6Menu.dialog(this).setTitle(toCard ? Lang.t("Move to the SD card?") : Lang.t("Move to internal storage?"))
+                        .setMessage(Lang.f("Moves the game files, your saves and the downloaded mods (%s). This takes a few minutes. "
+                                + "Your files stay where they are until the copy is complete.", megabytesOrGigabytes(size)))
+                        .setNegativeButton(Lang.t("Cancel"), null)
+                        .setPositiveButton(Lang.t("Move"), (d, w) -> startMove(toCard)));
+            });
+        });
+    }
+
+    private void startMove(boolean toCard) {
+        if (busy()) return;
+        InstallProgressView view = new InstallProgressView(this);
+        view.setPadding(dp(24), dp(14), dp(24), dp(4));
+        view.busy(Lang.t("Checking the storage…"));
+        AlertDialog dialog = showDialog(Ff6Menu.dialog(this).setTitle(Lang.t("Moving your files"))
+                .setView(view)
+                .setCancelable(false)
+                .setNegativeButton(Lang.t("Cancel"), (x, w) -> moveCanceled = true));
+        if (dialog == null) return;
+        if (dialog.getWindow() != null) dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        moving = true;
+        moveCanceled = false;
+        PlayJob.get().clear();
+        updateState();
+        int[] shown = {-1};
+        background(work, () -> {
+            String message;
+            boolean error;
+            try {
+                Storage.move(this, toCard, new Storage.Progress() {
+                    @Override public void copied(long done, long total) {
+                        int pct = total > 0 ? (int) (done * 100 / total) : 0;
+                        if (pct == shown[0]) return;
+                        shown[0] = pct;
+                        ui.post(() -> view.show(Lang.t("Copying"), pct, Lang.f("%1$s of %2$s",
+                                megabytesOrGigabytes(done), megabytesOrGigabytes(total))));
+                    }
+
+                    @Override public void removing() {
+                        ui.post(() -> view.busy(Lang.t("Removing the old copy…")));
+                    }
+
+                    @Override public boolean canceled() {
+                        return moveCanceled;
+                    }
+                });
+                message = toCard ? Lang.t("Your files are now on the SD card.") : Lang.t("Your files are now in internal storage.");
+                error = false;
+            } catch (Storage.Canceled canceled) {
+                message = Lang.t("Move canceled. Your files stay where they were.");
+                error = false;
+            } catch (Storage.Failure failure) {
+                message = failure.getMessage();
+                error = true;
+            } catch (IOException | RuntimeException e) {
+                Log.w(BuildInfo.LOG_TAG, "Storage move failed", e);
+                message = Lang.f("The move did not finish (%s). Your files stay where they were.", String.valueOf(e.getMessage()));
+                error = true;
+            }
+            String said = message;
+            boolean bad = error;
+            runOnUiThread(() -> {
+                moving = false;
+                if (dialog.isShowing()) dialog.dismiss();
+                if (isDestroyed()) return;
+                refreshSettings();
+                refreshGame(false);
+                report(said, bad);
+                updateState();
+            });
+        });
     }
 
     private void refreshCheats(int[] values) {
@@ -1926,7 +2075,9 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         about.setPadding(dp(8), dp(10), 0, 0);
         list.addView(about);
         background(io, () -> {
-            long bytes = treeSize(ModsPrep.root(this));
+            File home = Storage.modsHome(this), internal = ModsPrep.root(this);
+            long bytes = treeSize(internal) + (home.equals(internal) ? 0
+                    : treeSize(new File(home, "Mods")) + treeSize(new File(home, "Patches")));
             runOnUiThread(() -> {
                 if (!isDestroyed()) size.setText(bytes == 0 ? Lang.t("No mods") : Lang.f("%s of mods", bytes < 1 << 20
                         ? Formatter.formatShortFileSize(this, bytes) : megabytesOrGigabytes(bytes)));
@@ -1958,7 +2109,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     private void fromSteam(boolean repair) {
         if (busy()) return;
-        File storage = getExternalFilesDir(null);
+        File storage = Storage.root(this);
         if (storage == null) {
             report(Lang.t("Device storage is unavailable."), true);
             return;
@@ -1968,7 +2119,11 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             String tree = prefs.getString("game_tree", null);
             if (repair && tree != null) selected = treeToPath(tree);
         }
-        File managed = new File(storage, "game"), target = selected == null ? managed : new File(selected);
+        File managed = Storage.gameDir(this), target = selected == null ? managed : new File(selected);
+        if (target.equals(managed) && Storage.cardMissing(this)) {
+            report(cardMissingMessage(), true);
+            return;
+        }
         if (!target.equals(managed) && !canUseSharedFolder(target)) {
             report(Lang.t("Allow file access or choose a folder AtmaRecomp can write to."), true);
             return;
@@ -2223,6 +2378,12 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             boolean removed = true;
             for (String name : new String[] {"Mods", "Patches", "cache", "profile.txt"}) {
                 File file = new File(root, name);
+                ModsPrep.deleteTree(file);
+                removed &= !file.exists();
+            }
+            File home = Storage.modsHome(this);
+            if (!home.equals(root)) for (String name : new String[] {"Mods", "Patches"}) {   // on the SD card
+                File file = new File(home, name);
                 ModsPrep.deleteTree(file);
                 removed &= !file.exists();
             }
@@ -3198,8 +3359,9 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
 
     private boolean canAccessGame() {
         if (gamePath == null) return false;
-        File own = getExternalFilesDir(null);
+        File own = getExternalFilesDir(null), root = Storage.root(this);
         return (own != null && gamePath.startsWith(own.getAbsolutePath() + File.separator))
+                || (root != null && gamePath.startsWith(root.getAbsolutePath() + File.separator))
                 || canUseSharedFolder(new File(gamePath));
     }
 
@@ -3302,10 +3464,14 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             updateState();
         }
         background(io, () -> {
-            File dev = new File(getExternalFilesDir(null), "game");
+            File dev = Storage.gameDir(this);
             String tree = prefs.getString("game_tree", null);
             String path = null, message = Lang.t("No game folder selected.");
             boolean badFolder = false;
+            if (tree == null && Storage.cardMissing(this)) {
+                message = cardMissingMessage();
+                badFolder = true;
+            }
             try {
                 GameFiles.Result verified = null;
                 if (tree != null) {

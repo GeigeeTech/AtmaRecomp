@@ -93,6 +93,10 @@ final class ReportZip {
         s.append("App storage free: ").append(free(c.getFilesDir())).append('\n');
         File external = c.getExternalFilesDir(null);
         if (external != null) s.append("Shared storage free: ").append(free(external)).append('\n');
+        File card = Storage.card(c);
+        if (card != null) s.append("SD card free: ").append(free(card)).append('\n');
+        s.append("Game files and mods: ").append(Storage.onCard(c)
+                ? "SD card, " + Storage.root(c) + (Storage.cardMissing(c) ? " (not inserted)" : "") : "internal storage").append('\n');
 
         section(s, "Launcher settings");
         prefs(s, c.getSharedPreferences("ff6recomp", Context.MODE_PRIVATE));
@@ -109,8 +113,9 @@ final class ReportZip {
         File mods = ModsPrep.root(c);
         file(s, new File(mods, "selection.txt"));
         section(s, "Mod files");
-        listing(s, new File(mods, "Mods"));
-        listing(s, new File(mods, "Patches"));
+        File home = Storage.modsHome(c);
+        listing(s, new File(home, "Mods"));
+        listing(s, new File(home, "Patches"));
 
         section(s, "How the app's processes ended (Android's records, newest first)");
         if (Build.VERSION.SDK_INT < 30) s.append("Android 11 or later keeps these.\n");
