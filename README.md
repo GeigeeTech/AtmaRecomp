@@ -213,7 +213,10 @@ doesn't undo stat changes, learned abilities or rewards already recorded in a sa
   - **Gameplay:** Game speed and Battle speed to start with (1× to 4× each), Random battles (None, Half, Normal or
     Double), [Cheats](#cheats) and Autosave (every minute, 5 or 10 minutes, or Off).
   - **Sound:** Game volume, under the system volume.
-  - **Second screen:** Turn the companion on or off for both portrait play and dual-screen devices.
+  - **Second screen:** Turn the companion on or off for both portrait play and dual-screen devices,
+    and **Dim during cutscenes** (on by default, also in the in-game settings): the companion dims
+    while a scene or dialogue plays and brightens when you have control again. A tap wakes it for
+    10 seconds; that first tap only wakes it, so it never presses a button by accident.
   - **Launcher:** Menu wallpaper, **Check for updates**, Notifications, and Restore default
     settings (mods and saves stay). Update checks are on by default. When a newer stable release
     is available, the launcher shows **Update available** at startup. **Update now** downloads it
@@ -295,6 +298,8 @@ utilities, launcher tweaks, and ReShade require the PC installer.
 Choose **Settings → Display → Game layout** in the launcher, or swipe inward from either
 edge or press **L3** during play and change **Game layout**. Enable **Companion screen**
 in that menu or **Settings → Second screen → Companion** in the launcher to see the live panel.
+With **Dim during cutscenes** on, the panel dims during scenes and dialogue and brightens when
+you have control; tap it to wake it.
 
 - **Landscape** puts the game on the higher-resolution screen and the companion on the other.
   To reverse them, open **Settings → Second screen → Swap screens** or change **Swap screens**

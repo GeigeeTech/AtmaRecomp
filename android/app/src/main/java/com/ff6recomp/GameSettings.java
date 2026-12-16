@@ -141,6 +141,8 @@ final class GameSettings {
     static final String SHOW_FPS = "show_fps";
     /** Small icons in the game's top corner while a booster is on (BoosterIcons); on by default. */
     static final String BOOSTER_ICONS = "booster_icons";
+    /** The companion dims while a scene plays (CompanionView); on by default. */
+    static final String COMPANION_DIM = "companion_dim";
 
     /** Minutes without input before the screens may turn off while the game runs; 0 never. */
     static final Choice SCREEN_OFF = new Choice("idle_minutes", 3, new int[] {3, 10, 30, 0},
@@ -212,6 +214,7 @@ final class GameSettings {
                 .putExtra(RESOLUTION.key, RESOLUTION.get(p))
                 .putExtra(SHOW_FPS, p.getBoolean(SHOW_FPS, false))
                 .putExtra(BOOSTER_ICONS, p.getBoolean(BOOSTER_ICONS, true))
+                .putExtra(COMPANION_DIM, p.getBoolean(COMPANION_DIM, true))
                 .putExtra(SCREEN_OFF.key, SCREEN_OFF.get(p))
                 .putExtra(TOUCH_SIZE.key, TOUCH_SIZE.get(p))
                 .putExtra(TOUCH_OPACITY.key, TOUCH_OPACITY.get(p))
@@ -231,7 +234,7 @@ final class GameSettings {
     private static final String FROM_GAME = "settings_from_game.properties";
     /** What the game may set: GameMenu's choices and the controller layout. */
     static final List<String> FROM_GAME_KEYS = Arrays.asList(BATTLE_SPEED.key, GAME_SPEED.key, GameActivity.EXTRA_ENCOUNTERS,
-            AUTOSAVE.key, LANGUAGE.key, VOLUME.key, SHOW_FPS, BOOSTER_ICONS, SCREEN_OFF.key, GameActivity.EXTRA_TOUCH_CONTROLS, TOUCH_SIZE.key,
+            AUTOSAVE.key, LANGUAGE.key, VOLUME.key, SHOW_FPS, BOOSTER_ICONS, COMPANION_DIM, SCREEN_OFF.key, GameActivity.EXTRA_TOUCH_CONTROLS, TOUCH_SIZE.key,
             TOUCH_OPACITY.key, TOUCH_HAPTICS, GameActivity.EXTRA_COMPANION, LAYOUT.key, SWAP.key, ROTATION.key, SIDE_WIDTH, PadMap.PREF);
 
     /** The game process: one more change, added to those the launcher has not taken yet. */
@@ -266,7 +269,7 @@ final class GameSettings {
                 e.putString(key, PadMap.parse(v).toString());
             } else if (key.equals(SIDE_WIDTH) && v.equals("0")) {
                 e.remove(SIDE_WIDTH);
-            } else if (key.equals(SHOW_FPS) || key.equals(BOOSTER_ICONS) || key.equals(TOUCH_HAPTICS) || key.equals(GameActivity.EXTRA_COMPANION)) {
+            } else if (key.equals(SHOW_FPS) || key.equals(BOOSTER_ICONS) || key.equals(COMPANION_DIM) || key.equals(TOUCH_HAPTICS) || key.equals(GameActivity.EXTRA_COMPANION)) {
                 e.putBoolean(key, v.equals("1"));
             } else {
                 try {
@@ -298,6 +301,6 @@ final class GameSettings {
         for (Choice c : new Choice[] {LAYOUT, SWAP, ROTATION, LAUNCHER_ROTATION, RESOLUTION, SCREEN_OFF, TOUCH_SIZE, TOUCH_OPACITY, BATTLE_SPEED, GAME_SPEED, AUTOSAVE,
                 LANGUAGE, VOLUME})
             e.remove(c.key);
-        e.remove(SHOW_FPS).remove(BOOSTER_ICONS).remove(TOUCH_HAPTICS).remove(SIDE_WIDTH).remove(GameActivity.EXTRA_AUTOSAVE);
+        e.remove(SHOW_FPS).remove(BOOSTER_ICONS).remove(COMPANION_DIM).remove(TOUCH_HAPTICS).remove(SIDE_WIDTH).remove(GameActivity.EXTRA_AUTOSAVE);
     }
 }

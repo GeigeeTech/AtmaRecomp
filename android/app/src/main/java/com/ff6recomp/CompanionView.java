@@ -138,12 +138,22 @@ final class CompanionView extends View {
     private Cheats editor;
     private String note;
     private long noteUntil;
+    /** While a scene plays (the state's "scene") the panel dims, 0 bright to 1 dimmed; a touch
+     *  wakes it for AWAKE_MS, and that first touch presses nothing. */
+    private static final float DIM_MAX = 0.65f;
+    private static final long AWAKE_MS = 10_000;
+    private float dim;
+    private boolean dimTarget, swallowTouch;
+    private long awakeUntil;
+    private android.animation.ValueAnimator dimming;
     private int scrolledView = -1;
     private int battleRequest, battleDone;
     private int pickItem = -1;                    // the field item waiting for who gets it
 
     static final class Session {
         volatile boolean writingShot;
+        /** Dim while a scene plays (GameSettings.COMPANION_DIM). */
+        volatile boolean dimScenes = true;
         final Map<Integer, Route> routes = new LinkedHashMap<>();
         volatile CompanionData data = new CompanionData();
         /** The embedded ROM's map data (MapData), once read. */
@@ -273,6 +283,7 @@ final class CompanionView extends View {
     }
 
     void stop() {
+        if (dimming != null) dimming.cancel();
         if (editor != null) editor.dismiss();
         editor = null;
         removeCallbacks(poll);
@@ -332,6 +343,7 @@ final class CompanionView extends View {
 
     private void refresh() {
         selfShot();
+        updateDim();
         boolean noteShown = note != null;
         if (noteShown && SystemClock.uptimeMillis() > noteUntil) {
             note = null;
@@ -368,6 +380,26 @@ final class CompanionView extends View {
 
     private boolean ready() {
         return state.optInt("ready") == 1;
+    }
+
+    private void updateDim() {
+        boolean want = session.dimScenes && state.optInt("scene") == 1 && editor == null
+                && SystemClock.uptimeMillis() > awakeUntil;
+        if (want == dimTarget) return;
+        dimTarget = want;
+        if (dimming != null) dimming.cancel();
+        dimming = android.animation.ValueAnimator.ofFloat(dim, want ? 1f : 0f).setDuration(want ? 600 : 250);
+        dimming.addUpdateListener(a -> {
+            dim = (float) a.getAnimatedValue();
+            invalidate();
+        });
+        dimming.start();
+    }
+
+    @Override
+    public void draw(Canvas c) {
+        super.draw(c);
+        if (dim > 0) c.drawColor(Math.round(DIM_MAX * dim * 255) << 24);
     }
 
     private boolean battle() {
@@ -1523,6 +1555,17 @@ final class CompanionView extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            boolean dimmed = dimTarget || dim > 0.05f;
+            awakeUntil = SystemClock.uptimeMillis() + AWAKE_MS;
+            swallowTouch = dimmed;
+            if (dimmed) updateDim();
+        }
+        if (swallowTouch) {
+            int action = e.getActionMasked();
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) swallowTouch = false;
+            return true;
+        }
         int i = e.getActionIndex();
         if (mapGesture) pinch.onTouchEvent(e);
         switch (e.getActionMasked()) {
