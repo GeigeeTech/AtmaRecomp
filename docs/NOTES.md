@@ -2127,3 +2127,28 @@ files and the form asked for both.
   session's updates ("installPackageLI") and a SIGKILL of :game at 10:44. Share opened Android's
   chooser with the file's name, and Back returned to the dialog. The test zip was deleted from
   Download afterwards.
+
+## 2026-12-15 Booster icons
+
+Third item of the 0.5.0 plan. The corner notice names a speed change for 1.6 s; nothing said
+afterwards that the game was still at 3× or had no random battles.
+
+- **`BoosterIcons`** (a row of chips in `GameActivity`'s top corner, under the FPS counter):
+  game speed > 1 (fast-forward + "2×"), battle speed > 1 (crossed swords + "3×"), random battles
+  not Normal (a "!" in a circle, crossed out for None, "½", "2×"), cheats on (a star). The icons
+  are drawn with Canvas paths, not emoji (emoji glyphs differ per device and may be colored);
+  each chip's content description names it in words.
+- **Updates** come from `watchNotices` every 250 ms (`nativeGameSpeed`, `nativeBattleSpeed`,
+  `nativeEncounterRate`, `cheatsEnabled`), so R3, the companion's buttons and the settings sheet
+  all show at once. `placeNotice` stacks FPS counter → icons → notice; the companion-slot shift
+  moves the icons with the others.
+- **Setting** `booster_icons` (boolean, default on): launcher Settings → Display and the in-game
+  sheet ("Booster icons", after Frame rate counter); kept through settings_from_game like
+  show_fps, cleared by Restore default settings. 2 new strings in 12 languages; `lang_check`:
+  1127 keys, 0 problems.
+- **Tested on the Thor** at the title screen (no save loaded): with game speed 2×, battle speed
+  3× and random battles None from the sheet, the three chips showed at the top right. Setting
+  game speed back to 1× removed its chip at once, and the "Game speed 1×" notice appeared under
+  the chips. Booster icons Off hid them with the boosters still on. Everything was set back
+  (1×, 1×, Normal, On) and the game force-stopped. The autosave was unchanged; the game's launch
+  rewrite of userdata/data and userdata/cloud/data was undone (both back to cc3fb0e4…).

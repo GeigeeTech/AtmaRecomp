@@ -1356,6 +1356,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         option(list, Lang.t("Aspect ratio"), Lang.t("The picture's shape on the screen"), aspectOptions());
         option(list, Lang.t("Resolution"), Lang.t("Lower is softer, but cooler and easier on the battery"), resolutionOptions());
         toggle(list, Lang.t("Frame rate counter"), Lang.t("Frames per second in the top corner while you play"), GameSettings.SHOW_FPS, false);
+        toggle(list, Lang.t("Booster icons"), Lang.t("Small icons in the top corner while game speed, battle speed, random battles or cheats are changed"),
+                GameSettings.BOOSTER_ICONS, true);
         option(list, Lang.t("Screens turn off"), Lang.t("How long the screens stay on without any input"),
                 choice(GameSettings.SCREEN_OFF));
 

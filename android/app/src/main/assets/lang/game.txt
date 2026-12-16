@@ -1508,3 +1508,29 @@ ko 석화
 th กลายเป็นหิน
 ru Окаменение
 pt-BR Pedra
+
+= Booster icons
+ja ブースターアイコン
+de Booster-Symbole
+fr Icônes des bonus
+it Icone dei potenziamenti
+es Iconos de potenciadores
+zh-CN 加速图标
+zh-TW 加速圖示
+ko 부스터 아이콘
+th ไอคอนตัวช่วย
+ru Значки ускорителей
+pt-BR Ícones de reforços
+
+= Small icons in the top corner while game speed, battle speed, random battles or cheats are changed
+ja ゲーム速度、戦闘速度、エンカウント、チートを変えている間、画面の上隅に小さなアイコンを表示します
+de Kleine Symbole in der oberen Ecke, solange Spieltempo, Kampftempo, Zufallskämpfe oder Cheats geändert sind
+fr Petites icônes dans le coin supérieur tant que la vitesse du jeu, des combats, les combats aléatoires ou les triches sont modifiés
+it Piccole icone nell'angolo in alto mentre velocità di gioco, velocità di battaglia, battaglie casuali o trucchi sono cambiati
+es Iconos pequeños en la esquina superior mientras la velocidad del juego, de combate, los combates aleatorios o los trucos están cambiados
+zh-CN 更改游戏速度、战斗速度、随机遇敌或作弊时，在顶部角落显示小图标
+zh-TW 變更遊戲速度、戰鬥速度、隨機遇敵或作弊時，在頂部角落顯示小圖示
+ko 게임 속도, 전투 속도, 랜덤 인카운트, 치트를 바꾼 동안 위쪽 구석에 작은 아이콘을 표시합니다
+th แสดงไอคอนเล็ก ๆ ที่มุมบนขณะเปลี่ยนความเร็วเกม ความเร็วต่อสู้ การเจอศัตรู หรือสูตรโกง
+ru Маленькие значки в верхнем углу, пока изменены скорость игры, скорость боя, случайные бои или читы
+pt-BR Ícones pequenos no canto superior enquanto a velocidade do jogo, de batalha, as batalhas aleatórias ou as trapaças estão alteradas

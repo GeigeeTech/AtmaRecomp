@@ -190,8 +190,11 @@ doesn't undo stat changes, learned abilities or rewards already recorded in a sa
     so does the app's own text (launcher, in-game settings, second screen).
   - **Display:** Game layout, Game orientation, Launcher orientation, Aspect ratio (Original 3:2,
     Widescreen 16:9 or Fill screen), Resolution (Lowest
-    to Full; lower is cooler and easier on the battery), Frame rate counter, Screens turn off
-    (after 3, 10 or 30 minutes without input, or Never). **Fill screen (stretch)** stretches the
+    to Full; lower is cooler and easier on the battery), Frame rate counter, Booster icons,
+    Screens turn off (after 3, 10 or 30 minutes without input, or Never). **Booster icons** (on
+    by default, also in the in-game settings) keep small icons in the game's top corner while a
+    booster is on: fast-forward with the game speed, crossed swords with the battle speed, the
+    random-battle sign (crossed out for None, ½ or 2×), and a star while cheats are on. **Fill screen (stretch)** stretches the
     original picture, including menus and battles, to the edges of the game area. In portrait
     the game takes the top half when the companion or touch controls need space below.
     With **Game orientation → Auto**, a dual-screen handheld with a controller and an

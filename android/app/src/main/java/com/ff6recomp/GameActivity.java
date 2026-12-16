@@ -149,6 +149,7 @@ public final class GameActivity extends SDLActivity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private View cover;
     private TextView notice, fps;
+    private BoosterIcons boosters;
     private SteamAchievementPopup achievementPopup;
     private int autosavesSeen, speedSeen, gameSpeedSeen;
     /** coverUntilLoaded: an autoload runs behind the cover; holdPad: and the controller waits. */
@@ -667,11 +668,20 @@ public final class GameActivity extends SDLActivity {
             fp.topMargin = fp.rightMargin = Math.round(8 * density);
             mLayout.addView(fps, fp);
         }
+        boosters = new BoosterIcons(this);
+        {
+            RelativeLayout.LayoutParams bp = new RelativeLayout.LayoutParams(-2, -2);
+            bp.addRule(RelativeLayout.ALIGN_PARENT_TOP);
+            bp.addRule(RelativeLayout.ALIGN_PARENT_END);
+            bp.rightMargin = Math.round(12 * density);
+            mLayout.addView(boosters, bp);
+        }
         // The right panel's journal occupies the usual corner for the FPS and save badges.
         companion.slot.addOnLayoutChangeListener((v, l, t, r, b, oldL, oldT, oldR, oldB) -> {
             int shift = l > 0 && t == 0 && r == playArea.getWidth() ? l - r : 0;
             fps.setTranslationX(shift);
             notice.setTranslationX(shift);
+            boosters.setTranslationX(shift);
         });
         if (steamAchievements != null && mLayout instanceof RelativeLayout gameLayout) {
             achievementPopup = new SteamAchievementPopup(this, gameLayout, new File(steamAchievements));
@@ -755,7 +765,14 @@ public final class GameActivity extends SDLActivity {
             gameSpeedSeen = game;
             showNotice(Lang.f("Game speed %d×", game));
         }
+        showBoosters();
         ui.postDelayed(this::watchNotices, 250);
+    }
+
+    /** The boosters on now, as icons in the corner (BoosterIcons), unless the player turned them off. */
+    private void showBoosters() {
+        if (boosters.update(Math.max(1, nativeGameSpeed()), Math.max(1, nativeBattleSpeed() & 0xFF), nativeEncounterRate(),
+                cheatsEnabled, started && setting(GameSettings.BOOSTER_ICONS) != 0)) placeNotice();
     }
 
     /** The counter, twice a second while it is on. */
@@ -821,6 +838,7 @@ public final class GameActivity extends SDLActivity {
     private int settingAtStart(String key) {
         android.content.Intent i = getIntent();
         if (key.equals(GameSettings.SHOW_FPS)) return i.getBooleanExtra(key, false) ? 1 : 0;
+        if (key.equals(GameSettings.BOOSTER_ICONS)) return i.getBooleanExtra(key, true) ? 1 : 0;
         if (key.equals(GameSettings.TOUCH_HAPTICS)) return i.getBooleanExtra(key, true) ? 1 : 0;
         if (key.equals(EXTRA_COMPANION)) return i.getBooleanExtra(key, true) ? 1 : 0;
         if (key.equals(GameSettings.SIDE_WIDTH)) return i.getIntExtra(key, 0);
@@ -873,6 +891,8 @@ public final class GameActivity extends SDLActivity {
             } else {
                 fps.setVisibility(View.GONE);
             }
+        } else if (key.equals(GameSettings.BOOSTER_ICONS)) {
+            showBoosters();
         } else if (key.equals(GameSettings.SCREEN_OFF.key)) {
             idleScreenMs = value > 0 ? value * 60_000L : 365L * 24 * 3_600_000L;
             ui.removeCallbacks(idleScreen);
@@ -930,11 +950,15 @@ public final class GameActivity extends SDLActivity {
         menu.refreshControllerLayout();
     }
 
-    /** The corner notice sits under the frame rate counter while it shows. */
+    /** From the top of the corner: the frame rate counter, the booster icons, then the notice,
+     *  each moving up when the one above it is not shown. */
     private void placeNotice() {
-        RelativeLayout.LayoutParams np = (RelativeLayout.LayoutParams) notice.getLayoutParams();
         float density = getResources().getDisplayMetrics().density;
-        np.topMargin = Math.round((fpsOn() ? 42 : 16) * density);
+        RelativeLayout.LayoutParams bp = (RelativeLayout.LayoutParams) boosters.getLayoutParams();
+        bp.topMargin = Math.round((fpsOn() ? 36 : 12) * density);
+        boosters.setLayoutParams(bp);
+        RelativeLayout.LayoutParams np = (RelativeLayout.LayoutParams) notice.getLayoutParams();
+        np.topMargin = Math.round(((fpsOn() ? 42 : 16) + (boosters.getVisibility() == View.VISIBLE ? 26 : 0)) * density);
         notice.setLayoutParams(np);
     }
 
@@ -964,6 +988,7 @@ public final class GameActivity extends SDLActivity {
         items.add(GameMenu.Item.of(GameSettings.VOLUME, Lang.mark("Game volume")));
         items.add(GameMenu.Item.of(GameSettings.LANGUAGE, Lang.mark("Language")));
         items.add(GameMenu.Item.toggle(GameSettings.SHOW_FPS, Lang.mark("Frame rate counter")));
+        items.add(GameMenu.Item.toggle(GameSettings.BOOSTER_ICONS, Lang.mark("Booster icons")));
         items.add(new GameMenu.Item(GameSettings.SCREEN_OFF.key, Lang.mark("Screens turn off"), GameSettings.SCREEN_OFF.values,
                 new String[] {Lang.mark("After 3 min"), Lang.mark("After 10 min"), Lang.mark("After 30 min"), Lang.mark("Never")}));
         items.add(new GameMenu.Item(TOUCH_KEY, Lang.mark("Touch controls"), new int[] {0, 1, 2},
