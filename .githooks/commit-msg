@@ -1,0 +1,17 @@
+#!/bin/sh
+# Checks a commit message before it is saved. See pre-commit for the setup; the rules are in rules.sh.
+
+. "$(dirname "$0")/rules.sh"
+
+message=$(grep -v '^#' "$1")
+fail=0
+if printf '%s\n' "$message" | grep -q -i -E -e "$BLOCKED_ADDRESS"; then
+    echo "commit-msg: the message has an address that does not belong there:" >&2
+    printf '%s\n' "$message" | grep -i -E -e "$BLOCKED_ADDRESS" | sed 's/^/  /' >&2
+    fail=1
+fi
+if printf '%s\n' "$message" | grep -q -E -e "$SECRET_TEXT"; then
+    echo "commit-msg: the message has something that looks like a private key or token." >&2
+    fail=1
+fi
+exit $fail

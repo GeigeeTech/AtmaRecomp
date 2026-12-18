@@ -1,0 +1,3 @@
+# Git hooks are shell scripts: LF on every platform
+.githooks/* text eol=lf
+*.sh text eol=lf

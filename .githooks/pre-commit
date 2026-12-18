@@ -1,0 +1,52 @@
+#!/bin/sh
+# Checks a commit before it is saved.
+#   - the author and committer must use a GitHub address;
+#   - the added lines must follow rules.sh,
+#     except a "From:" header in patches/*.patch, which credits an upstream author;
+#   - the added lines and the added files must not contain a private key, a token or a key file
+#     (signing keys, SSH keys, .env files).
+# Enabled with: git config core.hooksPath .githooks
+# Never bypass it with --no-verify: fix what it reports.
+
+. "$(dirname "$0")/rules.sh"
+
+fail=0
+
+for who in GIT_AUTHOR_IDENT GIT_COMMITTER_IDENT; do
+    email=$(git var "$who" | sed -n 's/.*<\([^>]*\)>.*/\1/p')
+    if ! printf '%s\n' "$email" | grep -q -i -E -e "$ALLOWED_IDENTITY"; then
+        echo "pre-commit: the $(echo "$who" | cut -d_ -f2 | tr 'A-Z' 'a-z') is not a GitHub address." >&2
+        echo "  Use: git config user.email <id>+<user>@users.noreply.github.com" >&2
+        fail=1
+    fi
+done
+
+# key and credential files by name
+names=$(git diff --cached --name-only --diff-filter=ACR | grep -i -E -e "$SECRET_FILES")
+if [ -n "$names" ]; then
+    echo "pre-commit: these look like keys or credentials and must not be committed:" >&2
+    printf '  %s\n' $names >&2
+    fail=1
+fi
+
+# added lines, with the file each one is in
+added=$(git diff --cached -U0 --no-color --diff-filter=ACMR | awk '
+    /^\+\+\+ / { file = substr($0, 7); next }
+    /^\+/      { print file "\t" substr($0, 2) }')
+
+emails=$(printf '%s\n' "$added" | grep -i -E -e "$BLOCKED_ADDRESS" \
+         | grep -v -E -e "^patches/[^	]*\.patch	From: ")
+if [ -n "$emails" ]; then
+    echo "pre-commit: an address that does not belong in the repository is in the changes:" >&2
+    printf '%s\n' "$emails" | cut -c1-160 | sed 's/^/  /' >&2
+    fail=1
+fi
+
+secrets=$(printf '%s\n' "$added" | grep -E -e "$SECRET_TEXT")
+if [ -n "$secrets" ]; then
+    echo "pre-commit: something that looks like a private key or token is in the changes:" >&2
+    printf '%s\n' "$secrets" | cut -f1 | sort -u | sed 's/^/  /' >&2
+    fail=1
+fi
+
+exit $fail
