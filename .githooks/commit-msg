@@ -1,6 +1,6 @@
 #!/bin/sh
 # Refuses a commit message with a personal email address or a secret (a Co-Authored-By line
-# with a gmail.com address, a pasted token...). See pre-commit.
+# with a gmail.com address, a pasted token...). See pre-commit for the setup; the patterns are in personal-data.sh.
 
 . "$(dirname "$0")/personal-data.sh"
 

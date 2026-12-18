@@ -3,7 +3,8 @@
 #   - the author and committer must use a noreply address (GitHub's users.noreply.github.com);
 #   - the added lines must not contain a personal email address (gmail.com, outlook.com, ...),
 #     except a "From:" header in patches/*.patch, which credits an upstream author;
-#   - the added lines and the added files must not contain a private key, a token or a key file.
+#   - the added lines and the added files must not contain a private key, a token or a key file
+#     (signing keys, SSH keys, .env files).
 # Enabled with: git config core.hooksPath .githooks
 # Never bypass it with --no-verify: fix the email (git config user.email) or remove the secret.
 

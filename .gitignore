@@ -37,6 +37,10 @@ rom.*
 *.pem
 *.pk8
 *.key
+*.ppk
+id_rsa
+id_ecdsa
+id_ed25519
 *.dpapi
 lineage*.bin
 .env

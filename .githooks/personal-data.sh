@@ -11,4 +11,4 @@ PERSONAL_EMAIL='[A-Za-z0-9._%+-]+@(gmail|googlemail|outlook|hotmail|live|msn|pas
 SECRET_TEXT='-----BEGIN ([A-Z]+ )*PRIVATE KEY-----|(^|[^A-Za-z0-9_])(gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[baprs]-[A-Za-z0-9-]{10,}|sk-(ant-|proj-)?[A-Za-z0-9_-]{32,}|glpat-[A-Za-z0-9_-]{20})|eyJ[A-Za-z0-9_-]{15,}\.eyJ[A-Za-z0-9_-]{10,}|(storePassword|keyPassword)[[:space:]]*[=:(][[:space:]]*["'"'"']?[A-Za-z0-9]|ks-pass[ =]+pass:[^ ]'
 
 # File names that hold keys or credentials.
-SECRET_FILES='\.(jks|keystore|p12|pfx|pem|pk8|key|dpapi)$|(^|/)lineage[^/]*\.bin$|(^|/)\.env(\.|$)|(^|/)\.git-credentials$|(^|/)id_(rsa|ecdsa|ed25519)$|(^|/)settings\.local\.json$'
+SECRET_FILES='\.(jks|keystore|p12|pfx|pem|pk8|key|ppk|dpapi)$|(^|/)lineage[^/]*\.bin$|(^|/)\.env(\.|$)|(^|/)\.git-credentials$|(^|/)id_(rsa|ecdsa|ed25519)$|(^|/)settings\.local\.json$'
