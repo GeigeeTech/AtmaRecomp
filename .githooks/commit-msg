@@ -1,0 +1,18 @@
+#!/bin/sh
+# Refuses a commit message with a personal email address or a secret (a Co-Authored-By line
+# with a gmail.com address, a pasted token...). See pre-commit.
+
+. "$(dirname "$0")/personal-data.sh"
+
+message=$(grep -v '^#' "$1")
+fail=0
+if printf '%s\n' "$message" | grep -q -i -E -e "$PERSONAL_EMAIL"; then
+    echo "commit-msg: the message has a personal email address:" >&2
+    printf '%s\n' "$message" | grep -i -E -e "$PERSONAL_EMAIL" | sed 's/^/  /' >&2
+    fail=1
+fi
+if printf '%s\n' "$message" | grep -q -E -e "$SECRET_TEXT"; then
+    echo "commit-msg: the message has something that looks like a private key or token." >&2
+    fail=1
+fi
+exit $fail

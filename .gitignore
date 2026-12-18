@@ -27,3 +27,19 @@ rom.*
 /android/local.properties
 *.apk
 *.aab
+
+# Secrets: signing keys, certificates and credentials never belong in the repository
+# (the release key lives in %USERPROFILE%\.atmarecomp-signing, see tools/sign_release.ps1)
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.pk8
+*.key
+*.dpapi
+lineage*.bin
+.env
+.env.*
+.git-credentials
+.claude/settings.local.json
