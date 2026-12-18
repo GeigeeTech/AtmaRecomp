@@ -20,8 +20,8 @@ android {
         applicationId = installedAppId.getOrElse("com.ff6recomp")
         minSdk = 29
         targetSdk = 36
-        versionCode = 16
-        versionName = "0.5.0"
+        versionCode = 17
+        versionName = "0.5.1"
         ndk { abiFilters += listOf("arm64-v8a") }
         externalNativeBuild.cmake {
             arguments += "-DFF6_DESKTOP_LIFT=${if (desktopLift) "ON" else "OFF"}"
@@ -53,6 +53,8 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            // Signed here with the debug key only so the APK is complete; signReleaseApk (below)
+            // then signs it with the release key and the rotation proof from the debug key.
             signingConfig = signingConfigs.getByName("debug")
         }
     }
@@ -83,6 +85,21 @@ val checkAtmaPreviews by tasks.registering {
     }
 }
 tasks.named("preBuild").configure { dependsOn(checkAtmaPreviews) }
+
+// Every release APK is signed with AtmaRecomp's release key (tools/sign_release.ps1), with the
+// APK Signature Scheme v3 proof of rotation from the debug key that signed 0.5.0 and older, so
+// those installs update in place. Without the key the build fails and the APK is deleted;
+// -PatmaDebugSignedRelease keeps a debug-signed release APK for local tests only.
+val debugSignedRelease = providers.gradleProperty("atmaDebugSignedRelease").isPresent
+val signReleaseApk by tasks.registering(Exec::class) {
+    val apk = layout.buildDirectory.file("outputs/apk/release/${rootProject.name}-release.apk")
+    val apksigner = android.sdkDirectory.resolve("build-tools/${android.buildToolsVersion}/apksigner.bat")
+    commandLine("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
+        "-File", rootProject.file("../tools/sign_release.ps1").path, apk.get().asFile.path, apksigner.path)
+}
+afterEvaluate {
+    tasks.named("assembleRelease").configure { if (!debugSignedRelease) finalizedBy(signReleaseApk) }
+}
 
 dependencies {
     // .7z mod archives (Atma Weapon's format): Apache Commons Compress (Apache-2.0) with XZ for

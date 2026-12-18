@@ -2298,3 +2298,61 @@ versionCode 16. The "quick wins" release, everything since 0.4.2:
 
 A MINOR release, since it adds features. The APK is in `build/release/0.5.0/AtmaRecomp-0.5.0.apk`
 and installed on the Thor.
+
+## 2026-12-18 0.5.1, released: security (issue #12 and a review)
+
+Issue #12 said the APK is signed with "a key everyone has". It was signed with the debug key, but
+with this PC's own `debug.keystore` (generated here 2026-10-23, never committed or shared), so the
+claim was overstated. The real weaknesses were the public default password `android`, no backup,
+and the same certificate on every debug app built on this PC. A review of the whole app found a
+more serious path: mods could become native code.
+
+- **Release key with rotation.** `%USERPROFILE%\.atmarecomp-signing` (ACL: this user only):
+  `atmarecomp-release.p12` (RSA 4096, PKCS12, alias `atmarecomp`, certificate SHA-256
+  36ea8a15…1a085), `release.pass.dpapi` (a random password, DPAPI-encrypted for this Windows
+  account; it is never printed) and `lineage-debug-to-release.bin` (`apksigner rotate`: the debug
+  key keeps only installed-data; no shared-uid, permission, auth or rollback).
+  `tools/sign_release.ps1` runs after `assembleRelease` (Gradle `signReleaseApk`): v3 only, with
+  `--rotation-min-sdk-version 28` (without it apksigner rotates only in the v3.1 block, Android 13+;
+  a v2 block must be signed by the oldest signer, the debug key, so none is written: minSdk 29
+  verifies v3), checks the certificate and deletes the APK on any failure.
+  `-PatmaDebugSignedRelease` skips it for local tests only.
+- **Code patches.** Any `.ips`/`.dif` for FF6.exe that writes `.text` was lifted into the game
+  (`build_on_device.py patch_variants`). Now only Atma Weapon's three code patches are lifted:
+  `ALLOWED_CODE_WRITES` holds the SHA-256 of their code writes (Defilter.dif 77 runs,
+  DEFILTER_SANEUI.dif 51, AUTORUNSPRINTSHOES.dif 2); Opera_Timing, FPS60CHOCOBOAIRSHIP and
+  CELESRESTO_FF6.exe.ips write data only. Earlier variants in `variants/` are filtered the same way.
+  The launcher refuses a patch that touches an executable section unless its file SHA-256 is one
+  of the three (`ModIntegrity.verifiedPatch`), and the profile names a private copy in
+  `files/verified-patches/`, so a file in a shared folder can't be swapped after the check. All
+  six catalog patches were compared with the Thor's copies: identical.
+- **Recorded hashes.** `ModIntegrity` records each mod file's SHA-256 when it is downloaded or
+  imported (`files/mod-sha256.properties`) and checks it before an archive is extracted, before
+  the ROM is patched and for every exe patch. A file without a record (older installs, a folder
+  adopted with "Use these files", whose records are reset) is recorded on first use.
+- **Confined game paths.** `hle_host_path` (src/host/ff6_paths.c) refuses a guest path outside the
+  game folder (absolute, or climbing out with `..`); it becomes `/dev/null/ff6-path-refused`. The
+  game only uses relative paths (win32hle reports C:\FURY3X). FF6.exe imports no other path API
+  (no PrivateProfile, DeleteFile, MoveFile…); the Steam cloud shim already rejected `..`.
+  `FF6_PATHS_UNCONFINED=1` turns it off.
+- **Smaller fixes.** Update now installs only with GitHub's SHA-256 (no digest: only the release
+  page). The exported launcher drops the `autoplay`/`autoload` developer extras unless the build
+  is debuggable.
+- **Already fine:** not debuggable, allowBackup off, only MainActivity exported, receivers not
+  exported, zip-slip check, no saved Steam token, no TLS overrides or WebView, the toolkit pinned
+  by SHA-256, FF6.exe and the DLLs checked by SHA-1 at every build.
+- **Tested on the Thor:** 0.5.1 installed over the debug-signed 0.5.0 in place (firstInstallTime
+  kept, saves byte-identical; `dumpsys`: past signatures debug flags 1, release flags 17). The same
+  APK re-signed with the debug key alone was refused: `INSTALL_FAILED_UPDATE_INCOMPATIBLE`.
+  On 2026-12-18, in the game: Play rebuilt once (~50 s) and applied the player's five exe patches
+  from their private copies; title screen; the autosave loaded into the field at 60 fps; no
+  "paths: refused". A patch file changed after its record, and an unknown .dif writing `.text`,
+  each stopped at Play with their message and the game did not start. `am start … --ez autoplay
+  true` only opened the launcher. Saves and mod files restored and checked afterwards.
+- **Commit checks.** `.githooks` (turn on per clone: `git config core.hooksPath .githooks`)
+  refuses commits with a personal email (author, files or message), secret-looking text or key
+  files; the patterns are in `personal-data.sh`. `.gitignore` covers key files by name.
+- **Left open:** archives from the catalog are not pinned to known hashes (a swapped Dropbox file
+  could change pictures or music, not code, and only inside the game folder); a save state is a
+  memory image and is trusted (it lives in the app's own folder); guest memory shares the low
+  4 GB with the app.

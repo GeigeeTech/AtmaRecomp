@@ -9,6 +9,12 @@
  *     Atma Weapon's mods, rely on this on Windows).
  * Relative paths stay relative to the game folder (the game process chdir()s there).
  *
+ * Confinement: the game only ever names its own files, relative to its folder (win32hle tells it
+ * it lives in C:\FURY3X, a folder that does not exist here). A path that leaves the game folder,
+ * absolute or through "..", is refused: it becomes DENIED, which nothing can open, create or
+ * stat. So code or data a mod changed in the game can't reach the player's other files, which the
+ * app could otherwise reach with "All files access". FF6_PATHS_UNCONFINED=1 turns it off.
+ *
  * Mods (src/host/ff6_mods.c): a path inside the game folder that an enabled mod provides opens
  * the mod's copy instead, which is how Atma Weapon's mods, extracted over the game root on
  * Windows, reach the game here without changing the player's files.
@@ -16,14 +22,39 @@
 #define _GNU_SOURCE
 #include <dirent.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 #include <unistd.h>
 #include <sys/stat.h>
 #include "win32hle.h"
 #include "ff6_mods.h"
+#include "ff6_boot.h"
 
 static int exists(const char *p) { struct stat st; return stat(p, &st) == 0; }
+
+#define DENIED "/dev/null/ff6-path-refused"
+
+/* 1 when a relative path climbs above its start through "..". */
+static int climbs_out(const char *rel) {
+    int depth = 0;
+    for (const char *p = rel; *p; ) {
+        while (*p == '/') p++;
+        if (!*p) break;
+        const char *end = strchr(p, '/');
+        size_t len = end ? (size_t)(end - p) : strlen(p);
+        if (len == 2 && p[0] == '.' && p[1] == '.') { if (--depth < 0) return 1; }
+        else if (!(len == 1 && p[0] == '.')) depth++;
+        p += len;
+    }
+    return 0;
+}
+
+static int unconfined(void) {
+    static int off = -1;
+    if (off < 0) { const char *v = getenv("FF6_PATHS_UNCONFINED"); off = v && *v == '1'; }
+    return off;
+}
 
 /* Rewrite `path` in place, component by component, to the existing case where one exists. */
 static void fix_case(char *path) {
@@ -75,6 +106,12 @@ const char *hle_host_path(const char *guest, char *buf, unsigned n) {
     if (!cwd_len && getcwd(cwd, sizeof cwd)) cwd_len = strlen(cwd);
     const char *rel = buf[0] != '/' ? buf
                     : (cwd_len && !strncmp(buf, cwd, cwd_len) && buf[cwd_len] == '/') ? buf + cwd_len + 1 : NULL;
+    if ((!rel || climbs_out(rel)) && !unconfined()) {
+        static int logged;
+        if (logged++ < 16) ff6_log("paths: refused \"%s\" (outside the game folder)", guest);
+        snprintf(buf, n, "%s", DENIED);
+        return buf;
+    }
     const char *mod = rel ? ff6_mods_lookup(rel) : NULL;
     if (mod && strlen(mod) < n) { strcpy(buf, mod); return buf; }
     if (!exists(buf)) fix_case(buf);

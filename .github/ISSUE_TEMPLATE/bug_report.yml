@@ -48,7 +48,7 @@ body:
     attributes:
       label: AtmaRecomp version
       description: Shown at the bottom of the launcher's Settings page. Report a problem in the app fills this in.
-      placeholder: "0.5.0"
+      placeholder: "0.5.1"
     validations:
       required: true
 

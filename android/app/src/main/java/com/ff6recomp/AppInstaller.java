@@ -94,7 +94,7 @@ final class AppInstaller {
             }
             progress.bytes(done, total);
             if (total > 0 && done != total) throw new Mismatch();
-            if (update.sha256() != null && !update.sha256().equals(hex(sha.digest()))) throw new Mismatch();
+            if (update.sha256() == null || !update.sha256().equals(hex(sha.digest()))) throw new Mismatch();
             if (canceled.getAsBoolean()) throw new Canceled();
 
             Intent result = new Intent(action(c)).setPackage(c.getPackageName());
