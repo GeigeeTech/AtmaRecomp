@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Enumeration;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -134,6 +135,7 @@ final class ModsPrep {
     static boolean delete(Context c, String file) {
         File local = local(c, file);
         if (local == null) return true;
+        ModIntegrity.forget(c, local);
         File extracted = extractedDir(cacheDir(c), local);
         if (extracted.exists()) deleteTree(extracted);
         return local.delete() || !local.exists();
@@ -233,7 +235,15 @@ final class ModsPrep {
         List<String> lines = new ArrayList<>();
         lines.add("# AtmaRecomp mod profile: overlays highest priority first");
         for (int i = overlays.size() - 1; i >= 0; i--) lines.add("overlay " + overlays.get(i).getAbsolutePath());
-        for (String f : plan.exe) lines.add("exe_patch " + required(c, f).getAbsolutePath());
+        // exe patches: checked, only Atma Weapon's own code patches, and read from a private copy
+        Set<File> verified = new HashSet<>();
+        File exe = new File(gameDir, "FF6.exe");
+        for (String f : plan.exe) {
+            File copy = ModIntegrity.verifiedPatch(c, exe, required(c, f));
+            verified.add(copy);
+            lines.add("exe_patch " + copy.getAbsolutePath());
+        }
+        ModIntegrity.keepOnly(c, verified);
         p.check();
         File profile = new File(root(c), "profile.txt");
         write(profile, lines);
@@ -309,7 +319,10 @@ final class ModsPrep {
 
     /** Extract an archive once into cache/archive-<name>/ (atomically: a temp folder renamed). */
     static File extract(Context c, File archive, Progress p) throws IOException {
-        return extract(cacheDir(c), archive, p);
+        File cache = cacheDir(c);
+        // the download may be in a folder other apps can write: unchanged since it was saved?
+        if (!extracted(extractedDir(cache, archive), archive)) ModIntegrity.check(c, archive);
+        return extract(cache, archive, p);
     }
 
     static File extract(File cache, File archive, Progress p) throws IOException {
@@ -381,6 +394,7 @@ final class ModsPrep {
         }
         if (out.isFile() && mark.isFile() && new String(Files.readAllBytes(mark.toPath()), StandardCharsets.UTF_8).contentEquals(key)) return dir;
         p.step(Lang.f("Patching the game's ROM (%s)…", String.join(", ", patches)));
+        for (String f : patches) ModIntegrity.check(c, required(c, f));
         byte[] gz;
         try (ObbReader r = new ObbReader(obb)) {
             gz = r.read("misc/rom.bin.gz");

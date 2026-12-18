@@ -16,8 +16,8 @@ import java.util.regex.Pattern;
 
 /**
  * The latest published stable GitHub release, when it is newer than this installation, with its APK
- * (null when the release has none: then only its page can be opened). {@code sha256} is GitHub's digest
- * of the APK in hex, or null when GitHub gave none.
+ * (null when the release has none, or GitHub gave no SHA-256 for it: then only its page can be
+ * opened). {@code sha256} is GitHub's digest of the APK in hex; AppInstaller installs nothing else.
  */
 record AppUpdate(String tag, String apkUrl, long apkSize, String sha256) {
     /** The project on GitHub (also BugReport's issue form). */
@@ -73,6 +73,8 @@ record AppUpdate(String tag, String apkUrl, long apkSize, String sha256) {
         if (!url.startsWith("https://")) return new AppUpdate(tag, null, 0, null);
         String digest = apk.optString("digest", "");
         String sha256 = digest.matches("sha256:[0-9a-fA-F]{64}") ? digest.substring(7).toLowerCase(Locale.ROOT) : null;
+        // No checksum, no install: without one only the release page is offered.
+        if (sha256 == null) return new AppUpdate(tag, null, 0, null);
         return new AppUpdate(tag, url, Math.max(0, apk.optLong("size", 0)), sha256);
     }
 

@@ -201,6 +201,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        dropOutsideRequests(getIntent());
         prefs = getSharedPreferences("ff6recomp", MODE_PRIVATE);
         Lang.fromSettings(this);
         IntentFilter answers = new IntentFilter(AppInstaller.action(this));
@@ -2929,8 +2930,17 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         }
     }
 
+    /** This screen is the app's exported entry point: any app can start it. The developer shortcut
+     *  that starts the game from outside (autoplay, autoload) works only in a debuggable build. */
+    private void dropOutsideRequests(Intent intent) {
+        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) return;
+        intent.removeExtra("autoplay");
+        intent.removeExtra(GameActivity.EXTRA_AUTOLOAD);
+    }
+
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        dropOutsideRequests(intent);
         if (intent.getBooleanExtra(EXTRA_START_READY, false)) startReadyAsked = true;
         intent.removeExtra(EXTRA_START_READY);
         if (intent.getBooleanExtra("autoplay", false)) getIntent().putExtra("autoplay", true);
@@ -3613,7 +3623,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             report("", false);                      // afterGameCheck's "Checking the game folder…"
             pressed.run();
         }
-        // Developer shortcut: `am start -n <package>/com.ff6recomp.MainActivity --ez autoplay true`
+        // Developer shortcut (debuggable builds; dropOutsideRequests): `am start -n <package>/com.ff6recomp.MainActivity --ez autoplay true`
         if (getIntent().getBooleanExtra("autoplay", false)) {
             getIntent().removeExtra("autoplay");
             String autoload = getIntent().getStringExtra(GameActivity.EXTRA_AUTOLOAD);

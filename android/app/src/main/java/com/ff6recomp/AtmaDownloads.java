@@ -23,7 +23,7 @@ import java.util.zip.ZipFile;
 /** Saves only complete, checked mod files. Completed files are reused on the next install. */
 final class AtmaDownloads {
     private static final Pattern DIF_LINE = Pattern.compile("[0-9A-Fa-f]{1,8}:\\s+[0-9A-Fa-f]{2}\\s+[0-9A-Fa-f]{2}");
-    private static final long MAX_PATCH_BYTES = 8L << 20;
+    static final long MAX_PATCH_BYTES = 8L << 20;
     static final int SEVEN_Z_MEMORY_KB = 192 * 1024;
 
     interface Bytes {
@@ -57,21 +57,23 @@ final class AtmaDownloads {
     }
 
     static void download(Context c, AtmaCatalog catalog, String file, ModsPrep.Progress progress) throws IOException {
-        downloadTo(catalog, file, destination(c, file), progress);
+        File dest = destination(c, file);
+        ModIntegrity.record(c, dest, downloadTo(catalog, file, dest, progress));
     }
 
-    static void downloadTo(AtmaCatalog catalog, String file, File dest, ModsPrep.Progress progress) throws IOException {
+    /** Returns the SHA-256 of what was saved to {@code dest}. */
+    static String downloadTo(AtmaCatalog catalog, String file, File dest, ModsPrep.Progress progress) throws IOException {
         AtmaCatalog.Entry entry = catalog.entry(file);
         if (entry == null) throw new IOException(Lang.f("No download link for %s. Import the Atma catalog or add the mod file.", file));
         try {
-            fetch(entry, file, dest, progress);
+            return fetch(entry, file, dest, progress);
         } catch (IOException e) {
             progress.check();
             throw new IOException(file + " · " + e.getMessage(), e);
         }
     }
 
-    private static void fetch(AtmaCatalog.Entry entry, String file, File dest, ModsPrep.Progress progress)
+    private static String fetch(AtmaCatalog.Entry entry, String file, File dest, ModsPrep.Progress progress)
             throws IOException {
         URL url = new URL(entry.url);
         // Dropbox's shared-link preview page is HTML. dl=1 serves the actual file.
@@ -104,9 +106,8 @@ final class AtmaDownloads {
                 }
                 long size = conn.getContentLengthLong();
                 try (InputStream in = conn.getInputStream()) {
-                    save(file, dest, in, size, file, progress);
+                    return save(file, dest, in, size, file, progress);
                 }
-                return;
             } finally {
                 conn.disconnect();
             }
@@ -117,7 +118,8 @@ final class AtmaDownloads {
     static void save(Context c, String file, InputStream in, long size, String title, ModsPrep.Progress progress)
             throws IOException {
         if (in == null) throw new IOException(Lang.t("Choose a .7z, .zip, .ips or .dif mod file."));
-        save(file, destination(c, file), in, size, title, progress);
+        File dest = destination(c, file);
+        ModIntegrity.record(c, dest, save(file, dest, in, size, title, progress));
     }
 
     private static File destination(Context c, String file) throws IOException {
@@ -127,7 +129,7 @@ final class AtmaDownloads {
         return old == null ? new File(dir, file) : old;
     }
 
-    private static void save(String file, File dest, InputStream in, long size, String title, ModsPrep.Progress progress)
+    private static String save(String file, File dest, InputStream in, long size, String title, ModsPrep.Progress progress)
             throws IOException {
         File dir = dest.getParentFile();
         long limit = ModsPrep.isArchive(file) ? Long.MAX_VALUE : MAX_PATCH_BYTES;
@@ -145,8 +147,10 @@ final class AtmaDownloads {
             });
             if (size >= 0 && written != size) throw new IOException(Lang.t("The download ended early. Try again."));
             validate(tmp, file);
+            String sha256 = ModIntegrity.sha256(tmp);
             progress.check();
             Files.move(tmp.toPath(), dest.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            return sha256;
         } finally {
             tmp.delete();
         }

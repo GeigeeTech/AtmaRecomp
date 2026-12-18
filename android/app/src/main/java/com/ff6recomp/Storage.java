@@ -176,6 +176,8 @@ final class Storage {
         if (!to.isDirectory() || !to.canWrite()) throw new Failure(Lang.f("AtmaRecomp can't write to %s.", to.getAbsolutePath()));
         noMedia(to);
         remember(c, CUSTOM, to);
+        // these files were not downloaded here: their hashes are recorded as they are first used
+        ModIntegrity.forgetAll(c);
     }
 
     /** Keeps gallery apps out of the game's and mods' pictures. */

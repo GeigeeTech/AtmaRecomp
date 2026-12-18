@@ -25,6 +25,15 @@ MODULES = {
     "msvcp120.dll": ("msvcp120_", "efd1e306c1092c17f6944cc6bf9a1bfad4d14613"),
     "ftgl.dll": ("ftgl_", "554c35d5d7f28f391704e4582ad2ec85710e21d7"),
 }
+# The only changes to FF6.exe's code the build lifts: Atma Weapon's code patches, by the SHA-256
+# of their code writes (code_key). An exe patch's code becomes native code in the game, so a
+# patch from anywhere else (an imported file, a swapped download) is never lifted: its code bytes
+# match no lifted variant and do nothing. Data-only patches have no code writes and need no entry.
+ALLOWED_CODE_WRITES = {
+    "7ca2aaa9c82b1d1a5330ebdd3a4d96b35656ab587253c3a32f242c597c9c8f19": "Defilter.dif",
+    "9b83ef295e7fd4f3a650cd07f4ee5aae9e9181cd1eafa68780cbfec63682b75c": "DEFILTER_SANEUI.dif",
+    "a16d569503ce16c47461b7bcb9ed6f6cec591b18f5d5c15368627a8f53db279c": "AUTORUNSPRINTSHOES.dif",
+}
 # Machine CSE and CodeGenPrepare dominate Clang's time on FF6's largest lifted functions, and the
 # two instruction schedulers take a tenth of the rest with little benefit on out-of-order cores.
 # Keep -O1 for the remaining passes and use the regular Release flags for the host engine.
@@ -54,6 +63,17 @@ class BuildWorkerKilled(RuntimeError):
 
 def key(*items):
     return hashlib.sha256("\n".join(items).encode()).hexdigest()
+
+
+def code_key(code_writes):
+    return hashlib.sha256(json.dumps(code_writes, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def allowed_variant(path):
+    try:
+        return code_key(json.loads(read(path))["code_writes"]) in ALLOWED_CODE_WRITES
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
 
 
 def digest(path, algorithm="sha256"):
@@ -112,6 +132,10 @@ def patch_variants(game, profile, work):
             if base is None:
                 base = (game / "FF6.exe").read_bytes()
             manifest = patch_manifest(base, line[len("exe_patch "):])
+            if manifest["code_writes"] and code_key(manifest["code_writes"]) not in ALLOWED_CODE_WRITES:
+                print(f"Refused {manifest['patch']}: it changes the game's code and is not a known "
+                      "Atma Weapon code patch", flush=True)
+                continue
             if manifest["code_writes"]:
                 content = json.dumps(manifest, sort_keys=True)
                 manifests.mkdir(exist_ok=True)
@@ -461,7 +485,7 @@ def build(kit, native, game, work, profile):
     selected = patch_variants(game, profile, work)
     # Keep previously lifted variants when switching presets. The game's profile still decides
     # which patches apply. A new code patch re-lifts FF6 and reuses identical C chunks.
-    known = sorted((work / "variants").glob("*.json"))
+    known = sorted(path for path in (work / "variants").glob("*.json") if allowed_variant(path))
     version = key(kit.name, digest(native / "libSDL2.so"), *(path.stem for path in known))
     output = work / f"libff6game-{version}.so"
     if not output.is_file():

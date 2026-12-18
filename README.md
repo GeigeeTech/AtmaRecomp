@@ -1,7 +1,7 @@
 # AtmaRecomp
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.5.0-brightgreen"> <!-- PEANUTS -->
+  <img alt="version" src="https://img.shields.io/badge/version-0.5.1-brightgreen"> <!-- PEANUTS -->
   <img alt="license" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue">
   <img alt="platform" src="https://img.shields.io/badge/platform-Android%2013%2B-green">
 </p>
@@ -389,6 +389,35 @@ Run `tools/prepare_device_kit.py` again after changing the runtime or lift tools
 installation that uses a custom application ID, build with `-PatmaApplicationId=<installed-id>` and
 the same signing key. For local debugging with an existing three-module `gen/`, `assembleDebug -Pff6DesktopLift` embeds that desktop lift.
 The desktop-lift APK contains code generated from your copy of the game and is for private use.
+
+Release APKs (`assembleRelease`) are signed with AtmaRecomp's release key, which is kept outside
+the repository. `tools/sign_release.ps1` signs them with APK Signature Scheme v3 and the proof of
+rotation from the debug key that signed 0.5.0 and older, so those installations update in place.
+Without the key the build fails; `-PatmaDebugSignedRelease` keeps a debug-signed release APK for
+local tests, which can't update an official installation.
+
+## Security
+
+- **Signed releases.** From 0.5.1, releases carry AtmaRecomp's release certificate (SHA-256
+  `36ea8a15076db900a11590c74f4e07ed015ff961c709b1c38548f4241f81a085`). The debug key that signed
+  0.5.0 and older keeps only the app's data: once a device has 0.5.1, nothing signed with that
+  key alone can replace it.
+- **Updates.** **Update now** installs only an APK from this repository's latest stable release
+  whose SHA-256 matches the one GitHub publishes, and Android also requires the same signer.
+- **Mod code.** A patch to `FF6.exe` that changes code becomes native code in the game, so only
+  Atma Weapon's own code patches (Defilter, Defilter + SaneUI, Auto-run with Sprint Shoes) are
+  run, recognized by their SHA-256 in the launcher and by the code they write in the build. Any
+  other patch that touches code is refused. Patches that change only data are allowed.
+- **Mod files.** The SHA-256 of every downloaded or added mod file is recorded in the app's
+  private storage and checked before the file is extracted or applied, so a file changed later
+  (for example in a shared folder picked in Settings → Storage) is refused. The game reads private
+  copies of its exe patches.
+- **The game's files.** The game can only open files inside its own game folder: a path that
+  leaves it is refused, even though the app has "All files access".
+- **The game binaries.** `FF6.exe`, `msvcp120.dll` and `ftgl.dll` are checked against the 2015
+  Steam release's SHA-1 every time the game is built; the build tools are pinned by SHA-256.
+
+Report security problems in a [GitHub issue](https://github.com/GeigeeTech/AtmaRecomp/issues).
 
 ## Known limitations
 
