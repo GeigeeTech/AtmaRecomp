@@ -137,6 +137,7 @@ final class SteamCloudSaves {
         http.setConnectTimeout(15000);
         http.setReadTimeout(20000);
         http.setInstanceFollowRedirects(false);
+        http.setRequestProperty("User-Agent", "AtmaRecomp");    // Android's own names the device
         for (HttpHeaders header : headers) http.setRequestProperty(header.getName(), header.getValue());
         return http;
     }

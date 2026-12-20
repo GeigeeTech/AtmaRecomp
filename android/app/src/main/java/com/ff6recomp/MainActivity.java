@@ -206,9 +206,11 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         dropOutsideRequests(getIntent());
         prefs = getSharedPreferences("ff6recomp", MODE_PRIVATE);
         Lang.fromSettings(this);
-        IntentFilter answers = new IntentFilter(AppInstaller.action(this));
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(updateStatus, answers, RECEIVER_NOT_EXPORTED);
-        else registerReceiver(updateStatus, answers);
+        // Before Android 13 a receiver can't be closed to other apps; the permission does it there.
+        String answer = AppInstaller.action(this);
+        IntentFilter answers = new IntentFilter(answer);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(updateStatus, answers, answer, null, RECEIVER_NOT_EXPORTED);
+        else registerReceiver(updateStatus, answers, answer, null);
         setupStep = Math.min(prefs.getInt(SETUP_STEP, HOME), READY);
         // before anything below writes a setting: firstRun() reads an empty store as a fresh install
         welcome = state != null ? state.getBoolean("welcome", false)
@@ -2306,12 +2308,9 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
             uri = cr.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
             if (uri == null) throw new IOException(Lang.t("Android did not create the file."));
-            try (java.io.InputStream in = new java.io.FileInputStream(file);
-                 java.io.OutputStream out = cr.openOutputStream(uri)) {
+            try (java.io.OutputStream out = cr.openOutputStream(uri)) {
                 if (out == null) throw new IOException(Lang.t("Android did not open the file."));
-                out.write(BugReport.header(this, title, file).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                byte[] buf = new byte[1 << 16];
-                for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+                ReportZip.log(this, title, file, out);
             }
             v.clear();
             v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0);
@@ -2406,7 +2405,10 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     /** A log's end in a scrolling dialog, with Copy for a bug report. */
     private void showLog(String title, File file) {
         background(io, () -> {
-            String text = file.isFile() ? GameActivity.tail(file, 24 * 1024).trim() : "";
+            String end = file.isFile() ? GameActivity.tail(file, 24 * 1024) : "";
+            // from a whole line: PrivatePaths would not recognize half a path
+            if (file.length() > 24 * 1024) end = end.substring(end.indexOf('\n') + 1);
+            String text = new PrivatePaths(this).hide(end.trim());
             String header = text.isEmpty() ? "" : BugReport.header(this, title, file);
             runOnUiThread(() -> {
                 if (isDestroyed()) return;

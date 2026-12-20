@@ -11,7 +11,8 @@ body:
         **Quickest way:** in AtmaRecomp, open **Game Files** and tap **Report a problem**. It saves
         one report file (*AtmaRecomp report ….zip*) to the **Download/AtmaRecomp** folder and opens
         this form with your device and version filled in. The report holds the logs, your settings
-        and mod list, and Android's crash records. It has no saves, passwords or Steam sign-in.
+        and mod list, and Android's crash records. It has no saves, passwords or Steam sign-in, and
+        your folder names are starred out (0.5.3 or later).
 
         > [!IMPORTANT]
         > The game log starts over each time the game starts. Make the report right after the
@@ -48,7 +49,7 @@ body:
     attributes:
       label: AtmaRecomp version
       description: Shown at the bottom of the launcher's Settings page. Report a problem in the app fills this in.
-      placeholder: "0.5.2"
+      placeholder: "0.5.3"
     validations:
       required: true
 

@@ -20,8 +20,8 @@ android {
         applicationId = installedAppId.getOrElse("com.ff6recomp")
         minSdk = 29
         targetSdk = 36
-        versionCode = 18
-        versionName = "0.5.2"
+        versionCode = 19
+        versionName = "0.5.3"
         ndk { abiFilters += listOf("arm64-v8a") }
         externalNativeBuild.cmake {
             arguments += "-DFF6_DESKTOP_LIFT=${if (desktopLift) "ON" else "OFF"}"
@@ -111,7 +111,7 @@ dependencies {
     implementation("com.google.protobuf:protobuf-java:4.31.1")
     implementation("com.squareup.okhttp3:okhttp:5.3.2")
     implementation("com.google.zxing:core:3.5.3")
-    implementation("org.bouncycastle:bcprov-jdk18on:1.77")
+    implementation("org.bouncycastle:bcprov-jdk18on:1.87")
     implementation("com.github.luben:zstd-jni:1.5.7-4@aar")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.10.2")
 }

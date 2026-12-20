@@ -1,7 +1,7 @@
 # AtmaRecomp
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.5.2-brightgreen"> <!-- PEANUTS -->
+  <img alt="version" src="https://img.shields.io/badge/version-0.5.3-brightgreen"> <!-- PEANUTS -->
   <img alt="license" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue">
   <img alt="platform" src="https://img.shields.io/badge/platform-Android%2013%2B-green">
 </p>
@@ -240,7 +240,7 @@ doesn't undo stat changes, learned abilities or rewards already recorded in a sa
   - **Report a problem** saves one report file (*AtmaRecomp report ….zip*) to Download/AtmaRecomp:
     the logs, your settings, mod selection and mod files, and Android's records of how the app
     closed (crashes, ANRs, low memory), with their traces. It has no saves, passwords or Steam
-    sign-in. **Open GitHub** opens the
+    sign-in, and the names of your folders are starred out. **Open GitHub** opens the
     [GitHub form](https://github.com/GeigeeTech/AtmaRecomp/issues/new/choose) with your device and
     version filled in, where you attach the file; **Share** sends it another way.
   - **Download build log** and **Download game log**. Each saved log starts with the app version,
@@ -396,6 +396,22 @@ rotation from the debug key that signed 0.5.0 and older, so those installations 
 Without the key the build fails; `-PatmaDebugSignedRelease` keeps a debug-signed release APK for
 local tests, which can't update an official installation.
 
+## Privacy
+
+AtmaRecomp has no analytics, ads, tracking or crash-reporting service, and no server of its own. It
+reads no device ID, contacts or location. It goes online only for:
+
+- **The update check:** asks GitHub for the latest release at startup and sends the app's version. Turn
+  it off in **Settings → Launcher → Check for updates**.
+- **Mod downloads:** from the links in the mod catalog, when you install mods.
+- **Steam:** only after you sign in. The app signs in as "AtmaRecomp", connects directly to Valve, and
+  keeps the sign-in in memory for the session. It is never saved.
+
+As with any download, those services see your IP address. Saves, settings and logs stay on your device
+unless you upload a Steam Cloud save or share a file yourself. **Report a problem** only saves a file: you
+decide whether to send it. It stars out your folder names, your SD card's ID and anything made from your
+Steam ID. A report you attach to GitHub is public, so you can open the zip first and see what is inside.
+
 ## Security
 
 - **Signed releases.** From 0.5.1, releases carry AtmaRecomp's release certificate (SHA-256
@@ -403,7 +419,9 @@ local tests, which can't update an official installation.
   0.5.0 and older keeps only the app's data: once a device has 0.5.1, nothing signed with that
   key alone can replace it.
 - **Updates.** **Update now** installs only an APK from this repository's latest stable release
-  whose SHA-256 matches the one GitHub publishes, and Android also requires the same signer.
+  whose SHA-256 matches the one GitHub publishes, and Android also requires the same signer. Other
+  apps can't send the launcher a false update status.
+- **Connections.** Unencrypted connections are refused.
 - **Mod code.** A patch to `FF6.exe` that changes code becomes native code in the game, so only
   Atma Weapon's own code patches (Defilter, Defilter + SaneUI, Auto-run with Sprint Shoes) are
   run, recognized by their SHA-256 in the launcher and by the code they write in the build. Any
@@ -416,6 +434,7 @@ local tests, which can't update an official installation.
   leaves it is refused, even though the app has "All files access".
 - **The game binaries.** `FF6.exe`, `msvcp120.dll` and `ftgl.dll` are checked against the 2015
   Steam release's SHA-1 every time the game is built; the build tools are pinned by SHA-256.
+  Gradle and the app's libraries are checked against recorded SHA-256s when the APK is built.
 
 Report security problems in a [GitHub issue](https://github.com/GeigeeTech/AtmaRecomp/issues).
 

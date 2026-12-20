@@ -92,6 +92,7 @@ final class AtmaDownloads {
                 conn.setConnectTimeout(15000);
                 conn.setReadTimeout(15000);
                 conn.setRequestProperty("Accept-Encoding", "identity");
+                conn.setRequestProperty("User-Agent", "AtmaRecomp");    // Android's own names the device
                 int status = conn.getResponseCode();
                 if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
                     String location = conn.getHeaderField("Location");

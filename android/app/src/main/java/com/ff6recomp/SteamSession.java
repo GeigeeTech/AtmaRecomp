@@ -88,6 +88,7 @@ final class SteamSession implements AutoCloseable {
                 logon.setUsername(approval.getAccountName());
                 logon.setAccessToken(approval.getRefreshToken());
                 logon.setShouldRememberPassword(false);
+                logon.setMachineName("AtmaRecomp");     // JavaSteam would send the device's maker and model
                 logon.setLoginID(new SecureRandom().nextInt(Integer.MAX_VALUE - 1) + 1);
                 session.user.logOn(logon);
                 LoggedOnCallback status = await(session.signedIn, 25);

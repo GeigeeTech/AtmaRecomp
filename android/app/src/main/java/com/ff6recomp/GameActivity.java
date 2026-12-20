@@ -516,7 +516,8 @@ public final class GameActivity extends SDLActivity {
     }
 
     /** Developer switches for the game process (the FF6_* environment variables the native code
-     *  reads, e.g. FF6_LOG_OBB=1): KEY=VALUE lines in files/env.txt, if that file exists. */
+     *  reads, e.g. FF6_LOG_OBB=1): KEY=VALUE lines in files/env.txt, if that file exists. Other
+     *  names are skipped: before Android 11, other apps can write that folder. */
     private void loadDevEnv() {
         File f = new File(getExternalFilesDir(null), "env.txt");
         if (!f.isFile()) return;
@@ -524,7 +525,7 @@ public final class GameActivity extends SDLActivity {
             for (String line : java.nio.file.Files.readAllLines(f.toPath())) {
                 line = line.trim();
                 int eq = line.indexOf('=');
-                if (line.startsWith("#") || eq <= 0) continue;
+                if (!line.startsWith("FF6_") || eq <= 0) continue;
                 android.system.Os.setenv(line.substring(0, eq).trim(), line.substring(eq + 1).trim(), true);
             }
         } catch (Exception ignored) {

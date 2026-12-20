@@ -2442,3 +2442,44 @@ shifted build was not run with this fix (same engine code).
 
 A crafted container needs the block at +0x24 from a real one: the game takes the file for one without
 saves unless 1B E4 repeats at +0x3C.
+
+## 2026-12-20 Security and privacy review (0.5.3)
+
+The whole app was read for what it sends, stores, logs and accepts from outside. No analytics, device
+IDs or secrets were found. Changed:
+
+- **Update status (`MainActivity`, manifest).** Before Android 13 the receiver for AppInstaller's status
+  was open to every app, and it starts the screen named in the message, so another app could have had
+  any screen opened with AtmaRecomp's rights. The sender now needs the signature permission
+  `<package>.UPDATE_STATUS` on every version; Android 13+ also keeps RECEIVER_NOT_EXPORTED.
+- **Steam sign-in.** `LogOnDetails` fills in the device's maker and model unless `machineName` is set. It
+  is now "AtmaRecomp".
+- **User-Agent.** HttpURLConnection's default names the device and firmware. Mod downloads and Cloud
+  transfers now send "AtmaRecomp".
+- **Reports and logs (`PrivatePaths`).** Chosen folders, other folders in shared storage, SD card IDs,
+  picked folders' addresses and the steam-achievements folder are starred out, character by character,
+  so binary tombstones stay readable. report.txt describes a chosen folder instead (where, length,
+  spaces, other letters).
+- **Launcher tombstones** are left out of the report: they hold memory, and that process holds the Steam
+  sign-in. ANR traces and the game's tombstones stay.
+- **Report a problem on Android 10-12.** It used `InputStream.readAllBytes` (API 33), so it would have
+  failed there. Found by reading; there was no such device to try it on.
+- **bcprov 1.77 to 1.87.** OSV listed 10 advisories for 1.77 and none for the app's other libraries.
+- **Cleartext** is off in the manifest too. **env.txt** sets only `FF6_` names.
+- **Build.** `gradle/verification-metadata.xml` holds each dependency's SHA-256, and the wrapper checks
+  Gradle's. After changing a dependency, run `gradlew --write-verification-metadata sha256
+  :app:assembleRelease :app:lintDebug` and review the diff. It was written on Windows: another system
+  needs its own aapt2 entry.
+
+**Tested on the Thor** (test package, removed afterwards):
+
+| Check | Result |
+| --- | --- |
+| Update status from another app (shell), pre-13 path forced | refused: "Permission Denial ... requires ...UPDATE_STATUS" |
+| Update status through the app's own PendingIntent, same path | arrives |
+| AES-CBC, AES-ECB, SHA-1 with bcprov 1.87 against Android's own; JavaSteam's symmetric code; RSA-OAEP | 21 of 21 |
+| Report and saved log with made-up folder, card and Steam names | none left; the tombstone still parses |
+| Crash of the launcher and of the game | both recorded; only the game's tombstone is in the zip |
+
+Not tested: a Steam sign-in, game download or Cloud transfer with the new library (they need a phone to scan
+the code), a whole update from GitHub, and Android 10-12 itself.

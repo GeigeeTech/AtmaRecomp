@@ -37,7 +37,8 @@ final class AppInstaller {
     static final class Mismatch extends IOException {
     }
 
-    /** The broadcast that carries the install session's status back to the launcher. */
+    /** The broadcast that carries the install session's status back to the launcher, and the
+     *  permission its sender needs: it names the screen to open, so only this app may send it. */
     static String action(Context c) {
         return c.getPackageName() + ".UPDATE_STATUS";
     }

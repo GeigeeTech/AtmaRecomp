@@ -19,6 +19,10 @@
     <!-- Update now: the launcher installs a newer release in place (AppInstaller); Android asks the
          player first, and once allows "Install unknown apps" for this app. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Only this app holds it: no other app can send the launcher an update's status
+         (AppInstaller.action), which carries the install screen to open. -->
+    <permission android:name="${applicationId}.UPDATE_STATUS" android:protectionLevel="signature" />
+    <uses-permission android:name="${applicationId}.UPDATE_STATUS" />
 
     <!-- enableOnBackInvokedCallback="false": Back keeps reaching onBackPressed and KEYCODE_BACK (the
          launcher's Stop question and setup steps, the game's own Back) on Android 16+, where
@@ -26,6 +30,7 @@
     <application
         android:enableOnBackInvokedCallback="false"
         android:allowBackup="false"
+        android:usesCleartextTraffic="false"
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"

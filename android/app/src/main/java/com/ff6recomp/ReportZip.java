@@ -11,15 +11,17 @@ import android.os.Build;
 import android.os.StatFs;
 import android.provider.MediaStore;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -36,8 +38,9 @@ import java.util.zip.ZipOutputStream;
  *   anything that looks private), cheats, the mod selection and mod files, and Android's records
  *   of how the app's processes ended (crashes, ANRs, low memory, kills);
  * - the logs (game.log, build.log and any older ones), each with the header at its top;
- * - the traces Android kept for ANRs and native crashes (Android 11+).
- * The player's saves and game files are not included.
+ * - the traces Android kept for ANRs and the game's native crashes (Android 11+). A native crash of
+ *   the launcher leaves only its record: its trace holds pieces of the memory where a Steam sign-in is.
+ * The player's saves and game files are not included, and PrivatePaths hides their folders' names.
  */
 final class ReportZip {
     record Saved(String name, Uri uri, int logs, int exits, int traces, long gameLogTime) {
@@ -74,7 +77,7 @@ final class ReportZip {
                 try (ZipOutputStream zip = new ZipOutputStream(out)) {
                     text(zip, "report.txt", report(c, records));
                     logs = logs(c, zip);
-                    traces = traces(zip, records);
+                    traces = traces(c, zip, records);
                 }
             }
             v.clear();
@@ -88,6 +91,7 @@ final class ReportZip {
     }
 
     private static String report(Context c, List<ApplicationExitInfo> records) {
+        PrivatePaths paths = new PrivatePaths(c);
         StringBuilder s = new StringBuilder(BugReport.header(c, "Problem report", new File("")));
         section(s, "Storage");
         s.append("App storage free: ").append(free(c.getFilesDir())).append('\n');
@@ -97,7 +101,7 @@ final class ReportZip {
         if (card != null) s.append("SD card free: ").append(free(card)).append('\n');
         int place = Storage.place(c);
         s.append("Game files and mods: ").append(place == Storage.DEFAULT ? "default folder"
-                : "chosen folder, " + Storage.root(c) + (Storage.missing(c) ? " (can't be reached)" : "")).append('\n');
+                : "chosen folder, " + PrivatePaths.kind(Storage.root(c)) + (Storage.missing(c) ? " (can't be reached)" : "")).append('\n');
         if (place == Storage.CUSTOM) s.append("All files access: ").append(Storage.allFilesAccess(c)).append('\n');
 
         section(s, "Memory layout");
@@ -109,11 +113,11 @@ final class ReportZip {
         s.append("Low memory in the launcher's process:\n").append(NativeCore.lowMemory());
 
         section(s, "Launcher settings");
-        prefs(s, c.getSharedPreferences("ff6recomp", Context.MODE_PRIVATE));
+        prefs(s, paths, c.getSharedPreferences("ff6recomp", Context.MODE_PRIVATE));
         section(s, "Game settings");
-        prefs(s, c.getSharedPreferences("ff6game", Context.MODE_PRIVATE));
+        prefs(s, paths, c.getSharedPreferences("ff6game", Context.MODE_PRIVATE));
         section(s, "Companion");
-        prefs(s, c.getSharedPreferences("ff6companion", Context.MODE_PRIVATE));
+        prefs(s, paths, c.getSharedPreferences("ff6companion", Context.MODE_PRIVATE));
         section(s, "Settings changed in game (settings_from_game.properties)");
         file(s, new File(c.getFilesDir(), "settings_from_game.properties"));
         section(s, "Cheats (cheats.json)");
@@ -141,7 +145,7 @@ final class ReportZip {
             if (e.getDescription() != null) s.append("\n    ").append(e.getDescription());
             s.append('\n');
         }
-        return s.toString();
+        return paths.hide(s.toString());
     }
 
     private static void section(StringBuilder s, String title) {
@@ -157,11 +161,11 @@ final class ReportZip {
         }
     }
 
-    private static void prefs(StringBuilder s, SharedPreferences p) {
+    private static void prefs(StringBuilder s, PrivatePaths paths, SharedPreferences p) {
         Map<String, ?> all = new TreeMap<>(p.getAll());
         if (all.isEmpty()) s.append("(empty)\n");
         for (Map.Entry<String, ?> e : all.entrySet()) {
-            String value = PRIVATE.matcher(e.getKey()).matches() ? "(left out)" : String.valueOf(e.getValue());
+            String value = PRIVATE.matcher(e.getKey()).matches() ? "(left out)" : paths.hide(String.valueOf(e.getValue()));
             if (value.length() > 300) value = value.substring(0, 300) + "…";
             s.append(e.getKey()).append(" = ").append(value.replace('\n', ' ')).append('\n');
         }
@@ -176,8 +180,8 @@ final class ReportZip {
             s.append("(").append(f.length()).append(" bytes, too long to include)\n");
             return;
         }
-        try (InputStream in = new FileInputStream(f)) {
-            String text = new String(in.readAllBytes(), StandardCharsets.UTF_8).trim();
+        try {
+            String text = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8).trim();
             s.append(text.isEmpty() ? "(empty)" : text).append('\n');
         } catch (IOException e) {
             s.append("(could not read: ").append(e.getMessage()).append(")\n");
@@ -192,7 +196,7 @@ final class ReportZip {
             return;
         }
         s.append(files.length).append(files.length == 1 ? " file\n" : " files\n");
-        java.util.Arrays.sort(files);
+        Arrays.sort(files);
         for (File f : files) s.append("  ").append(f.getName()).append("  ").append(f.isDirectory() ? "(folder)" : f.length() + " bytes").append('\n');
     }
 
@@ -205,18 +209,29 @@ final class ReportZip {
             if (!f.isFile() || f.length() == 0) continue;
             String title = f.getName().startsWith("build") ? "Build log" : f.getName().startsWith("game") ? "Game log" : f.getName();
             zip.putNextEntry(entry(f.getName().endsWith(".log") || f.getName().endsWith(".txt") ? f.getName() : f.getName() + ".txt", f.lastModified()));
-            zip.write(BugReport.header(c, title, f).getBytes(StandardCharsets.UTF_8));
-            try (RandomAccessFile in = new RandomAccessFile(f, "r")) {
-                long start = Math.max(0, in.length() - MAX_LOG);
-                if (start > 0) zip.write(("[" + start + " earlier bytes left out]\n").getBytes(StandardCharsets.UTF_8));
-                in.seek(start);
-                byte[] buf = new byte[1 << 16];
-                for (int r; (r = in.read(buf)) > 0; ) zip.write(buf, 0, r);
-            }
+            log(c, title, f, zip);
             zip.closeEntry();
             n++;
         }
         return n;
+    }
+
+    /** A log as it leaves the app: the header, then its text (a long one keeps its end), without the
+     *  player's folder names. */
+    static void log(Context c, String title, File f, OutputStream out) throws IOException {
+        out.write(BugReport.header(c, title, f).getBytes(StandardCharsets.UTF_8));
+        try (RandomAccessFile in = new RandomAccessFile(f, "r")) {
+            long start = Math.max(0, in.length() - MAX_LOG);
+            in.seek(start);
+            byte[] text = new byte[(int) (in.length() - start)];
+            in.readFully(text);
+            int from = 0;
+            if (start > 0) {            // from a whole line: half a path would not be recognized
+                while (from < text.length && text[from++] != '\n') { }
+                out.write(("[" + (start + from) + " earlier bytes left out]\n").getBytes(StandardCharsets.UTF_8));
+            }
+            out.write(new PrivatePaths(c).hide(Arrays.copyOfRange(text, from, text.length)));
+        }
     }
 
     private static List<ApplicationExitInfo> exits(Context c) {
@@ -228,22 +243,27 @@ final class ReportZip {
         }
     }
 
-    /** ANR traces (text) and native crash tombstones (Android's protobuf), as Android kept them. */
-    private static int traces(ZipOutputStream zip, List<ApplicationExitInfo> records) throws IOException {
+    /** ANR traces (text) and the game's native crash tombstones (Android's protobuf). */
+    private static int traces(Context c, ZipOutputStream zip, List<ApplicationExitInfo> records) throws IOException {
         int n = 0;
+        PrivatePaths paths = new PrivatePaths(c);
         SimpleDateFormat time = new SimpleDateFormat("yyyy-MM-dd-HHmmss", Locale.US);
         for (ApplicationExitInfo e : records) {
             int r = e.getReason();
             if (r != ApplicationExitInfo.REASON_ANR && r != ApplicationExitInfo.REASON_CRASH_NATIVE) continue;
+            // only the launcher signs in to Steam, and a tombstone holds memory
+            if (r == ApplicationExitInfo.REASON_CRASH_NATIVE && !e.getProcessName().endsWith(":game")) continue;
             try (InputStream in = e.getTraceInputStream()) {
                 if (in == null) continue;
                 String kind = r == ApplicationExitInfo.REASON_ANR ? "anr" : "tombstone";
                 String process = e.getProcessName().replaceAll("[^A-Za-z0-9._-]", "_");
                 zip.putNextEntry(entry("exits/" + time.format(new Date(e.getTimestamp())) + "-" + process + "-" + kind
                         + (r == ApplicationExitInfo.REASON_ANR ? ".txt" : ".pb"), e.getTimestamp()));
+                ByteArrayOutputStream trace = new ByteArrayOutputStream();
                 byte[] buf = new byte[1 << 16];
-                long left = MAX_TRACE;
-                for (int k; left > 0 && (k = in.read(buf, 0, (int) Math.min(buf.length, left))) > 0; left -= k) zip.write(buf, 0, k);
+                for (int k; trace.size() < MAX_TRACE
+                        && (k = in.read(buf, 0, Math.min(buf.length, MAX_TRACE - trace.size()))) > 0; ) trace.write(buf, 0, k);
+                zip.write(paths.hide(trace.toByteArray()));
                 zip.closeEntry();
                 n++;
             } catch (IOException | RuntimeException unreadable) {
