@@ -131,9 +131,9 @@ static void scan_range(uint32_t lo, uint32_t hi, const int *pat, int n, int *hit
     for (uint32_t base = lo; base < hi && *hits < 32; base += 256 * page) {
         uint32_t len = hi - base < 256 * page ? hi - base : 256 * page;
         uint32_t pages = (len + page - 1) / page;
-        if (mincore((void *)(uintptr_t)base, len, vec) != 0) {
+        if (mincore(GPTR(base), len, vec) != 0) {
             for (uint32_t i = 0; i < pages; i++)          /* a hole in this chunk: page by page */
-                vec[i] = mincore((void *)(uintptr_t)(base + i * page), page, vec + i) == 0 && (vec[i] & 1);
+                vec[i] = mincore(GPTR(base + i * page), page, vec + i) == 0 && (vec[i] & 1);
         }
         for (uint32_t i = 0; i < pages && *hits < 32; i++) {
             if (!(vec[i] & 1)) continue;
@@ -142,7 +142,7 @@ static void scan_range(uint32_t lo, uint32_t hi, const int *pat, int n, int *hit
             uint32_t pa = base + i * page;
             uint32_t avail = page + ((i + 1 < pages && (vec[i + 1] & 1)) ? page : 0);
             if (pa + avail > hi) avail = hi - pa;
-            const uint8_t *p = (const uint8_t *)(uintptr_t)pa;
+            const uint8_t *p = (const uint8_t *)GPTR(pa);
             for (uint32_t k = 0; k < page && k + (uint32_t)n <= avail && *hits < 32; k++) {
                 int j = 0;
                 while (j < n && (pat[j] < 0 || p[k + j] == pat[j])) j++;
@@ -369,12 +369,12 @@ void ff6_debug_frame(void) {
             unsigned char vec[1024];
             uint32_t lo = addr & ~4095u, pages = (addr + len - lo + 4095) / 4096;
             int ok = len > 0 && len <= (4u << 20) && pages <= sizeof vec &&
-                     mincore((void *)(uintptr_t)lo, pages * 4096, vec) == 0;
+                     mincore(GPTR(lo), pages * 4096, vec) == 0;
             for (uint32_t i = 0; ok && i < pages; i++) ok = vec[i] & 1;
             char out[1100];
             snprintf(out, sizeof out, "%s.%08X.bin", req, addr);
             FILE *d = ok ? fopen(out, "wb") : NULL;
-            if (d) { fwrite((const void *)(uintptr_t)addr, 1, len, d); fclose(d); }
+            if (d) { fwrite(GPTR(addr), 1, len, d); fclose(d); }
             ff6_log("memfind: dump 0x%08X+0x%X -> %s", addr, len, d ? out : "not resident (skipped)");
             continue;
         }

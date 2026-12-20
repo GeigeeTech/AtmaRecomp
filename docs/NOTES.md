@@ -402,7 +402,8 @@ Tested on the test device by moving two archives aside, which forced a fresh dow
 - **Mechanism:** synthesized controller events on the game's own pad. The first A waits for the
   title logo (`Flb/TitleLogo/Demo_TitleLogo.flb`); the rest wait for the title menu's layout
   (`Ui/Title/Title.flb`, loaded only after that first press).
-- **Sequence:** Load Game is down, down, A, then right n-1 times for File n, then A until loaded.
+- **Sequence:** Load Game is down, down (one down without a quicksave), A, then right, left (focuses the tab), down, A, then A until
+  loaded. Load Game opens on File n itself (0.5.2, see "Load Game opens on the last saved file").
 - **"Loaded":** the live play time matches the save's. The title plays the opening with its own
   party (Terra Lv 3, Wedge, Biggs), so a party alone proves nothing.
 - **Tested:** the launcher's Save States -> File 1 loaded Narshe Mines at 0:13:47 after 6 presses.
@@ -2356,3 +2357,88 @@ more serious path: mods could become native code.
   could change pictures or music, not code, and only inside the game folder); a save state is a
   memory image and is trusted (it lives in the app's own folder); guest memory shares the low
   4 GB with the app.
+
+## 2026-12-20 0.5.2: a build for devices whose low memory is taken (issue #13)
+
+**Symptom.** On an AYN Thor (firmware 1.0.0.492, 16 GB) Play returns to the launcher:
+`FF6.exe's address range 0x00400000-0x01E14000 is in use in this process (File exists)`, code 67.
+
+**Cause.** Guest addresses were host addresses, so the game needed that range free, and Android had
+something there. The report did not say what. Probably a larger Java heap limit
+(`dalvik.vm.heapsize`): the region space is twice the limit and is asked for at 0x12C00000, below the
+boot image near 0x70000000. Measured on the test Thor (firmware 1.0.0.377, limit 512 MB) by starting
+`dalvikvm64 -Xmx<limit>` 20 times each:
+
+| Limit | What is below 0x12C00000 | FF6.exe's range hit |
+| --- | --- | --- |
+| 512 MB | nothing | 0 of 20 |
+| 576 MB | nothing | 0 of 20 |
+| 768 MB | the region space no longer fits: it moves (0x01F00000-0x0C100000), or goes above the boot image and the large object space takes 0x00010000-0x30010000 | 13 of 20 |
+| 1024 MB | the runtime did not start | no result |
+
+(`app_process -Xmx` is no test: the system property overrides it.) The addresses are drawn again at
+each boot, since every app is forked from zygote. Not confirmed on the reporter's device.
+
+**Change: the shifted build.** The same lifted C, compiled with guest memory at 64 GiB.
+- `src/host/guest_shift.h` redefines `ADDR()` with a constant base. The base is a multiple of 4 GiB,
+  so truncating a host pointer still gives its guest address (GVA, RETP); only guest -> host needed
+  work: GPTR, APTR, ASTR and A32 go through `hle_ptr`/`ADDR` (pcrecomp patch 0031), guest NULL stays
+  NULL. Never cast a guest address to a pointer directly.
+- The engine (`libff6engine.a`) is one archive for both: `ff6_boot.c` sets `g_mem_base` from the weak
+  symbol `ff6_guest_base`, which only the shifted objects define.
+- `build_on_device.py`: `FF6_GUEST_SHIFT=1` drops RECOMP_FLAT_MEMORY and adds the header. The lift is
+  shared, so only the compile runs again. `guest_shift.h` is in no cache key of the normal build:
+  its objects and lift are reused as before (compile.version and lift.version did not change).
+- When: the game writes `files/device-build/low-memory-taken` (FF6_RANGE_TAKEN) when it stops with
+  67, 70, 72 or 73 for a taken range, or `DeviceBuild.chooseLayout` writes it before a first build
+  if the launcher's own process has the range taken (same zygote, same layout). The launcher then
+  explains and offers the build (`offerShiftedBuild`); without an answer the next Play makes it. The
+  normal library and objects are deleted at that point. The choice is kept: the shifted build runs
+  whatever Android maps, and a reboot would otherwise flip it back and forth.
+- Reports: `report.txt` has a "Memory layout" section (heap limits, whether the range is free, which
+  build, the low mappings with their owners), and game.log names what holds a taken range.
+- `FF6_TEST_IMAGE_CONFLICT=1` (env.txt) blocks FF6.exe's real range in the game process, in both
+  builds. Use it only in a separate test package: the switch to the shifted build is permanent.
+
+**Tested on the Thor** (separate test package with its own copies, removed afterwards):
+
+| Check | Result |
+| --- | --- |
+| Normal build, nothing blocked | save loads, 59.7 fps, 909 CPU ticks in 30 s (30% of a core) |
+| Normal build, range blocked | code 67 as in the issue, owner logged, marker written, launcher dialog |
+| Build now | 245 s (the first normal build took 258 s); normal library removed |
+| Shifted build, range blocked | same save loads, 59.7 fps, 923 ticks (30%), all 5 exe patches applied, sound |
+| Shifted build, play | field, world map, a battle won, menu, autosave written |
+| Later | no build, library kept, dialog stays away on reopening; the next Play switches and compiles |
+| `gameRangeTaken()` under `dalvikvm64 -Xmx512m` / `-Xmx768m` | agrees with /proc/self/maps in 40 of 40 runs, 13 of them with the range really taken |
+| 0.5.2 release APK over 0.5.1 | relinked in 1 s, no recompile, first frame 6 s after Play |
+
+CPU and build times are one run each. Not tested: the launcher's check choosing the shifted build for a
+first build on a device that needs it, and the reporter's device itself.
+
+### Load Game opens on the last saved file
+
+**Symptom.** Save States could load the wrong numbered file: with File 4 saved last, "File 4" loaded
+File 2 and "File 1" loaded File 4. The autoload pressed right n-1 times, as if the page opened on File 1.
+
+**How the game chooses.** `0x0049FE20` (and `0x004A3A40`, the page's second layout) sets the page's
+tab (+0x874) from the byte at 0x01CB1B50: the file saved last, 1-5, or 0 for none (then File 1). It is
+byte 0x10 of a 32-byte block kept in the container at +0x24, so at +0x34 there. `0x004E4200` reads the
+block at startup and `0x004E7A40`, saving to a file, writes it.
+
+**Fix** (`ff6_sdl2.c`, `autoload_first_tab`): callsite hooks at 0x0049F1B7 and 0x004A44BD put the file to
+load in that byte while the page reads it, and put the number back at once. No presses depend on
+the starting tab, wrapping or empty files any more. Nothing in the lift changed.
+
+**Also fixed: no quicksave.** The title menu (`0x005C7000`) lists Continue, first, only when bit 1 of
+0x014599BD says there is a quicksave (bit 0 is Load Game). Without it Load Game is one down, not two, and
+by that list the old second down
+would land on Exit (read from the code, not run on the old build). The autoload now leaves one out.
+
+**Tested on the Thor** (test package, crafted save files): 28 of 28 loads right, by play time. Files 1-5
+each with File 1, 4 and 5 saved last; Files 1-5 without a quicksave; Files 2 and 5 only, with and without
+a quicksave and with no last file; File 3 only; Continue. The stored number was unchanged each time. The
+shifted build was not run with this fix (same engine code).
+
+A crafted container needs the block at +0x24 from a real one: the game takes the file for one without
+saves unless 1B E4 repeats at +0x3C.

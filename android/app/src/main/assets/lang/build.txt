@@ -1366,3 +1366,42 @@ ko 지역 %d
 th พื้นที่ %d
 ru Область %d
 pt-BR Área %d
+
+= The game needs another build
+ja ゲームをもう一度ビルドする必要があります
+de Das Spiel muss noch einmal gebaut werden
+fr Le jeu doit être compilé à nouveau
+it Il gioco va compilato di nuovo
+es Hay que compilar el juego de nuevo
+zh-CN 游戏需要重新构建一次
+zh-TW 遊戲需要重新建置一次
+ko 게임을 다시 빌드해야 합니다
+th ต้องบิลด์เกมอีกครั้ง
+ru Игру нужно собрать ещё раз
+pt-BR O jogo precisa ser compilado de novo
+
+= On this device, Android is using the part of memory the game runs in. AtmaRecomp can build the game for another part instead.\n\nThis happens once and takes about as long as the first build. Your saves and mods stay as they are.
+ja このデバイスでは、ゲームが動作するメモリ領域を Android が使用しています。AtmaRecomp は別の領域で動くようにゲームをビルドできます。\n\nこれは一度だけで、最初のビルドと同じくらいの時間がかかります。セーブデータと MOD はそのまま残ります。
+de Auf diesem Gerät belegt Android den Speicherbereich, in dem das Spiel läuft. AtmaRecomp kann das Spiel für einen anderen Bereich bauen.\n\nDas passiert nur einmal und dauert etwa so lange wie der erste Build. Deine Spielstände und Mods bleiben unverändert.
+fr Sur cet appareil, Android occupe la zone de mémoire où le jeu fonctionne. AtmaRecomp peut compiler le jeu pour une autre zone.\n\nCela n'arrive qu'une fois et prend à peu près autant de temps que la première compilation. Vos sauvegardes et vos mods ne changent pas.
+it Su questo dispositivo Android occupa la zona di memoria in cui gira il gioco. AtmaRecomp può compilare il gioco per un'altra zona.\n\nSuccede una sola volta e richiede circa lo stesso tempo della prima compilazione. Salvataggi e mod restano come sono.
+es En este dispositivo, Android ocupa la zona de memoria donde funciona el juego. AtmaRecomp puede compilar el juego para otra zona.\n\nSolo ocurre una vez y tarda más o menos lo mismo que la primera compilación. Tus partidas y mods se quedan como están.
+zh-CN 在此设备上，Android 占用了游戏运行所需的内存区域。AtmaRecomp 可以为另一块区域构建游戏。\n\n只需进行一次，所需时间与首次构建差不多。你的存档和模组保持不变。
+zh-TW 在此裝置上，Android 佔用了遊戲執行所需的記憶體區域。AtmaRecomp 可以為另一塊區域建置遊戲。\n\n只需進行一次，所需時間與首次建置差不多。你的存檔和模組保持不變。
+ko 이 기기에서는 게임이 실행되는 메모리 영역을 Android가 사용하고 있습니다. AtmaRecomp가 다른 영역에서 실행되도록 게임을 빌드할 수 있습니다.\n\n한 번만 하면 되며 첫 빌드와 비슷한 시간이 걸립니다. 세이브와 모드는 그대로 유지됩니다.
+th บนอุปกรณ์นี้ Android กำลังใช้หน่วยความจำส่วนที่เกมใช้ทำงาน AtmaRecomp สามารถบิลด์เกมให้ใช้ส่วนอื่นแทนได้\n\nทำเพียงครั้งเดียวและใช้เวลาประมาณเท่ากับการบิลด์ครั้งแรก เซฟและม็อดของคุณยังคงเดิม
+ru На этом устройстве Android занимает область памяти, в которой работает игра. AtmaRecomp может собрать игру для другой области.\n\nЭто нужно сделать один раз и займёт примерно столько же времени, сколько первая сборка. Сохранения и моды останутся без изменений.
+pt-BR Neste dispositivo, o Android ocupa a área de memória em que o jogo roda. O AtmaRecomp pode compilar o jogo para outra área.\n\nIsso acontece uma única vez e leva mais ou menos o mesmo tempo da primeira compilação. Seus saves e mods continuam como estão.
+
+= Build now
+ja 今すぐビルド
+de Jetzt bauen
+fr Compiler maintenant
+it Compila ora
+es Compilar ahora
+zh-CN 立即构建
+zh-TW 立即建置
+ko 지금 빌드
+th บิลด์เลย
+ru Собрать сейчас
+pt-BR Compilar agora

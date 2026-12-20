@@ -517,7 +517,8 @@ static int keep_event(SDL_Event *e) {
  * (ff6_title_menu_seen):
  *   "c"    Continue (the menu's first item; a kept state was put in its slot), then A until
  *          the save is loaded (its question);
- *   "1"-"5" Load Game (two down), activate the first tab, move to File n, then confirm.
+ *   "1"-"5" Load Game (two down, or one when there is no Continue above New Game), which opens
+ *          on File n (autoload_first_tab), then confirm.
  * Loaded: the confirmation has closed and the live play time is the save's. The Continue prompt
  * already has the restored party and clock while it waits for Yes. The title shows the menu at
  * the first A; that A is pressed again if no menu follows within LOGO_RETRY frames.
@@ -534,6 +535,28 @@ enum {                                  /* game frames (60 a second at normal sp
     LOGO_SETTLE = 90, MENU_FADE = 72, AFTER_A = 90, AFTER_MOVE = 27, HOLD = 8, LOGO_RETRY = 240,
 };
 static SDL_JoystickID g_pad = -1;       /* the first controller the game opened */
+
+/* The Load Game page opens on the file saved last: both of its layouts (0x0049FE20, 0x004A3A40)
+ * read its number, 1-5 or 0 for none, from the block the game stores with its saves. While the
+ * autoload runs, the page reads the file to load there instead. The number itself is put back at
+ * once: the game writes that block out with its next save. */
+#define LAST_SAVED_FILE 0x01CB1B50u
+/* What the title menu (0x005C7000) lists besides New Game and Exit: bit 0 Load Game, bit 1 Continue,
+ * first in the list and only there with a quicksave. */
+#define TITLE_ITEMS 0x014599BDu
+static int g_autoload_file;             /* 1-5 while the autoload is to load that File, or 0 */
+
+static void autoload_first_tab(uint32_t page) {
+    int file = g_autoload_file;
+    uint8_t saved = MEM8(LAST_SAVED_FILE);
+    if (file) MEM8(LAST_SAVED_FILE) = (uint8_t)file;
+    recomp_lookup(page)();
+    if (!file) return;
+    MEM8(LAST_SAVED_FILE) = saved;
+    ff6_log("autoload: Load Game opens on File %d (last saved: %d)", file, saved);
+}
+static void load_page(void) { autoload_first_tab(0x0049FE20u); }
+static void load_page_2(void) { autoload_first_tab(0x004A3A40u); }
 
 static void autoload_button(SDL_Event *e, int button, int down, Uint32 now) {
     memset(e, 0, sizeof *e);
@@ -556,7 +579,7 @@ static int autoload_event(SDL_Event *e) {
         on = v && (*v == 'c' || (*v >= '1' && *v <= '5')) && (!v[1] || v[1] == ':');
         if (on && v[1] == ':') expect = strtol(v + 2, NULL, 10);
         if (on) {
-            file = *v == 'c' ? 0 : *v - '0';
+            g_autoload_file = file = *v == 'c' ? 0 : *v - '0';
             script[length++] = SDL_CONTROLLER_BUTTON_A;                 /* the title menu */
             if (file) {
                 script[length++] = SDL_CONTROLLER_BUTTON_DPAD_DOWN;
@@ -565,7 +588,6 @@ static int autoload_event(SDL_Event *e) {
                 /* The menu can open without a focused tab, leaving its preview empty. */
                 script[length++] = SDL_CONTROLLER_BUTTON_DPAD_RIGHT;
                 script[length++] = SDL_CONTROLLER_BUTTON_DPAD_LEFT;
-                for (int i = 1; i < file; i++) script[length++] = SDL_CONTROLLER_BUTTON_DPAD_RIGHT;
                 script[length++] = SDL_CONTROLLER_BUTTON_DPAD_DOWN;     /* Yes, load this data */
                 script[length++] = SDL_CONTROLLER_BUTTON_A;
             }
@@ -585,7 +607,7 @@ static int autoload_event(SDL_Event *e) {
             autoload_button(e, button, down = 0, now);
             return 1;
         }
-        on = 0;
+        on = g_autoload_file = 0;
         ff6_companion_boost(1);
         ff6_audio_mute(0);
         if (timed_out) ff6_log("autoload: no game after %u s (%d presses); stopped", AUTOLOAD_GIVE_UP_MS / 1000, presses);
@@ -600,7 +622,7 @@ static int autoload_event(SDL_Event *e) {
     long now_s = (long)ff6_companion_play_seconds();
     if (!down && step >= length && !ff6_continue_prompt_open() && ff6_companion_party_ready()
         && (expect < 0 || (now_s >= expect && now_s <= expect + 120))) {
-        on = 0;
+        on = g_autoload_file = 0;
         ff6_companion_boost(1);
         ff6_audio_mute(0);
         ff6_log("autoload: the save is loaded (%d presses, play time %ld s, %u ms after the first frame)",
@@ -611,6 +633,7 @@ static int autoload_event(SDL_Event *e) {
     if (step > 0 && !menu_seen) {                                       /* the menu fades in */
         menu_seen = 1;
         next = frames + MENU_FADE;
+        if (file && !(MEM8(TITLE_ITEMS) & 2)) step++;                   /* no Continue: one down less */
     }
     if ((int32_t)(frames - next) < 0) return 0;
     if (!down) button = step < length ? script[step] : SDL_CONTROLLER_BUTTON_A;
@@ -756,8 +779,10 @@ static void confirm_name(void) {
     stop_text_input();                            /* before the name-entry screen fades out */
 }
 
-void ff6_sdl_install_text_input(void) {
+void ff6_sdl_install_hooks(void) {
     ff6_callsite_install(0x004D2EA1u, confirm_name);
+    ff6_callsite_install(0x0049F1B7u, load_page);
+    ff6_callsite_install(0x004A44BDu, load_page_2);
 }
 
 /* ---- controllers ---------------------------------------------------------------------------- */

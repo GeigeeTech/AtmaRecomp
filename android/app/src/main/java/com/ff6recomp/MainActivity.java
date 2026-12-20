@@ -94,6 +94,8 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
     static final String WELCOMED = "welcomed";
     /** Developer: show the welcome page anyway (`am start ... --ez welcome true`); nothing is reset. */
     private static final String EXTRA_WELCOME = "welcome";
+    /** The rangeMarker (DeviceBuild) the player has already been told about, by its time. */
+    private static final String RANGE_TAKEN_SEEN = "range_taken_seen";
     /** Free storage setup asks for: the first build (DeviceBuild.FIRST_BUILD_BYTES) and room for mods. */
     private static final long SETUP_BYTES = DeviceBuild.FIRST_BUILD_BYTES + (512L << 20);
     static final String TOUCH_CONTROLS = "touch_controls", WALLPAPER = "wallpaper";
@@ -3266,6 +3268,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         startReady(startReadyAsked);
         startReadyAsked = false;
         buildMode();                                // back during a build that has not been asked yet
+        offerShiftedBuild();
         checkForUpdate();
         showAvailableUpdate();
     }
@@ -3390,6 +3393,21 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             return;
         }
         askNotifications();
+    }
+
+    /** The game came straight back because Android uses its addresses (issue #13): says so, once for
+     *  each time, and offers the build that avoids them. Without it, the next Play makes it. */
+    private void offerShiftedBuild() {
+        long when = DeviceBuild.rangeMarker(this).lastModified();
+        if (busy() || !setupDone() || !DeviceBuild.needsShiftedBuild(this) || prefs.getLong(RANGE_TAKEN_SEEN, 0) == when) return;
+        PlayJob.Request last = PlayJob.get().lastRequest();
+        AlertDialog d = showDialog(Ff6Menu.dialog(this).setTitle(Lang.t("The game needs another build"))
+                .setMessage(Lang.t("On this device, Android is using the part of memory the game runs in. AtmaRecomp can "
+                        + "build the game for another part instead.\n\nThis happens once and takes about as long as the "
+                        + "first build. Your saves and mods stay as they are."))
+                .setPositiveButton(Lang.t("Build now"), (x, w) -> play(last == null ? null : last.autoload()))
+                .setNegativeButton(Lang.t("Later"), null));
+        if (d != null) prefs.edit().putLong(RANGE_TAKEN_SEEN, when).apply();
     }
 
     /** Starts the ready game: when asked (the Start button or the notification), or by itself

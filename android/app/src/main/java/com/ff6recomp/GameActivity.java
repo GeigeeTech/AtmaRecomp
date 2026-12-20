@@ -554,6 +554,7 @@ public final class GameActivity extends SDLActivity {
         }
         String steamAchievements = getIntent().getStringExtra(EXTRA_STEAM_ACHIEVEMENTS);
         try {
+            android.system.Os.setenv("FF6_RANGE_TAKEN", DeviceBuild.rangeMarker(this).getAbsolutePath(), true);
             android.system.Os.setenv("FF6_STATES_DIR", SaveStates.dir(this).getAbsolutePath(), true);
             if (steamAchievements != null) android.system.Os.setenv("FF6_STEAM_ACHIEVEMENTS_DIR", steamAchievements, true);
             // minutes between autosaves (0 off); older launchers sent a switch

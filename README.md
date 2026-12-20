@@ -1,7 +1,7 @@
 # AtmaRecomp
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.5.1-brightgreen"> <!-- PEANUTS -->
+  <img alt="version" src="https://img.shields.io/badge/version-0.5.2-brightgreen"> <!-- PEANUTS -->
   <img alt="license" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue">
   <img alt="platform" src="https://img.shields.io/badge/platform-Android%2013%2B-green">
 </p>
@@ -421,6 +421,9 @@ Report security problems in a [GitHub issue](https://github.com/GeigeeTech/AtmaR
 
 ## Known limitations
 
+- FF6.exe normally runs at its own memory addresses. Where Android already uses them, the launcher
+  asks for one more build, which puts the game's memory elsewhere; it takes about as long as the
+  first build and is then kept.
 - The build supports the 2015 Steam `FF6.exe` with the SHA-1 listed above.
 - Device testing has covered one dual-screen Android handheld.
 - Widescreen has been checked on town and dungeon maps. The world map, map edges and sprites at

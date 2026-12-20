@@ -274,6 +274,7 @@ final class PlayJob {
             cancellation.check();
             building = true;
             w.stage = BUILD;
+            DeviceBuild.chooseLayout(app);
             w.firstBuild = !DeviceBuild.hasLibrary(app);
             w.label = Lang.t(w.firstBuild ? "Getting ready to build" : "Checking the game build");
             w.detail = "";

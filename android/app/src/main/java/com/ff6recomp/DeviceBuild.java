@@ -60,6 +60,40 @@ final class DeviceBuild {
         return new File(context.getFilesDir(), "device-build");
     }
 
+    /** Written by the game (src/host/ff6_boot.c, range_taken) when Android uses addresses its build
+     *  needs, or by chooseLayout before a first build. Kept for good: the shifted build runs
+     *  whatever Android maps, and going back would compile the game again. */
+    static File rangeMarker(Context context) {
+        return new File(workDir(context), "low-memory-taken");
+    }
+
+    /** Whether this device's game is built with its memory at 64 GiB (src/host/guest_shift.h). */
+    static boolean shifted(Context context) {
+        return rangeMarker(context).isFile();
+    }
+
+    /** The game found its addresses taken and the build that avoids them has not been started yet. */
+    static boolean needsShiftedBuild(Context context) {
+        return shifted(context) && !new File(workDir(context), "shifted").isFile();
+    }
+
+    /** Before a build, off the main thread: a first build looks for a taken range itself. The
+     *  normal build's library and objects go when a device leaves it: they can't run here. */
+    static void chooseLayout(Context context) throws IOException {
+        Path work = workDir(context).toPath();
+        if (new File(context.getApplicationInfo().nativeLibraryDir, "libff6game.so").isFile()) return;
+        if (!shifted(context)) {
+            if (hasLibrary(context) || !NativeCore.gameRangeTaken()) return;
+            Files.createDirectories(work);
+            Files.write(rangeMarker(context).toPath(), "launcher\n".getBytes(StandardCharsets.US_ASCII));
+        }
+        if (!needsShiftedBuild(context)) return;
+        File[] built = workDir(context).listFiles((dir, name) -> name.matches("libff6game-[0-9a-f]{64}\\.so"));
+        if (built != null) for (File library : built) Files.deleteIfExists(library.toPath());
+        if (Files.isDirectory(work.resolve("obj"))) deleteTree(work.resolve("obj"));
+        Files.write(work.resolve("shifted"), new byte[0]);
+    }
+
     static int workerBudget(int processors, long totalMemory, boolean lowRam, boolean fast) {
         int cpuBudget = Math.max(1, fast ? processors : processors / 2);
         long memoryBudget = Math.max(1, (totalMemory - SYSTEM_MEMORY_RESERVE) / MEMORY_PER_WORKER);
@@ -229,6 +263,7 @@ final class DeviceBuild {
         env.put("LD_LIBRARY_PATH", nativeDir.getPath());
         env.put("HOME", work.toString());
         env.put("TMPDIR", context.getCacheDir().getPath());
+        if (shifted(context)) env.put("FF6_GUEST_SHIFT", "1");
         command.directory(work.toFile()).redirectErrorStream(true).redirectOutput(log);
         int exit = runCommand(command, work, cancel, progress);
         if (exit == WORKER_KILLED) {

@@ -1,0 +1,214 @@
+From: AtmaRecomp
+Subject: [PATCH 31] win32hle: guest memory at a base above 4 GB
+
+A process whose low 4 GB already holds the image's own addresses (Android's
+Java heap) can't run guest address == host address. Reach guest memory through
+ADDR()/g_mem_base in the loader, the allocator and the shims' arguments. The
+base is a multiple of 4 GiB, so a host pointer truncated to 32 bits is still
+its guest address. With g_mem_base 0 nothing changes.
+---
+diff --git a/runtime/win32hle/guest_alloc.c b/runtime/win32hle/guest_alloc.c
+--- a/runtime/win32hle/guest_alloc.c
++++ b/runtime/win32hle/guest_alloc.c
+@@ -5,7 +5,9 @@
+  * 32-bit host malloc already satisfies that. On a 64-bit host (Linux/Android arm64,
+  * x86-64) malloc returns addresses above 4 GB, so every block the guest is handed an
+  * address of -- heap blocks, the TIB, guest stacks, DIB bits -- comes from one arena
+- * reserved at a fixed low range instead.
++ * reserved at a fixed low range instead. A host whose low 4 GB is taken maps guest memory at
++ * g_mem_base, a multiple of 4 GiB, so a host pointer truncated to 32 bits is still its guest
++ * address; the arena's own bookkeeping below is all in guest addresses.
+  *
+  * The allocator is first-fit over an address-ordered free list with neighbour
+  * coalescing. Each block carries a 16-byte header (size + magic) so free/realloc need
+@@ -14,6 +16,7 @@
+  */
+ #define _GNU_SOURCE
+ #include <errno.h>
++#include <stddef.h>
+ #include <pthread.h>
+ #include <stdint.h>
+ #include <stdio.h>
+@@ -42,6 +45,9 @@ static int      g_free_n, g_free_cap;
+ static uint32_t g_arena_lo, g_arena_hi;
+ static uint64_t g_live;
+ 
++extern ptrdiff_t g_mem_base;      /* host_lite.c */
++static void *ga_host(uint32_t va) { return (void *)((uintptr_t)va + (uintptr_t)g_mem_base); }
++
+ static void ga_die(const char *what, uint32_t va) {
+     fprintf(stderr, "[guest_alloc] FATAL: %s (0x%08X)\n", what, va);
+     abort();
+@@ -50,9 +56,9 @@ static void ga_die(const char *what, uint32_t va) {
+ int guest_alloc_init(uint32_t lo, uint32_t hi) {
+     if (g_arena_hi) return 0;
+ #ifdef GA_ARENA
+-    void *p = mmap((void *)(uintptr_t)lo, (size_t)(hi - lo), PROT_READ | PROT_WRITE,
++    void *p = mmap(ga_host(lo), (size_t)(hi - lo), PROT_READ | PROT_WRITE,
+                    MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
+-    if (p == MAP_FAILED || (uintptr_t)p != lo) {
++    if (p == MAP_FAILED || p != ga_host(lo)) {
+         fprintf(stderr, "[guest_alloc] cannot reserve [0x%08X,0x%08X): %s\n", lo, hi, strerror(errno));
+         if (p != MAP_FAILED) munmap(p, (size_t)(hi - lo));
+         return -1;
+@@ -124,7 +130,7 @@ static void *ga_alloc_locked(size_t n, int zero) {
+     uint32_t need = (uint32_t)((n + GA_HDR + GA_ALIGN - 1) & ~(size_t)(GA_ALIGN - 1));
+     uint32_t a = ga_take(need);
+     if (!a) return NULL;
+-    ga_hdr *h = (ga_hdr *)(uintptr_t)a;
++    ga_hdr *h = (ga_hdr *)ga_host(a);
+     h->size = need;
+     h->magic = GA_MAGIC;
+     g_live += need;
+@@ -134,9 +140,9 @@ static void *ga_alloc_locked(size_t n, int zero) {
+ }
+ 
+ static ga_hdr *ga_header(void *p) {
+-    uintptr_t a = (uintptr_t)p;
++    uintptr_t a = (uintptr_t)p - (uintptr_t)g_mem_base;
+     if (a < (uintptr_t)g_arena_lo + GA_HDR || a >= g_arena_hi) ga_die("free of a pointer outside the guest arena", (uint32_t)a);
+-    ga_hdr *h = (ga_hdr *)(a - GA_HDR);
++    ga_hdr *h = (ga_hdr *)((uint8_t *)p - GA_HDR);
+     if (h->magic != GA_MAGIC) ga_die("free of a corrupt or foreign guest block", (uint32_t)a);
+     return h;
+ }
+@@ -214,6 +220,6 @@ void guest_alloc_set_free_ranges(const uint32_t *pairs, uint32_t n, uint64_t liv
+ }
+ 
+ int guest_alloc_is_guest(const void *p) {
+-    uintptr_t a = (uintptr_t)p;
++    uintptr_t a = (uintptr_t)p - (uintptr_t)g_mem_base;
+     return g_arena_hi ? (a >= g_arena_lo && a < g_arena_hi) : (a <= 0xffffffffu);
+ }
+diff --git a/runtime/win32hle/host_lite.c b/runtime/win32hle/host_lite.c
+--- a/runtime/win32hle/host_lite.c
++++ b/runtime/win32hle/host_lite.c
+@@ -126,8 +126,8 @@ void mach_thread_cleanup(void) {
+     if (!g_ms.stack) return;
+     if (g_ms.depth) hle_fatal("mach_thread_cleanup while executing guest code");
+     pthread_mutex_lock(&g_mach);
+-    guest_free((void *)(uintptr_t)g_ms.tib);
+-    guest_free((void *)(uintptr_t)g_ms.stack);
++    guest_free(hle_ptr(g_ms.tib));
++    guest_free(hle_ptr(g_ms.stack));
+     memset(&g_ms, 0, sizeof g_ms);
+     pthread_mutex_unlock(&g_mach);
+ }
+diff --git a/runtime/win32hle/pe_loader.c b/runtime/win32hle/pe_loader.c
+--- a/runtime/win32hle/pe_loader.c
++++ b/runtime/win32hle/pe_loader.c
+@@ -13,6 +13,7 @@
+ #include <sys/stat.h>
+ #include "pe_format.h"
+ #include "pe_loader.h"
++#include "recomp_types.h"   /* ADDR: where guest memory is mapped */
+ 
+ #define PAGE 0x1000u
+ static uint32_t round_up(uint32_t v, uint32_t a) { return (v + a - 1) & ~(a - 1); }
+@@ -35,14 +36,14 @@ void recomp_pe_relocate(uint32_t base, uint32_t reloc_rva, uint32_t reloc_size,
+     if (!reloc_rva || !reloc_size || !delta) return;
+     uint32_t off = 0;
+     while (off < reloc_size) {
+-        pe_base_reloc *blk = (pe_base_reloc *)(uintptr_t)(base + reloc_rva + off);
++        pe_base_reloc *blk = (pe_base_reloc *)ADDR(base + reloc_rva + off);
+         if (blk->SizeOfBlock < sizeof *blk) break;
+         uint32_t nent = (blk->SizeOfBlock - (uint32_t)sizeof *blk) / 2;
+         uint16_t *ent = (uint16_t *)(blk + 1);
+         for (uint32_t i = 0; i < nent; i++) {
+             uint32_t type = ent[i] >> 12, where = ent[i] & 0x0FFF;
+             if (type == PE_REL_HIGHLOW)
+-                *(uint32_t *)(uintptr_t)(base + blk->VirtualAddress + where) += (uint32_t)delta;
++                *(uint32_t *)ADDR(base + blk->VirtualAddress + where) += (uint32_t)delta;
+             /* type 0 (ABSOLUTE) is padding; others are unused on x86 PE32 */
+         }
+         off += blk->SizeOfBlock;
+@@ -67,19 +68,19 @@ int recomp_pe_map(const char *path, pe_image *img) {
+ 
+     /* Reserve the image's VA range, fixed. On a 32-bit host the VA is a real
+      * host address, so a 1:1 map means every MEM32(va) in lifted code lands. */
+-    void *p = mmap((void *)(uintptr_t)image_base, span, PROT_READ | PROT_WRITE,
++    void *p = mmap((void *)ADDR(image_base), span, PROT_READ | PROT_WRITE,
+                    MAP_FIXED | MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+     if (p == MAP_FAILED) { free(file); fprintf(stderr, "[pe] mmap @ 0x%08X failed\n", image_base); return 1; }
+     uint32_t base = (uint32_t)(uintptr_t)p;
+ 
+     /* headers, then each section's raw data (the rest of VirtualSize is the
+      * zero MAP_ANONYMOUS already gave us, i.e. .bss). */
+-    memcpy((void *)(uintptr_t)base, file, opt->SizeOfHeaders);
++    memcpy((void *)ADDR(base), file, opt->SizeOfHeaders);
+     pe_section_header *sec = (pe_section_header *)((uint8_t *)&nt->OptionalHeader + nt->FileHeader.SizeOfOptionalHeader);
+     for (int i = 0; i < nt->FileHeader.NumberOfSections; i++) {
+         uint32_t copy = sec[i].SizeOfRawData < sec[i].VirtualSize ? sec[i].SizeOfRawData : sec[i].VirtualSize;
+         if (copy && (size_t)sec[i].PointerToRawData + copy <= flen)
+-            memcpy((void *)(uintptr_t)(base + sec[i].VirtualAddress), file + sec[i].PointerToRawData, copy);
++            memcpy((void *)ADDR(base + sec[i].VirtualAddress), file + sec[i].PointerToRawData, copy);
+     }
+ 
+     if (base != image_base) {
+@@ -101,11 +102,11 @@ int recomp_pe_bind(const pe_image *img, uint32_t (*resolve)(const char *name)) {
+     if (!img->import_rva) return 0;
+     uint32_t base = img->base;
+     int unresolved = 0, bound = 0;
+-    pe_import_descriptor *d = (pe_import_descriptor *)(uintptr_t)(base + img->import_rva);
++    pe_import_descriptor *d = (pe_import_descriptor *)ADDR(base + img->import_rva);
+     for (; d->Name; d++) {
+-        const char *dll = (const char *)(uintptr_t)(base + d->Name);
+-        uint32_t *ilt = (uint32_t *)(uintptr_t)(base + (d->OriginalFirstThunk ? d->OriginalFirstThunk : d->FirstThunk));
+-        uint32_t *iat = (uint32_t *)(uintptr_t)(base + d->FirstThunk);
++        const char *dll = (const char *)ADDR(base + d->Name);
++        uint32_t *ilt = (uint32_t *)ADDR(base + (d->OriginalFirstThunk ? d->OriginalFirstThunk : d->FirstThunk));
++        uint32_t *iat = (uint32_t *)ADDR(base + d->FirstThunk);
+         for (; *ilt; ilt++, iat++) {
+             uint32_t va = 0;
+             if (*ilt & PE_ORDINAL_FLAG) {
+@@ -113,7 +114,7 @@ int recomp_pe_bind(const pe_image *img, uint32_t (*resolve)(const char *name)) {
+                  * resolver to answer by "DLL#N" if it chooses. */
+                 va = 0;
+             } else {
+-                const char *name = (const char *)(uintptr_t)(base + *ilt + 2); /* skip hint word */
++                const char *name = (const char *)ADDR(base + *ilt + 2); /* skip hint word */
+                 va = resolve(name);
+                 if (!va) fprintf(stderr, "[pe] unresolved import %s!%s\n", dll, name);
+             }
+diff --git a/runtime/win32hle/user32.c b/runtime/win32hle/user32.c
+--- a/runtime/win32hle/user32.c
++++ b/runtime/win32hle/user32.c
+@@ -76,7 +76,7 @@ uint32_t hle_first_hwnd(void) { return g_win_n ? g_win[0].hwnd : 0; }
+ static void u_RegisterClassA(void) {
+     uint32_t wc = A32(0);
+     uint32_t wndproc = MEM32(wc + 4);
+-    const char *name = (const char *)(uintptr_t)MEM32(wc + 36);
++    const char *name = (const char *)hle_ptr(MEM32(wc + 36));
+     if (g_cls_n < MAXW && name) { strncpy(g_cls[g_cls_n].name, name, 63); g_cls[g_cls_n].wndproc = wndproc; g_cls_n++; }
+     RET(1, 1);
+ }
+@@ -85,7 +85,7 @@ static void u_RegisterClassA(void) {
+  * hInst, param) - 12 args. Look the class's WndProc up by name, mint an HWND,
+  * and remember the pair so DispatchMessage can find it. */
+ static void u_CreateWindowExA(void) {
+-    const char *cls = (const char *)(uintptr_t)A32(1);
++    const char *cls = (const char *)hle_ptr(A32(1));
+     uint32_t wndproc = cls ? cls_wndproc(cls) : 0;
+     uint32_t hwnd = g_next_hwnd++;
+     if (g_win_n < MAXW) { g_win[g_win_n].hwnd = hwnd; g_win[g_win_n].wndproc = wndproc; g_win_n++; }
+diff --git a/runtime/win32hle/win32hle.h b/runtime/win32hle/win32hle.h
+--- a/runtime/win32hle/win32hle.h
++++ b/runtime/win32hle/win32hle.h
+@@ -38,11 +38,14 @@ typedef uint32_t win_handle;   /* HANDLE/HWND/HDC/HMODULE/HBITMAP... */
+ /* Stdcall argument access from inside a shim. g_esp -> [ret][arg0][arg1]...,
+  * so argument i (0-based) is at g_esp + 4 + 4*i. */
+ static inline uint32_t hle_a32(int i) {
+-    return *(uint32_t *)(uintptr_t)(g_esp + 4u + 4u * (uint32_t)i);
++    return *(uint32_t *)ADDR(g_esp + 4u + 4u * (uint32_t)i);
+ }
++/* The host pointer for a guest address; guest NULL stays NULL wherever guest memory is mapped
++ * (g_mem_base). The way back is a plain truncation: g_mem_base is a multiple of 4 GiB. */
++static inline void *hle_ptr(uint32_t va) { return va ? (void *)ADDR(va) : (void *)0; }
+ #define A32(i)   hle_a32(i)                       /* arg i as uint32_t */
+-#define APTR(i)  ((void *)(uintptr_t)hle_a32(i))  /* arg i as a pointer */
+-#define ASTR(i)  ((char *)(uintptr_t)hle_a32(i))  /* arg i as a char*  */
++#define APTR(i)  hle_ptr(hle_a32(i))  /* arg i as a pointer */
++#define ASTR(i)  ((char *)hle_ptr(hle_a32(i)))  /* arg i as a char*  */
+ 
+ /* Return from a stdcall shim: set eax and pop ret + argc args. Every shim ends
+  * in exactly one of these; the argc is the callee's own purge. */

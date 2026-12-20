@@ -156,6 +156,8 @@ def package(apk, output, archives):
         for source in sorted((pcrecomp / "runtime/recomp32").glob("*.h")):
             add("include/" + source.name, source.read_bytes(), compile_key)
         add("include/portable_guest.h", (ROOT / "src/host/portable_guest.h").read_bytes(), compile_key)
+        # Only the shifted build includes it, and names its objects by this file's digest.
+        add("include/guest_shift.h", (ROOT / "src/host/guest_shift.h").read_bytes())
         for source in archives:
             add("rt/" + source.name, source.read_bytes())
         add("compile.version", compile_key.hexdigest().encode())

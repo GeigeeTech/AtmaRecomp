@@ -39,6 +39,8 @@ set(RT   "${FF6_ROOT}/external/pcrecomp/runtime")
 set(GEN  "${FF6_ROOT}/gen")
 set(HOST "${FF6_ROOT}/src/host")
 set(FF6_GUEST_DEFS RECOMP_FLAT_MEMORY RECOMP_STRICT_ICALL)
+# The engine runs either lift: guest memory at its own addresses, or shifted (src/host/guest_shift.h)
+set(FF6_ENGINE_DEFS RECOMP_STRICT_ICALL)
 
 # The build kit includes this archive and gl4es. The phone links them with its lift of FF6.exe.
 add_library(ff6engine STATIC
@@ -78,7 +80,7 @@ add_library(ff6engine STATIC
 set_target_properties(ff6engine PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(ff6engine PRIVATE "${RT}/recomp32" "${RT}/win32hle" "${HOST}"
                              "${FF6_ROOT}/src/hle" "${FF6_ROOT}/src/gfx" "${FF6_ROOT}/external/gl4es/include")
-target_compile_definitions(ff6engine PRIVATE ${FF6_GUEST_DEFS})
+target_compile_definitions(ff6engine PRIVATE ${FF6_ENGINE_DEFS})
 target_compile_options(ff6engine PRIVATE -O1 -g0 -Wall -Wno-unused-function -Wno-unused-but-set-variable)
 set_source_files_properties("${FF6_ROOT}/src/gfx/ff6_gl4es.c" PROPERTIES
   COMPILE_DEFINITIONS "${GL4ES_DEFS}"

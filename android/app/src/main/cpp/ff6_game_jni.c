@@ -191,7 +191,7 @@ static void on_fatal(int sig, siginfo_t *si, void *uc) {
             signame(sig), si ? si->si_addr : 0, g_cur_func, g_eax, g_ebx, g_ecx, g_edx, g_esi, g_edi, g_ebp, g_esp);
     /* the top of the guest stack: return addresses there name the callers */
     if (g_esp >= 0x02000000u && g_esp < 0x7FFFFF00u) {
-        const uint32_t *sp = (const uint32_t *)(uintptr_t)g_esp;
+        const uint32_t *sp = (const uint32_t *)ADDR(g_esp);
         dprintf(2, "  guest stack:");
         for (int i = 0; i < 24; i++) dprintf(2, "%s%08X", i % 8 ? " " : "\n    ", sp[i]);
         dprintf(2, "\n");

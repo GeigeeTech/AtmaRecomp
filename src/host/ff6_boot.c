@@ -29,6 +29,10 @@
 #include "ff6_hle.h"
 #include "ff6_mods.h"
 
+/* Where the lift linked with this engine maps guest memory: guest_shift.h defines it in the shifted
+ * build (64 GiB); the normal build has no such symbol, and guest addresses are host addresses. */
+extern const uint64_t ff6_guest_base __attribute__((weak));
+
 /* msvcp120.dll's lift (gen/msvcp120_recomp_dispatch.c). */
 extern const recomp_dispatch_entry_t msvcp120_recomp_dispatch_table[];
 extern const uint32_t msvcp120_recomp_dispatch_count;
@@ -92,7 +96,10 @@ static int pick_layout(uint32_t *alo, uint32_t *ahi) {
     char line[512];
     while (fgets(line, sizeof line, f) && n < 2048) {
         unsigned long long a, b;
-        if (sscanf(line, "%llx-%llx", &a, &b) != 2 || a >= FF6_LAYOUT_MAX) continue;
+        if (sscanf(line, "%llx-%llx", &a, &b) != 2 || b <= (unsigned long long)g_mem_base) continue;
+        a = a > (unsigned long long)g_mem_base ? a - (unsigned long long)g_mem_base : 0;
+        b -= (unsigned long long)g_mem_base;
+        if (a >= FF6_LAYOUT_MAX) continue;
         occ[n][0] = (uint32_t)a; occ[n][1] = (uint32_t)(b < FF6_LAYOUT_MAX ? b : FF6_LAYOUT_MAX); n++;
     }
     fclose(f);
@@ -120,12 +127,25 @@ static int pick_layout(uint32_t *alo, uint32_t *ahi) {
     return 0;
 }
 
-/* Reproduce a device with either preferred DLL range already occupied (files/env.txt). */
-static void test_dll_conflict(uint32_t base, uint32_t span) {
-    void *p = mmap(GPTR(base), span, PROT_NONE,
+/* Reproduce a device that already uses a low range (files/env.txt): host addresses on purpose, so
+ * the shifted build runs with it taken too. */
+static void test_conflict_at(uint32_t base, uint32_t span) {
+    void *p = mmap((void *)(uintptr_t)base, span, PROT_NONE,
                    MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
-    if (p == GPTR(base)) ff6_log("DLL collision test: reserved 0x%08X-0x%08X", base, base + span);
+    if (p == (void *)(uintptr_t)base) ff6_log("collision test: reserved 0x%08X-0x%08X", base, base + span);
     else if (p != MAP_FAILED) munmap(p, span);
+}
+
+/* Android holds addresses this build needs. Tell the launcher (DeviceBuild.shifted): its next build
+ * maps guest memory at 64 GiB instead, clear of everything in the low 4 GB. */
+static int range_taken(int code) {
+    const char *marker = getenv("FF6_RANGE_TAKEN");
+    if (marker && *marker && !g_mem_base) {
+        FILE *f = fopen(marker, "w");
+        if (f) { fprintf(f, "%d\n", code); fclose(f); }
+        ff6_log("the next Play builds the game for another place in memory");
+    }
+    return code;
 }
 
 int ff6_boot_and_run(const char *game_dir, const char *mods_profile) {
@@ -134,15 +154,20 @@ int ff6_boot_and_run(const char *game_dir, const char *mods_profile) {
         return 66;
     }
     ff6_mods_init(game_dir, mods_profile);
+    if (&ff6_guest_base) g_mem_base = (ptrdiff_t)ff6_guest_base;
+    if (g_mem_base) ff6_log("guest memory at 0x%llX (the shifted build)", (unsigned long long)g_mem_base);
+    const char *test_image = getenv("FF6_TEST_IMAGE_CONFLICT");
+    if (test_image && !strcmp(test_image, "1")) test_conflict_at(FF6_IMAGE_LO, FF6_IMAGE_SIZE);
     /* pe_loader maps with MAP_FIXED, which would silently replace whatever is there: check the
      * image range is free first. */
-    void *probe = mmap((void *)(uintptr_t)FF6_IMAGE_LO, FF6_IMAGE_SIZE, PROT_NONE,
+    void *probe = mmap(GPTR(FF6_IMAGE_LO), FF6_IMAGE_SIZE, PROT_NONE,
                        MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
-    if (probe == MAP_FAILED || (uintptr_t)probe != FF6_IMAGE_LO) {
+    if (probe == MAP_FAILED || probe != GPTR(FF6_IMAGE_LO)) {
         ff6_log("FF6.exe's address range 0x%08X-0x%08X is in use in this process (%s)",
                 FF6_IMAGE_LO, FF6_IMAGE_LO + FF6_IMAGE_SIZE, probe == MAP_FAILED ? strerror(errno) : "moved");
         if (probe != MAP_FAILED) munmap(probe, FF6_IMAGE_SIZE);
-        return 67;
+        ff6_log_owners("FF6.exe", FF6_IMAGE_LO, FF6_IMAGE_LO + FF6_IMAGE_SIZE);
+        return range_taken(67);
     }
     munmap(probe, FF6_IMAGE_SIZE);
 
@@ -160,19 +185,19 @@ int ff6_boot_and_run(const char *game_dir, const char *mods_profile) {
     };
     const char *test_conflict = getenv("FF6_TEST_DLL_CONFLICT");
     if (test_conflict && !strcmp(test_conflict, "1")) {
-        test_dll_conflict(MSVCP120_BASE, MSVCP120_SPAN);
-        test_dll_conflict(FTGL_BASE, FTGL_SPAN);
+        test_conflict_at(MSVCP120_BASE, MSVCP120_SPAN);
+        test_conflict_at(FTGL_BASE, FTGL_SPAN);
     }
     /* Reserve the selected addresses before picking a guest heap that might cover them. */
     const ff6_module_layout *msvcp120 = ff6_reserve_module("msvcp120.dll", MSVCP120_SPAN, msvcp120_layouts,
                                                          sizeof msvcp120_layouts / sizeof *msvcp120_layouts);
-    if (!msvcp120) return 72;
+    if (!msvcp120) return range_taken(72);
     const ff6_module_layout *ftgl = ff6_reserve_module("ftgl.dll", FTGL_SPAN, ftgl_layouts,
                                                      sizeof ftgl_layouts / sizeof *ftgl_layouts);
-    if (!ftgl) return 73;
+    if (!ftgl) return range_taken(73);
 
     uint32_t arena_lo, arena_hi;
-    if (pick_layout(&arena_lo, &arena_hi) != 0) return 70;
+    if (pick_layout(&arena_lo, &arena_hi) != 0) return range_taken(70);
     if (guest_alloc_init(arena_lo, arena_hi) != 0) {
         ff6_log("could not reserve the guest heap [0x%08X,0x%08X)", arena_lo, arena_hi);
         return 70;
@@ -207,7 +232,7 @@ int ff6_boot_and_run(const char *game_dir, const char *mods_profile) {
     ff6_gl_install_widescreen();
     ff6_gl_install_dash_icon();
     recomp_yield_hook = ff6_yield_machine;     /* long frames let the audio callback in */
-    ff6_sdl_install_text_input();
+    ff6_sdl_install_hooks();
     ff6_log("calling lifted entry 0x%08X", recomp_host_entry());
     uint32_t rc = recomp_host_run();
     ff6_log("entry returned 0x%08X", rc);

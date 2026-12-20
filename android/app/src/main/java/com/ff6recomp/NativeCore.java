@@ -10,5 +10,9 @@ final class NativeCore {
 
     static native String buildInfo();
 
-    static native String probeGuestMemory();
+    /** Whether this process already uses FF6.exe's own addresses (the game's process is laid out alike). */
+    static native boolean gameRangeTaken();
+
+    /** What this process has mapped in low memory, a line each. */
+    static native String lowMemory();
 }

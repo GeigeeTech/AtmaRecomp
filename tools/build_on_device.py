@@ -42,6 +42,9 @@ COMPILE_OPTIONS = ("--target=aarch64-none-linux-android29", "-DRECOMP_FLAT_MEMOR
                    "-D_FORTIFY_SOURCE=2", "-fPIC", "-O1", "-mllvm", "-disable-machine-cse", "-mllvm",
                    "-disable-cgp", "-mllvm", "-enable-misched=false", "-mllvm", "-enable-post-misched=false",
                    "-w", "-fno-strict-aliasing", "-ffp-contract=off")
+# Android already uses addresses the game needs in this app's process (the launcher says so,
+# DeviceBuild.shifted): the same lifted C compiled with guest memory at 64 GiB (guest_shift.h).
+SHIFTED = os.environ.get("FF6_GUEST_SHIFT") == "1"
 # Each module's C files end about every CHUNK_BYTES (run_lift.py file_plan), the unit lifted and
 # compiled at once: small enough that slower cores do not hold up the end of the build.
 CHUNK_BYTES = 3 << 20
@@ -387,16 +390,24 @@ def available_memory():
     return None
 
 
+def compile_options():
+    if SHIFTED:
+        return tuple(option for option in COMPILE_OPTIONS if option != "-DRECOMP_FLAT_MEMORY")
+    return COMPILE_OPTIONS
+
+
 def objects_dir(kit, work):
     # One folder per compiler and options: a kit that changes neither keeps its objects.
-    return work / "obj" / key(read(kit / "compile.version"), *COMPILE_OPTIONS)
+    shift = (digest(kit / "include/guest_shift.h"),) if SHIFTED else ()
+    return work / "obj" / key(read(kit / "compile.version"), *compile_options(), *shift)
 
 
 def build_objects(kit, native, game, work, variants, report):
     objects = objects_dir(kit, work)
     objects.mkdir(parents=True, exist_ok=True)
     base = [native / "libllvm.so", "clang", f"--sysroot={kit / 'sysroot'}", f"-resource-dir={kit / 'clang'}",
-            f"-I{kit / 'include'}", "-include", kit / "include/portable_guest.h", *COMPILE_OPTIONS]
+            f"-I{kit / 'include'}", "-include", kit / "include/portable_guest.h",
+            *(("-include", kit / "include/guest_shift.h") if SHIFTED else ()), *compile_options()]
     slots = Slots(work)
     # Lifted files wait here, and each free slot compiles the largest of them. Taken in the order
     # the lifter finished them, msvcp120's largest files (estimated at a third of their real C)
@@ -476,6 +487,8 @@ def build(kit, native, game, work, profile):
     report("Verifying game files…")
     game = game.resolve()
     print(f"Using Steam folder {game}", flush=True)
+    if SHIFTED:
+        print("Shifted build: guest memory at 64 GiB, because Android uses the game's own addresses", flush=True)
     for filename, (_, expected) in MODULES.items():
         path = game / filename
         if path.resolve().parent != game:
@@ -486,7 +499,8 @@ def build(kit, native, game, work, profile):
     # Keep previously lifted variants when switching presets. The game's profile still decides
     # which patches apply. A new code patch re-lifts FF6 and reuses identical C chunks.
     known = sorted(path for path in (work / "variants").glob("*.json") if allowed_variant(path))
-    version = key(kit.name, digest(native / "libSDL2.so"), *(path.stem for path in known))
+    version = key(kit.name, digest(native / "libSDL2.so"), *(path.stem for path in known),
+                  *(("shifted",) if SHIFTED else ()))
     output = work / f"libff6game-{version}.so"
     if not output.is_file():
         print(f"Build worker limit: {Slots(work).limit()} (CPU and memory budget)", flush=True)

@@ -100,6 +100,14 @@ final class ReportZip {
                 : "chosen folder, " + Storage.root(c) + (Storage.missing(c) ? " (can't be reached)" : "")).append('\n');
         if (place == Storage.CUSTOM) s.append("All files access: ").append(Storage.allFilesAccess(c)).append('\n');
 
+        section(s, "Memory layout");
+        ActivityManager am = c.getSystemService(ActivityManager.class);
+        s.append("Java heap limit: ").append(am.getMemoryClass()).append(" MB, large ").append(am.getLargeMemoryClass()).append(" MB\n");
+        s.append("The game's addresses (0x00400000-0x01E14000): ")
+                .append(NativeCore.gameRangeTaken() ? "in use" : "free").append(" in the launcher's process\n");
+        s.append("Game build: ").append(DeviceBuild.shifted(c) ? "shifted (memory at 64 GiB)" : "normal").append('\n');
+        s.append("Low memory in the launcher's process:\n").append(NativeCore.lowMemory());
+
         section(s, "Launcher settings");
         prefs(s, c.getSharedPreferences("ff6recomp", Context.MODE_PRIVATE));
         section(s, "Game settings");

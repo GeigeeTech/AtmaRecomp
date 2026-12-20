@@ -260,7 +260,7 @@ static void log_callers(const char *what) {
     if (!on) return;
     char line[512];
     int n = snprintf(line, sizeof line, "save trace %s:", what);
-    const uint32_t *sp = (const uint32_t *)(uintptr_t)g_esp;
+    const uint32_t *sp = (const uint32_t *)GPTR(g_esp);
     for (int i = 0, k = 0; i < 512 && k < 20 && n < (int)sizeof line - 12; i++)
         if (sp[i] >= 0x00401000u && sp[i] < 0x00B44000u) { n += snprintf(line + n, sizeof line - n, " %08X", sp[i]); k++; }
     ff6_log("%s", line);

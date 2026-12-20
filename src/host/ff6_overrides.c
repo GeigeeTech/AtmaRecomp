@@ -59,7 +59,7 @@ void ff6_run_callsite(void) {
 
 /* RECOMP_CODE_MATCH: do the n bytes at guest va (masked) equal the lifted variant's bytes? */
 int ff6_code_match(uint32_t va, const char *bytes, const char *mask, uint32_t n) {
-    const unsigned char *mem = (const unsigned char *)(uintptr_t)va;
+    const unsigned char *mem = (const unsigned char *)ADDR(va);
     for (uint32_t i = 0; i < n; i++)
         if ((mem[i] & (unsigned char)mask[i]) != ((unsigned char)bytes[i] & (unsigned char)mask[i]))
             return 0;

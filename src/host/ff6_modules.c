@@ -120,7 +120,7 @@ uint32_t *ff6_iat_slot(uint32_t exe_base, const char *dll, const char *name) {
 /* Log what already holds part of [lo, hi): the /proc/self/maps lines, e.g.
  * "[anon:dalvik-main space (region space)]" for ART's Java heap. A bug report then names the
  * owner, and the next fallback address can be picked from real device layouts. */
-static void log_owners(const char *file, uint32_t lo, uint32_t hi) {
+void ff6_log_owners(const char *file, uint32_t lo, uint32_t hi) {
     FILE *f = fopen("/proc/self/maps", "r");
     if (!f) return;
     char line[512];
@@ -131,7 +131,7 @@ static void log_owners(const char *file, uint32_t lo, uint32_t hi) {
         char perms[8] = "";
         int name = 0;
         if (sscanf(line, "%llx-%llx %7s %*s %*s %*s %n", &a, &b, perms, &name) < 2) continue;
-        if (b <= lo || a >= hi) continue;
+        if (b <= (uintptr_t)GPTR(lo) || a >= (uintptr_t)GPTR(hi)) continue;
         if (shown == 4) { more++; continue; }
         shown++;
         ff6_log("%s:   0x%08llX-0x%08llX %s %s", file, a, b, perms,
@@ -166,7 +166,7 @@ const ff6_module_layout *ff6_reserve_module(const char *file, uint32_t span,
         ff6_log("%s: cannot reserve 0x%08X-0x%08X (%s)", file, base, base + span,
                 p == MAP_FAILED ? strerror(err) : "moved");
         if (p != MAP_FAILED) munmap(p, span);
-        else if (err == EEXIST) log_owners(file, base, base + span);
+        else if (err == EEXIST) ff6_log_owners(file, base, base + span);
     }
     ff6_log("%s: no free address with a matching game build", file);
     return NULL;

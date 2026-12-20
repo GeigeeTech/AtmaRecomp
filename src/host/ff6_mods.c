@@ -36,6 +36,7 @@
 #include "recomp_types.h"
 #include "win32hle.h"
 #include "ff6_boot.h"
+#include "ff6_hle.h"
 #include "ff6_mods.h"
 
 /* ---- the overlay index: lower-case game-relative path -> host path ------------------------ */
@@ -162,7 +163,7 @@ const char *ff6_mods_lookup(const char *rel) {
 
 /* File offset -> VA, from the section table of the image mapped at base. */
 static uint32_t off_to_va(uint32_t base, uint32_t off, int *code) {
-    const uint8_t *h = (const uint8_t *)(uintptr_t)base;
+    const uint8_t *h = (const uint8_t *)GPTR(base);
     uint32_t pe = *(const uint32_t *)(h + 0x3C);
     uint16_t nsec = *(const uint16_t *)(h + pe + 6), osz = *(const uint16_t *)(h + pe + 20);
     const uint8_t *s = h + pe + 24 + osz;
@@ -185,7 +186,7 @@ static int patch_byte(uint32_t base, uint32_t off, int old, uint8_t val, int *nd
     int code = 0;
     uint32_t va = off_to_va(base, off, &code);
     if (!va) return -1;
-    uint8_t *p = (uint8_t *)(uintptr_t)va;
+    uint8_t *p = (uint8_t *)GPTR(va);
     if (old >= 0 && *p != (uint8_t)old && *p != val) return -2;
     *p = val;
     if (code) { (*ncode)++; if (g_n_code < MAX_CODE_BYTES) g_code_va[g_n_code++] = va; }
@@ -284,7 +285,7 @@ int ff6_title_menu_seen(void) { return g_title_menu; }
 static void obb_lookup_hook(void) {
     static int log_all = -1;
     if (log_all < 0) { const char *e = getenv("FF6_LOG_OBB"); log_all = e && !strcmp(e, "1"); }
-    const char *name = (const char *)(uintptr_t)A32(0);
+    const char *name = (const char *)GPTR(A32(0));
     if (strstr(name, "TitleLogo/Demo_TitleLogo.flb")) g_title_menu |= 1;
     if (strstr(name, "Ui/Title/Title.flb")) g_title_menu |= 2;
     char rel[700], host[1200];

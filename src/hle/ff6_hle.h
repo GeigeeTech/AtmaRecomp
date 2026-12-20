@@ -4,7 +4,9 @@
  * Shim ABI (win32hle.h): a shim is void(void); g_esp points at [ret][arg0][arg1]...; A32(i) reads
  * argument i; RET(eax, n) returns and pops the return address plus n argument dwords. __stdcall
  * (KERNEL32, thiscall methods) pops its arguments: n = argc. __cdecl (MSVCR120, SDL2, steam_api
- * flat functions) does not: n = 0. Guest memory is flat: a guest address is a host pointer.
+ * flat functions) does not: n = 0. Guest memory is mapped at g_mem_base: 0, or 64 GiB in the shifted
+ * build (src/host/guest_shift.h). A guest address becomes a host pointer only through GPTR, ADDR or
+ * MEM*; a host pointer into guest memory becomes a guest address with GVA.
  */
 #pragma once
 #include <stdint.h>
@@ -12,7 +14,7 @@
 #include "recomp_types.h"
 #include "win32hle.h"
 
-#define GPTR(v)  ((void *)(uintptr_t)(uint32_t)(v))
+#define GPTR(v)  hle_ptr((uint32_t)(v))
 #define GVA(p)   ((uint32_t)(uintptr_t)(p))
 
 /* Register every FF6 shim table. Call before recomp_host_init(). */
@@ -30,6 +32,8 @@ const ff6_module_layout *ff6_reserve_module(const char *file, uint32_t span,
 /* Populate the reservation, bind imports and exports, then run DllMain. 0 on success. */
 int ff6_load_module(const char *file, const ff6_module_layout *layout, uint32_t span,
                     uint32_t exe_base, const win32hle_shim *keep);
+/* Log what already holds part of the guest range [lo, hi) in this process. */
+void ff6_log_owners(const char *what, uint32_t lo, uint32_t hi);
 /* The i-th loaded DLL's guest range [*lo, *hi) (wherever it was mapped); 0 past the last one. */
 int ff6_module_range(int i, uint32_t *lo, uint32_t *hi);
 
@@ -38,7 +42,7 @@ extern const win32hle_shim ff6_msvcr120[];
 extern const win32hle_shim ff6_msvcr120_ext[];
 extern const win32hle_shim ff6_msvcp120[];
 extern const win32hle_shim ff6_sdl2[];
-void ff6_sdl_install_text_input(void);
+void ff6_sdl_install_hooks(void);
 void ff6_set_touch_buttons(int buttons);
 /* Game thread, GL context current: 1 swaps at the interval the game asked for, 0 never waits. */
 void ff6_sdl_vsync(int on);

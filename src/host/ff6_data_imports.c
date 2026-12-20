@@ -21,6 +21,7 @@
 #include "guest_alloc.h"
 #include "win32hle.h"
 #include "ff6_boot.h"
+#include "ff6_hle.h"
 
 #define VTABLE_SLOTS 16
 
@@ -72,13 +73,13 @@ int ff6_bind_data_imports(uint32_t base, const char *exe_path) {
     uint32_t pe = *(uint32_t *)(hdr + 0x3C);
     uint32_t imp_rva = *(uint32_t *)(hdr + pe + 24 + 96 + 8);
     int n = 0;
-    for (const uint32_t *d = (const uint32_t *)(uintptr_t)(base + imp_rva); d[3]; d += 5) {
-        const char *dll = (const char *)(uintptr_t)(base + d[3]);
-        uint32_t *names = (uint32_t *)(uintptr_t)(base + (d[0] ? d[0] : d[4]));
-        uint32_t *iat = (uint32_t *)(uintptr_t)(base + d[4]);
+    for (const uint32_t *d = (const uint32_t *)GPTR(base + imp_rva); d[3]; d += 5) {
+        const char *dll = (const char *)GPTR(base + d[3]);
+        uint32_t *names = (uint32_t *)GPTR(base + (d[0] ? d[0] : d[4]));
+        uint32_t *iat = (uint32_t *)GPTR(base + d[4]);
         for (int i = 0; names[i]; i++) {
             if (names[i] & 0x80000000u) continue;                      /* by ordinal */
-            const char *name = (const char *)(uintptr_t)(base + names[i] + 2);
+            const char *name = (const char *)GPTR(base + names[i] + 2);
             if (!is_data_import(dll, name)) continue;
             iat[i] = make_block(dll, name);
             n++;
