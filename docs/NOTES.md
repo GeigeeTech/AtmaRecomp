@@ -2483,3 +2483,7 @@ IDs or secrets were found. Changed:
 
 Not tested: a Steam sign-in, game download or Cloud transfer with the new library (they need a phone to scan
 the code), a whole update from GitHub, and Android 10-12 itself.
+
+**Steam features marked experimental.** They stay untested end to end, so each Steam row in Game Files
+says Experimental, each Steam prompt warns that it may not work, and download, repair and sign-in recommend
+copying the game folder from a PC. Setup lists Help copying before the Steam button. README says the same.

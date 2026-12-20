@@ -2133,10 +2133,10 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         gameStatus.setPadding(dp(8), 0, 0, dp(8));
         list.addView(gameStatus);
         setting(list, Lang.t("Choose game folder"), gamePath == null ? Lang.t("Not set") : new File(gamePath).getName(), v -> pickGameFolder());
-        setting(list, Lang.t("Download from Steam…"), Lang.t("2015 release"), v -> fromSteam(false));
-        setting(list, Lang.t("Repair from Steam"), Lang.t("Verify the base game"), v -> fromSteam(true));
-        setting(list, Lang.t("Steam achievements"), Lang.t("Automatic sync"), v -> steamAchievements());
-        setting(list, Lang.t("Steam Cloud saves"), Lang.t("Import or upload"), v -> steamCloud());
+        setting(list, Lang.t("Download from Steam…"), Lang.t("Experimental"), v -> fromSteam(false));
+        setting(list, Lang.t("Repair from Steam"), Lang.t("Experimental"), v -> fromSteam(true));
+        setting(list, Lang.t("Steam achievements"), Lang.t("Experimental"), v -> steamAchievements());
+        setting(list, Lang.t("Steam Cloud saves"), Lang.t("Experimental"), v -> steamCloud());
         steamSessionValue = setting(list, "", "", v -> changeSteamSession());
         refreshSteamAccount();
         setting(list, setupDone() ? Lang.t("Run setup again") : Lang.t("Run setup"), "", v -> goTo(GAME));
@@ -2164,7 +2164,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         boolean signedIn = steam.signedIn();
         Ff6Menu.Row row = (Ff6Menu.Row) steamSessionValue.getParent();
         row.label.setText(signedIn ? Lang.t("Sign out of Steam") : Lang.t("Sign in to Steam"));
-        steamSessionValue.setText(signedIn ? Lang.t("End this session") : Lang.t("Scan with Steam Guard"));
+        steamSessionValue.setText(signedIn ? Lang.t("End this session") : Lang.t("Experimental"));
     }
 
     private void changeSteamSession() {
@@ -2174,6 +2174,22 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
             report(Lang.t("Steam session ended."), false);
             return;
         }
+        showDialog(Ff6Menu.dialog(this).setTitle(Lang.t("Sign in to Steam"))
+                .setMessage(steamWarning() + " " + copyInstead())
+                .setNegativeButton(Lang.t("Cancel"), null)
+                .setPositiveButton(Lang.t("Continue"), (d, w) -> signInToSteam()));
+    }
+
+    /** Every Steam prompt says so: a whole sign-in, download and sync has not been tested. */
+    private static String steamWarning() {
+        return Lang.t("The Steam features are experimental and may not work.");
+    }
+
+    private static String copyInstead() {
+        return Lang.t("Copying the game folder from your PC is recommended instead.");
+    }
+
+    private void signInToSteam() {
         steam.run(Lang.t("Sign in to Steam"), (session, progress) -> Lang.t("Signed in to Steam."), (result, ok) -> {
             report(result, !ok);
             updateState();
@@ -2206,6 +2222,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         showDialog(Ff6Menu.dialog(this).setTitle(title)
                 .setMessage((repair ? Lang.t("Verify the original game files and repair missing or damaged data.")
                         : Lang.t("Download the 2015 FINAL FANTASY VI from your Steam library."))
+                        + "\n\n" + steamWarning() + " " + copyInstead()
                         + "\n\n" + Lang.t("Your mods and saves stay in place. Steam may ask you to scan a QR code."))
                 .setNegativeButton(Lang.t("Cancel"), null)
                 .setPositiveButton(repair ? Lang.t("Verify and repair") : Lang.t("Continue"), (d, w) -> {
@@ -2226,10 +2243,11 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         boolean signedIn = steam.signedIn();
         AlertDialog.Builder dialog = Ff6Menu.dialog(this).setTitle(Lang.t("Steam achievements"))
                 .setMessage(Lang.t("After you sign in, achievements appear while you play and sync automatically. "
-                        + "If Steam is unavailable, queued unlocks sync when you reconnect to the same account."));
+                        + "If Steam is unavailable, queued unlocks sync when you reconnect to the same account.")
+                        + "\n\n" + steamWarning());
         if (signedIn) dialog.setPositiveButton(Lang.t("Close"), null);
         else dialog.setNegativeButton(Lang.t("Cancel"), null)
-                .setPositiveButton(Lang.t("Sign in to Steam"), (d, w) -> changeSteamSession());
+                .setPositiveButton(Lang.t("Sign in to Steam"), (d, w) -> signInToSteam());
         showDialog(dialog);
     }
 
@@ -2242,7 +2260,7 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
         String folder = gamePath;
         showDialog(Ff6Menu.dialog(this).setTitle(Lang.t("Steam Cloud saves"))
                 .setMessage(Lang.t("Choose which copy of the game's saves to keep. A different copy is backed up before replacement. "
-                        + "Launcher Save States stay on this device."))
+                        + "Launcher Save States stay on this device.") + "\n\n" + steamWarning())
                 .setNeutralButton(Lang.t("Cancel"), null)
                 .setNegativeButton(Lang.t("Use Steam copy"), (d, w) -> transferSteamSave(folder, false))
                 .setPositiveButton(Lang.t("Upload local copy"), (d, w) -> transferSteamSave(folder, true)));
@@ -2601,14 +2619,14 @@ public final class MainActivity extends Activity implements PlayJob.Listener {
                     if (!debounce()) pickGameFolder();
                 });
                 pick.addView(pickGame);
-                Button steamDownload = button(Lang.t("Download from Steam…"));
-                steamDownload.setOnClickListener(v -> { if (!debounce()) fromSteam(false); });
-                pick.addView(steamDownload, spaced());
                 Button help = button(Lang.t("Help copying"));
                 help.setOnClickListener(v -> {
                     if (!debounce()) copyHelp();
                 });
                 pick.addView(help, spaced());
+                Button steamDownload = button(Lang.t("Download from Steam (experimental)…"));
+                steamDownload.setOnClickListener(v -> { if (!debounce()) fromSteam(false); });
+                pick.addView(steamDownload, spaced());
                 LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-2, -2);
                 pp.topMargin = dp(8);
                 contents.addView(pick, pp);

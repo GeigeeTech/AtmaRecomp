@@ -743,19 +743,6 @@ th ยังไม่ได้ตั้ง
 ru Не задано
 pt-BR Não definida
 
-= 2015 release
-ja 2015年版
-de Version 2015
-fr Version 2015
-it Versione 2015
-es Versión de 2015
-zh-CN 2015 年版
-zh-TW 2015 年版
-ko 2015년 버전
-th เวอร์ชันปี 2015
-ru Версия 2015 г.
-pt-BR Versão de 2015
-
 = Download from Steam…
 ja Steamからダウンロード…
 de Von Steam herunterladen…
@@ -768,6 +755,58 @@ ko Steam에서 다운로드…
 th ดาวน์โหลดจาก Steam…
 ru Скачать из Steam…
 pt-BR Baixar da Steam…
+
+= Experimental
+ja 試験的
+de Experimentell
+fr Expérimental
+it Sperimentale
+es Experimental
+zh-CN 实验性
+zh-TW 實驗性
+ko 실험적
+th ทดลองใช้
+ru Экспериментально
+pt-BR Experimental
+
+= Download from Steam (experimental)…
+ja Steamからダウンロード（試験的）…
+de Von Steam herunterladen (experimentell)…
+fr Télécharger depuis Steam (expérimental)…
+it Scarica da Steam (sperimentale)…
+es Descargar de Steam (experimental)…
+zh-CN 从 Steam 下载（实验性）…
+zh-TW 從 Steam 下載（實驗性）…
+ko Steam에서 다운로드(실험적)…
+th ดาวน์โหลดจาก Steam (ทดลองใช้)…
+ru Скачать из Steam (экспериментально)…
+pt-BR Baixar da Steam (experimental)…
+
+= The Steam features are experimental and may not work.
+ja Steam関連の機能は試験的なもので、動作しない場合があります。
+de Die Steam-Funktionen sind experimentell und funktionieren möglicherweise nicht.
+fr Les fonctions Steam sont expérimentales et peuvent ne pas fonctionner.
+it Le funzioni Steam sono sperimentali e potrebbero non funzionare.
+es Las funciones de Steam son experimentales y puede que no funcionen.
+zh-CN Steam 功能尚属实验性，可能无法正常使用。
+zh-TW Steam 功能仍屬實驗性，可能無法正常運作。
+ko Steam 기능은 실험적이며 작동하지 않을 수 있습니다.
+th ฟีเจอร์ Steam ยังอยู่ในขั้นทดลองและอาจใช้งานไม่ได้
+ru Функции Steam экспериментальные и могут не работать.
+pt-BR Os recursos da Steam são experimentais e podem não funcionar.
+
+= Copying the game folder from your PC is recommended instead.
+ja 代わりに、PCからゲームフォルダーをコピーする方法をおすすめします。
+de Empfohlen wird stattdessen, den Spielordner vom PC zu kopieren.
+fr Il est plutôt recommandé de copier le dossier du jeu depuis votre PC.
+it Si consiglia invece di copiare la cartella del gioco dal PC.
+es En su lugar, se recomienda copiar la carpeta del juego desde tu PC.
+zh-CN 建议改为从电脑复制游戏文件夹。
+zh-TW 建議改為從電腦複製遊戲資料夾。
+ko 대신 PC에서 게임 폴더를 복사하는 것을 권장합니다.
+th แนะนำให้คัดลอกโฟลเดอร์เกมจากพีซีแทน
+ru Вместо этого рекомендуется скопировать папку игры с компьютера.
+pt-BR Em vez disso, recomenda-se copiar a pasta do jogo do seu PC.
 
 = Repair from Steam
 ja Steamから修復
@@ -782,19 +821,6 @@ th ซ่อมจาก Steam
 ru Восстановить из Steam
 pt-BR Reparar pela Steam
 
-= Verify the base game
-ja 本編を検証
-de Grundspiel prüfen
-fr Vérifier le jeu de base
-it Verifica il gioco base
-es Verificar el juego base
-zh-CN 验证本体游戏
-zh-TW 驗證本體遊戲
-ko 기본 게임 확인
-th ตรวจสอบเกมหลัก
-ru Проверить основную игру
-pt-BR Verificar o jogo base
-
 = Steam achievements
 ja Steam実績
 de Steam-Errungenschaften
@@ -808,19 +834,6 @@ th ความสำเร็จ Steam
 ru Достижения Steam
 pt-BR Conquistas da Steam
 
-= Automatic sync
-ja 自動同期
-de Automatische Synchronisierung
-fr Synchronisation automatique
-it Sincronizzazione automatica
-es Sincronización automática
-zh-CN 自动同步
-zh-TW 自動同步
-ko 자동 동기화
-th ซิงก์อัตโนมัติ
-ru Автосинхронизация
-pt-BR Sincronização automática
-
 = Steam Cloud saves
 ja Steamクラウドのセーブ
 de Steam-Cloud-Spielstände
@@ -833,19 +846,6 @@ ko Steam 클라우드 세이브
 th เซฟบน Steam Cloud
 ru Сохранения Steam Cloud
 pt-BR Saves do Steam Cloud
-
-= Import or upload
-ja 取り込みまたはアップロード
-de Übernehmen oder hochladen
-fr Importer ou envoyer
-it Importa o carica
-es Importar o subir
-zh-CN 导入或上传
-zh-TW 匯入或上傳
-ko 가져오기 또는 업로드
-th นำเข้าหรืออัปโหลด
-ru Импорт или загрузка
-pt-BR Importar ou enviar
 
 = Run setup
 ja セットアップを実行
@@ -1015,19 +1015,6 @@ ko 이 세션 종료
 th สิ้นสุดเซสชันนี้
 ru Завершить сеанс
 pt-BR Encerrar esta sessão
-
-= Scan with Steam Guard
-ja Steamガードで読み取り
-de Mit Steam Guard scannen
-fr Scanner avec Steam Guard
-it Scansiona con Steam Guard
-es Escanear con Steam Guard
-zh-CN 用 Steam 令牌扫描
-zh-TW 用 Steam Guard 掃描
-ko Steam Guard로 스캔
-th สแกนด้วย Steam Guard
-ru Сканировать в Steam Guard
-pt-BR Escanear com o Steam Guard
 
 = Steam session ended.
 ja Steamのセッションを終了しました。

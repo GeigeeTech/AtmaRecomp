@@ -44,8 +44,8 @@ See the [engineering log](docs/NOTES.md) for development and device testing note
 - Saves: the five numbered files, Quicksave and Continue, kept in `userdata/` next to your game
   files.
 - Save states from the companion.
-- Steam downloads and file repair, automatic achievement sync with a bottom-right unlock popup,
-  and Steam Cloud save transfers. See [Steam features](#steam-features).
+- Experimental: Steam downloads and file repair, achievement sync with a bottom-right unlock popup,
+  and Steam Cloud save transfers. See [Steam features](#steam-features-experimental).
 - An autosave every minute of play, only where the game would let you open its menu. It goes
   into its own file, so your Continue slot and numbered files are never touched.
 - Widescreen (16:9) on the field and the world map. Battles and menus keep the game's 3:2.
@@ -106,12 +106,13 @@ and `ftgl.dll` from your game folder and compiles them on the Android device. La
 launches reuse the result. A newly selected executable code patch can trigger a rebuild.
 
 1. Install the APK on an arm64 Android device (Android 10 or later).
-2. Get the 2015 Steam release files on the device. Use **Download from Steam…** during setup,
-   or copy your whole Steam `Final Fantasy 6` folder from a computer. That includes `FF6.exe`,
+2. Copy your whole 2015 Steam `Final Fantasy 6` folder from a computer to the device's internal
+   storage. This is the recommended way; the in-app Steam download is
+   [experimental](#steam-features-experimental). The folder includes `FF6.exe`,
    `main.obb`, `msvcp120.dll`, `ftgl.dll`, and the loose `obb/font/` files. The supported
    `FF6.exe` has SHA-1 `235bc6bfaa4950c3fb2e8c1ab70509fd6258e359`.
 3. The first launch walks you through setup in three steps:
-   - **Game folder:** download from Steam or select the folder you copied.
+   - **Game folder:** select the folder you copied.
    - **Preset:** pick one of Atma Weapon's presets, or **Customize mods** to go through the
      option groups one at a time. The catalog and its preview pictures come with the app.
    - **Play:** see what Play will do.
@@ -235,7 +236,8 @@ doesn't undo stat changes, learned abilities or rewards already recorded in a sa
 - **Game Files:**
   - **Choose game folder**, **Run setup again**, and **Repair game files**. **Repair game files**
     clears downloaded mods and keeps saves.
-  - **Download from Steam…**, **Repair from Steam**, **Steam achievements**, and **Steam Cloud saves**.
+  - **Download from Steam…**, **Repair from Steam**, **Steam achievements**, and **Steam Cloud saves**
+    (all [experimental](#steam-features-experimental)).
   - **Sign in to Steam** becomes **Sign out of Steam** while the session is active.
   - **Report a problem** saves one report file (*AtmaRecomp report ….zip*) to Download/AtmaRecomp:
     the logs, your settings, mod selection and mod files, and Android's records of how the app
@@ -246,7 +248,12 @@ doesn't undo stat changes, learned abilities or rewards already recorded in a sa
   - **Download build log** and **Download game log**. Each saved log starts with the app version,
     device, Android version, chip, GPU, memory and screens.
 
-## Steam features
+## Steam features (experimental)
+
+> **These features are experimental and may not work.** A full sign-in, download, achievement sync
+> and Cloud Save transfer have not been tested. The recommended way to add the game is to copy its
+> folder from your computer ([Playing](#playing), step 2). The game, mods and saves need no Steam
+> sign-in. Keep a copy of your save before using Steam Cloud saves.
 
 These features use **FINAL FANTASY VI (Old ver.)**, Steam App ID `382900`. Steam checks that your
 account has access to the 2015 edition. The store page lists it as retired.
@@ -448,8 +455,9 @@ Report security problems in a [GitHub issue](https://github.com/GeigeeTech/AtmaR
 - Widescreen has been checked on town and dungeon maps. The world map, map edges and sprites at
   the sides are still being checked.
 - The companion map shows your explored route. Floor plans are pending.
-- Steam QR code generation and local save validation have been tested. A full authenticated download,
-  achievement submission, and a Steam Cloud round trip still need end-to-end verification.
+- The [Steam features](#steam-features-experimental) are experimental. QR code generation and local
+  save validation have been tested; a full sign-in, download, achievement sync and Steam Cloud
+  round trip have not.
 
 ## Credits and licenses
 
