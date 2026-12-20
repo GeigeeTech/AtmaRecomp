@@ -258,7 +258,7 @@ silently. `saveSelection` now replaces a file it cannot write and reports a fail
 
 ## 2026-11-30 (evening) M4, Codex: the Atma launcher, previews, companion tabs, setup flow
 
-Commit `7d581f4`. This entry was written afterwards from Codex's session log and the code.
+Commit `8d233d0`. This entry was written afterwards from Codex's session log and the code.
 
 **Atma Weapon on Android.**
 - Downloads (`AtmaDownloads`):
@@ -327,7 +327,7 @@ The commit therefore does not compile (6 errors):
 
 ## 2026-12-01 M4: one progress bar for mods; the companion layout
 
-**Progress bar (commit `a3d7971`).** `ModInstall.run` drives the whole install as one timeline:
+**Progress bar (commit `c76099c`).** `ModInstall.run` drives the whole install as one timeline:
 - the processes are Downloading mods, Extracting mods and Finishing touches. A process with
   nothing to do is left out of the count;
 - archives count by size, and extraction reports bytes;
@@ -448,7 +448,7 @@ object-diff probe in `ff6_debug.c`):
   ID 0x1E has no name and the game hides it too.
 
 **Auto** (switch on the battle view). Replaced on 2026-12-03: first by an Auto that pressed
-Fight on the first enemy at 4× (e9f1564), then by the game's own Auto Battle (d46faf4; see
+Fight on the first enemy at 4× (901553c), then by the game's own Auto Battle (04b6812; see
 "2026-12-03 M6: Auto is the game's own Auto Battle" below).
 1. A fallen ally and a Phoenix Down: revive.
 2. An ally under 40% HP: the smallest healing item that covers it, or Magitek's Healing Force.
@@ -603,7 +603,7 @@ with Back does not: the page shows again on the next start.
 
 ## 2026-12-03 M4: widescreen, autosave and battle speed; review fixes
 
-Codex added widescreen, autosave and the R3 battle speed in 3b9f310. A review the same day found
+Codex added widescreen, autosave and the R3 battle speed in 4c24359. A review the same day found
 gaps in each. This entry describes the features as they are after the fixes.
 
 **Widescreen** (`src/hle/ff6_opengl32.c`; launcher Settings > Aspect ratio > Widescreen (16:9),
@@ -684,11 +684,11 @@ even if the battle ended between press and release.
   second on return to the launcher) shows "Checking the game folder…" and runs when the check
   ends. Before, it did nothing.
 
-## 2026-12-03 M6: Auto is the game's own Auto Battle (Codex, d46faf4)
+## 2026-12-03 M6: Auto is the game's own Auto Battle (Codex, 04b6812)
 
 The 2015 port has its own Auto Battle: a button in the battle screen, and X on a controller. The
 companion's Auto now is that switch. Before, Auto pressed the commands itself (Fight on the first
-enemy, e9f1564), separately from the game's Auto Battle.
+enemy, 901553c), separately from the game's Auto Battle.
 
 **What the player gets** (`src/host/ff6_battle_menu.c`, `CompanionView.java`):
 - One setting, `g_auto`, with two controls that always agree:
@@ -1706,7 +1706,7 @@ setting (`src/host/ff6_companion.c`).
 
 **Name-entry keyboard:**
 - Every character's name screen is the same class: start at 0x004D2A51 (init `sub_004D27B0`),
-  commit at 0x004D2EA1 (`sub_004D2C00`, hooked by `confirm_name` since 1ed1812), stop at
+  commit at 0x004D2EA1 (`sub_004D2C00`, hooked by `confirm_name` since 6d308b1), stop at
   0x004D2BAB (cleanup `sub_004D2A80`). The main loop can start text input again (0x0056172B).
 - **Why it stayed up after Terra:** SDL's hide is skipped while its window lacks input focus
   (after a tap on the second screen), and it leaves its hidden `DummyEdit` focused, so Android
@@ -1947,7 +1947,7 @@ a patch: it fixes the guide. Released as `build/release/0.2.1/AtmaRecomp-0.2.1.a
 
 ## 2026-12-15 0.4.1: the SDL USB permission fix, released
 
-`patches/SDL2/0001-scope-android-usb-permission-receiver.patch` (commit 3f34569, applied by
+`patches/SDL2/0001-scope-android-usb-permission-receiver.patch` (commit e2acb77, applied by
 `tools/setup.ps1`) registers SDL's USB permission callback separately, `RECEIVER_NOT_EXPORTED` on
 API 33+, keeping the system attach/detach broadcasts on the plain registration. The Thor had been
 running a 0.4.0 build with this fix while the published 0.4.0 was built before it; both said
@@ -2062,10 +2062,10 @@ that has espers equipped.
 ## 2026-12-15 0.4.2, released
 
 versionCode 15. Carries everything since 0.4.1:
-- e76f625: Side by side sizes the game first (#10).
-- 33c42e8: the Recents (Switch Apps) static fix.
-- 9d05c37: Swap screens (#9).
-- ac48173: Cheats → Abilities.
+- 3920125: Side by side sizes the game first (#10).
+- a6e5bfd: the Recents (Switch Apps) static fix.
+- a710857: Swap screens (#9).
+- 8b0e77f: Cheats → Abilities.
 
 The user asked for 0.4.2. By the rule in "The app's own text in the game's language", new features
 would make this a MINOR release (0.5.0). The APK is in `build/release/0.4.2/AtmaRecomp-0.4.2.apk`
@@ -2291,10 +2291,10 @@ folder is the "public folder" route of the research: plain file paths with "All 
 ## 2026-12-16 0.5.0, released
 
 versionCode 16. The "quick wins" release, everything since 0.4.2:
-- 5066c79: Update now (the app downloads and installs its own updates).
-- 6f61d02: Report a problem saves one zip with logs, settings and crash records.
-- f5c48b2: Booster icons for active speed, random battle and cheat boosters.
-- 2e756bb: Cutscene dim (the companion dims while a scene plays).
+- 7e1d40d: Update now (the app downloads and installs its own updates).
+- 1f8e030: Report a problem saves one zip with logs, settings and crash records.
+- 670a668: Booster icons for active speed, random battle and cheat boosters.
+- 9fdef8c: Cutscene dim (the companion dims while a scene plays).
 - Settings → Storage: Default or a folder you choose (above).
 
 A MINOR release, since it adds features. The APK is in `build/release/0.5.0/AtmaRecomp-0.5.0.apk`
